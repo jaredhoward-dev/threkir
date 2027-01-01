@@ -14,7 +14,8 @@ import { backTargetFrom, isBackTarget, type BackTarget } from './back_target.ts'
  *
  * The target is saved in this history entry's state, so coming back down
  * from a child page (a course, then back to its park) keeps it, and a reload
- * does too (`persistState`). Pages that write their own shallow state pass
+ * does too (`persistState`). A page that replaces its own entry and carries
+ * `page.state` along keeps it as well. Pages that write their own shallow state pass
  * `page.state` along so the saved target survives, and set `stacked` to the
  * entries they pushed over their own (an opened preview), which the pop
  * steps over.
@@ -28,25 +29,31 @@ export function referrerBack(fallback: BackTarget): {
 } {
 	let target = $state<BackTarget>(fallback);
 	let pop = false;
+	// Coming back to the entry written below is itself a shallow navigation, on
+	// a page that has just mounted, so only a later one is skipped.
+	let placed = false;
 
 	afterNavigate((nav) => {
-		if (nav.shallow) return;
+		if (nav.shallow && placed) return;
+		placed = true;
 		const saved = page.state.back;
-		if ((nav.type === 'popstate' || nav.type === 'enter') && saved && isBackTarget(saved.target)) {
+		if (saved && isBackTarget(saved.target)) {
 			target = saved.target;
-			pop = nav.type === 'popstate' && saved.pop === true;
-			return;
+			pop = saved.pop === true;
+			// A reload hands the state over once; the entry needs it again for the next.
+			if (nav.type !== 'enter') return;
+		} else {
+			const computed =
+				nav.type === 'enter' ? fallback : backTargetFrom(lastDeparture(), page.url.pathname, fallback);
+			target = computed;
+			pop = computed !== fallback;
 		}
-		const computed =
-			nav.type === 'enter' ? fallback : backTargetFrom(lastDeparture(), page.url.pathname, fallback);
-		target = computed;
-		pop = computed !== fallback;
 		const shown = page.shallow?.url ?? page.url;
 		void goto(`${shown.pathname}${shown.search}${shown.hash}`, {
 			shallow: true,
 			replace: true,
 			persistState: true,
-			state: { ...page.state, back: { target: computed, pop } },
+			state: { ...page.state, back: { target: $state.snapshot(target), pop } },
 		});
 	});
 

@@ -47,32 +47,31 @@ switch is this same page with the Segments layer on, with a link to the
 `/segments` catalogue. Below 64rem, and for Explore opened any other way, the
 contract above is unchanged.
 
-**Back from a route.** A route opened from Explore carries where it was opened
-from: `/routes/<id>?from=explore`, and `&under=routes` as well when that
-Explore was the Routes tab's view (`routeHrefFromExplore`). The route page's
-back link reads the two as an allow-list (`routeBackLink`, decisions § 3627)
-and is one of three fixed paths: `/explore?show=routes&under=routes` for
-`from=explore&under=routes`, `/explore?show=routes` for `from=explore` with no
-or any other `under`, and `/routes` for anything else. So the link names the
-same Explore the browser's Back returns to, header and tabs included, and no
-value in the URL is ever copied into it. With no `from`, a same-origin
-`/explore` referrer is read the same way. Both helpers are in
-`apps/web/src/lib/explore/legacy_redirects.ts`, tested in
-`legacy_redirects.test.ts`; the round trip is in
-`tests-e2e/routes/heatmap-filters.spec.ts` (written, not yet run).
+**Back from a route.** The route page's back link goes where the browser's
+Back goes. Inside the app that is the page the reader left, as the address bar
+read it (`referrerBack`, from the departure the root layout records): the
+Segments view with its search, one route page from another, a club, a run. A
+click goes back in history, so the filters and the open card are kept. The
+link says "Routes" for `/routes` and for Explore under the Routes tab
+(whichever of its views is open, since that is the Routes page, header and
+tabs), "Explore" for plain Explore, and "Back" for anything else
+(`routeBackPlace`). Each route page keeps its own target in its history entry,
+so Back, Forward, a reload and Reverse all leave it right, and the roadbook's
+link to its route goes back to that entry instead of adding a second one.
 
-The link says where it lands: "Routes" for `/routes` and for Explore under the
-Routes tab (that view is the Routes page, header and tabs), "Explore" for
-plain Explore (`place` on `routeBackLink`'s result). A click goes back in
-history instead of navigating when the entry behind the route page is the
-Explore view the link names, so the search, the filters and the open card are
-kept, as the browser's Back keeps them (`routeBackPops`, decisions § 3641).
-The route page knows that from the app's own record of the address the reader
-left (`nav_departure.ts`), never from `document.referrer`, and saves it in its
-history entry's state (`routeBackPops`) so coming back to the route with
-Forward keeps it. A route opened cold, by a reload, from a share link or from
-any other page keeps the plain link, and the `href` is one of the same three
-paths either way.
+Opened cold (a shared link, a new tab), a route page has no page before it, and
+the link is one of three fixed paths (`routeBackLink`, decisions § 3627):
+`/explore?show=routes&under=routes` for `from=explore&under=routes`,
+`/explore?show=routes` for `from=explore` with no or any other `under`, and
+`/routes` for anything else. Explore's own route links carry those two
+parameters (`routeHrefFromExplore`), which are read as an allow-list and never
+copied into the link. With no `from`, a same-origin `/explore` referrer is read
+the same way, on the first page of a visit only. A route reached through a page
+the reader only passes through (signing in, a course alert, the builder it was
+just saved from) uses these paths too. The helpers are in
+`apps/web/src/lib/explore/legacy_redirects.ts` and
+`apps/web/src/lib/util/back_target.ts`, tested beside them; the journeys are in
+`tests-e2e/routes/heatmap-filters.spec.ts`.
 
 **The list column.** The list beside the map is the page's content there, not
 a sheet over a map, so each item in view is a `ListCard` (the layer's colour

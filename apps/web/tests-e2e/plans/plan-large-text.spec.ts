@@ -1,6 +1,7 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 import { browserDate, noonOnBrowserDay } from '../fixtures/dates';
-import { acceptCookieConsent } from '../fixtures/helpers';
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -57,6 +58,7 @@ test.beforeAll(async ({}, testInfo) => {
 		await admin.from('plan_workouts').insert([
 			{ id: easyId, week_id: weekId, scheduled_date: browserDate(2), kind: 'easy', target_distance_m: 8_000 },
 			{ id: tempoId, week_id: weekId, scheduled_date: browserDate(4), kind: 'tempo', target_distance_m: 8_000 },
+			{ id: crypto.randomUUID(), week_id: weekId, scheduled_date: browserDate(6), kind: 'marathon_pace', target_distance_m: 12_500 },
 		]),
 		await admin.from('plan_adjustments').insert({
 			plan_id: planId,
@@ -136,4 +138,65 @@ for (const size of SIZES) {
 			}
 		}
 	});
+}
+
+/** Words of the month calendar on show that leave their own box, or its day's. */
+function calendarSpills(page: Page): Promise<string[]> {
+	return page.locator('.cal').evaluate((cal) => {
+		const out: string[] = [];
+		for (const el of cal.querySelectorAll<HTMLElement>('h3, .day-num, .kind-pill, .dist')) {
+			if (el.getClientRects().length === 0) continue;
+			const box = (el.closest('.cell') ?? el).getBoundingClientRect();
+			const words = document.createRange();
+			words.selectNodeContents(el);
+			const drawn = words.getBoundingClientRect();
+			if (drawn.left < box.left - 1 || drawn.right > box.right + 1 || el.scrollWidth > el.clientWidth + 1)
+				out.push(`${el.className || el.tagName}: ${el.textContent?.trim()}`);
+		}
+		return out;
+	});
+}
+
+for (const size of [{ name: '100 % on 320 px', width: 320, height: 640, px: 16 }, ...SIZES]) {
+	for (const [locale, kinds] of [
+		['en', ['Easy', 'Tempo', 'Marathon pace']],
+		['de', ['Locker', 'Tempo', 'Marathontempo']],
+	] as const) {
+		test(`the month lists its planned days in full at ${size.name}, ${locale}`, async ({ browser }) => {
+			const ctx = await browser.newContext({
+				storageState: athlete.storageStatePath,
+				viewport: { width: size.width, height: size.height },
+				locale,
+			});
+			try {
+				await acceptCookieConsent(ctx);
+				await setStorageOnLoad(ctx, { local: { locale } });
+				const page = await ctx.newPage();
+				await openAtTextSize(page, `/plans/${planId}`, size.px);
+				await expect(page.locator('html')).toHaveAttribute('lang', locale);
+				const cal = page.locator('.cal');
+				if (!(await cal.isVisible())) await page.locator('.calendar-section summary').click();
+				await expect(cal).toBeVisible();
+
+				// The plan may run into next month, so its days are read across both.
+				const listed: string[] = [];
+				for (;;) {
+					const days = cal.locator('.cell:visible');
+					expect(await days.count(), 'a month in the plan lists at least a day').toBeGreaterThan(0);
+					const boxes = await days.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+					expect(new Set(boxes).size, 'one day to a row').toBe(boxes.length);
+					for (const day of await days.locator('.day-num').all())
+						expect(await day.evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^"\p{L}/u);
+					listed.push(...(await cal.locator('.kind-full:visible').allInnerTexts()));
+					expect(await calendarSpills(page)).toEqual([]);
+					const next = cal.locator('.nav').last();
+					if (await next.isDisabled()) break;
+					await next.click();
+				}
+				expect(listed.map((k) => k.toLowerCase())).toEqual(kinds.map((k) => k.toLowerCase()));
+			} finally {
+				await ctx.close();
+			}
+		});
+	}
 }
