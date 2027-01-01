@@ -215,6 +215,27 @@ test.describe('/settings/devices', () => {
 		await expect(dialog).not.toContainText('_');
 	});
 
+	test('a pace format a device already holds is named, and none is offered', async ({ page }) => {
+		const { error } = await getAdminClient().from('user_device_settings').insert({
+			user_id: USER_A.id,
+			device_id: `${PLANTED_DEVICE_PREFIX}pace-${Date.now()}`,
+			platform: 'android',
+			label: 'Pace fixture',
+			prefs: { units_pace_format: 'kph' },
+		});
+		if (error) throw error;
+		await page.goto('/settings/devices');
+		const row = rowByLabel(page, 'Pace fixture');
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await row.locator('.override-link').click();
+		await expect(row.locator('.overrides li', { hasText: 'Pace format' }).locator('.override-value')).toHaveText('km/h');
+
+		await row.locator('button.override-add-btn').click();
+		const setting = page.getByRole('dialog', { name: 'Add override' }).getByLabel('Setting');
+		await expect(setting.locator('option', { hasText: 'Map style' })).toHaveCount(1);
+		await expect(setting.locator('option', { hasText: 'Pace format' })).toHaveCount(0);
+	});
+
 	test('clearing an override keeps a pref the device wrote after the page loaded', async ({ page }) => {
 		// The Clear used to write back this page's snapshot of the bag minus
 		// the key, which undid anything the device itself had written since

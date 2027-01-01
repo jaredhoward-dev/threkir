@@ -11918,14 +11918,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Jeder überschreibbare Schlüssel ist bereits gesetzt; entferne einen, bevor du einen weiteren hinzufügst.';
+      'Alle Einstellungen stehen schon auf der Liste. Entferne eine, bevor du eine weitere hinzufügst.';
 
   @override
   String get devicesOverridesSheetTitle => 'Geräteweite Overrides';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Diese Schlüssel überschreiben die universellen Einstellungen nur auf diesem Gerät.';
+      'Diese Einstellungen gelten nur auf diesem Gerät.';
 
   @override
   String get devicesNoOverrides => 'Keine Overrides auf diesem Gerät.';
@@ -11934,7 +11934,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get devicesAddOverride => 'Override hinzufügen';
 
   @override
-  String get devicesPickKey => 'Schlüssel auswählen';
+  String get devicesPickKey => 'Einstellung auswählen';
 
   @override
   String get devicesEnterWholeNumber => 'Gib eine ganze Zahl ein.';
@@ -11989,7 +11989,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tempo-/Distanzansagen während eines Laufs sprechen.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Sprachfeedback-Intervall (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Sprachfeedback-Intervall';
 
   @override
   String get devicesKeyVoiceIntervalHint =>

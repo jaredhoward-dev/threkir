@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { en } from '../i18n/locales/en';
 import { DEVICE_PREF_NAMES, isDevicePref } from './device_pref_names';
 
@@ -25,6 +25,26 @@ test('what has no name is not a setting to list', () => {
 	for (const key of [...NOT_A_SETTING, 'not_in_this_build', 'constructor']) {
 		assert.equal(isDevicePref(key), false, key);
 	}
+});
+
+test('the Devices screens say setting, never key, in every language', () => {
+	const key = /\bkeys?\b|schlüssel|\bclaves?\b|(?<!\p{L})clés?(?!\p{L})|\bchaves?\b|キー/iu;
+	const offenders: string[] = [];
+	let read = 0;
+	for (const [dir, file, line] of [
+		['../i18n/locales/', /\.ts$/, /^\t"(settingsDevices\.\w+)": "(.*)",$/gm],
+		['../../../../mobile_android/lib/l10n/', /\.arb$/, /^ {2}"(devices\w+|settingsDevices\w+)": "(.*)",?$/gm],
+	] as const) {
+		for (const name of readdirSync(new URL(dir, import.meta.url)).filter((f) => file.test(f))) {
+			const source = readFileSync(new URL(dir + name, import.meta.url), 'utf-8');
+			for (const [, id, text] of source.matchAll(line)) {
+				read += 1;
+				if (key.test(text)) offenders.push(`${name} ${id}: ${text}`);
+			}
+		}
+	}
+	assert.ok(read > 14 * 20, `read only ${read} strings`);
+	assert.deepEqual(offenders, []);
 });
 
 test('the Devices page prints no stored key', () => {

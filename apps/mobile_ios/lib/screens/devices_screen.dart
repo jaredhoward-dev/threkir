@@ -395,7 +395,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
 /// `kind` drives the value-editor in [_AddOverrideSheet]:
 ///   - `bool`  → SwitchListTile
 ///   - `enum`  → radio list of [options]
-///   - `int` / `double` → text input parsed to the declared type
+///   - `int` → text input parsed to the declared type
+///   - `distance` → text input in the runner's unit, stored in km
 ///
 /// [labelKey] / [hintKey] are l10n key IDENTIFIERS resolved through
 /// [overrideKeyText] at render time — a const registry can't carry localized
@@ -406,7 +407,7 @@ class OverrideKeySpec {
   final String key;
   final String labelKey;
   final String hintKey;
-  final String kind; // 'bool' | 'enum' | 'int' | 'double'
+  final String kind; // 'bool' | 'enum' | 'int' | 'distance'
   final List<String>? options;
 
   /// False for a setting nothing reads: not offered, but an override a device
@@ -468,7 +469,7 @@ const overrideKeyRegistry = <OverrideKeySpec>[
     key: 'voice_feedback_interval_km',
     labelKey: 'devicesKeyVoiceIntervalLabel',
     hintKey: 'devicesKeyVoiceIntervalHint',
-    kind: 'double',
+    kind: 'distance',
   ),
   OverrideKeySpec(
     key: 'haptic_feedback_enabled',
@@ -594,7 +595,7 @@ class _OverridesSheetState extends State<_OverridesSheet> {
   }
 }
 
-/// Bottom sheet that drives the two-step "pick a key, then a value"
+/// Bottom sheet that drives the two-step "pick a setting, then a value"
 /// flow. Returns the new (key, value) entry on Save, or `null` on
 /// Cancel.
 class _AddOverrideSheet extends StatefulWidget {
@@ -637,13 +638,15 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
           return;
         }
         value = parsed;
-      case 'double':
+      case 'distance':
         final parsed = parseTypedDecimal(_numCtrl.text);
         if (parsed == null) {
           setState(() => _numError = l10n.devicesEnterNumber);
           return;
         }
-        value = parsed;
+        value = activeDistanceUnit == DistanceUnit.mi
+            ? parsed * kMetresPerMile / 1000
+            : parsed;
       default:
         return;
     }
@@ -758,14 +761,19 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
           ],
         );
       case 'int':
-      case 'double':
+      case 'distance':
         return TextField(
           controller: _numCtrl,
           keyboardType: TextInputType.numberWithOptions(
-            decimal: spec.kind == 'double',
+            decimal: spec.kind == 'distance',
           ),
           decoration: InputDecoration(
             labelText: l10n.devicesValue,
+            // A resting label hides the unit until the field is tapped.
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            suffixText: spec.kind == 'distance'
+                ? UnitFormat.distanceLabel(activeDistanceUnit)
+                : null,
             errorText: _numError,
           ),
         );

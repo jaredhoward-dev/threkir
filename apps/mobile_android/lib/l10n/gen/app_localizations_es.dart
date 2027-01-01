@@ -11890,14 +11890,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Todas las claves que se pueden personalizar ya están establecidas; elimina una antes de añadir otra.';
+      'Todos los ajustes ya están en la lista. Elimina uno antes de añadir otro.';
 
   @override
   String get devicesOverridesSheetTitle => 'Anulaciones por dispositivo';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Estas claves sustituyen los ajustes universales solo en este dispositivo.';
+      'Estos ajustes solo valen en este dispositivo.';
 
   @override
   String get devicesNoOverrides =>
@@ -11907,7 +11907,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get devicesAddOverride => 'Añadir personalización';
 
   @override
-  String get devicesPickKey => 'Elegir una clave';
+  String get devicesPickKey => 'Elegir un ajuste';
 
   @override
   String get devicesEnterWholeNumber => 'Introduce un número entero.';
@@ -11970,8 +11970,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Anuncia avisos de ritmo / distancia durante una carrera.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel =>
-      'Intervalo de comentarios de voz (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de comentarios de voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>

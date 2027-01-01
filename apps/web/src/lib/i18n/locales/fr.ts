@@ -2602,7 +2602,7 @@ export const messages = {
 	"settingsDevices.removeConfirmMessage": "Supprimer cet appareil et ses préférences propres ? Cette action est irréversible.",
 	"settingsDevices.resetConfirmLabel": "Réinitialiser",
 	"settingsDevices.removeConfirmLabel": "Supprimer",
-	"settingsDevices.fieldKey": "Clé",
+	"settingsDevices.fieldKey": "Réglage",
 	"settingsDevices.fieldValue": "Valeur",
 	"settingsDevices.toggleOn": "Activé",
 	"settingsDevices.toggleOff": "Désactivé",

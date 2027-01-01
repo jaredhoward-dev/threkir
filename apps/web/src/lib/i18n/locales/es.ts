@@ -2602,7 +2602,7 @@ export const messages = {
 	"settingsDevices.removeConfirmMessage": "¿Eliminar este dispositivo y sus preferencias por dispositivo? Esto no se puede deshacer.",
 	"settingsDevices.resetConfirmLabel": "Restablecer",
 	"settingsDevices.removeConfirmLabel": "Eliminar",
-	"settingsDevices.fieldKey": "Clave",
+	"settingsDevices.fieldKey": "Ajuste",
 	"settingsDevices.fieldValue": "Valor",
 	"settingsDevices.toggleOn": "Activado",
 	"settingsDevices.toggleOff": "Desactivado",

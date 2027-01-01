@@ -11914,14 +11914,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Todas as chaves substituíveis já estão definidas; remova uma antes de adicionar outra.';
+      'Todas as definições já estão na lista. Remova uma antes de adicionar outra.';
 
   @override
   String get devicesOverridesSheetTitle => 'Substituições por dispositivo';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Essas chaves substituem as definições universais apenas neste dispositivo.';
+      'Estas definições aplicam-se apenas a este dispositivo.';
 
   @override
   String get devicesNoOverrides => 'Nenhuma substituição neste dispositivo.';
@@ -11930,7 +11930,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get devicesAddOverride => 'Adicionar substituição';
 
   @override
-  String get devicesPickKey => 'Escolher uma chave';
+  String get devicesPickKey => 'Escolher uma definição';
 
   @override
   String get devicesEnterWholeNumber => 'Introduza um número inteiro.';
@@ -11993,8 +11993,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Fala avisos de ritmo / distância durante uma corrida.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel =>
-      'Intervalo de feedback de voz (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de feedback de voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -42138,14 +42137,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get devicesEveryKeySet =>
-      'Todas as chaves substituíveis já estão definidas; remova uma antes de adicionar outra.';
+      'Todas as configurações já estão na lista. Remova uma antes de adicionar outra.';
 
   @override
   String get devicesOverridesSheetTitle => 'Substituições por dispositivo';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Essas chaves substituem as configurações universais apenas neste dispositivo.';
+      'Estas configurações se aplicam apenas a este dispositivo.';
 
   @override
   String get devicesNoOverrides => 'Nenhuma substituição neste dispositivo.';
@@ -42154,7 +42153,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get devicesAddOverride => 'Adicionar substituição';
 
   @override
-  String get devicesPickKey => 'Escolher uma chave';
+  String get devicesPickKey => 'Escolher uma configuração';
 
   @override
   String get devicesEnterWholeNumber => 'Digite um número inteiro.';
@@ -42217,8 +42216,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Fala avisos de ritmo / distância durante uma corrida.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel =>
-      'Intervalo de feedback de voz (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de feedback de voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>

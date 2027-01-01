@@ -11774,14 +11774,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Every overridable key is already set; remove one before adding another.';
+      'Every setting is already on this device\'s list. Remove one before adding another.';
 
   @override
   String get devicesOverridesSheetTitle => 'Per-device overrides';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'These keys override the universal settings on this device only.';
+      'These settings apply on this device only.';
 
   @override
   String get devicesNoOverrides => 'No overrides on this device.';
@@ -11790,7 +11790,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesAddOverride => 'Add override';
 
   @override
-  String get devicesPickKey => 'Pick a key';
+  String get devicesPickKey => 'Pick a setting';
 
   @override
   String get devicesEnterWholeNumber => 'Enter a whole number.';
@@ -11845,7 +11845,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Speak pace / distance callouts during a run.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Voice feedback interval (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Voice feedback interval';
 
   @override
   String get devicesKeyVoiceIntervalHint => 'Distance between spoken callouts.';
