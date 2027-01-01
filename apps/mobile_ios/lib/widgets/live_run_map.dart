@@ -15,6 +15,8 @@ import '../preferences.dart' show activeMapStyle;
 import '../map_zoom_step.dart';
 import '../tile_cache.dart';
 import '../course_gates.dart' show CourseGate;
+import '../course_line_geometry.dart'
+    show CourseDistanceMark, CoursePillSize, CoursePoint, seatDistanceMarks;
 import '../gate_crossing.dart' show Gate;
 import 'course_lines_map.dart' show courseGateLayers;
 import 'park_course_map.dart'
@@ -1940,8 +1942,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final accent = mapAccentColour(darkBasemap: darkBasemap);
     // A course marker's disc and its one-line label, which grows with the
     // text size.
-    final markerHeight =
-        math.max(44.0, 24 + MediaQuery.textScalerOf(context).scale(11) * 1.6);
+    final markerText = MediaQuery.textScalerOf(context).scale(11);
+    final markerHeight = math.max(44.0, 24 + markerText * 1.6);
+    final markerWidth = math.max(120.0, 120 * markerText / 11);
 
     return Stack(
       children: [
@@ -2244,7 +2247,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                   for (final m in widget.courseMarkers)
                     Marker(
                       point: LatLng(m.lat, m.lng),
-                      width: 120,
+                      width: markerWidth,
                       height: markerHeight,
                       // Centre the coloured dot on the coordinate (the label
                       // hangs below). flutter_map anchors the point at the
@@ -2362,33 +2365,53 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   }
 }
 
-/// Small circular pin for a km / mile distance marker. Mirrors the
-/// `distance-marker-bg` + `distance-marker-text` MapLibre layers on
-/// `RunMap.svelte` (white circle, indigo border, indigo digit).
+/// The numbered pin for a km / mile. Mirrors the `distance-marker-bg` +
+/// `distance-marker-text` MapLibre layers on `RunMap.svelte` (white circle,
+/// coral border, dark digit), and widens to a pill where the number needs it.
 class _DistanceMarkerPin extends StatelessWidget {
   final int label;
   const _DistanceMarkerPin({required this.label});
 
+  static const double diameter = 26;
+  static const EdgeInsets _padding =
+      EdgeInsets.symmetric(horizontal: 5, vertical: 2);
+  static const TextStyle _style = TextStyle(
+    fontSize: 11,
+    height: 1.3,
+    fontWeight: FontWeight.w700,
+    color: Color(0xFF1E293B),
+  );
+
+  /// The size the pin for [label] takes at the reader's text size.
+  static CoursePillSize sizeOf(BuildContext context, int label) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '$label',
+        style: DefaultTextStyle.of(context).style.merge(_style),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final size = _padding.inflateSize(painter.size);
+    painter.dispose();
+    final height = math.max(diameter, size.height.ceilToDouble());
+    return (width: math.max(height, size.width.ceilToDouble()), height: height);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
         color: Colors.white,
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFC24E24), width: 2),
-        boxShadow: const [
+        shape: StadiumBorder(
+          side: BorderSide(color: Color(0xFFC24E24), width: 2),
+        ),
+        shadows: [
           BoxShadow(color: Colors.black26, blurRadius: 3, spreadRadius: 0.5),
         ],
       ),
-      alignment: Alignment.center,
-      child: Text(
-        '$label',
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF1E293B),
-        ),
-      ),
+      child: Center(child: Text('$label', maxLines: 1, style: _style)),
     );
   }
 }
@@ -2724,9 +2747,12 @@ const List<Shadow> chevronOutline = [
   Shadow(color: Colors.white, offset: Offset(-1, 1)),
 ];
 
-/// The km / mile badges, thinned to the ones that fit at the current zoom
-/// (`thinDistanceMarkers`). The zoom is snapped down to the half level, as
-/// the chevrons do, so a pinch doesn't re-walk the track every frame.
+/// The km / mile pins that fit at the current zoom, seated as a course's
+/// distance marks are (`seatDistanceMarks`): on the line, or beside it once
+/// the reader's text makes a pin taller than it is at ordinary text. On the
+/// line the zoom is snapped down to the half level, as the chevrons do, so a
+/// pinch doesn't re-place them every frame; beside it a pin must clear the
+/// line as drawn, so the zoom is the camera's own.
 class _DistanceMarkerLayer extends StatefulWidget {
   final List<LatLng> coords;
   final bool useMiles;
@@ -2746,12 +2772,38 @@ class _DistanceMarkerLayerState extends State<_DistanceMarkerLayer> {
   bool? _forMiles;
   double? _forTotal;
   double? _forZoom;
-  List<DistanceMarker> _all = const [];
+  TextScaler? _forScaler;
+  bool _beside = false;
+  List<CoursePoint> _line = const [];
+  List<CourseDistanceMark> _all = const [];
+  final Map<int, CoursePillSize> _sizes = {};
   List<Marker> _markers = const [];
+
+  CoursePillSize _sizeOf(int label) =>
+      _sizes[label] ??= _DistanceMarkerPin.sizeOf(context, label);
+
+  Marker _marker(CourseDistanceMark m) {
+    final size = _sizeOf(m.label);
+    return Marker(
+      point: LatLng(m.lat, m.lng),
+      width: size.width,
+      height: size.height,
+      alignment: Alignment(2 * m.dx / size.width, 2 * m.dy / size.height),
+      child: _DistanceMarkerPin(label: m.label),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final zoom = (MapCamera.of(context).zoom * 2).floor() / 2;
+    final scaler = MediaQuery.textScalerOf(context);
+    final resized = _forScaler != scaler;
+    if (resized) {
+      _forScaler = scaler;
+      _sizes.clear();
+      _beside = _sizeOf(1).height > _DistanceMarkerPin.diameter;
+    }
+    final cameraZoom = MapCamera.of(context).zoom;
+    final zoom = _beside ? cameraZoom : (cameraZoom * 2).floor() / 2;
     final walk =
         !identical(_forCoords, widget.coords) ||
         _forMiles != widget.useMiles ||
@@ -2760,25 +2812,41 @@ class _DistanceMarkerLayerState extends State<_DistanceMarkerLayer> {
       _forCoords = widget.coords;
       _forMiles = widget.useMiles;
       _forTotal = widget.totalDistanceM;
-      _all = computeDistanceMarkers(
-        widget.coords,
-        useMiles: widget.useMiles,
-        totalDistanceM: widget.totalDistanceM,
-      );
-    }
-    if (walk || _forZoom != zoom) {
-      _forZoom = zoom;
-      _markers = [
-        for (final m in thinDistanceMarkers(_all, zoom: zoom))
-          Marker(
-            point: m.position,
-            width: 26,
-            height: 26,
-            child: _DistanceMarkerPin(label: m.label),
+      _line = [
+        for (final p in widget.coords) (lat: p.latitude, lng: p.longitude),
+      ];
+      _all = [
+        for (final m in computeDistanceMarkers(
+          widget.coords,
+          useMiles: widget.useMiles,
+          totalDistanceM: widget.totalDistanceM,
+        ))
+          CourseDistanceMark(
+            lat: m.position.latitude,
+            lng: m.position.longitude,
+            label: m.label,
           ),
       ];
     }
-    return MarkerLayer(rotate: true, markers: _markers);
+    if (walk || resized || _forZoom != zoom) {
+      _forZoom = zoom;
+      _markers = [
+        for (final m in seatDistanceMarks(
+          _all,
+          _line,
+          zoom: zoom,
+          minGapPx: distanceMarkerGapPx,
+          onLineHeightPx: _DistanceMarkerPin.diameter,
+          pillSize: _sizeOf,
+        ))
+          _marker(m),
+      ];
+    }
+    return MarkerLayer(
+      key: const ValueKey('distance-pins'),
+      rotate: true,
+      markers: _markers,
+    );
   }
 }
 

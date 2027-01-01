@@ -324,6 +324,49 @@ void main() {
     });
   });
 
+  group('seatDistanceMarks', () {
+    List<CourseDistanceMark> marks(List<CoursePoint> line) =>
+        placeCourseDistanceMarks(line,
+            zoom: 22, unitMetres: 1000, minGapPx: 0);
+    List<int> seated(List<CoursePoint> line, double zoom,
+            {double width = 26}) =>
+        [
+          for (final m in seatDistanceMarks(marks(line), line,
+              zoom: zoom,
+              minGapPx: 28,
+              onLineHeightPx: 26,
+              pillSize: (_) => (width: width, height: 26)))
+            m.label,
+        ];
+    final marathon = _straight(42000, steps: 420);
+
+    test('keeps every pin when they already sit apart', () {
+      expect(seated(marathon, 13), [for (var k = 1; k <= 42; k++) k]);
+    });
+
+    test('zoomed out, keeps the tens and drops what would touch them', () {
+      final kept = seated(marathon, 9);
+      expect(kept, containsAll([10, 20, 30, 40]));
+      expect(kept, isNot(contains(5)));
+      expect(kept.length, lessThan(12));
+      expect(kept, [...kept]..sort());
+    });
+
+    test('drops the second leg of an out-and-back that lands on the first',
+        () {
+      final out = _straight(3000, steps: 30);
+      final kept = seated([...out, ...out.reversed.skip(1)], 14);
+      // 1 and 5 share a spot (km 1 out, km 5 back); 5 outranks 1.
+      expect(kept, containsAll([3, 5]));
+      expect(kept, isNot(contains(1)));
+    });
+
+    test('wide pins on the line keep their own width apart', () {
+      // About 60 px a kilometre.
+      expect(seated(marathon, 13, width: 70).length, lessThan(25));
+    });
+  });
+
   group('checkpoint numbers', () {
     test('fewer than two checkpoints always have room', () {
       expect(checkpointNumbersZoom(const []), double.negativeInfinity);

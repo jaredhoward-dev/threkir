@@ -2,17 +2,39 @@ import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:ui_kit/ui_kit.dart' show MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
+import 'app_font.dart';
 
 Waypoint _w(double lat, double lng) => Waypoint(lat: lat, lng: lng);
+
+/// A square loop on the equator, [metres] round, a point every hundredth.
+List<Waypoint> _squareLoop(double metres) {
+  final side = metres / 4 / 111320;
+  final corners = [
+    (0.0, 0.0),
+    (side, 0.0),
+    (side, side),
+    (0.0, side),
+    (0.0, 0.0),
+  ];
+  return [
+    for (var c = 1; c < corners.length; c++)
+      for (var t = c == 1 ? 0 : 1; t <= 25; t++)
+        _w(
+          corners[c - 1].$1 + (corners[c].$1 - corners[c - 1].$1) * t / 25,
+          corners[c - 1].$2 + (corners[c].$2 - corners[c - 1].$2) * t / 25,
+        ),
+  ];
+}
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -460,7 +482,7 @@ void main() {
               courseMarkers: [
                 MapMarkerPin(
                     id: 'a',
-                    label: 'Aid',
+                    label: 'Water 12',
                     color: '#2563eb',
                     lat: here.lat,
                     lng: here.lng),
@@ -479,6 +501,9 @@ void main() {
                 (w.decoration as BoxDecoration?)?.shape == BoxShape.circle));
         final map = tester.getCenter(find.byType(FlutterMap));
         expect((tester.getCenter(disc) - map).distance, lessThan(1));
+        final label = tester.renderObject<RenderParagraph>(
+            find.descendant(of: marker, matching: find.byType(RichText)));
+        expect(label.didExceedMaxLines, isFalse);
       });
     }
 
@@ -605,6 +630,124 @@ void main() {
       // No exceptions during build is the assertion; a thrown exception
       // would surface as a TestFailure here.
       expect(tester.takeException(), isNull);
+    });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      for (final km in [24, 120]) {
+        testWidgets('at ${scale}x text every number on a $km km run is whole '
+            'inside its pin, clear of the next', (tester) async {
+          await loadAppFont();
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final track = _squareLoop(km * 1000);
+          await tester.pumpWidget(MaterialApp(
+            theme: AppTheme.light,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 600,
+                child: LiveRunMap(
+                  track: track,
+                  currentPosition: null,
+                  followRunner: false,
+                  showDecorations: true,
+                  totalDistanceM: km * 1000,
+                ),
+              ),
+            ),
+          ));
+          await tester.pump();
+          await tester.pump(Duration.zero);
+
+          final map = find.byType(FlutterMap);
+          final mapRect = tester.getRect(map);
+          final pins = <int, Rect>{};
+          for (var label = 1; label <= km; label++) {
+            final number =
+                find.descendant(of: map, matching: find.text('$label'));
+            if (number.evaluate().isEmpty) continue;
+            final pin = tester.getRect(find
+                .ancestor(of: number, matching: find.byType(DecoratedBox))
+                .first);
+            final text = tester.renderObject<RenderParagraph>(
+                find.descendant(of: number, matching: find.byType(RichText)));
+            final oneLine = TextPainter(
+              text: text.text,
+              textDirection: TextDirection.ltr,
+              textScaler: text.textScaler,
+            )..layout();
+            expect(text.size.width, greaterThanOrEqualTo(oneLine.width),
+                reason: '$label has its width');
+            expect(text.size.height, greaterThanOrEqualTo(oneLine.height),
+                reason: '$label has its height');
+            oneLine.dispose();
+            final inside = pin.deflate(2);
+            final figure = tester.getRect(number);
+            expect(inside.expandToInclude(figure), inside,
+                reason: '$label is inside its ring');
+            expect(mapRect.expandToInclude(pin), mapRect,
+                reason: 'the map cuts $label');
+            pins[label] = pin;
+          }
+          expect(pins.length, greaterThanOrEqualTo(4));
+          if (km > 100) expect(pins, contains(100));
+          final rects = pins.values.toList();
+          for (var i = 0; i < rects.length; i++) {
+            for (var j = i + 1; j < rects.length; j++) {
+              expect(rects[i].overlaps(rects[j]), isFalse,
+                  reason: '${rects[i]} and ${rects[j]} overlap');
+            }
+          }
+          final camera = tester.widget<FlutterMap>(map).mapController!.camera;
+          final line = [
+            for (final w in track)
+              camera.latLngToScreenOffset(LatLng(w.lat, w.lng)) +
+                  mapRect.topLeft,
+          ];
+          for (final MapEntry(key: label, value: pin) in pins.entries) {
+            final onLine = [
+              for (var i = 1; i < line.length; i++)
+                for (var t = 0; t <= 10; t++)
+                  Offset.lerp(line[i - 1], line[i], t / 10)!,
+            ].any(pin.contains);
+            expect(onLine, scale < 2,
+                reason: '$label stands beside the line only at 2x');
+          }
+        });
+      }
+    }
+
+    testWidgets('a text size changed while the map is open re-sizes the pins',
+        (tester) async {
+      await loadAppFont();
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final map = MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: LiveRunMap(
+            track: _squareLoop(24000),
+            currentPosition: null,
+            followRunner: false,
+            showDecorations: true,
+            totalDistanceM: 24000,
+          ),
+        ),
+      );
+      Size pin() => tester.getSize(find
+          .ancestor(of: find.text('10'), matching: find.byType(DecoratedBox))
+          .first);
+      await tester.pumpWidget(map);
+      await tester.pump();
+      expect(pin(), const Size(26, 26));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      await tester.pump();
+      expect(pin().height, greaterThan(30));
+      expect(pin().width, greaterThan(pin().height));
     });
 
     testWidgets('mounts the ghost-pacer marker when ghostPosition is set',
