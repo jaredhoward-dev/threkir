@@ -25,3 +25,8 @@ export const ALEX_PRIVATE_RUN_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
  *  /share/route/<id> tests so they don't have to scrape /routes for
  *  the first public id. Test name: "E2E demo public route". */
 export const RUNNER_PUBLIC_ROUTE_ID = '22223333-4444-5555-6666-777788889999';
+
+/** The calendar year seed.sql's fixed-date runs for USER_A fall in. A spec
+ *  that needs a year with runs in it opens this one: the current year holds
+ *  none of them once the calendar moves past it. */
+export const SEEDED_RUNS_YEAR = 2026;

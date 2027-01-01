@@ -28,7 +28,7 @@ values
 
 select tests.confirm_consent();
 
-update user_profiles set health_data_consent_at = now(), height_cm = 170, gender = 'female', date_of_birth = date '1990-01-01'
+update user_profiles set health_data_consent_at = now(), height_cm = 170, gender = 'female', date_of_birth = (now() at time zone 'UTC')::date - interval '36 years'
  where id in ('3f000000-0000-4000-8000-0000000000a1', '3f000000-0000-4000-8000-0000000000b2');
 
 insert into private.feature_flags (name, enabled) values ('mcp_food_log', true), ('mcp_food_write', true)
@@ -197,7 +197,7 @@ insert into food_log (user_id, item_name, started_at, calories, protein_g, carbs
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000005a","client_id":"c1"}';
 insert into t select 'targets', mcp_nutrition_targets((now() at time zone 'UTC')::date);
--- 60 kg, 170 cm, female, light: 1771.25 x 1.375 = 1820 base; 10 km at 60 kg is
+-- 60 kg, 170 cm, female, 36, light: 1771.25 x 1.375 = 1820 base; 10 km at 60 kg is
 -- 622 kcal; the Garmin run is counted, never measured.
 select is((select v -> 'targets' -> 'calories' from t where k = 'targets'),
   jsonb_build_object('target', 2442, 'eaten_at_least', 500, 'left', 1942, 'left_at_most', 1942, 'entries_missing', 0),
@@ -209,7 +209,7 @@ select is((select array[v ->> 'source', v ->> 'hidden_activities', v ->> 'entry_
   array['body_metrics', '1', '2', '1'], 'the source, the hidden activity count and the entries');
 select is((select v -> 'unknown' from t where k = 'targets'),
   '[{"value":"protein_g.left","reason":"entries_without_value","entries":1}]'::jsonb, 'what is unknown, and why');
-select ok(not (select v::text ~ '"(weight|height|age|sex|exercise)' or v::text like '%11111%' or v::text like '%1990%' from t where k = 'targets'),
+select ok(not (select v::text ~ '"(weight|height|age|sex|exercise)' or v::text like '%11111%' or v::text like '%' || to_char((now() at time zone 'UTC')::date - interval '36 years', 'YYYY') || '%' from t where k = 'targets'),
   'no weight, height, age, sex, exercise calories or hidden distance leaves');
 select throws_ok($$ select mcp_nutrition_targets((now() at time zone 'UTC')::date + 2) $$,
   'MCPV1', 'the day can be at most tomorrow', 'a day past tomorrow is refused');
