@@ -1175,11 +1175,14 @@ img {
 	 * downwards without the header jumping.
 	 */
 	position: fixed;
-	top: 4rem;
+	/* The space around the card is in px: in rem it grew with the reader's
+	   text and took the room that text needed. */
+	top: 64px;
 	left: 50%;
 	transform: translateX(-50%);
-	width: min(38rem, calc(100vw - 2rem));
-	max-height: calc(100vh - 6rem);
+	width: min(38rem, calc(100vw - 32px));
+	max-height: calc(100vh - 96px);
+	--modal-pad: var(--space-lg);
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-lg);
@@ -1191,23 +1194,23 @@ img {
 }
 .modal-wide {
 	/* Plan editor renders the form + live preview side-by-side. */
-	width: min(64rem, calc(100vw - 2rem));
+	width: min(64rem, calc(100vw - 32px));
 }
 .modal-narrow {
-	width: min(24rem, calc(100vw - 2rem));
+	width: min(24rem, calc(100vw - 32px));
 }
 /* A short screen, or a page zoomed in: the space above and below goes to the
    dialog, so a confirm shows its buttons without scrolling. */
 @media (max-height: 30rem) {
 	.modal {
-		top: 1rem;
-		max-height: calc(100vh - 2rem);
+		top: 16px;
+		max-height: calc(100vh - 32px);
 	}
 }
 .modal-fullscreen {
-	top: 1rem;
-	width: calc(100vw - 2rem);
-	height: calc(100dvh - 2rem);
+	top: 16px;
+	width: calc(100vw - 32px);
+	height: calc(100dvh - 32px);
 	max-height: none;
 }
 @media (max-width: 40rem) {
@@ -1228,7 +1231,7 @@ img {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: var(--space-md) var(--space-lg);
+	padding: var(--space-md) var(--modal-pad);
 	border-bottom: 1px solid var(--color-border);
 	flex-shrink: 0;
 }
@@ -1254,8 +1257,17 @@ img {
 	color: var(--color-text);
 }
 .modal-body {
-	padding: var(--space-lg);
+	padding: var(--modal-pad);
 	overflow-y: auto;
+}
+/* Only text made larger gets here: no phone is this small at the usual size. */
+@media (max-width: 17rem), (max-height: 15rem) {
+	.modal {
+		--modal-pad: var(--space-sm);
+	}
+	.modal-header {
+		padding-block: var(--space-sm);
+	}
 }
 
 /*

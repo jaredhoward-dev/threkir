@@ -1359,6 +1359,11 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-md);
 	}
+	@media (max-width: 17rem) {
+		.gear-form .row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 	.gear-form footer {
 		display: flex;
 		gap: var(--space-sm);

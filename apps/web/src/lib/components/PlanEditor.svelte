@@ -1830,9 +1830,6 @@
 	.week-phase {
 		color: var(--color-text-secondary);
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.week-km {
 		color: var(--color-text);
@@ -1923,9 +1920,6 @@
 		.actions {
 			display: flex;
 			flex-wrap: wrap;
-		}
-		.week-phase {
-			white-space: normal;
 		}
 		.wo-row {
 			grid-template-columns: minmax(0, 1fr);
