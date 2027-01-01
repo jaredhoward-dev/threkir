@@ -19,6 +19,7 @@ class _FakeApi extends ApiClient {
   bool heldElsewhere = false;
   bool connected = false;
   Object? readFailure;
+  bool offline = false;
   Object? closeFailure;
   final List<String> closed = [];
   final List<String> codes = [];
@@ -27,10 +28,13 @@ class _FakeApi extends ApiClient {
   String? get userId => 'u1';
 
   @override
-  Future<List<IntegrationRow>> fetchIntegrations() async => [
-        if (connected)
-          const IntegrationRow(id: 'i1', userId: 'u1', provider: 'strava'),
-      ];
+  Future<List<IntegrationRow>> fetchIntegrations() async {
+    if (offline) throw Exception('offline');
+    return [
+      if (connected)
+        const IntegrationRow(id: 'i1', userId: 'u1', provider: 'strava'),
+    ];
+  }
 
   @override
   Future<int> countStravaTracksOwed() async => 0;
@@ -112,6 +116,23 @@ void main() {
 
     await open(tester, api);
     expect(_notice, findsNothing);
+  });
+
+  testWidgets('a connection that could not be read does not offer Connect',
+      (tester) async {
+    final api = _FakeApi()
+      ..endedAt = null
+      ..connected = true
+      ..offline = true;
+    await open(tester, api);
+    expect(find.text(l10n.integrationsStravaConnectSubtitle), findsNothing);
+    expect(find.text(l10n.asyncSwitchLoadFailed), findsOneWidget);
+
+    api.offline = false;
+    await tester.tap(find.byKey(const ValueKey('strava-unread')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.asyncSwitchLoadFailed), findsNothing);
+    expect(find.byKey(const ValueKey('strava-menu')), findsOneWidget);
   });
 
   testWidgets('says to disconnect the other account when that one holds it',
