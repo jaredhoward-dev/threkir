@@ -113,10 +113,12 @@ class MapUnderPanel extends StatefulWidget {
       ValueChanged<double> onBottom)? topBand;
 
   /// The lower edge, from the page's top, of a warning in [topBand] that
-  /// outranks [cards], given the width of a panel beside the map. Null while
-  /// there is none. The cards stay under it, and are not drawn where
-  /// [leadCard] does not fit whole there.
-  final double Function(BuildContext context, double end)? warningBottom;
+  /// outranks [cards], given the map's width and that of a panel beside it.
+  /// Null while there is none. The cards stay under it, and are not drawn where
+  /// [leadCard] does not fit whole there. A panel along the foot gives it
+  /// room, down to [_panelShare] of the page.
+  final double Function(BuildContext context, double mapWidth, double end)?
+      warningBottom;
 
   /// The lower edge, from the page's top, of what in [topBand] the [cards]
   /// make way for by changing form, given the map's width and that of a panel
@@ -206,7 +208,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
         lift: _cardsHeight,
         base: widget.seatBase(context, mapWidth),
       );
-      final warning = widget.warningBottom?.call(context, end);
+      final warning = widget.warningBottom?.call(context, mapWidth, end);
       double under(double edge) =>
           math.max(0.0, page.maxHeight - layout.foot - layout.base - edge);
       final held = math.max(
@@ -317,7 +319,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
                   ? math.max(0, system.top - widget.panelOverhang)
                   : math.max(
                       widget.seatRoom(context, mapWidth, system.top),
-                      _leadHeight == 0
+                      _leadHeight == 0 && warning == null
                           ? 0
                           : math.min(
                               panelTop,

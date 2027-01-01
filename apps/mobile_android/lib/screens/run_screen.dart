@@ -1292,6 +1292,7 @@ class _RunScreenState extends State<RunScreen>
   void initState() {
     super.initState();
     _statsNotifier.addListener(_syncOffRouteWarned);
+    _offCourseCue.addListener(_onOffCourseCue);
     WidgetsBinding.instance.addObserver(this);
     liveShareEnders.add(_endShareAtSignOut);
     unawaited(_readViewerGender());
@@ -1785,6 +1786,10 @@ class _RunScreenState extends State<RunScreen>
 
   /// The off-course warning's sentence while it shows; null hides it.
   final ValueNotifier<String?> _offCourseCue = ValueNotifier(null);
+
+  void _onOffCourseCue() {
+    if (mounted) setState(() {});
+  }
 
   /// Whether the next-turn pill is the way back to the route.
   bool _offRouteWarned = false;
@@ -7483,8 +7488,10 @@ class _RunScreenState extends State<RunScreen>
             _cutoffLegs.isNotEmpty ||
             _treadmillPaired ||
             widget.raceController != null);
+    final offCourse =
+        isCountdown || _raceUndoOpen ? null : _offCourseCue.value;
     final offRoute = _offRouteWarned && !_raceUndoOpen;
-    final bandOverCards = !isCountdown && !offRoute && !_raceUndoOpen;
+    final warned = !isCountdown && (offRoute || offCourse != null);
     final liveShare = _liveShareActive.value
         ? LiveShareIndicator(onTap: _onLiveShareIndicatorTap)
         : null;
@@ -7551,19 +7558,21 @@ class _RunScreenState extends State<RunScreen>
           ),
         ),
       ),
-      // Off the route the way back outranks every card but a finish to undo.
-      warningBottom: offRoute && !isCountdown
-          ? (context, end) =>
-              RunTopOverlay.topOf(context, end) + NextTurnPill.heightOf(context)
+      // Off the route or a timed course the warning, and the live share under
+      // it, outrank every card but a finish to undo.
+      warningBottom: warned
+          ? (context, mapWidth, end) => RunTopOverlay.warningBottomOf(
+              context, mapWidth, end,
+              offCourse: offCourse, shared: liveShare != null)
           : null,
       // On it the cards keep their room, in the form that leaves the next turn
       // whole where one does, and never cover the live share.
-      guideBottom: bandOverCards && _selectedRoute != null
+      guideBottom: !isCountdown && !_raceUndoOpen && _selectedRoute != null
           ? (context, mapWidth, end) => RunTopOverlay.turnBottomOf(
               context, mapWidth, end,
               shared: liveShare != null)
           : null,
-      heldBottom: bandOverCards && liveShare != null
+      heldBottom: !isCountdown && liveShare != null
           ? (context, mapWidth, end) => RunTopOverlay.shareBottomOf(context, end)
           : null,
       // Every top-anchored overlay in ONE column — see [RunTopOverlay].
@@ -7576,7 +7585,8 @@ class _RunScreenState extends State<RunScreen>
                     LiveRunMap.controlStackLifted(layout.lift),
                 pinnedHeight:
                     _selectedRoute == null ? 0 : NextTurnPill.heightOf(context),
-                cardsHeight: offRoute ? 0 : layout.lift,
+                warned: warned,
+                cardsHeight: warned ? 0 : layout.lift,
                 onBottom: onBottom,
                 // Structured-workout band — only mounts when the run was
                 // started from a planned workout. Reads through its own
@@ -7616,11 +7626,7 @@ class _RunScreenState extends State<RunScreen>
                 ),
                 // Off a timed course: above the workout band, where a tall band at
                 // large text cannot push it out of sight.
-                warnings: ValueListenableBuilder<String?>(
-                  valueListenable: _offCourseCue,
-                  builder: (context, offCourse, _) =>
-                      RunRouteWarnings(offCourseMessage: offCourse),
-                ),
+                warnings: RunRouteWarnings(offCourseMessage: offCourse),
                 notice: ValueListenableBuilder<String?>(
                   valueListenable: _runNotice,
                   builder: (context, notice, _) => notice == null
@@ -7865,12 +7871,18 @@ class _RunScreenState extends State<RunScreen>
 
   /// Ceiling on the map credit's text scale where the page has no room for it:
   /// at 2.0x it alone takes half of a phone on its side, and upright as much
-  /// as the cut-off card standing on it.
-  double _creditMaxTextScale(BuildContext context) =>
-      isShortScreen(context) ||
-              (_state != _ScreenState.countdown && _cutoffLegs.isNotEmpty)
-          ? 1.3
-          : double.infinity;
+  /// as the card standing on it or the warning over it.
+  double _creditMaxTextScale(BuildContext context) {
+    final live = _state != _ScreenState.countdown;
+    final held = live &&
+        (_raceUndoOpen || _offRouteWarned || _offCourseCue.value != null);
+    if (held && RunTopOverlay.isLowPhone(context)) return 1;
+    return isShortScreen(context) ||
+            held ||
+            (live && (_cutoffLegs.isNotEmpty || _treadmillPaired))
+        ? 1.3
+        : double.infinity;
+  }
 
   /// The route named over the countdown, in the room the digit can spare: the
   /// whole card, one line of it, or nothing.
@@ -9076,6 +9088,7 @@ class RunTopOverlay extends StatelessWidget {
     required this.bottomClearance,
     this.stackClearance = 0,
     this.pinnedHeight = 0,
+    this.warned = false,
     this.cardsHeight = 0,
     this.endInset = 0,
     this.onBottom,
@@ -9086,10 +9099,8 @@ class RunTopOverlay extends StatelessWidget {
   /// side has no height to leave above it.
   final double endInset;
 
-  /// Off a timed course ([RunRouteWarnings]). First in the column:
-  /// the column scrolls when it is taller than the room above the stats, and
-  /// what the runner must not miss stays at the top of it.
-  final Widget? warnings;
+  /// Off a timed course. First in the column.
+  final RunRouteWarnings? warnings;
 
   /// The structured-workout band, or null when no workout is armed. Under the
   /// badge row: at 2x text on a 320 dp phone the band alone is taller than the
@@ -9137,6 +9148,11 @@ class RunTopOverlay extends StatelessWidget {
   /// only warning on the map.
   final double pinnedHeight;
 
+  /// [nextTurn] is the way back, or [warnings] has a sentence. The warning and
+  /// the live share then stay put while the rest scrolls under them; the
+  /// sentence's text steps down where it does not fit over the live share.
+  final bool warned;
+
   /// How tall the cards over the map's foot are, where they outrank the next
   /// turn. The band ends above them, and each part of it is drawn whole there
   /// or not at all. 0 off the route, where the cards make way for it.
@@ -9158,10 +9174,18 @@ class RunTopOverlay extends StatelessWidget {
   /// under a tall cutout.
   static const topInset = 56.0;
 
+  /// An upright phone with no height to leave over the band.
+  static bool isLowPhone(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width < size.height && size.height <= 640;
+  }
+
   /// Where the band starts, given [endInset].
   static double topOf(BuildContext context, double endInset) {
     final statusBar = MediaQuery.paddingOf(context).top;
-    return endInset > 0 ? statusBar + 8 : math.max(topInset, statusBar);
+    return endInset > 0 || isLowPhone(context)
+        ? statusBar + 8
+        : math.max(topInset, statusBar);
   }
 
   /// Side by side only where both can be read: at large text on a phone the
@@ -9194,6 +9218,21 @@ class RunTopOverlay extends StatelessWidget {
       LiveShareIndicator.sizeOf(context).height +
       _badgeGap;
 
+  /// Where a warning and, [shared], the live share end from the top of the
+  /// screen: the [offCourse] sentence, or without one the way back.
+  static double warningBottomOf(
+      BuildContext context, double mapWidth, double endInset,
+      {required String? offCourse, required bool shared}) {
+    final share =
+        shared ? LiveShareIndicator.sizeOf(context).height + _badgeGap : 0;
+    return topOf(context, endInset) +
+        (offCourse == null
+            ? NextTurnPill.heightOf(context) +
+                (_turnBeside(context, mapWidth) ? 0 : share)
+            : RunRouteWarnings.heightOf(context, offCourse, mapWidth - 24) +
+                share);
+  }
+
   /// The cards' height arrives rounded to the pixel their slot reports.
   static const _heightSlack = 1.5;
 
@@ -9208,6 +9247,7 @@ class RunTopOverlay extends StatelessWidget {
         builder: (context, screen) {
           final room =
               math.max(0.0, screen.maxHeight - top - bottomClearance);
+          if (warned) return _warning(context, top, room, screen.maxWidth);
           final beside = _turnBeside(context, screen.maxWidth);
           final overCards = cardsHeight > 0;
           final free =
@@ -9241,18 +9281,7 @@ class RunTopOverlay extends StatelessWidget {
             final overControls = free - LiveRunMap.controlStackRow - 8;
             height = math.max(least, overControls >= least ? overControls : free);
           } else {
-            height = stackClearance <= 0
-                ? math.max(room, pinnedHeight)
-                : math.max(
-                    pinnedHeight,
-                    math.max(
-                      room - stackClearance,
-                      math.min(
-                        kMinInteractiveDimension,
-                        room - LiveRunMap.controlStackRow,
-                      ),
-                    ),
-                  );
+            height = _heightOver(room, pinnedHeight);
           }
           Widget row(List<Widget> children) => Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -9279,78 +9308,194 @@ class RunTopOverlay extends StatelessWidget {
                   ]),
                 )
               : badgeRow;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(12, top, 12, 0),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: height),
-                child: ReportSize(
-                  // The gap alone is a band with nothing in it.
-                  // Gone for want of room, the turn still holds its place: the
-                  // map's controls do not move into it and out again.
-                  onSize: (size) => onBottom?.call(math.max(
-                      size.height <= _badgeGap ? 0 : top + size.height,
-                      nextTurn == null && pinnedHeight > 0
-                          ? top + pinnedHeight
-                          : 0)),
-                  // The next turn is pinned: off the route it is the only
-                  // warning on the map, so the rest scrolls under it.
-                  child: CustomScrollView(
-                    key: const ValueKey('run-top-overlay'),
-                    shrinkWrap: true,
-                    slivers: [
-                      if (warnings case final warnings?)
-                        SliverToBoxAdapter(child: warnings),
-                      if (nextTurn case final turn?)
-                        PinnedHeaderSliver(
-                          child: beside
-                              ? Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    turn,
-                                    Expanded(child: badges),
-                                  ],
-                                )
-                              : shareBeside && liveShare != null
-                                  ? Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Flexible(child: turn),
-                                        const SizedBox(width: _badgeInset),
-                                        liveShare,
-                                      ],
-                                    )
-                                  : Align(
-                                      alignment: AlignmentDirectional.topStart,
-                                      heightFactor: 1,
-                                      child: turn,
-                                    ),
-                        ),
-                      SliverToBoxAdapter(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (nextTurn == null || !beside) badges,
-                            const SizedBox(height: _badgeGap),
-                            ?notice,
-                            ?workoutBand,
-                            banners,
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          return _column(
+            top: top,
+            height: height,
+            // Gone for want of room, the turn still holds its place: the
+            // map's controls do not move into it and out again.
+            leastBottom:
+                nextTurn == null && pinnedHeight > 0 ? top + pinnedHeight : 0,
+            // The next turn is pinned, so the rest scrolls under it.
+            pinned: nextTurn == null
+                ? null
+                : beside
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          nextTurn,
+                          Expanded(child: badges),
+                        ],
+                      )
+                    : shareBeside && liveShare != null
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Flexible(child: nextTurn),
+                              const SizedBox(width: _badgeInset),
+                              liveShare,
+                            ],
+                          )
+                        : Align(
+                            alignment: AlignmentDirectional.topStart,
+                            heightFactor: 1,
+                            child: nextTurn,
+                          ),
+            badges: nextTurn == null || !beside ? badges : null,
           );
         },
       ),
     );
   }
+
+  /// The band's height over the map's control stack, never under [least].
+  double _heightOver(double room, double least) => stackClearance <= 0
+      ? math.max(room, least)
+      : math.max(
+          least,
+          math.max(
+            room - stackClearance,
+            math.min(
+              kMinInteractiveDimension,
+              room - LiveRunMap.controlStackRow,
+            ),
+          ),
+        );
+
+  Widget _warning(
+      BuildContext context, double top, double room, double mapWidth) {
+    final liveShare = this.liveShare;
+    final shareHeight = liveShare == null
+        ? 0.0
+        : LiveShareIndicator.sizeOf(context).height + _badgeGap;
+    final message = warnings?.offCourseMessage;
+    final beside = message == null && _turnBeside(context, mapWidth);
+    final double leadHeight;
+    final Widget lead;
+    if (message == null) {
+      leadHeight = pinnedHeight;
+      lead = nextTurn ?? const SizedBox.shrink();
+    } else {
+      final width = mapWidth - 24;
+      final left =
+          math.max(kMinInteractiveDimension, room - shareHeight);
+      final scale = RunRouteWarnings.textScales.firstWhere(
+          (scale) =>
+              RunRouteWarnings.heightOf(context, message, width,
+                  maxTextScale: scale) <=
+              left,
+          orElse: () => RunRouteWarnings.textScales.last);
+      // Shrunk, the sentence is set wider first: fewer lines need less of it.
+      var drawn = 1.0;
+      double full() =>
+          drawn *
+          RunRouteWarnings.heightOf(context, message, width / drawn,
+              maxTextScale: scale);
+      while (drawn > 0.5 && full() > left) {
+        drawn -= 0.05;
+      }
+      leadHeight = math.min(full(), left);
+      lead = SizedBox(
+        height: leadHeight,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: width / drawn,
+            child: RunRouteWarnings(
+                offCourseMessage: message, maxTextScale: scale),
+          ),
+        ),
+      );
+    }
+    final height =
+        _heightOver(room, leadHeight + (beside ? 0 : shareHeight));
+    Widget whole(double maxHeight, List<Widget> forms) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: math.max(0, maxHeight)),
+          child: FirstThatFits(children: [...forms, const SizedBox.shrink()]),
+        );
+    final share = liveShare == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(left: _badgeInset),
+            child: liveShare,
+          );
+    Widget row(List<Widget> children) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        );
+    return _column(
+      top: top,
+      height: height,
+      pinned: beside
+          ? row([
+              if (share == null) ...[
+                lead,
+                Expanded(child: whole(height, [badges])),
+              ] else ...[
+                Flexible(child: lead),
+                share,
+              ],
+            ])
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                lead,
+                if (share != null)
+                  whole(height - leadHeight, [
+                    row([share, Expanded(child: badges)]),
+                    share,
+                  ]),
+              ],
+            ),
+      // Beside the way back and the live share the chip has no width left.
+      badges: beside == (share != null)
+          ? whole(height - leadHeight, [badges])
+          : null,
+    );
+  }
+
+  Widget _column({
+    required double top,
+    required double height,
+    double leastBottom = 0,
+    required Widget? pinned,
+    required Widget? badges,
+  }) =>
+      Padding(
+        padding: EdgeInsets.fromLTRB(12, top, 12, 0),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height),
+            child: ReportSize(
+              // The gap alone is a band with nothing in it.
+              onSize: (size) => onBottom?.call(math.max(
+                  size.height <= _badgeGap ? 0 : top + size.height,
+                  leastBottom)),
+              child: CustomScrollView(
+                key: const ValueKey('run-top-overlay'),
+                shrinkWrap: true,
+                slivers: [
+                  if (pinned != null) PinnedHeaderSliver(child: pinned),
+                  SliverToBoxAdapter(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ?badges,
+                        const SizedBox(height: _badgeGap),
+                        ?notice,
+                        ?workoutBand,
+                        banners,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// The chip at the top right while recording: how far to the route's end
@@ -9467,11 +9612,47 @@ class RunTopChip extends StatelessWidget {
 /// everything else in [RunTopOverlay]. Off a followed route is the next-turn
 /// pill's to say.
 class RunRouteWarnings extends StatelessWidget {
-  const RunRouteWarnings({super.key, this.offCourseMessage});
+  const RunRouteWarnings(
+      {super.key,
+      this.offCourseMessage,
+      this.maxTextScale = double.infinity});
 
   /// A timed park course's off-course sentence ("You're off the course.
   /// Head back to checkpoint 3."); null hides it.
   final String? offCourseMessage;
+
+  final double maxTextScale;
+
+  /// The ceilings the sentence's text steps down through.
+  static const textScales = [double.infinity, 1.3, 1.0];
+
+  static const double _iconSize = 20;
+  static const double _iconGap = 8;
+  static const double _margin = 4;
+
+  static TextStyle? _styleOf(BuildContext context) => Theme.of(context)
+      .textTheme
+      .titleMedium
+      ?.copyWith(fontWeight: FontWeight.w700);
+
+  /// The room [message] takes on a card [width] wide.
+  static double heightOf(BuildContext context, String message, double width,
+      {double maxTextScale = double.infinity}) {
+    final text = TextPainter(
+      text: TextSpan(
+          text: message,
+          style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+              .merge(_styleOf(context))),
+      textDirection: TextDirection.ltr,
+      textScaler:
+          MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
+    )..layout(
+        maxWidth: math.max(0,
+            width - AppInsets.cardDense.horizontal - _iconSize - _iconGap));
+    final height = math.max(_iconSize, text.height);
+    text.dispose();
+    return height + AppInsets.cardDense.vertical + _margin * 2;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -9486,18 +9667,20 @@ class RunRouteWarnings extends StatelessWidget {
               key: const ValueKey('course-off-course'),
               color: semantic.danger,
               dense: true,
+              margin: const EdgeInsets.symmetric(vertical: _margin),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.wrong_location,
-                      color: semantic.onDanger, size: 20),
-                  const SizedBox(width: 8),
+                      color: semantic.onDanger, size: _iconSize),
+                  const SizedBox(width: _iconGap),
                   Flexible(
                     child: Text(
                       message,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: semantic.onDanger,
-                          fontWeight: FontWeight.w700),
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(maxScaleFactor: maxTextScale),
+                      style:
+                          _styleOf(context)?.copyWith(color: semantic.onDanger),
                     ),
                   ),
                 ],
