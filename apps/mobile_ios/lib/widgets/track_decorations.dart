@@ -106,53 +106,11 @@ int distanceMarkerRank(int label) {
 }
 
 /// Screen distance, in logical pixels, two km / mile badges must keep: the
-/// 26 px pin plus a hair.
+/// 26 px pin plus a hair. flutter_map has no collision pass, so
+/// `seatDistanceMarks` is the phone's counterpart of the web layer's
+/// `symbol-sort-key` + collision: a marathon zoomed to fit, or both legs of an
+/// out-and-back, otherwise stack every badge on the next.
 const double distanceMarkerGapPx = 28;
-
-/// The badges that fit at map [zoom] without touching, placed best rank
-/// first. flutter_map has no collision pass, so this is the phone's
-/// counterpart of the web layer's `symbol-sort-key` + collision: a marathon
-/// zoomed to fit, or both legs of an out-and-back, otherwise stack every
-/// badge on the next. The spacing is measured in Web Mercator world pixels,
-/// which depend on zoom alone, so a pan never changes the answer. Returned
-/// in the input order.
-List<DistanceMarker> thinDistanceMarkers(
-  List<DistanceMarker> markers, {
-  required double zoom,
-  double minGapPx = distanceMarkerGapPx,
-}) {
-  final worldPx = 256 * pow(2, zoom).toDouble();
-  Point<double> project(LatLng p) {
-    final sinLat = sin(p.latitude * pi / 180).clamp(-0.9999, 0.9999);
-    return Point(
-      (p.longitude + 180) / 360 * worldPx,
-      (0.5 - log((1 + sinLat) / (1 - sinLat)) / (4 * pi)) * worldPx,
-    );
-  }
-
-  final order = List<int>.generate(markers.length, (i) => i)
-    ..sort((a, b) {
-      final byRank = distanceMarkerRank(
-        markers[a].label,
-      ).compareTo(distanceMarkerRank(markers[b].label));
-      return byRank != 0
-          ? byRank
-          : markers[a].label.compareTo(markers[b].label);
-    });
-  final placed = <Point<double>>[];
-  final keep = List<bool>.filled(markers.length, false);
-  for (final i in order) {
-    final p = project(markers[i].position);
-    if (placed.every((q) => p.distanceTo(q) >= minGapPx)) {
-      placed.add(p);
-      keep[i] = true;
-    }
-  }
-  return [
-    for (var i = 0; i < markers.length; i++)
-      if (keep[i]) markers[i],
-  ];
-}
 
 /// Screen gap between direction chevrons, in logical pixels — the phone
 /// counterpart of the web map's `symbol-spacing: 60`, a touch wider for a

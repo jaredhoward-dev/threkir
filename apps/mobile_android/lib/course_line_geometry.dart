@@ -55,6 +55,12 @@ const double kCourseMarkLineClearPx = 6;
 /// The least room between two pills beside the line.
 const double kCourseMarkPillGapPx = 4;
 
+/// The least room between two pills on the line.
+const double _onLinePillGapPx = 2;
+
+/// How many segments of a line share one bounding box in the seat search.
+const int _stretchSegments = 64;
+
 /// The room every course map frames its course with.
 const double kCourseFramePaddingPx = 28;
 
@@ -277,32 +283,67 @@ List<CourseDistanceMark> placeCourseDistanceMarks(
     }
     cumulative += seg;
   }
-  final order = List<int>.generate(all.length, (i) => i)
+  return seatDistanceMarks(all, line,
+      zoom: zoom,
+      minGapPx: minGapPx,
+      onLineHeightPx: kCourseMarkOnLineHeightPx,
+      pillSize: pillSize);
+}
+
+/// The [marks] that have room at [zoom] and where each one's pill stands,
+/// for a course's distance marks and a finished run's numbered pins alike:
+/// best rank first, none closer than [minGapPx] to another or overlapping it,
+/// and a pill taller than [onLineHeightPx] beside [line], as
+/// [placeCourseDistanceMarks] describes. Returned in the input order.
+List<CourseDistanceMark> seatDistanceMarks(
+  List<CourseDistanceMark> marks,
+  List<CoursePoint> line, {
+  required double zoom,
+  required double minGapPx,
+  required double onLineHeightPx,
+  CoursePillSize Function(int label)? pillSize,
+}) {
+  final order = List<int>.generate(marks.length, (i) => i)
     ..sort((a, b) {
-      final byRank = distanceMarkerRank(all[a].label)
-          .compareTo(distanceMarkerRank(all[b].label));
-      return byRank != 0 ? byRank : all[a].label.compareTo(all[b].label);
+      final byRank = distanceMarkerRank(marks[a].label)
+          .compareTo(distanceMarkerRank(marks[b].label));
+      return byRank != 0 ? byRank : marks[a].label.compareTo(marks[b].label);
     });
-  final placed = <({double x, double y})>[];
-  final keep = List<CourseDistanceMark?>.filled(all.length, null);
-  final px = [for (final p in line) projectCoursePoint(p, zoom)];
+  final placed = <({({double x, double y}) at, double width})>[];
+  final keep = List<CourseDistanceMark?>.filled(marks.length, null);
+  late final px = [for (final p in line) projectCoursePoint(p, zoom)];
+  late final bounds = _boundsOf(px);
+  late final stretches = [
+    for (var k = 1; k < px.length; k += _stretchSegments)
+      (
+        from: k,
+        box: _boundsOf(
+            px.sublist(k - 1, math.min(k + _stretchSegments, px.length))),
+      ),
+  ];
   final pills = <_Box>[];
   for (final i in order) {
-    final mark = all[i];
+    final mark = marks[i];
     final p = projectCoursePoint((lat: mark.lat, lng: mark.lng), zoom);
     final size = pillSize?.call(mark.label);
-    final beside = size != null && size.height > kCourseMarkOnLineHeightPx;
-    final gap =
-        beside ? minGapPx * size.height / kCourseMarkOnLineHeightPx : minGapPx;
-    if (placed.any((q) => _distance(p, q) < gap)) continue;
+    final width = size?.width ?? 0;
+    final beside = size != null && size.height > onLineHeightPx;
+    final gap = beside ? minGapPx * size.height / onLineHeightPx : minGapPx;
+    if (placed.any((q) =>
+        _distance(p, q.at) <
+        (beside
+            ? gap
+            : math.max(gap, (width + q.width) / 2 + _onLinePillGapPx)))) {
+      continue;
+    }
     if (!beside) {
-      placed.add(p);
+      placed.add((at: p, width: width));
       keep[i] = mark;
       continue;
     }
-    final seat = _pillSeat(p, size, px, pills);
+    final seat = _pillSeat(p, size, px, bounds, stretches, pills);
     if (seat == null) continue;
-    placed.add(p);
+    placed.add((at: p, width: width));
     pills.add(_boxAt(p, seat, size));
     keep[i] = CourseDistanceMark(
       lat: mark.lat,
@@ -313,6 +354,26 @@ List<CourseDistanceMark> placeCourseDistanceMarks(
     );
   }
   return keep.nonNulls.toList();
+}
+
+bool _boxesMeet(_Box a, _Box b, double gap) =>
+    a.left < b.right + gap &&
+    a.right > b.left - gap &&
+    a.top < b.bottom + gap &&
+    a.bottom > b.top - gap;
+
+_Box _boundsOf(List<({double x, double y})> px) {
+  var left = double.infinity;
+  var right = double.negativeInfinity;
+  var top = double.infinity;
+  var bottom = double.negativeInfinity;
+  for (final q in px) {
+    left = math.min(left, q.x);
+    right = math.max(right, q.x);
+    top = math.min(top, q.y);
+    bottom = math.max(bottom, q.y);
+  }
+  return (left: left, top: top, right: right, bottom: bottom);
 }
 
 _Box _boxAt(({double x, double y}) p, ({double x, double y}) offset,
@@ -330,21 +391,18 @@ _Box _boxAt(({double x, double y}) p, ({double x, double y}) offset,
   ({double x, double y}) p,
   CoursePillSize size,
   List<({double x, double y})> px,
+  _Box bounds,
+  List<({int from, _Box box})> stretches,
   List<_Box> pills,
 ) {
-  var minX = double.infinity;
-  var maxX = double.negativeInfinity;
-  var minY = double.infinity;
-  var maxY = double.negativeInfinity;
-  for (final q in px) {
-    minX = math.min(minX, q.x);
-    maxX = math.max(maxX, q.x);
-    minY = math.min(minY, q.y);
-    maxY = math.max(maxY, q.y);
-  }
-  final middle = (x: (minX + maxX) / 2 - p.x, y: (minY + maxY) / 2 - p.y);
-  final reach =
-      math.max(maxX - minX, maxY - minY) / 2 + kCourseFramePaddingPx;
+  final middle = (
+    x: (bounds.left + bounds.right) / 2 - p.x,
+    y: (bounds.top + bounds.bottom) / 2 - p.y,
+  );
+  final reach = math.max(
+              bounds.right - bounds.left, bounds.bottom - bounds.top) /
+          2 +
+      kCourseFramePaddingPx;
   final seats = <({double x, double y})>[];
   for (final gap in kCourseMarkBesideGapsPx) {
     final x = size.width / 2 + gap;
@@ -367,23 +425,32 @@ _Box _boxAt(({double x, double y}) p, ({double x, double y}) offset,
       final d = _distance(seats[a], middle).compareTo(_distance(seats[b], middle));
       return d != 0 ? d : a.compareTo(b);
     });
+  // Only the segments any seat could meet, found by stretch: an ultra's trace
+  // has tens of thousands, and a pinch places every pin again each frame.
+  final around = _boxAt(p, (x: 0.0, y: 0.0), (
+    width: 2 * (size.width + kCourseMarkBesideGapsPx.last),
+    height: 2 * (size.height + kCourseMarkBesideGapsPx.last),
+  ));
+  final near = [
+    for (final (:from, :box) in stretches)
+      if (_boxesMeet(box, around, kCourseMarkLineClearPx))
+        for (var k = from;
+            k < math.min(from + _stretchSegments, px.length);
+            k++)
+          if (_segmentMeetsBox(px[k - 1], px[k], around, kCourseMarkLineClearPx))
+            k,
+  ];
   for (final i in order) {
     if ((seats[i].x - middle.x).abs() + size.width / 2 > reach ||
         (seats[i].y - middle.y).abs() + size.height / 2 > reach) {
       continue;
     }
     final box = _boxAt(p, seats[i], size);
-    final onPill = pills.any((o) =>
-        box.left < o.right + kCourseMarkPillGapPx &&
-        box.right > o.left - kCourseMarkPillGapPx &&
-        box.top < o.bottom + kCourseMarkPillGapPx &&
-        box.bottom > o.top - kCourseMarkPillGapPx);
-    if (onPill) continue;
-    var onLine = false;
-    for (var k = 1; k < px.length && !onLine; k++) {
-      onLine = _segmentMeetsBox(px[k - 1], px[k], box, kCourseMarkLineClearPx);
+    if (pills.any((o) => _boxesMeet(box, o, kCourseMarkPillGapPx))) continue;
+    if (!near.any((k) =>
+        _segmentMeetsBox(px[k - 1], px[k], box, kCourseMarkLineClearPx))) {
+      return seats[i];
     }
-    if (!onLine) return seats[i];
   }
   return null;
 }
