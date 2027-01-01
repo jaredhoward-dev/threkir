@@ -330,7 +330,7 @@
 		flex-shrink: 0;
 		margin-top: 0.1rem;
 	}
-	.finish-setup-text { display: flex; flex-direction: column; gap: 0.2rem; }
+	.finish-setup-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
 	.finish-setup-text strong { font-weight: 600; }
 	.finish-setup-text span { color: var(--color-text-secondary); line-height: 1.45; }
 	.material-symbols {
