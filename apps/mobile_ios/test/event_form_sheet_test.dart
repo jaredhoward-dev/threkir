@@ -3,12 +3,14 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show PageHeading;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, PageHeading;
 import '../lib/event_gym_template.dart';
 import '../lib/event_park_course_picker.dart' show ParkCourseOption;
 import '../lib/social_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/event_form_sheet.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 
 /// Captures createEvent args (incl. the typed-event fields) + returns a
 /// stub EventRow so the success path + field self-hiding can be asserted
@@ -271,11 +273,15 @@ Future<void> _openSheet(
   SocialService? social,
   EventRow? existing,
   Future<String?> Function() deviceTimeZone = _noZone,
+  Locale? locale,
+  ThemeData? theme,
 }) async {
   // Larger viewport so the scrollable form actually paints all rows.
   await tester.binding.setSurfaceSize(const Size(600, 1200));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(MaterialApp(
+      locale: locale,
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: _Launcher(
@@ -685,6 +691,25 @@ void main() {
       final toggle = find.byKey(const Key('event-form-charge'));
       expect(tester.widget<SwitchListTile>(toggle).onChanged, isNotNull);
     });
+
+    for (final scale in kPromptTextScales) {
+      testWidgets('the sales cut-off shows its whole instruction in German at '
+          '${scale}x text', (tester) async {
+        await loadAppFont();
+        await _openSheet(tester,
+            social: _CapturingSocialService(chargesEnabled: true),
+            locale: const Locale('de'),
+            theme: AppTheme.light);
+        final toggle = find.byKey(const Key('event-form-charge'));
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        await tester.binding.setSurfaceSize(null);
+        useSmallPhone(tester, scale);
+        await tester.pumpAndSettle();
+        expectPromptWhole(tester, 'Verkauf stoppen (Minuten vor Beginn)');
+      });
+    }
 
     testWidgets(
         'a charges-enabled host prices the event: validated, then written in '

@@ -1,6 +1,7 @@
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn, SheetScaffold;
+import 'package:ui_kit/ui_kit.dart'
+    show FieldColumn, PromptedField, SheetScaffold;
 import 'package:flutter/services.dart';
 
 import '../l10n/gen/app_localizations.dart';
@@ -222,11 +223,13 @@ class _PlanDetailsSheetState extends State<_PlanDetailsSheet> {
                 maxLines: 2,
                 decoration: InputDecoration(labelText: l10n.planDetailNotesLabel),
               ),
-              TextField(
-                controller: _rules,
-                maxLines: 4,
-                minLines: 2,
-                decoration: InputDecoration(labelText: l10n.planDetailRulesLabel),
+              PromptedField(
+                prompt: l10n.planDetailRulesLabel,
+                field: TextField(
+                  controller: _rules,
+                  maxLines: 4,
+                  minLines: 2,
+                ),
               ),
             ]),
           ],
