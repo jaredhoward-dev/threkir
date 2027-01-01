@@ -4201,7 +4201,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// image out unclipped and told the make-public confirm the track entered
   /// no zone, whenever the settings bag had not loaded yet. Signed out there
   /// is no account and so no zone. Signed in, the bag is loaded first when
-  /// sign-in never loaded it; a failure to load it is null.
+  /// sign-in never loaded it, and read again when it was loaded with nothing
+  /// from the server or a saved copy of its answer (a first start offline);
+  /// still not known after that is null.
   ///
   /// [fromServer] re-reads the bags first and treats a fetch that fell back
   /// to the cache as unknown: the make-public confirm must see a zone added
@@ -4212,12 +4214,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (api == null || api.userId == null) return const [];
     final sync = widget.settingsSync;
     if (sync == null) return null;
-    final SettingsService svc;
+    SettingsService svc;
     try {
       svc = fromServer
           ? await sync.reloadedService()
           : sync.service ?? await sync.loadedService();
       if (fromServer && !svc.isServerHydrated) return null;
+      if (!fromServer && !svc.isUniversalKnown(privacyZonesKey)) {
+        svc = await sync.reloadedService().timeout(kBackendLoadTimeout);
+      }
+      if (!svc.isUniversalKnown(privacyZonesKey)) return null;
     } catch (e) {
       debugPrint('run_detail: privacy zones unknown — $e');
       return null;
