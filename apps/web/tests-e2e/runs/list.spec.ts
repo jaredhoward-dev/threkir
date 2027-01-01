@@ -1,3 +1,4 @@
+import { pickRunAction } from '../fixtures/run-actions';
 import { expect, test } from '../fixtures/test';
 
 import { setStorageOnLoad, switchRunsToAllTime } from '../fixtures/helpers';
@@ -607,7 +608,7 @@ test.describe('/runs', () => {
 
 		// ── Delete ──
 		await page.goto(`/runs/${newRunId}`);
-		await page.getByRole('button', { name: 'Delete' }).first().click();
+		await pickRunAction(page, 'run-delete');
 		// ConfirmDialog opens; the modal's confirm button reads "Delete".
 		await page
 			.getByRole('button', { name: 'Delete', exact: true })

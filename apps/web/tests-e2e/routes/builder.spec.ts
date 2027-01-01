@@ -835,7 +835,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 
 	test('Generate hard-failure surfaces a generation-specific message', async ({ page }) => {
 		// Every OSRM call comes back 503. Audit #6: the user should
-		// see "Couldn't generate a Xkm loop here", not the generic
+		// see "Couldn't make a X km loop here", not the generic
 		// "Routing service unavailable" — service IS reachable, the
 		// scaffolding seeds just missed the road network.
 		// Loop generation tries the server endpoint first; force it
@@ -862,7 +862,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await page.getByRole('button', { name: /Generate .* (loop|route)/ }).click();
 		const banner = page.locator('.routing-error').first();
 		await expect(banner).toBeVisible({ timeout: 30_000 });
-		await expect(banner).toContainText(/Couldn't generate/i);
+		await expect(banner).toContainText(/Couldn't make a/i);
 	});
 
 	test('Generate 403 pro_required shows the Pro upsell and still falls back to the heuristic', async ({
@@ -904,7 +904,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		// (here the forced-OSRM-down generation error), not a Pro block.
 		const banner = page.locator('.routing-error').first();
 		await expect(banner).toBeVisible({ timeout: 30_000 });
-		await expect(banner).toContainText(/Couldn't generate/i);
+		await expect(banner).toContainText(/Couldn't make a/i);
 	});
 
 	// Reason: a field report surfaced that the Generate-by-distance

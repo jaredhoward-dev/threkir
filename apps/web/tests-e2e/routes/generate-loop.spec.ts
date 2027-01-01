@@ -1247,7 +1247,7 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 
 		const banner = page.locator('.routing-error').first();
 		await expect(banner).toBeVisible({ timeout: 10_000 });
-		await expect(banner).toContainText(/Couldn't generate/i);
+		await expect(banner).toContainText(/Couldn't make a/i);
 
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeDisabled();
 	});
