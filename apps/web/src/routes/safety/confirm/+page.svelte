@@ -4,7 +4,9 @@
 	import { confirmSafetyContactByToken } from '#lib/core/data.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 
-	type Phase = 'prompt' | 'working' | 'success' | 'failure' | 'missing';
+	/// `unread`: the answer never arrived, so the contact may or may not be
+	/// confirmed. Never `failure`, which calls a working link dead.
+	type Phase = 'prompt' | 'working' | 'success' | 'failure' | 'unread' | 'missing';
 	// The anon token flow can't read whether the owner stored a phone, so we
 	// always offer the opt-in and let the RPC force it null when there's no
 	// number on file.
@@ -25,8 +27,11 @@
 		phase = 'working';
 		try {
 			phase = (await confirmSafetyContactByToken(token, smsOptIn)) ? 'success' : 'failure';
-		} catch (_) {
-			phase = 'failure';
+		} catch (e) {
+			console.error('[safety] confirm by link failed', e);
+			// The server refuses a token that is not one (a link cut short by a
+			// mail app); asking again cannot help.
+			phase = (e as { code?: string }).code === '22P02' ? 'failure' : 'unread';
 		}
 	}
 
@@ -39,7 +44,9 @@
 					? m('safetyConfirm.success')
 					: phase === 'missing'
 						? m('safetyConfirm.missingToken')
-						: m('safetyConfirm.failure'),
+						: phase === 'unread'
+							? m('safetyConfirm.unread')
+							: m('safetyConfirm.failure'),
 	);
 </script>
 
@@ -50,15 +57,15 @@
 <main class="confirm-card" id="main-content">
 	<div class="card" data-testid="safety-confirm-card" data-state={phase}>
 		<h1>{m('safetyConfirm.title')}</h1>
-		<p class={{ ok: phase === 'success', bad: phase === 'failure' || phase === 'missing' }}>
+		<p role="status" class={{ ok: phase === 'success', bad: phase === 'failure' || phase === 'unread' || phase === 'missing' }}>
 			{message}
 		</p>
-		{#if phase === 'prompt'}
+		{#if phase === 'prompt' || phase === 'unread'}
 			<label class="sms-opt">
 				<input
 					type="checkbox"
 					bind:checked={smsOptIn}
-					disabled={!hydrated}
+					disabled={!hydrated || phase === 'unread'}
 					data-testid="safety-confirm-sms"
 				/>
 				<span>{m('safety.confirmSmsLabel')}</span>
@@ -107,7 +114,7 @@
 		color: var(--color-text);
 	}
 	p.ok {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	p.bad {
 		color: var(--color-danger-text);

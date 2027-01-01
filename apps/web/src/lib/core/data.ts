@@ -1118,7 +1118,7 @@ export async function fetchRunById(
 			track = await fetchOwnerTrack(data.track_url, data.user_id, data.id, data.metadata);
 		} catch (e) {
 			console.warn('Failed to fetch track', e);
-			return { run: asRun(data, null), error: null, trackUnread: true };
+			return { run: { ...asRun(data, null), line_unavailable: true }, error: null, trackUnread: true };
 		}
 	}
 	return { run: asRun(data, track), error: null };
@@ -1622,22 +1622,23 @@ export interface ShareRecipient {
 
 /// Whether the followers level and named-person shares are live (the server's
 /// `private.feature_flags` row, decisions § 1874). The audience control
-/// renders only when this is true. Fail-closed: any read failure is "off", and
-/// is not cached, so a later mount can find out.
-let audienceSharingProbe: Promise<boolean> | null = null;
-export function audienceSharingEnabled(): Promise<boolean> {
+/// is not offered when this is false. Null is a check that failed, which says
+/// nothing about who can open a row; it is not cached, so a later call can
+/// find out.
+let audienceSharingProbe: Promise<boolean | null> | null = null;
+export function audienceSharingEnabled(): Promise<boolean | null> {
 	if (audienceSharingProbe) return audienceSharingProbe;
 	const probe = (async () => {
 		try {
 			const { data, error } = await supabase.rpc('audience_sharing_enabled', undefined, { get: true });
 			if (error) {
 				audienceSharingProbe = null;
-				return false;
+				return null;
 			}
 			return data === true;
 		} catch {
 			audienceSharingProbe = null;
-			return false;
+			return null;
 		}
 	})();
 	audienceSharingProbe = probe;
@@ -5587,8 +5588,8 @@ export async function updateEvent(
 /// Whether an event carries any race session or finisher result across ANY of
 /// its instances. Drives the editor's warning before an organiser switches an
 /// athletic event to a non-athletic category — the athletic surfaces gate on
-/// isAthleticCategory, so the switch hides the leaderboard/race controls and
-/// orphans those rows. Fail-safe: a read error returns true so we still warn
+/// isAthleticCategory, so the switch hides the leaderboard/race controls while
+/// those rows stay stored. Fail-safe: a read error returns true so we still warn
 /// when we can't be sure.
 export async function eventHasAthleticData(eventId: string): Promise<boolean> {
 	try {
@@ -6189,12 +6190,10 @@ export async function reinstateEventInstance(
 	if (error) throw dbError(error);
 }
 
-/// Upsert the caller's RSVP and return the *effective* status. When the
+/// Upsert the caller's RSVP and return the row it left. When the
 /// requested status is 'going' but the event is at capacity, the
 /// enforce_event_capacity trigger (migration 20261018_001) demotes the row to
-/// 'waitlisted', so the persisted status can differ from what was requested —
-/// we read it back via the upsert's returning row so the UI can show the
-/// waitlist state without a second fetch.
+/// 'waitlisted', so the persisted status can differ from what was requested.
 ///
 /// `courseId` is the racer's chosen course on a multi-course event
 /// (`event_courses`). Leaving it undefined omits the column from the upsert,
@@ -6205,7 +6204,7 @@ export async function rsvpEvent(
 	status: RsvpStatus,
 	instanceStart: string,
 	courseId?: string | null
-): Promise<RsvpStatus> {
+): Promise<EventAttendee> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const row: Insertable<'event_attendees'> = {
@@ -6218,14 +6217,14 @@ export async function rsvpEvent(
 	const { data, error } = await supabase
 		.from(TABLES.event_attendees)
 		.upsert(row, { onConflict: 'event_id,user_id,instance_start' })
-		.select('status')
+		.select('*')
 		.single();
 	// Plain, before dbError puts the code on the message: sendRsvp compares it.
 	if (error?.message === CALLED_OFF_REFUSAL) throw new Error(CALLED_OFF_REFUSAL);
 	if (error?.message === DATE_GONE_REFUSAL) throw new Error(DATE_GONE_REFUSAL);
 	if (error?.message === PAID_PLACE_REFUSAL) throw new Error(PAID_PLACE_REFUSAL);
 	if (error) throw dbError(error);
-	return (data?.status as RsvpStatus | undefined) ?? status;
+	return data as EventAttendee;
 }
 
 export async function clearRsvp(eventId: string, instanceStart: string): Promise<void> {
@@ -13394,10 +13393,8 @@ export async function fetchUnreadNotificationCount(): Promise<number> {
 		.from(TABLES.notifications)
 		.select('*', { count: 'exact', head: true })
 		.is('read_at', null);
-	if (error) {
-		console.error('fetchUnreadNotificationCount failed', error);
-		return 0;
-	}
+	// Thrown: answered as 0, a failed read would clear the badge.
+	if (error) throw dbError(error);
 	return count ?? 0;
 }
 

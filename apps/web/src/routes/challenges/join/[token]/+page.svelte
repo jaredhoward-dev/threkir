@@ -242,7 +242,7 @@
 	}
 	.chip.goal {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.desc {
 		margin: 0 0 var(--space-lg);

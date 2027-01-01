@@ -7,7 +7,9 @@
  * included, so a page that keeps its state in a shallow `?show=` (Races &
  * courses) comes back with it. A departure that is the page itself, or one
  * of its own children (a park's course pages), is no referrer: the reader is
- * coming back down, and the page keeps the fallback.
+ * coming back down, and the page keeps the fallback. So is a page the reader
+ * only passes through: signing in, a course alert that forwards to its route,
+ * the builder a new route was just saved from.
  */
 
 /** What the back link names. Each one is a catalogue key the page renders. */
@@ -30,6 +32,8 @@ function placeOf(pathname: string): BackPlace {
 	if (pathname === '/parks') return 'parks';
 	return 'previous';
 }
+
+const PASSED_THROUGH = /^\/(login|auth|course-alerts|routes\/new)(\/|$)/;
 
 /** An in-app path, or null for anything that could leave the site. */
 function inAppPath(href: string | null | undefined): URL | null {
@@ -55,7 +59,7 @@ export function backTargetFrom(
 	if (!from) return fallback;
 	const here = herePath.replace(/\/+$/, '') || '/';
 	const path = from.pathname.replace(/\/+$/, '') || '/';
-	if (path === here || path.startsWith(`${here}/`)) return fallback;
+	if (path === here || path.startsWith(`${here}/`) || PASSED_THROUGH.test(path)) return fallback;
 	return { href: `${path}${from.search}`, place: placeOf(path) };
 }
 

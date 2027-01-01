@@ -654,7 +654,7 @@
 		font-size: 0.85rem;
 		font-weight: 700;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.price-chip.free {
 		background: color-mix(in srgb, var(--color-text) 8%, transparent);

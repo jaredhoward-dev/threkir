@@ -165,9 +165,10 @@ GlobalSegmentGeometry? liveCourseGeometry(ParkCourseListing listing) {
 }
 
 /// A followed route's park course as the Run page holds it: what the course
-/// is timed by, and the stored walk to its start line for the map. The walk
-/// is drawn and nothing else: it is no part of [geometry], so the tracker,
-/// the off-course warning and the distance never see it.
+/// is timed by, and the stored walk to its start line, which the map draws
+/// and the distance to the start is read along (`CourseWalkLeft`). It is no
+/// part of [geometry], so the tracker, the off-course warning and the run's
+/// own distance never see it.
 class FollowedCourse {
   const FollowedCourse({
     required this.geometry,
@@ -323,10 +324,11 @@ sealed class LiveCourseProgress {
   const LiveCourseProgress();
 }
 
-/// [metres] in a straight line to the start line.
+/// [metres] in a straight line to the start line, standing at [from].
 class CourseToStart extends LiveCourseProgress {
-  const CourseToStart(this.metres);
+  const CourseToStart(this.metres, {required this.from});
   final double metres;
+  final ({double lat, double lng}) from;
 }
 
 class CourseInStartBox extends LiveCourseProgress {
@@ -352,7 +354,8 @@ LiveCourseProgress _approach(
   if (at.s <= 0 && at.s >= -edges.depthM && at.u.abs() <= exit.halfWidthM) {
     return const CourseInStartBox();
   }
-  return CourseToStart(haversineMetres(lat, lng, start.lat, start.lng));
+  return CourseToStart(haversineMetres(lat, lng, start.lat, start.lng),
+      from: (lat: lat, lng: lng));
 }
 
 /// Fed the recorder's line ([offer]) as it grows. One start and one finish

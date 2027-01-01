@@ -440,6 +440,7 @@ class HubTabBody extends StatefulWidget {
     this.selection,
     this.onRefresh,
     this.collapsesHubTitle = false,
+    this.barHeight,
   });
 
   /// Shown only when mounted outside a hub.
@@ -481,6 +482,10 @@ class HubTabBody extends StatefulWidget {
   /// own, the body has no heading either: the app bar says [title] from the
   /// start (decisions § 2997).
   final bool collapsesHubTitle;
+
+  /// The app bar's height when mounted on its own, where the theme's is more
+  /// than a map on a short screen can spare. Never under an action's 48 dp.
+  final double? barHeight;
 
   @override
   State<HubTabBody> createState() => _HubTabBodyState();
@@ -1060,6 +1065,7 @@ class _HubTabBodyState extends State<HubTabBody>
                   actions: selection.actions,
                 )
               : AppBar(
+                  toolbarHeight: widget.barHeight,
                   title: widget.collapsesHubTitle
                       ? MapBarTitle(widget.title)
                       : PageBarTitle(widget.title),

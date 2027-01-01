@@ -252,7 +252,7 @@
 		<div class="error-banner" role="alert" data-testid="coaching-athlete-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('coaching.loadError')}</strong>
+				<strong>{m('coachingAthlete.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="coaching-athlete-load-error"] button', '#main-content h1'])}>{m('coaching.retry')}</button>
@@ -533,7 +533,7 @@
 		border-radius: 9999px;
 		padding: 1px 10px;
 		background: color-mix(in srgb, var(--color-primary) 16%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.card {
 		background: var(--color-surface);
@@ -647,7 +647,7 @@
 	}
 	.status-pill.status-done {
 		background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.status-pill.status-missed {
 		background: color-mix(in srgb, var(--color-danger) 16%, transparent);

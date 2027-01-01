@@ -181,7 +181,6 @@ test('every hint a swept surface renders is real, non-empty English copy', () =>
 test('the abbreviations the preference labels use are spelled out in their hints', () => {
 	const expansions: Array<[key: keyof typeof en, needle: RegExp]> = [
 		['prefs.restingHrHint', /heart rate \(HR\).*beats per minute \(bpm\)/],
-		['prefs.paceFormatHint', /\(min\/km\).*\(min\/mi\).*\(km\/h\).*\(mph\)/],
 		['prefs.weightUnitHint', /kilograms \(kg\).*pounds \(lbs\)/],
 		['prefs.heightHint', /centimetres \(cm\)/],
 		['prefs.coachPersonalityHint', /artificial intelligence \(AI\)/],

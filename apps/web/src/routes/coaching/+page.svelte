@@ -773,7 +773,7 @@
 	}
 	.risk-low {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.risk-insufficient {
 		background: var(--color-bg);

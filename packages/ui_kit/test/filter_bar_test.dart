@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -715,5 +716,24 @@ void main() {
         handle.dispose();
       });
     }
+  });
+
+  testWidgets('a hint allowed more lines wraps instead of being cut',
+      (tester) async {
+    const hint = 'Search people you follow or who follow you';
+    await _pump(
+      tester,
+      AppSearchField(
+        controller: TextEditingController(),
+        hint: hint,
+        hintMaxLines: 8,
+        clearTooltip: 'Clear',
+      ),
+      width: 320,
+      textScale: 2,
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(find.descendant(
+        of: find.text(hint), matching: find.byType(RichText)));
+    expect(paragraph.didExceedMaxLines, isFalse);
   });
 }

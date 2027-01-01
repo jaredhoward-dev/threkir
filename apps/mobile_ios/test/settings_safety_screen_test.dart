@@ -7,12 +7,17 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, ListSkeleton;
 
+import '../lib/auth_error.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_safety_screen.dart';
 import '../lib/settings_sync.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
+import 'pump_until.dart';
+import 'raced_settings.dart';
 import 'worst_case_layout.dart';
 
 Future<void> _pump(WidgetTester tester) async {
@@ -142,6 +147,74 @@ class _AddFailApi extends ApiClient {
   Future<List<SafetyContactOf>> fetchSafetyContactOf() async => const [];
 }
 
+/// Jordan's row as the server holds it: pending, confirmed, or gone. An answer
+/// lands on it, is refused before it lands, or lands with its reply lost.
+class _ServerRowApi extends ApiClient {
+  _ServerRowApi({this.pending = true});
+
+  bool pending;
+  bool confirmed = false;
+  bool refuse = false;
+  bool loseReply = false;
+  bool readsFail = false;
+  int answers = 0;
+
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<List<SafetyContact>> fetchMySafetyContacts() async => const [];
+
+  @override
+  Future<List<PendingSafetyRequest>> fetchPendingSafetyRequests() async {
+    if (readsFail) throw Exception('network down');
+    return [
+      if (pending)
+        PendingSafetyRequest(
+          id: 'row-1',
+          ownerName: 'Jordan',
+          hasPhone: false,
+          createdAt: DateTime.utc(2026, 5, 1),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<SafetyContactOf>> fetchSafetyContactOf() async {
+    if (readsFail) throw Exception('network down');
+    return [
+      if (confirmed)
+        SafetyContactOf(
+          id: 'row-1',
+          ownerId: 'owner-1',
+          ownerName: 'Jordan',
+          hasPhone: false,
+          smsOptInAt: null,
+          createdAt: DateTime.utc(2026, 5, 1),
+        ),
+    ];
+  }
+
+  Future<bool> _answer(bool matched, void Function() save) async {
+    answers++;
+    if (refuse) throw Exception('network down');
+    if (matched) save();
+    if (loseReply) throw Exception('network down');
+    return matched;
+  }
+
+  @override
+  Future<bool> confirmSafetyRequest(String id, {bool smsOptIn = false}) =>
+      _answer(pending, () {
+        pending = false;
+        confirmed = true;
+      });
+
+  @override
+  Future<bool> declineSafetyRequest(String id) =>
+      _answer(pending || confirmed, () => pending = confirmed = false);
+}
+
 /// One confirmed relationship the signed-in user is the CONTACT of. The
 /// opt-in state lives on the fake, not on the widget, so the switch is only
 /// ever driven by what a reload reports.
@@ -152,6 +225,12 @@ class _ContactOfApi extends ApiClient {
   final bool optInResult;
   bool optedIn = false;
   bool withdrawn = false;
+
+  /// The SMS choice throws: after saving it, or without.
+  bool optInReplyLost = false;
+  bool optInRefused = false;
+  bool readsFail = false;
+  int reads = 0;
   final List<({String id, bool optIn})> optInCalls = [];
   final List<String> declines = [];
   final List<String> removes = [];
@@ -167,22 +246,31 @@ class _ContactOfApi extends ApiClient {
       const [];
 
   @override
-  Future<List<SafetyContactOf>> fetchSafetyContactOf() async => withdrawn
-      ? const []
-      : [
-          SafetyContactOf(
-            id: 'rel-1',
-            ownerId: 'owner-1',
-            ownerName: 'Jordan',
-            hasPhone: hasPhone,
-            smsOptInAt: optedIn ? DateTime.utc(2026, 5, 2) : null,
-            createdAt: DateTime.utc(2026, 5, 1),
-          ),
-        ];
+  Future<List<SafetyContactOf>> fetchSafetyContactOf() async {
+    reads++;
+    if (readsFail) throw Exception('network down');
+    return withdrawn
+        ? const []
+        : [
+            SafetyContactOf(
+              id: 'rel-1',
+              ownerId: 'owner-1',
+              ownerName: 'Jordan',
+              hasPhone: hasPhone,
+              smsOptInAt: optedIn ? DateTime.utc(2026, 5, 2) : null,
+              createdAt: DateTime.utc(2026, 5, 1),
+            ),
+          ];
+  }
 
   @override
   Future<bool> setSafetySmsOptIn(String id, bool optIn) async {
     optInCalls.add((id: id, optIn: optIn));
+    if (optInRefused) throw Exception('network down');
+    if (optInReplyLost) {
+      optedIn = optIn;
+      throw Exception('network down');
+    }
     if (optInResult) optedIn = optIn;
     return optInResult;
   }
@@ -283,8 +371,77 @@ class _FlakyReadApi extends ApiClient {
 }
 
 /// Records bag writes and reports `synced` so the pref controls enable —
-/// same shape as settings_email_notifications_test's fake. `service`
-/// returns null, so the screen renders the defaults (Off / switch off).
+/// same shape as settings_email_notifications_test's fake. `service` has been
+/// read and holds nothing, so the screen renders the defaults (Off / switch
+/// off).
+class _ReadSettings extends SettingsService {
+  _ReadSettings() : super(deviceId: 'd', platform: 'android');
+
+  @override
+  bool isUniversalKnown(String key) => true;
+
+  @override
+  bool isDeviceKnown(String key) => true;
+
+  final Map<String, dynamic> written = {};
+
+  /// Writes stay on this phone: nothing reaches the server.
+  bool offline = false;
+
+  @override
+  bool isUniversalQueued(String key) => offline && written.containsKey(key);
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      written[key] as T? ?? fallback;
+}
+
+/// Settings the phone has not read until [online].
+class _UnreadSettings extends _ReadSettings {
+  bool online = false;
+  bool _read = false;
+
+  @override
+  Future<SettingsService> load() async {
+    _read = online;
+    return this;
+  }
+
+  @override
+  bool isUniversalKnown(String key) => _read;
+
+  @override
+  bool isDeviceKnown(String key) => _read;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      _read && key == SettingsKeys.safetyOverdueMinutes ? 30 as T : fallback;
+}
+
+class _UnreadSync extends _FakeSettingsSync {
+  _UnreadSync(super.prefs, this.settings);
+  final _UnreadSettings settings;
+
+  @override
+  SettingsService? get service => settings;
+
+  @override
+  Future<SettingsService> reloadedService() => settings.load();
+
+  void changed() => notifyListeners();
+}
+
+class _StoreSync extends _FakeSettingsSync {
+  _StoreSync(super.prefs, this.service);
+
+  @override
+  final SettingsService service;
+
+  @override
+  Future<void> updateDevice(Map<String, dynamic> changes) =>
+      service.updateDevice(changes);
+}
+
 class _FakeSettingsSync extends SettingsSyncService {
   _FakeSettingsSync(Preferences prefs) : super(preferences: prefs);
 
@@ -295,17 +452,20 @@ class _FakeSettingsSync extends SettingsSyncService {
   bool get synced => true;
 
   @override
-  SettingsService? get service => null;
+  SettingsService? get service => _service;
+  final _service = _ReadSettings();
 
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
     universalWrites.add(changes);
+    _service.written.addAll(changes);
     notifyListeners();
   }
 
   @override
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     deviceWrites.add(changes);
+    _service.written.addAll(changes);
     notifyListeners();
   }
 }
@@ -322,7 +482,8 @@ class _ThrowingSettingsSync extends SettingsSyncService {
   bool get synced => true;
 
   @override
-  SettingsService? get service => null;
+  SettingsService? get service => _service;
+  final _service = _ReadSettings();
 
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
@@ -333,6 +494,20 @@ class _ThrowingSettingsSync extends SettingsSyncService {
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     deviceAttempts++;
     throw Exception('network down');
+  }
+}
+
+/// Every settings write waits for [answers] and is then refused, as two quick
+/// changes are when the first is still on its way as the second is made.
+class _SlowRefusalSync extends _ThrowingSettingsSync {
+  _SlowRefusalSync(super.prefs);
+
+  final List<Completer<void>> answers = [];
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) {
+    answers.add(Completer<void>());
+    return answers.last.future;
   }
 }
 
@@ -354,8 +529,7 @@ class _KeptSettingsSync extends SettingsSyncService {
   }
 }
 
-class _KeptService extends SettingsService {
-  _KeptService() : super(deviceId: 'd', platform: 'android');
+class _KeptService extends _ReadSettings {
   int? minutes;
 
   @override
@@ -403,6 +577,96 @@ void main() {
       expect(find.byType(ListSkeleton), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('settings that were not read are never drawn as off, and '
+        'offer nothing to change', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _UnreadSync(prefs, _UnreadSettings());
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(api: null, settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      final l10n =
+          AppLocalizations.of(tester.element(find.byType(SettingsSafetyScreen)));
+      await _scrollTo(
+          tester, find.byKey(const ValueKey('safety-settings-unread')));
+      expect(find.text(l10n.safetyOverdueOff), findsNothing);
+      expect(find.byType(DropdownButton<int?>), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+
+      sync.settings.online = true;
+      await tester.tap(find.text(l10n.errorStateRetry));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('safety-settings-unread')), findsNothing);
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      expect(
+          tester
+              .widget<DropdownButton<int?>>(find.byType(DropdownButton<int?>))
+              .value,
+          30);
+      expect(sync.universalWrites, isEmpty);
+      expect(sync.deviceWrites, isEmpty);
+    });
+
+    testWidgets('alerts the account has on are shown on after a setting '
+        'changed during the first read', (tester) async {
+      final server = BagServer(
+        universal: {SettingsKeys.safetyOverdueMinutes: 30},
+        device: {SettingsKeys.autoLiveShare: true},
+      );
+      late _StoreSync sync;
+      await tester.runAsync(() async {
+        final service = await settingsChangedDuringFirstRead(server);
+        final prefs = Preferences();
+        await prefs.init();
+        sync = _StoreSync(prefs, service);
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(api: null, settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      expect(
+          tester
+              .widget<DropdownButton<int?>>(find.byType(DropdownButton<int?>))
+              .value,
+          30);
+      await _scrollTo(tester, find.byType(Switch).first);
+      await tester.ensureVisible(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+      await tester.tap(find.byType(Switch).first);
+      await pumpUntil(
+          tester, () => server.device[SettingsKeys.autoLiveShare] == false,
+          describe: 'the switch turned off on the server');
+      expect(server.universal[SettingsKeys.safetyOverdueMinutes], 30);
+    });
+
+    testWidgets('settings read while the page is open replace the error',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _UnreadSync(prefs, _UnreadSettings());
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(api: null, settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      sync.settings.online = true;
+      await sync.settings.load();
+      sync.changed();
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      expect(find.byType(DropdownButton<int?>), findsOneWidget);
     });
 
     testWidgets('a failed read says it could not load, never "no contacts"',
@@ -585,6 +849,166 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(api.addCalls, 2);
+    });
+
+    Future<void> pumpRow(
+        WidgetTester tester, _ServerRowApi api, String button) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: api),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(button),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> press(WidgetTester tester, Finder button) async {
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    const nowContact = "You're now a safety contact.";
+
+    for (final (button, says) in const [
+      (
+        'Confirm',
+        'Could not confirm the request. '
+            "You are not this runner's safety contact yet."
+      ),
+      ('Decline', 'Could not decline the request. It is still open.'),
+    ]) {
+      testWidgets('$button that did not land says so, and keeps the request',
+          (tester) async {
+        final api = _ServerRowApi()..refuse = true;
+        await pumpRow(tester, api, button);
+        await press(tester, find.text(button));
+
+        expect(find.textContaining(says), findsOneWidget);
+        expect(find.textContaining('add contact:'), findsNothing);
+        expect(find.text(button), findsOneWidget);
+
+        await press(tester, find.widgetWithText(TextButton, 'Retry'));
+        expect(api.answers, 2);
+      });
+
+      testWidgets('$button that cannot be read back claims neither outcome',
+          (tester) async {
+        final api = _ServerRowApi();
+        await pumpRow(tester, api, button);
+        api
+          ..loseReply = true
+          ..readsFail = true;
+        await press(tester, find.text(button));
+
+        expect(find.textContaining("We couldn't tell whether that was saved."),
+            findsOneWidget);
+        expect(find.textContaining('Could not'), findsNothing);
+        expect(find.text(nowContact), findsNothing);
+        expect(find.text('Request declined.'), findsNothing);
+      });
+    }
+
+    testWidgets('Confirm saved with its reply lost says the reader is a contact',
+        (tester) async {
+      final api = _ServerRowApi()..loseReply = true;
+      await pumpRow(tester, api, 'Confirm');
+      await press(tester, find.text('Confirm'));
+
+      expect(find.text(nowContact), findsOneWidget);
+      expect(find.textContaining('Could not'), findsNothing);
+      expect(find.text('Confirm'), findsNothing);
+    });
+
+    testWidgets('Decline saved with its reply lost says the request is closed',
+        (tester) async {
+      final api = _ServerRowApi()..loseReply = true;
+      await pumpRow(tester, api, 'Decline');
+      await press(tester, find.text('Decline'));
+
+      expect(find.textContaining('This request is no longer open.'),
+          findsOneWidget);
+      expect(find.textContaining('Could not'), findsNothing);
+      expect(find.text('Decline'), findsNothing);
+    });
+
+    testWidgets('Confirm on a withdrawn request never says contact',
+        (tester) async {
+      final api = _ServerRowApi();
+      await pumpRow(tester, api, 'Confirm');
+      api.pending = false;
+      await press(tester, find.text('Confirm'));
+
+      expect(
+          find.textContaining(
+              'Nothing was confirmed. This request is no longer open.'),
+          findsOneWidget);
+      expect(find.text(nowContact), findsNothing);
+    });
+
+    testWidgets('Decline on a withdrawn request does not claim the decline',
+        (tester) async {
+      final api = _ServerRowApi();
+      await pumpRow(tester, api, 'Decline');
+      api.pending = false;
+      await press(tester, find.text('Decline'));
+
+      expect(find.textContaining('This request is no longer open.'),
+          findsOneWidget);
+      expect(find.text('Request declined.'), findsNothing);
+    });
+
+    testWidgets('Confirm on a request answered elsewhere says what holds',
+        (tester) async {
+      final api = _ServerRowApi();
+      await pumpRow(tester, api, 'Confirm');
+      api
+        ..pending = false
+        ..confirmed = true;
+      await press(tester, find.text('Confirm'));
+      expect(find.text(nowContact), findsOneWidget);
+    });
+
+    for (final (button, says) in const [
+      ('Confirm', nowContact),
+      ('Decline', 'Request declined.'),
+    ]) {
+      testWidgets('$button that saved is said even when the reload fails',
+          (tester) async {
+        final api = _ServerRowApi();
+        await pumpRow(tester, api, button);
+        api.readsFail = true;
+        await press(tester, find.text(button));
+
+        final stale =
+            AppLocalizations.of(tester.element(find.byType(SettingsSafetyScreen)))
+                .commonStaleRefreshFailed;
+        expect(find.text('$says\n$stale'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
+        expect(find.text(button), findsNothing);
+      });
+    }
+
+    testWidgets('a withdrawal saved with its reply lost is not denied',
+        (tester) async {
+      final api = _ServerRowApi(pending: false)
+        ..confirmed = true
+        ..loseReply = true;
+      await pumpRow(tester, api, 'Withdraw');
+      await tester.tap(find.text('Withdraw'));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Withdraw').last);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text("You're no longer a safety contact."), findsOneWidget);
+      expect(find.textContaining('Could not'), findsNothing);
     });
   });
 
@@ -919,6 +1343,63 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
+    testWidgets('two refused windows in a row leave the stored one on screen',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _SlowRefusalSync(prefs);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: null, settingsSync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final window = find.byType(DropdownButton<int?>);
+      await _scrollTo(tester, window);
+      for (final choice in ['30 min', '60 min']) {
+        await tester.tap(window);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice).last);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.widget<DropdownButton<int?>>(window).value, 60);
+
+      for (final answer in sync.answers) {
+        answer.completeError(Exception('refused'));
+        await tester.pumpAndSettle();
+      }
+      expect(sync.answers, hasLength(2));
+      expect(tester.widget<DropdownButton<int?>>(window).value, isNull);
+      expect(find.textContaining('Could not save setting'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('an alert change that waits on this phone is not called updated',
+        (tester) async {
+      final sync = await _fakeSync();
+      sync._service.offline = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: null, settingsSync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(await _scrollTo(tester, find.text('Off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('30 min').last);
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.commonSavedOnPhone), findsOneWidget);
+      expect(find.text(l10n.safetyOverdueSaved), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
     testWidgets('when the server kept another window the dropdown shows that one',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -1008,6 +1489,14 @@ void main() {
       expect(sync.universalWrites, [
         {'safety_off_route_alerts': true},
       ]);
+      final saved = lookupAppLocalizations(const Locale('en')).commonSavedOnPhone;
+      expect(find.text(saved), findsNothing);
+
+      sync._service.offline = true;
+      await tester.tap(offRoute);
+      await tester.pumpAndSettle();
+      expect(find.text(saved), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
 
       // Reset the global flag so no later test in the file sees the toggle.
       dotenv.clean();
@@ -1087,6 +1576,57 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 6));
     });
+
+    testWidgets('an SMS choice on a relationship that ended meanwhile says so',
+        (tester) async {
+      final api = await pumpContactOf(tester);
+      api
+        ..optInRefused = true
+        ..withdrawn = true;
+      await tester.tap(find.widgetWithText(
+          SwitchListTile, 'Alert me by SMS as well as email'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(lookupAppLocalizations(const Locale('en'))
+              .safetyContactOfSmsNoChange),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
+    });
+
+    for (final (name, saved, readsFail, on) in const [
+      ('saved with its reply lost is shown and said as saved', true, false, true),
+      ('not saved is shown as it was, and said to have failed', false, false,
+        false),
+      ('that cannot be read back is claimed neither way', true, true, false),
+    ]) {
+      testWidgets('an SMS choice $name', (tester) async {
+        final api = await pumpContactOf(tester);
+        api
+          ..optInReplyLost = saved
+          ..optInRefused = !saved
+          ..readsFail = readsFail;
+        final toggle = find.widgetWithText(
+            SwitchListTile, 'Alert me by SMS as well as email');
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final error = friendlyError(l10n, Exception('network down'));
+        final lines = {
+          l10n.safetyContactOfSmsOnToast: saved && !readsFail,
+          l10n.safetyContactOfSmsFailed(error): !saved,
+          l10n.safetyAnswerUnread(error): readsFail,
+        };
+        for (final MapEntry(key: line, value: shown) in lines.entries) {
+          expect(find.text(line), shown ? findsOneWidget : findsNothing);
+        }
+        expect(tester.widget<SwitchListTile>(toggle).value, on);
+        if (!saved) {
+          expect(api.reads, 2, reason: 'the failure is said over a fresh read');
+        }
+        await tester.pump(const Duration(seconds: 7));
+      });
+    }
 
     testWidgets('withdrawing declines, never the owner-scoped remove',
         (tester) async {
@@ -1212,4 +1752,48 @@ void main() {
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Safety');
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('the contact fields name themselves whole in German at '
+        '${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const SettingsSafetyScreen(api: null),
+      ));
+      await tester.pumpAndSettle();
+      expectPromptWhole(tester, 'E-Mail des Kontakts');
+      expectPromptWhole(tester, 'Telefon für SMS (optional)');
+    });
+
+    testWidgets('Remove on a contact shows its whole word in German at '
+        '${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(
+          api: _ContactListApi([
+            SafetyContact(
+              id: 'a',
+              contactEmail: 'sam@example.com',
+              createdAt: DateTime.utc(2026, 5, 1),
+            ),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final remove = find.widgetWithText(TextButton, 'Entfernen');
+      await tester.scrollUntilVisible(remove, 200,
+          scrollable: find.byType(Scrollable).first);
+      expectButtonWhole(tester, remove);
+    });
+  }
 }

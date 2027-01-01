@@ -260,7 +260,7 @@
 	}
 	.opt.selected {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.opt-label {
@@ -282,7 +282,6 @@
 	}
 	.opt.selected .opt-sub {
 		color: inherit;
-		opacity: 0.7;
 	}
 
 	.material-symbols {

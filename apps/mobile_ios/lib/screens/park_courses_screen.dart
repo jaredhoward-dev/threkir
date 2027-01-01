@@ -237,9 +237,9 @@ class ParkNameLink extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
                 decoration: TextDecoration.underline,
-                decorationColor: theme.colorScheme.primary,
+                decorationColor: AppSemanticColors.ofTheme(theme).primaryText,
               ),
             ),
           ),
@@ -641,11 +641,6 @@ class ParkScreen extends StatefulWidget {
 /// it; it opens lower, showing the map and the first card.
 const double _kParkSheetOpenSize = 0.4;
 const double _kParkSheetPickedSize = 0.5;
-
-/// On a phone on its side the sheet takes the start half of the map, on the
-/// screens where the recording page stands its stats beside the map.
-double _sheetSideWidth(BoxConstraints map) =>
-    runSidePanelWidth(map) > 0 ? map.maxWidth / 2 : 0;
 
 class _ParkScreenState extends State<ParkScreen> {
   List<ParkCourseListing> _courses = const [];
@@ -1401,7 +1396,7 @@ class _ParkScreenState extends State<ParkScreen> {
           initialSize: _kParkSheetOpenSize,
           minSize: 0.2,
           maxSize: pickedCourse == null ? 0.85 : _kParkSheetPickedSize,
-          sideWidth: _sheetSideWidth,
+          sideWidth: mapSheetSideWidth,
           slivers: pickedCourse == null
               ? _courseSlivers(context, l10n, theme, muted, names, darkBasemap)
               : _pickedSlivers(

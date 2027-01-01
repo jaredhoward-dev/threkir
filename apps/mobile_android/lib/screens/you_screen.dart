@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppInsets,
+        AppSemanticColors,
         AppSpace,
         IdentityAvatar,
         ListCard,
@@ -199,7 +200,7 @@ class _YouScreenState extends State<YouScreen>
                         Text(
                           l10n.youViewProfile,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.primary,
+                            color: AppSemanticColors.ofTheme(theme).primaryText,
                           ),
                         ),
                       ],

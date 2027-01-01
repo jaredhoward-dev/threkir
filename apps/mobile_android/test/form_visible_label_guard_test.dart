@@ -8,8 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// for a screen reader only.
 ///
 /// A field in `lib/` passes when its `InputDecoration` has a `labelText:` or a
-/// `label:`, or when a `Text` or `SectionHeader` sits directly above it. Any
-/// other is in [_judged], with why it needs neither.
+/// `label:`, when it takes its decoration from a ui_kit `NamedField`, or when a
+/// `Text` or `SectionHeader` sits directly above it. Any other is in [_judged],
+/// with why it needs neither.
 void main() {
   test('every field shows a label that outlives its hint', () {
     final found = _unlabelled();
@@ -74,6 +75,21 @@ void main() {
         scan('Semantics(label: l10n.x, child: TextField(controller: a))'),
         ['a']);
     expect(scan('Text(l10n.x),\nTile(),\nTextField(controller: a)'), ['a']);
+    expect(
+        scan('PromptedField(\nprompt: l10n.x(y),\n'
+            'field: TextField(controller: a))'),
+        isEmpty);
+    expect(
+        scan('NamedField(\nlabel: l10n.x(y),\n'
+            'decoration: InputDecoration(hintText: l10n.z),\n'
+            'builder: (decoration) => '
+            'TextField(controller: a, decoration: decoration))'),
+        isEmpty);
+    expect(
+        scan('NamedField(\nlabel: l10n.x,\nbuilder: (decoration) => '
+            'TextField(controller: a))'),
+        ['a'],
+        reason: 'the field drops the decoration that holds its label');
   });
 }
 
@@ -176,13 +192,22 @@ bool _labelled(String src, Match field) {
       if (own.containsKey('labelText') || own.containsKey('label')) return true;
     }
   }
-  return _labelAbove(src.substring(0, field.start));
+  final before = src.substring(0, field.start);
+  if (decoration == 'decoration' &&
+      RegExp(r'\bNamedField\(\s*label: [^;]*,\s*builder: \(decoration\) => $')
+          .hasMatch(before)) {
+    return true;
+  }
+  return _labelAbove(before);
 }
 
 /// Whether [before], the source up to a field, ends with a `Text` or a
 /// `SectionHeader` and the gap under it, once the wrappers that draw nothing
 /// are taken off.
 bool _labelAbove(String before) {
+  if (RegExp(r'\bPromptedField\(\s*prompt: [^;]*,\s*field: $').hasMatch(before)) {
+    return true;
+  }
   final s = before.replaceAll(_comment, '').replaceFirst(
       RegExp(r'\b(?:Semantics\((?:\s*\w+: [\w.()]+,)*\s*child:'
           r'|FieldColumn\(\s*children: \[)\s*$'),

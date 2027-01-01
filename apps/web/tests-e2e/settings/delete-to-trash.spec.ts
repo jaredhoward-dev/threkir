@@ -8,6 +8,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { expect, test } from '../fixtures/test';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * Deletes made in the app go to Recently deleted (issue #1684 P3.9, decisions
@@ -402,7 +403,7 @@ test.describe('deletes in the app and Recently deleted', () => {
 	};
 	async function askAboutRun(id: string) {
 		await page.goto(`/runs/${id}`);
-		await page.getByRole('button', { name: 'Delete run' }).click();
+		await pickRunAction(page, 'run-delete');
 		return page.getByTestId('run-delete-dialog');
 	}
 

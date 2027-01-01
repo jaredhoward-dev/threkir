@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { expectHeadingRowAboveMap } from '../fixtures/map-page-rules';
 import { expectStackSeat } from '../fixtures/map-seat';
 
 /**
@@ -248,8 +249,10 @@ test.describe('famous-segment catalogue browse', () => {
 			const map = page.getByTestId('segment-map');
 			await expect(map.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
 			await expectStackSeat(map.getByTestId('run-map-controls'));
+			await expectHeadingRowAboveMap(map);
 			await expect(map.locator('.maplibregl-ctrl-compass')).toHaveCount(0);
 			await expect(map.locator('.maplibregl-ctrl-zoom-in')).toHaveCount(0);
+			await expect(page.locator('main .btn-primary:visible')).toHaveCount(0);
 		} finally {
 			await admin.from('global_segments').delete().eq('id', id);
 		}

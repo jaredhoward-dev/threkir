@@ -32,6 +32,9 @@ import { viteCommand } from './fixtures/vite-command';
  * fallback style the keyless build already draws: the other specs' maps are
  * unchanged, and the export spec stubs every tile it asks for.
  *
+ * The push toggle on /settings/devices needs a VAPID public key; the one here is
+ * a dummy, and the spec stubs the browser's subscription.
+ *
  * Its specs live under tests-e2e/configured and are excluded from the main
  * config via testIgnore, so they never run against a build without the id.
  * A future configured-only surface (another integration's public id) belongs
@@ -81,6 +84,7 @@ export default defineConfig({
 			// mocked /api/coach/assist, and messages/coach-assist-off.spec.ts pins
 			// the off state in the sharded lane.
 			PUBLIC_COACH_ASSIST_ENABLED: 'true',
+			PUBLIC_VAPID_PUBLIC_KEY: 'ZTJlLWZpeHR1cmU',
 			PUBLIC_TILE_STYLE_URL: '/osm-fallback-style.json',
 			OSRM_URL: ''
 		}

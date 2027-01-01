@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../screens/sign_in_screen.dart';
 import '../screen_names.dart';
+import 'top_banner.dart';
 
 /// Shared signed-out state for auth-required surfaces. Renders "sign in to
 /// do this" with a working sign-in CTA instead of a generic error + a Retry
@@ -114,6 +115,25 @@ Future<bool> ensureSignedIn(
   );
   if (ok == true) onSignedIn?.call();
   return false;
+}
+
+/// Gate for opening a page that holds account settings. Answers true when the
+/// page may open: the viewer is signed in, or has just signed in here. With no
+/// backend at all it says so and answers false.
+Future<bool> signInToOpen(BuildContext context, ApiClient? api) async {
+  if (api == null) {
+    showTopBanner(
+        context, AppLocalizations.of(context).settingsBackendNotConfigured);
+    return false;
+  }
+  if (api.userId != null) return true;
+  final ok = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      settings: ScreenName.signIn.settings,
+      builder: (_) => SignInScreen(apiClient: api),
+    ),
+  );
+  return ok == true;
 }
 
 /// The client the sign-in flow should use: the caller's handle when it has

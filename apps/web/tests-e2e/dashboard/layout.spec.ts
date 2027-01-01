@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * /dashboard/progress — the shape of the page, and the honesty of the mileage axis.
@@ -151,13 +152,7 @@ test.describe('/dashboard/progress layout', () => {
 			});
 			expect(overhang, `bar ${index}: nothing in the card may draw outside it`).toEqual([]);
 
-			const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-				scrollWidth: document.documentElement.scrollWidth,
-				clientWidth: document.documentElement.clientWidth
-			}));
-			expect(scrollWidth, `bar ${index}: the page must not scroll sideways`).toBeLessThanOrEqual(
-				clientWidth
-			);
+			await expectNoSidewaysScroll(page, `bar ${index}: the page`);
 		}
 	});
 

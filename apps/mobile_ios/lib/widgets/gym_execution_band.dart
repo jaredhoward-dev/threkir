@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, AppSemanticColors;
 
 import '../gym_prs.dart';
 import '../exercise_demonstration.dart';
@@ -125,7 +125,7 @@ class _Band extends StatelessWidget {
             child: Text(
               l10n.gymSessionComplete,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
                 fontWeight: FontWeight.w600,
               ),
             ));
@@ -212,7 +212,7 @@ class _Band extends StatelessWidget {
                     Text(
                       l10n.gymSessionRestRemaining(state.restRemainingS),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: AppSemanticColors.ofTheme(theme).primaryText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -249,9 +249,8 @@ class _Band extends StatelessWidget {
                         onPressed: onAbandon,
                         icon: const Icon(Icons.cancel_outlined, size: 16),
                         label: Text(l10n.gymSessionAbandon),
-                        style: OutlinedButton.styleFrom(
+                        style: AppButtonStyles.danger(context).copyWith(
                           visualDensity: VisualDensity.compact,
-                          foregroundColor: theme.colorScheme.error,
                         ),
                       ),
                     ],

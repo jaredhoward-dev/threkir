@@ -17,13 +17,11 @@ import 'package:flutter/foundation.dart'
         ValueListenable,
         defaultTargetPlatform,
         kDebugMode,
+        listEquals,
         visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show
-        AppInsets,
-        AppMenuRow,
-        AppSpace;
+    show AppButtonStyles, AppInsets, AppMenuRow, AppSpace;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -36,6 +34,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppMotion,
         AppRadius,
         AppSemanticColors,
+        FirstThatFits,
         SheetScaffold,
         StatTile,
         StatusPill,
@@ -60,6 +59,7 @@ import '../ble_heart_rate.dart';
 import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
 import '../course_timing_note.dart';
+import '../course_walk_left.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../glance_courses.dart' show GlanceCourseSource;
 import '../gnss_location_bridge.dart';
@@ -184,6 +184,7 @@ import '../widgets/workout_execution_band.dart';
 import 'explore_screen.dart';
 import '../widgets/activity_chips.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/destructive_alert_dialog.dart';
 
 /// Whether the recording view should darken the live map's tiles to save
 /// battery (issue #271), leaving the route, track, dot and controls bright.
@@ -1290,6 +1291,8 @@ class _RunScreenState extends State<RunScreen>
   @override
   void initState() {
     super.initState();
+    _statsNotifier.addListener(_syncOffRouteWarned);
+    _offCourseCue.addListener(_onOffCourseCue);
     WidgetsBinding.instance.addObserver(this);
     liveShareEnders.add(_endShareAtSignOut);
     unawaited(_readViewerGender());
@@ -1634,9 +1637,7 @@ class _RunScreenState extends State<RunScreen>
     if (!mounted || _stopRequested || _raceUndoOpen) return;
     final rc = widget.raceController;
     final gun = rc?.gunTimeTo(finish.at);
-    final message = gun == null
-        ? _l10n.runRaceFinishRecorded
-        : _l10n.runRaceFinishedAuto(_formatDuration(Duration(seconds: gun)));
+    final message = _raceFinishSaid(_l10n, gun);
     // L4: each cue on its own; neither may cost the runner the finish.
     try {
       _runHaptic(RunHapticPattern.workoutComplete);
@@ -1651,18 +1652,24 @@ class _RunScreenState extends State<RunScreen>
     } catch (e) {
       debugPrint('race finish cue failed: $e');
     }
-    _showTopBanner(message, duration: const Duration(seconds: 6));
     _announceA11yState(message);
     if (rc == null || finish.detection != RaceFinishDetection.gate) {
+      _showTopBanner(message, duration: const Duration(seconds: 6));
       await _stop();
       return;
     }
+    // The card says the finish. On a small phone a banner lies on its Resume
+    // and takes the taps.
+    hideTopBanner();
     if (!_manualPaused) _toggleManualPause();
     unawaited(rc.fileOutcomeNow(
       durationS: _elapsed.inSeconds,
       distanceM: _distanceMetres,
     ));
-    setState(() => _raceUndoOpen = true);
+    setState(() {
+      _raceUndoOpen = true;
+      _raceUndoGunS = gun;
+    });
     _raceUndoTimer?.cancel();
     _raceUndoTimer = Timer(kRaceUndoWindow, () {
       if (!mounted || !_raceUndoOpen) return;
@@ -1671,7 +1678,12 @@ class _RunScreenState extends State<RunScreen>
     });
   }
 
+  String _raceFinishSaid(AppLocalizations l10n, int? gunS) => gunS == null
+      ? l10n.runRaceFinishRecorded
+      : l10n.runRaceFinishedAuto(_formatDuration(Duration(seconds: gunS)));
+
   bool _raceUndoOpen = false;
+  int? _raceUndoGunS;
   Timer? _raceUndoTimer;
 
   /// "Not finished? Resume": void the line finish and record on. The rest of
@@ -1726,6 +1738,13 @@ class _RunScreenState extends State<RunScreen>
   /// The chosen course's name, for the to-go chip and "Timing started".
   String? _liveCourseName;
 
+  /// What is left of the followed course's walk to its start line, one
+  /// follower for the page before Start and the recording, and the recording's
+  /// latest reading; null reads the straight line.
+  CourseWalkLeft? _courseWalkLeft;
+  List<({double lat, double lng})>? _courseWalkLeftOf;
+  double? _courseWalkToStartM;
+
   /// The followed route's course lookup has settled, so a run without one
   /// may look for a course near the runner.
   bool _liveCourseSettled = false;
@@ -1767,6 +1786,22 @@ class _RunScreenState extends State<RunScreen>
 
   /// The off-course warning's sentence while it shows; null hides it.
   final ValueNotifier<String?> _offCourseCue = ValueNotifier(null);
+
+  void _onOffCourseCue() {
+    if (mounted) setState(() {});
+  }
+
+  /// Whether the next-turn pill is the way back to the route.
+  bool _offRouteWarned = false;
+
+  void _syncOffRouteWarned() {
+    final now =
+        _statsNotifier.value.routeProgress?.state == cm.RouteState.offRoute &&
+            !_routeOffRouteQuiet;
+    if (now != _offRouteWarned && mounted) {
+      setState(() => _offRouteWarned = now);
+    }
+  }
 
   /// The big message over the map while it shows; null hides it.
   final ValueNotifier<String?> _courseCue = ValueNotifier(null);
@@ -1999,6 +2034,7 @@ class _RunScreenState extends State<RunScreen>
         course.offer(_resumedLine);
       }
       _liveCourse = course;
+      _armCourseWalk(followed.walkIn);
       _liveCourseName = course == null ? null : followed.name;
       if (course?.phase == LiveCoursePhase.waiting) _onCourseArmed();
       if (course != null) unawaited(_loadLineSpread(followed.courseId, course));
@@ -2141,6 +2177,60 @@ class _RunScreenState extends State<RunScreen>
     }
     for (final event in course.offer(track)) {
       _onLiveCourseEvent(event);
+    }
+    _followCourseWalk();
+  }
+
+  /// The follower of [walk], kept while the walk is the same. L4, as
+  /// [_followCourseWalk]: a walk that cannot be measured leaves the chip the
+  /// straight line and the course timed.
+  CourseWalkLeft? _courseWalkLeftFor(List<({double lat, double lng})>? walk) {
+    if (listEquals(walk, _courseWalkLeftOf)) return _courseWalkLeft;
+    _courseWalkLeftOf = walk;
+    _courseWalkLeft = null;
+    try {
+      _courseWalkLeft = CourseWalkLeft.of(walk);
+    } catch (e) {
+      debugPrint('course walk measure failed: $e');
+    }
+    return _courseWalkLeft;
+  }
+
+  /// Follows [walk] for the recording: on from where the page before Start
+  /// had the runner, or along the line already recorded.
+  void _armCourseWalk(List<({double lat, double lng})>? walk) {
+    _courseWalkToStartM = null;
+    final left = _courseWalkLeftFor(walk);
+    try {
+      if (_track.isNotEmpty && _liveCourse?.phase == LiveCoursePhase.waiting) {
+        left?.retrace([
+          for (final p in _track)
+            if (!p.offTrack) (lat: p.lineLat, lng: p.lineLng),
+        ]);
+      }
+    } catch (e) {
+      left?.reset();
+      debugPrint('course walk retrace failed: $e');
+    }
+    _followCourseWalk();
+  }
+
+  /// Reads the distance to the start along the stored walk for the latest
+  /// fix, on the fix rather than in build, which a locked phone never runs.
+  void _followCourseWalk() {
+    final walk = _courseWalkLeft;
+    if (walk == null) return;
+    try {
+      final at = _liveCourse?.progress;
+      if (at is CourseToStart && _raceCourse == null) {
+        _courseWalkToStartM = walk.toStartM(at);
+      } else {
+        _courseWalkToStartM = null;
+        if (at is CourseToFinish) walk.reset();
+      }
+    } catch (e) {
+      _courseWalkToStartM = null;
+      debugPrint('course walk distance failed: $e');
     }
   }
 
@@ -2470,8 +2560,11 @@ class _RunScreenState extends State<RunScreen>
         ? _l10n.runCourseTimingHint
         : null;
     return switch (course?.progress) {
-      CourseToStart(:final metres) =>
-        (label: _l10n.runCourseToStart(short(metres)), hint: hint, name: null),
+      CourseToStart(:final metres) => (
+          label: _l10n.runCourseToStart(short(_courseWalkToStartM ?? metres)),
+          hint: hint,
+          name: null,
+        ),
       CourseInStartBox() =>
         (label: _l10n.runCourseInStartBox, hint: hint, name: null),
       CourseToFinish(:final metres) => (
@@ -2513,6 +2606,9 @@ class _RunScreenState extends State<RunScreen>
     _liveCourseLoad++;
     _liveCourse = null;
     _liveCourseName = null;
+    _courseWalkLeft = null;
+    _courseWalkLeftOf = null;
+    _courseWalkToStartM = null;
     _liveCourseSettled = false;
     _courseDetector = null;
     _coveredCourses = const [];
@@ -2981,16 +3077,14 @@ class _RunScreenState extends State<RunScreen>
       context: context,
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
-        return AlertDialog(
+        return DestructiveAlertDialog(
           scrollable: true,
           title: Text(l10n.runNoDistanceTitle),
           content: Text(l10n.runNoDistanceBody),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: TextButton.styleFrom(
-                foregroundColor: AppSemanticColors.of(ctx).danger,
-              ),
+              style: AppButtonStyles.danger(ctx),
               child: Text(l10n.runDiscard),
             ),
             FilledButton(
@@ -6903,7 +6997,11 @@ class _RunScreenState extends State<RunScreen>
         _ScreenState.countdown ||
         _ScreenState.recording ||
         _ScreenState.paused =>
-          _buildLive(context),
+          // Whether the run is shared decides where the cards may stand.
+          ValueListenableBuilder<bool>(
+            valueListenable: _liveShareActive,
+            builder: (context, _, _) => _buildLive(context),
+          ),
         _ScreenState.finished => _buildFinished(context),
       },
     );
@@ -7072,7 +7170,7 @@ class _RunScreenState extends State<RunScreen>
                     child: Text(
                       l10n.planImportLoad,
                       style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(ctx).colorScheme.primary),
+                          color: AppSemanticColors.of(ctx).primaryText),
                     ),
                   ),
                 ),
@@ -7229,6 +7327,7 @@ class _RunScreenState extends State<RunScreen>
                       offlinePackRouteId: _selectedRoute?.id,
                       courseBoxes: _courseBoxes,
                       courseWalkIn: _courseWalkIn,
+                      courseWalkLeft: _courseWalkLeftFor(_courseWalkIn),
                       glanceCourses: _glanceCourses,
                       nearbyCourses: _preRunCourseRead,
                       groupRunCourse: _preRunGroupRunRead,
@@ -7389,14 +7488,26 @@ class _RunScreenState extends State<RunScreen>
             _cutoffLegs.isNotEmpty ||
             _treadmillPaired ||
             widget.raceController != null);
+    final offCourse =
+        isCountdown || _raceUndoOpen ? null : _offCourseCue.value;
+    final offRoute = _offRouteWarned && !_raceUndoOpen;
+    final warned = !isCountdown && (offRoute || offCourse != null);
+    final liveShare = _liveShareActive.value
+        ? LiveShareIndicator(onTap: _onLiveShareIndicatorTap)
+        : null;
     // The page owns every inset and lift here, so nothing below places itself
     // against the panel, the cards or the bars (§ 3192).
     return MapUnderPanel(
-      seatBase: LiveRunMap.controlStackBase,
-      seatRoom: LiveRunMap.controlStackRoom,
+      seatBase: (context, mapWidth) => LiveRunMap.controlStackBase(
+          context, mapWidth,
+          creditMaxTextScale: _creditMaxTextScale(context)),
+      seatRoom: (context, mapWidth, top) => LiveRunMap.controlStackRoom(
+          context, mapWidth, top,
+          creditMaxTextScale: _creditMaxTextScale(context)),
       bottomClearance: DockedFabInset.of(context),
       // On a phone on its side the stats stand beside the map, not under it.
       panelWidth: runSidePanelWidth,
+      panelOverhang: CollapsiblePanel.handleOverhang,
       // Always-mounted map. During countdown stats.currentPosition may
       // be null (no snapshots until the prep stream lands a fix); fall
       // back to _currentPosition so the camera can centre on the most
@@ -7438,6 +7549,7 @@ class _RunScreenState extends State<RunScreen>
             controlStack: !isCountdown,
             controlStackLift: layout.lift,
             controlStackTop: layout.top,
+            creditMaxTextScale: _creditMaxTextScale(context),
             dimTiles: shouldDimRecordingMap(
               isCountdown: isCountdown,
               keepScreenOn: widget.preferences.keepScreenOn,
@@ -7446,6 +7558,23 @@ class _RunScreenState extends State<RunScreen>
           ),
         ),
       ),
+      // Off the route or a timed course the warning, and the live share under
+      // it, outrank every card but a finish to undo.
+      warningBottom: warned
+          ? (context, mapWidth, end) => RunTopOverlay.warningBottomOf(
+              context, mapWidth, end,
+              offCourse: offCourse, shared: liveShare != null)
+          : null,
+      // On it the cards keep their room, in the form that leaves the next turn
+      // whole where one does, and never cover the live share.
+      guideBottom: !isCountdown && !_raceUndoOpen && _selectedRoute != null
+          ? (context, mapWidth, end) => RunTopOverlay.turnBottomOf(
+              context, mapWidth, end,
+              shared: liveShare != null)
+          : null,
+      heldBottom: !isCountdown && liveShare != null
+          ? (context, mapWidth, end) => RunTopOverlay.shareBottomOf(context, end)
+          : null,
       // Every top-anchored overlay in ONE column — see [RunTopOverlay].
       topBand: isCountdown
           ? null
@@ -7456,6 +7585,8 @@ class _RunScreenState extends State<RunScreen>
                     LiveRunMap.controlStackLifted(layout.lift),
                 pinnedHeight:
                     _selectedRoute == null ? 0 : NextTurnPill.heightOf(context),
+                warned: warned,
+                cardsHeight: warned ? 0 : layout.lift,
                 onBottom: onBottom,
                 // Structured-workout band — only mounts when the run was
                 // started from a planned workout. Reads through its own
@@ -7479,47 +7610,23 @@ class _RunScreenState extends State<RunScreen>
                     quietOffRoute: _routeOffRouteQuiet,
                   ),
                 ),
-                // Persistent live-share indicator on the left while a
-                // broadcast is active (issue #613) — standing confirmation
-                // the feed is on, and the only mid-run tap target to
-                // re-share the link or stop sharing. "X to go" badge on the
-                // right when a route is selected. Each reads its own
-                // notifier so it updates at attach/detach or GPS rate
-                // without a Stack-wide rebuild.
-                badges: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ValueListenableBuilder<bool>(
-                            valueListenable: _liveShareActive,
-                            builder: (context, active, _) {
-                              if (!active) return const SizedBox.shrink();
-                              return LiveShareIndicator(
-                                  onTap: _onLiveShareIndicatorTap);
-                            },
-                          ),
-                          Expanded(
-                            child: ValueListenableBuilder<_LiveStats>(
-                              valueListenable: _statsNotifier,
-                              builder: (context, stats, _) {
-                                return Align(
-                                  alignment: Alignment.topRight,
-                                  child: _routeChip(stats.routeProgress),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
+                // Standing confirmation that a broadcast is on (issue #613),
+                // and the only mid-run tap target to re-share the link or
+                // stop sharing.
+                liveShare: liveShare,
+                badges: ValueListenableBuilder<_LiveStats>(
+                  valueListenable: _statsNotifier,
+                  builder: (context, stats, _) => Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: _routeChip(stats.routeProgress),
                     ),
+                  ),
+                ),
                 // Off a timed course: above the workout band, where a tall band at
                 // large text cannot push it out of sight.
-                warnings: ValueListenableBuilder<String?>(
-                  valueListenable: _offCourseCue,
-                  builder: (context, offCourse, _) =>
-                      RunRouteWarnings(offCourseMessage: offCourse),
-                ),
+                warnings: RunRouteWarnings(offCourseMessage: offCourse),
                 notice: ValueListenableBuilder<String?>(
                   valueListenable: _runNotice,
                   builder: (context, notice, _) => notice == null
@@ -7548,107 +7655,34 @@ class _RunScreenState extends State<RunScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // A line finish, held open: "Not finished? Resume" (#1307).
-                if (_raceUndoOpen)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ListCard(
-                      key: const ValueKey('race-undo'),
-                      dense: true,
-                      // A Wrap, not a Row: at large text on a narrow phone
-                      // the button is wider than the card, and a Row then
-                      // squeezes the sentence to nothing and overflows.
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          Text(
-                            l10n.runRaceFinishRecorded,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          FilledButton(
-                            key: const ValueKey('race-undo-resume'),
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 8),
-                            ),
-                            onPressed: () => unawaited(_onRaceUndo()),
-                            child: Text(l10n.runRaceUndoResume),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                // How far the start line is, until the start commits.
-                if (widget.raceController != null)
-                  ValueListenableBuilder<double?>(
-                    valueListenable: widget.raceController!.distanceToStartM,
-                    builder: (context, toStart, _) {
-                      if (toStart == null) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Center(
-                          child: MapOverlayChip(
-                            key: const ValueKey('race-to-start'),
-                            label: l10n.runRaceToStartLine(
-                                UnitFormat.distance(toStart, _unit)),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                // Current phase + intent (+ the phase's target pace when a
-                // goal time was set).
-                if (_phasePlan.isNotEmpty)
-                  ValueListenableBuilder<_LiveStats>(
-                    valueListenable: _statsNotifier,
-                    builder: (context, _, _) {
-                      final idx = phaseAt(_phasePlan, _displayDistanceMetres);
-                      if (idx < 0) return const SizedBox.shrink();
-                      final phase = _phasePlan[idx];
-                      final target = phaseTargetPaceSecPerKm(
-                          phase, _strategyGoalPaceSecPerKm);
-                      final prefUnit = widget.preferences.unit;
-                      final intent = switch (phase.intent) {
-                        RacePhaseIntent.holdBack => l10n.phaseIntentHoldBack,
-                        RacePhaseIntent.settle => l10n.phaseIntentSettle,
-                        RacePhaseIntent.race => l10n.phaseIntentRace,
-                        RacePhaseIntent.even => l10n.phaseIntentEven,
-                      };
-                      var text =
-                          l10n.runPhaseChip(idx + 1, _phasePlan.length, intent);
-                      if (target != null) {
-                        text =
-                            '$text · ${UnitFormat.pace(target, prefUnit)} ${UnitFormat.paceLabel(prefUnit)}';
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Center(child: MapOverlayChip(label: text)),
-                      );
-                    },
-                  ),
-                // Only when the followed route carries cutoff markers and
-                // there's a next cutoff ahead; the ETA refreshes at GPS rate.
-                if (_cutoffLegs.isNotEmpty)
-                  ValueListenableBuilder<_LiveStats>(
-                    valueListenable: _statsNotifier,
-                    builder: (context, stats, _) {
-                      final stale = _gpsLost || _weakGpsLatest;
-                      final eta = _cutoffEta(stats, stale);
-                      if (eta == null) return const SizedBox.shrink();
-                      return Padding(
-                        padding: EdgeInsets.only(
-                            bottom: _treadmillPaired ? 8 : 0),
-                        child: CutoffCard(eta: eta, stale: stale),
-                      );
-                    },
-                  ),
-                // Only when a belt is paired (otherwise it would do nothing;
-                // the user is pointed at Settings instead). An L4 opt-in
-                // distance-source override.
+                if (_raceUndoOpen) _raceUndoCard(context, l10n),
+                ..._cardChips(l10n),
+                if (_cutoffLegs.isNotEmpty) _cutoffCard(short: false),
                 if (_treadmillPaired) _buildTreadmillToggle(context, l10n),
+              ],
+            ),
+      leadCard: !hasUtilityColumn
+          ? null
+          : _raceUndoOpen
+              ? _raceUndoCardShort(context, l10n)
+              : _cutoffLegs.isNotEmpty
+                  ? _cutoffCard(short: true)
+                  : _treadmillPaired
+                      ? _buildTreadmillToggle(context, l10n)
+                      : null,
+      otherCards: !hasUtilityColumn
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_raceUndoOpen) const SizedBox(height: 8),
+                if (_raceUndoOpen && _cutoffLegs.isNotEmpty)
+                  _cutoffCard(short: true),
+                if (_treadmillPaired &&
+                    (_raceUndoOpen || _cutoffLegs.isNotEmpty))
+                  _buildTreadmillToggle(context, l10n),
+                ..._cardChips(l10n),
               ],
             ),
       overlay: isCountdown
@@ -7657,82 +7691,98 @@ class _RunScreenState extends State<RunScreen>
           ? GestureDetector(
               onTap: _discard,
               behavior: HitTestBehavior.opaque,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
+              child: LayoutBuilder(
+                builder: (context, map) => Container(
                   // Soft scrim — strong enough that the digit's strokes
                   // don't fight tile contrast, light enough that the map
                   // stays readable around the edges.
-                  Container(color: Colors.black.withValues(alpha: 0.45)),
-                  Center(
-                    // audit/accessibility (May 2026) High — WCAG
-                    // 2.3.3. AnimatedSwitcher always animates (no
-                    // null-duration accepted), so the reduced pose is
-                    // Duration.zero — it still fires the right build
-                    // callbacks but skips the transition.
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(context, AppMotion.brief),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: Tween<double>(begin: 1.4, end: 1.0).animate(
-                          CurvedAnimation(
-                              parent: anim, curve: AppMotion.curveEmphasised),
-                        ),
-                        child: FadeTransition(opacity: anim, child: child),
-                      ),
-                      child: Text(
-                        '$_countdownValue',
-                        key: ValueKey(_countdownValue),
-                        style: TextStyle(
-                          fontSize: 200,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black.withValues(alpha: 0.8),
-                              offset: const Offset(0, 2),
-                              blurRadius: 16,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  color: Colors.black.withValues(alpha: 0.45),
+                  // Above the map credit, which wraps and grows with the
+                  // text size.
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom +
+                        DockedFabInset.of(context) +
+                        LiveRunMap.controlStackBase(context, map.maxWidth,
+                            creditMaxTextScale: _creditMaxTextScale(context)),
                   ),
-                  if (_selectedRoute case final route?)
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 24,
-                      left: 16,
-                      right: 16,
-                      child: Center(
-                        child: CountdownRouteCard(
-                          name: route.name,
-                          onDrop: () => _setFollowedRoute(null),
+                  // One column, so the digit never runs under the route card
+                  // or the hint.
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, room) => Column(
+                            children: [
+                              if (_selectedRoute case final route?)
+                                _countdownRoute(
+                                    context, route, room.maxHeight),
+                              Expanded(
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    // audit/accessibility (May 2026) High — WCAG
+                                    // 2.3.3. AnimatedSwitcher always animates (no
+                                    // null-duration accepted), so the reduced pose is
+                                    // Duration.zero — it still fires the right build
+                                    // callbacks but skips the transition.
+                                    child: AnimatedSwitcher(
+                                      duration: motionDuration(context, AppMotion.brief),
+                                      transitionBuilder: (child, anim) =>
+                                          ScaleTransition(
+                                        scale: Tween<double>(begin: 1.4, end: 1.0)
+                                            .animate(
+                                          CurvedAnimation(
+                                              parent: anim,
+                                              curve: AppMotion.curveEmphasised),
+                                        ),
+                                        child:
+                                            FadeTransition(opacity: anim, child: child),
+                                      ),
+                                      child: Text(
+                                        '$_countdownValue',
+                                        key: ValueKey(_countdownValue),
+                                        style: TextStyle(
+                                          fontSize: 200,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                          shadows: [
+                                            Shadow(
+                                              color:
+                                                  Colors.black.withValues(alpha: 0.8),
+                                              offset: const Offset(0, 2),
+                                              blurRadius: 16,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  // "Tap to cancel" hint — visible for every countdown
-                  // tick (the outer `if (isCountdown)` already gates
-                  // the whole overlay). Persona-hunt Round 2 finding
-                  // Casual #5: pre-fix the hint only rendered while
-                  // `_countdownValue == 3` and disappeared at the
-                  // 2-second mark, leaving a fat-finger-Start casual
-                  // user no idea they could still abort.
-                  Positioned(
-                      bottom: 48,
-                      left: 0,
-                      right: 0,
+                      // "Tap to cancel" hint — visible for every countdown
+                      // tick (the outer `if (isCountdown)` already gates
+                      // the whole overlay). Persona-hunt Round 2 finding
+                      // Casual #5: pre-fix the hint only rendered while
+                      // `_countdownValue == 3` and disappeared at the
+                      // 2-second mark, leaving a fat-finger-Start casual
+                      // user no idea they could still abort.
+                      //
                       // On its own backing, so its contrast does not depend
                       // on the tile under the scrim: white at 0.7 over the
                       // scrim over a white basemap was about 2.5:1.
-                      child: Center(
-                        child: StatusPill(
-                          key: const Key('runCountdownCancelHint'),
-                          label: l10n.runTapToCancel,
-                          foreground: Colors.white,
-                          fill: kCountdownHintBacking,
-                        ),
+                      StatusPill(
+                        key: const Key('runCountdownCancelHint'),
+                        label: l10n.runTapToCancel,
+                        foreground: Colors.white,
+                        fill: kCountdownHintBacking,
                       ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             )
           // A followed park course's "Timing started" / "Finished!" (#1446).
@@ -7818,6 +7868,187 @@ class _RunScreenState extends State<RunScreen>
             ),
     );
   }
+
+  /// Ceiling on the map credit's text scale where the page has no room for it:
+  /// at 2.0x it alone takes half of a phone on its side, and upright as much
+  /// as the card standing on it or the warning over it.
+  double _creditMaxTextScale(BuildContext context) {
+    final live = _state != _ScreenState.countdown;
+    final held = live &&
+        (_raceUndoOpen || _offRouteWarned || _offCourseCue.value != null);
+    if (held && RunTopOverlay.isLowPhone(context)) return 1;
+    return isShortScreen(context) ||
+            held ||
+            (live && (_cutoffLegs.isNotEmpty || _treadmillPaired))
+        ? 1.3
+        : double.infinity;
+  }
+
+  /// The route named over the countdown, in the room the digit can spare: the
+  /// whole card, one line of it, or nothing.
+  Widget _countdownRoute(BuildContext context, cm.Route route, double room) {
+    void drop() => _setFollowedRoute(null);
+    final top = MediaQuery.paddingOf(context).top;
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: math.max(0, room - _countdownDigitRoom)),
+      child: FirstThatFits(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, top + 24, 16, 0),
+            child: Center(
+              heightFactor: 1,
+              child: CountdownRouteCard(name: route.name, onDrop: drop),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 0),
+            child: Center(
+              heightFactor: 1,
+              child: CountdownRouteCard(
+                  name: route.name, onDrop: drop, short: true),
+            ),
+          ),
+          const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+
+  /// What the countdown's digit keeps before the route card takes any.
+  static const double _countdownDigitRoom = 120;
+
+  /// A line finish, held open: "Not finished? Resume" (#1307).
+  Widget _raceUndoCard(BuildContext context, AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ListCard(
+        key: const ValueKey('race-undo'),
+        dense: true,
+        // A Wrap, not a Row: at large text on a narrow phone the button is
+        // wider than the card, and a Row then squeezes the sentence to
+        // nothing and overflows.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Text(
+              _raceFinishSaid(l10n, _raceUndoGunS),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            _raceUndoButton(l10n),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The same card for a page with no room for it: its text grows no further
+  /// than the cut-off card's short form.
+  Widget _raceUndoCardShort(BuildContext context, AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: CutoffCard.shortMaxTextScale,
+      child: ListCard.flush(
+        key: const ValueKey('race-undo-short'),
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _raceFinishSaid(l10n, _raceUndoGunS),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              _raceUndoButton(l10n),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _raceUndoButton(AppLocalizations l10n) => FilledButton(
+        key: const ValueKey('race-undo-resume'),
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        ),
+        onPressed: () => unawaited(_onRaceUndo()),
+        child: Text(l10n.runRaceUndoResume, textAlign: TextAlign.center),
+      );
+
+  List<Widget> _cardChips(AppLocalizations l10n) => [
+        // How far the start line is, until the start commits.
+        if (widget.raceController != null)
+          ValueListenableBuilder<double?>(
+            valueListenable: widget.raceController!.distanceToStartM,
+            builder: (context, toStart, _) {
+              if (toStart == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Center(
+                  child: MapOverlayChip(
+                    key: const ValueKey('race-to-start'),
+                    label: l10n.runRaceToStartLine(
+                        UnitFormat.distance(toStart, _unit)),
+                  ),
+                ),
+              );
+            },
+          ),
+        // Current phase + intent (+ the phase's target pace when a
+        // goal time was set).
+        if (_phasePlan.isNotEmpty)
+          ValueListenableBuilder<_LiveStats>(
+            valueListenable: _statsNotifier,
+            builder: (context, _, _) {
+              final idx = phaseAt(_phasePlan, _displayDistanceMetres);
+              if (idx < 0) return const SizedBox.shrink();
+              final phase = _phasePlan[idx];
+              final target = phaseTargetPaceSecPerKm(
+                  phase, _strategyGoalPaceSecPerKm);
+              final prefUnit = widget.preferences.unit;
+              final intent = switch (phase.intent) {
+                RacePhaseIntent.holdBack => l10n.phaseIntentHoldBack,
+                RacePhaseIntent.settle => l10n.phaseIntentSettle,
+                RacePhaseIntent.race => l10n.phaseIntentRace,
+                RacePhaseIntent.even => l10n.phaseIntentEven,
+              };
+              var text =
+                  l10n.runPhaseChip(idx + 1, _phasePlan.length, intent);
+              if (target != null) {
+                text =
+                    '$text · ${UnitFormat.pace(target, prefUnit)} ${UnitFormat.paceLabel(prefUnit)}';
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Center(child: MapOverlayChip(label: text)),
+              );
+            },
+          ),
+      ];
+
+  /// Only when the followed route carries cutoff markers and there's a next
+  /// cutoff ahead; the ETA refreshes at GPS rate.
+  Widget _cutoffCard({required bool short}) =>
+      ValueListenableBuilder<_LiveStats>(
+        valueListenable: _statsNotifier,
+        builder: (context, stats, _) {
+          final stale = _gpsLost || _weakGpsLatest;
+          final eta = _cutoffEta(stats, stale);
+          if (eta == null) return const SizedBox.shrink();
+          return Padding(
+            padding: EdgeInsets.only(bottom: _treadmillPaired ? 8 : 0),
+            child: CutoffCard(eta: eta, stale: stale, short: short),
+          );
+        },
+      );
 
   /// The treadmill live-mode toggle card shown over the recording view.
   ///
@@ -8308,6 +8539,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
 
   static const double _gap = 12;
   static const double _tightGap = 8;
+  static const double _edge = 4;
   static const double _swipeVelocity = 200;
 
   void _turn(int by, int pageCount) =>
@@ -8324,65 +8556,164 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
     );
     // A strap that drops out takes a page with it; never index past the end.
     final page = _page.clamp(0, pages.length - 1);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // When the panel is bounded the stats scroll and the controls stay.
-          Flexible(
-            child: SingleChildScrollView(
-              key: const Key('liveStatsScroll'),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-          _clock(context, theme, l10n),
-          const SizedBox(height: _gap),
-          // semantics-children: the stat values on the page stay readable under the pager
-          Semantics(
-            container: true,
-            button: true,
-            label: l10n.runStatsPageA11yLabel(page + 1, pages.length),
-            hint: l10n.runStatsNextPageA11yHint,
-            onTap: () => _turn(1, pages.length),
-            child: GestureDetector(
-              key: const Key('liveStatsPager'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _turn(1, pages.length),
-              onHorizontalDragEnd: (d) {
-                final v = d.primaryVelocity ?? 0;
-                if (v < -_swipeVelocity) _turn(1, pages.length);
-                if (v > _swipeVelocity) _turn(-1, pages.length);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Every page stays laid out, so the panel is as tall as its
-                  // tallest page on all of them and the follow-cam offset
-                  // does not jump when the runner pages.
-                  IndexedStack(
-                    index: page,
-                    children: [
-                      for (var i = 0; i < pages.length; i++)
-                        _row(theme, l10n, pages[i], hero: i == 0),
-                    ],
+    return LayoutBuilder(builder: (context, panel) {
+      final text = MediaQuery.textScalerOf(context);
+      final line = theme.textTheme.titleLarge!;
+      // The buttons' captions go before the clock does.
+      final captions = panel.maxHeight >=
+          2 * _edge +
+              text.clamp(maxScaleFactor: LiveStatsOverlay.clockMaxTextScale)
+                      .scale(line.fontSize!) *
+                  line.height! +
+              _gap +
+              _RunControl.heightOf(theme, text);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, _edge, 20, _edge),
+        child: FirstThatFits(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _clock(context, theme, l10n),
+                const SizedBox(height: _gap),
+                _pager(theme, l10n, pages, page),
+                const SizedBox(height: _gap),
+                _controls(context, theme, l10n, captions: true),
+              ],
+            ),
+            // When the panel is bounded the clock and the distance share a
+            // line, the rest scrolls under it and the controls stay. The line
+            // is too low for a button, so the mute joins the controls.
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, room) => SingleChildScrollView(
+                      key: const Key('liveStatsScroll'),
+                      primary: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ConstrainedBox(
+                            constraints:
+                                BoxConstraints(maxHeight: room.maxHeight),
+                            child: _clockLine(context, theme, l10n),
+                          ),
+                          const SizedBox(height: _gap),
+                          _pager(theme, l10n, pages, page),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: _tightGap),
-                  ExcludeSemantics(child: _dots(theme, page, pages.length)),
-                ],
-              ),
+                ),
+                SizedBox(height: captions ? _gap : _edge),
+                _controls(context, theme, l10n,
+                    captions: captions, mute: widget.paceCuesActive),
+              ],
             ),
-          ),
-                ],
-              ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _pager(ThemeData theme, AppLocalizations l10n,
+      List<List<LiveStatField>> pages, int page) {
+    // semantics-children: the stat values on the page stay readable under the pager
+    return Semantics(
+      container: true,
+      button: true,
+      label: l10n.runStatsPageA11yLabel(page + 1, pages.length),
+      hint: l10n.runStatsNextPageA11yHint,
+      onTap: () => _turn(1, pages.length),
+      child: GestureDetector(
+        key: const Key('liveStatsPager'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _turn(1, pages.length),
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v < -_swipeVelocity) _turn(1, pages.length);
+          if (v > _swipeVelocity) _turn(-1, pages.length);
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Every page stays laid out, so the panel is as tall as its
+            // tallest page on all of them and the follow-cam offset
+            // does not jump when the runner pages.
+            IndexedStack(
+              index: page,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  _row(theme, l10n, pages[i], hero: i == 0),
+              ],
             ),
+            const SizedBox(height: _tightGap),
+            ExcludeSemantics(child: _dots(theme, page, pages.length)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The clock and the distance on one line, for a panel too short for both.
+  Widget _clockLine(
+      BuildContext context, ThemeData theme, AppLocalizations l10n) {
+    final style = theme.textTheme.titleLarge?.copyWith(
+      fontFeatures: [const FontFeature.tabularFigures()],
+      fontWeight: FontWeight.w700,
+    );
+    final scaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: LiveStatsOverlay.clockMaxTextScale);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        children: [
+          Text(
+            widget.time,
+            key: const Key('liveStatsClock'),
+            textScaler: scaler,
+            style: style,
           ),
-          const SizedBox(height: _gap),
-          _controls(context, theme, l10n),
+          const SizedBox(width: 24),
+          Text(
+            '${widget.distanceValue} ${widget.distanceUnit}',
+            key: const Key('liveStatsDistanceLine'),
+            textScaler: scaler,
+            style: style,
+          ),
+          if (_stoppedChip(l10n) case final chip?) ...[
+            const SizedBox(width: 12),
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: LiveStatsOverlay.clockMaxTextScale,
+              child: chip,
+            ),
+          ],
         ],
       ),
     );
   }
+
+  Widget _muteButton(AppLocalizations l10n) => IconButton(
+        key: const Key('liveStatsPaceMute'),
+        isSelected: widget.paceCuesMuted,
+        tooltip:
+            widget.paceCuesMuted ? l10n.runPaceCuesMuted : l10n.runMutePaceCues,
+        onPressed: widget.onTogglePaceMute,
+        icon: const Icon(Icons.volume_up),
+        selectedIcon: const Icon(Icons.volume_off_rounded),
+      );
+
+  Widget? _stoppedChip(AppLocalizations l10n) => widget.paused
+      ? _StoppedChip(
+          key: const Key('liveStatsPaused'),
+          label: l10n.runPausedChip,
+          announce: false,
+        )
+      : widget.stopped
+          ? _StoppedChip(label: l10n.runStoppedChip)
+          : null;
 
   Widget _clock(BuildContext context, ThemeData theme, AppLocalizations l10n) {
     return LayoutBuilder(
@@ -8396,21 +8727,14 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: widget.paceCuesActive
-                  ? IconButton(
-                      key: const Key('liveStatsPaceMute'),
-                      isSelected: widget.paceCuesMuted,
-                      tooltip: widget.paceCuesMuted
-                          ? l10n.runPaceCuesMuted
-                          : l10n.runMutePaceCues,
-                      onPressed: widget.onTogglePaceMute,
-                      icon: const Icon(Icons.volume_up),
-                      selectedIcon: const Icon(Icons.volume_off_rounded),
-                    )
+                  ? _muteButton(l10n)
                   : const SizedBox.shrink(),
             ),
           ),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+            // Paused, the clock stands still and the chip needs the width.
+            constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * (widget.paused ? 0.5 : 0.6)),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -8429,21 +8753,13 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: widget.paused || widget.stopped
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 8),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: widget.paused
-                            ? _StoppedChip(
-                                key: const Key('liveStatsPaused'),
-                                label: l10n.runPausedChip,
-                                announce: false,
-                              )
-                            : _StoppedChip(label: l10n.runStoppedChip),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+              child: switch (_stoppedChip(l10n)) {
+                null => const SizedBox.shrink(),
+                final chip => Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: chip),
+                  ),
+              },
             ),
           ),
         ],
@@ -8510,7 +8826,8 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
   }
 
   Widget _controls(
-      BuildContext context, ThemeData theme, AppLocalizations l10n) {
+      BuildContext context, ThemeData theme, AppLocalizations l10n,
+      {required bool captions, bool mute = false}) {
     final semantic = AppSemanticColors.of(context);
     final paused = widget.paused;
     final lapCount = widget.lapCount;
@@ -8523,6 +8840,21 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            if (mute)
+              SizedBox(
+                height: captions
+                    ? _RunControl.heightOf(
+                        theme, MediaQuery.textScalerOf(context))
+                    : _RunControl._size,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: 1,
+                  child: SizedBox(
+                    height: _RunControl._size,
+                    child: Center(widthFactor: 1, child: _muteButton(l10n)),
+                  ),
+                ),
+              ),
             // Only while paused: beside a running clock it is one sweaty thumb
             // away from the dialog that throws the run out.
             Expanded(
@@ -8530,7 +8862,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
                   ? _RunControl(
                       label: l10n.runDiscardA11yLabel,
                       hint: l10n.runDiscardA11yHint,
-                      caption: l10n.runDiscardCaption,
+                      caption: captions ? l10n.runDiscardCaption : null,
                       icon: Icons.delete_outline,
                       fill: theme.colorScheme.surfaceContainerHighest,
                       foreground: theme.colorScheme.onSurfaceVariant,
@@ -8542,7 +8874,11 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
               child: _RunControl(
                 label: paused ? l10n.runResumeA11yLabel : l10n.runPauseA11yLabel,
                 hint: paused ? l10n.runResumeA11yHint : l10n.runPauseA11yHint,
-                caption: paused ? l10n.runResumeAction : l10n.runPauseCaption,
+                caption: !captions
+                    ? null
+                    : paused
+                        ? l10n.runResumeAction
+                        : l10n.runPauseCaption,
                 toggled: paused,
                 icon: paused ? Icons.play_arrow : Icons.pause,
                 fill: paused ? semantic.success : semantic.warning,
@@ -8563,7 +8899,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
                     ? l10n.runMarkLapWithCountA11yLabel(lapCount)
                     : l10n.runMarkLapA11yLabel,
                 hint: l10n.runMarkLapA11yHint,
-                caption: l10n.runLapCaption,
+                caption: captions ? l10n.runLapCaption : null,
                 icon: Icons.timer,
                 fill: theme.colorScheme.primaryContainer,
                 foreground: theme.colorScheme.onPrimaryContainer,
@@ -8600,7 +8936,7 @@ class _RunControl extends StatelessWidget {
 
   final String label;
   final String hint;
-  final String caption;
+  final String? caption;
   final IconData icon;
   final Color fill;
   final Color foreground;
@@ -8609,6 +8945,14 @@ class _RunControl extends StatelessWidget {
 
   /// Drawn as a badge on the button when above zero.
   final int count;
+
+  static const double _size = 56;
+
+  /// How tall a control is with its caption.
+  static double heightOf(ThemeData theme, TextScaler text) {
+    final style = theme.textTheme.labelMedium!;
+    return _size + AppSpace.xs + text.scale(style.fontSize!) * style.height!;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -8629,7 +8973,7 @@ class _RunControl extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox.square(
-              dimension: 56,
+              dimension: _size,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -8663,19 +9007,21 @@ class _RunControl extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.xs),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  caption,
-                  maxLines: 1,
-                  style: theme.textTheme.labelMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            if (caption case final caption?) ...[
+              const SizedBox(height: AppSpace.xs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    caption,
+                    maxLines: 1,
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -8735,12 +9081,15 @@ class RunTopOverlay extends StatelessWidget {
     this.warnings,
     this.workoutBand,
     this.nextTurn,
+    this.liveShare,
     required this.badges,
     this.notice,
     required this.banners,
     required this.bottomClearance,
     this.stackClearance = 0,
     this.pinnedHeight = 0,
+    this.warned = false,
+    this.cardsHeight = 0,
     this.endInset = 0,
     this.onBottom,
   });
@@ -8750,10 +9099,8 @@ class RunTopOverlay extends StatelessWidget {
   /// side has no height to leave above it.
   final double endInset;
 
-  /// Off a timed course ([RunRouteWarnings]). First in the column:
-  /// the column scrolls when it is taller than the room above the stats, and
-  /// what the runner must not miss stays at the top of it.
-  final Widget? warnings;
+  /// Off a timed course. First in the column.
+  final RunRouteWarnings? warnings;
 
   /// The structured-workout band, or null when no workout is armed. Under the
   /// badge row: at 2x text on a 320 dp phone the band alone is taller than the
@@ -8772,7 +9119,11 @@ class RunTopOverlay extends StatelessWidget {
   /// nothing.
   final Widget? notice;
 
-  /// The live-share indicator + route-remaining badge row.
+  /// The live-share indicator, at the start of the badge row. Over cards it is
+  /// the last thing to go.
+  final Widget? liveShare;
+
+  /// The "to go" chip, at the end of the badge row.
   final Widget badges;
 
   /// The conditional banner stack ([RunTopBanners]).
@@ -8797,11 +9148,22 @@ class RunTopOverlay extends StatelessWidget {
   /// only warning on the map.
   final double pinnedHeight;
 
+  /// [nextTurn] is the way back, or [warnings] has a sentence. The warning and
+  /// the live share then stay put while the rest scrolls under them; the
+  /// sentence's text steps down where it does not fit over the live share.
+  final bool warned;
+
+  /// How tall the cards over the map's foot are, where they outrank the next
+  /// turn. The band ends above them, and each part of it is drawn whole there
+  /// or not at all. 0 off the route, where the cards make way for it.
+  final double cardsHeight;
+
   /// Called after layout with the band's bottom edge, measured from the top
   /// of the screen, or 0 when the band draws nothing.
   final ValueChanged<double>? onBottom;
 
   static const _badgeGap = 4.0;
+  static const _badgeInset = 4.0;
 
   /// The width the next turn and the "to go" chip need on one row, at 1x.
   static const _turnBesideBadges = 280.0;
@@ -8812,93 +9174,328 @@ class RunTopOverlay extends StatelessWidget {
   /// under a tall cutout.
   static const topInset = 56.0;
 
+  /// An upright phone with no height to leave over the band.
+  static bool isLowPhone(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width < size.height && size.height <= 640;
+  }
+
+  /// Where the band starts, given [endInset].
+  static double topOf(BuildContext context, double endInset) {
+    final statusBar = MediaQuery.paddingOf(context).top;
+    return endInset > 0 || isLowPhone(context)
+        ? statusBar + 8
+        : math.max(topInset, statusBar);
+  }
+
+  /// Side by side only where both can be read: at large text on a phone the
+  /// next turn has its own row.
+  static bool _turnBeside(BuildContext context, double mapWidth) =>
+      MediaQuery.textScalerOf(context).scale(16) / 16 * _turnBesideBadges <=
+      mapWidth - 24;
+
+  /// Whether the next turn and the live share fit one row without the chip.
+  static bool _shareBeside(BuildContext context, double mapWidth) =>
+      NextTurnPill.widthOf(context) + LiveShareIndicator.sizeOf(context).width <=
+      mapWidth - 24 - _badgeInset * 2;
+
+  /// Where the next turn ends from the top of the screen and, [shared], the
+  /// live share under it.
+  static double turnBottomOf(
+          BuildContext context, double mapWidth, double endInset,
+          {required bool shared}) =>
+      topOf(context, endInset) +
+      NextTurnPill.heightOf(context) +
+      (shared &&
+              !_turnBeside(context, mapWidth) &&
+              !_shareBeside(context, mapWidth)
+          ? LiveShareIndicator.sizeOf(context).height + _badgeGap
+          : 0);
+
+  /// Where the live share ends from the top of the screen, the next turn gone.
+  static double shareBottomOf(BuildContext context, double endInset) =>
+      topOf(context, endInset) +
+      LiveShareIndicator.sizeOf(context).height +
+      _badgeGap;
+
+  /// Where a warning and, [shared], the live share end from the top of the
+  /// screen: the [offCourse] sentence, or without one the way back.
+  static double warningBottomOf(
+      BuildContext context, double mapWidth, double endInset,
+      {required String? offCourse, required bool shared}) {
+    final share =
+        shared ? LiveShareIndicator.sizeOf(context).height + _badgeGap : 0;
+    return topOf(context, endInset) +
+        (offCourse == null
+            ? NextTurnPill.heightOf(context) +
+                (_turnBeside(context, mapWidth) ? 0 : share)
+            : RunRouteWarnings.heightOf(context, offCourse, mapWidth - 24) +
+                share);
+  }
+
+  /// The cards' height arrives rounded to the pixel their slot reports.
+  static const _heightSlack = 1.5;
+
   @override
   Widget build(BuildContext context) {
     // A top band, bounded below: it takes only its content's height, and
     // the space under it stays the map's, for taps as well as paint.
-    final statusBar = MediaQuery.of(context).padding.top;
-    final top = endInset > 0 ? statusBar + 8 : math.max(topInset, statusBar);
+    final top = topOf(context, endInset);
     return Positioned.fill(
       right: endInset,
       child: LayoutBuilder(
         builder: (context, screen) {
           final room =
               math.max(0.0, screen.maxHeight - top - bottomClearance);
-          final height = stackClearance <= 0
-              ? math.max(room, pinnedHeight)
-              : math.max(
-                  pinnedHeight,
-                  math.max(
-                    room - stackClearance,
-                    math.min(
-                      kMinInteractiveDimension,
-                      room - LiveRunMap.controlStackRow,
-                    ),
-                  ),
-                );
-          // Side by side only where both can be read: at large text on a
-          // phone the turn has its own row.
-          final beside = MediaQuery.textScalerOf(context).scale(16) /
-                  16 *
-                  _turnBesideBadges <=
-              screen.maxWidth - 24;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(12, top, 12, 0),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: height),
-                child: ReportSize(
-                  // The gap alone is a band with nothing in it.
-                  onSize: (size) => onBottom
-                      ?.call(size.height <= _badgeGap ? 0 : top + size.height),
-                  // The next turn is pinned: off the route it is the only
-                  // warning on the map, so the rest scrolls under it.
-                  child: CustomScrollView(
-                    key: const ValueKey('run-top-overlay'),
-                    shrinkWrap: true,
-                    slivers: [
-                      if (warnings case final warnings?)
-                        SliverToBoxAdapter(child: warnings),
-                      if (nextTurn case final turn?)
-                        PinnedHeaderSliver(
-                          child: beside
-                              ? Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    turn,
-                                    Expanded(child: badges),
-                                  ],
-                                )
-                              : Align(
-                                  alignment: AlignmentDirectional.topStart,
-                                  heightFactor: 1,
-                                  child: turn,
-                                ),
-                        ),
-                      SliverToBoxAdapter(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (nextTurn == null || !beside) badges,
-                            const SizedBox(height: _badgeGap),
-                            ?notice,
-                            ?workoutBand,
-                            banners,
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          if (warned) return _warning(context, top, room, screen.maxWidth);
+          final beside = _turnBeside(context, screen.maxWidth);
+          final overCards = cardsHeight > 0;
+          final free =
+              overCards ? math.max(0.0, room - cardsHeight) : double.infinity;
+          bool fits(double height) => height <= free + _heightSlack;
+          final shareHeight = LiveShareIndicator.sizeOf(context).height;
+          final shareBeside =
+              overCards && !beside && _shareBeside(context, screen.maxWidth);
+          final shareUnder = this.liveShare != null && !beside && !shareBeside;
+          final nextTurn =
+              fits(pinnedHeight + (shareUnder ? shareHeight : 0))
+                  ? this.nextTurn
+                  : null;
+          final turnHeight = nextTurn == null ? 0.0 : pinnedHeight;
+          // What stands over the badge row, in it or not.
+          final above = beside ? 0.0 : turnHeight;
+          final inTurnRow = nextTurn != null && (beside || shareBeside);
+          final liveShare =
+              inTurnRow || fits(above + shareHeight) ? this.liveShare : null;
+          final double height;
+          if (overCards) {
+            final chipRow =
+                above + math.max(kMinInteractiveDimension, shareHeight);
+            final least = [
+              turnHeight,
+              if (liveShare != null && !inTurnRow) above + shareHeight,
+              if (fits(chipRow)) chipRow,
+            ].reduce(math.max);
+            // With no row of the map's controls to leave room for, the band
+            // takes what there is.
+            final overControls = free - LiveRunMap.controlStackRow - 8;
+            height = math.max(least, overControls >= least ? overControls : free);
+          } else {
+            height = _heightOver(room, pinnedHeight);
+          }
+          Widget row(List<Widget> children) => Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              );
+          final rowShare =
+              liveShare == null || (inTurnRow && shareBeside)
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(left: _badgeInset),
+                      child: liveShare,
+                    );
+          final badgeRow = row([?rowShare, Expanded(child: this.badges)]);
+          final badges = overCards
+              ? ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxHeight: math.max(0, height - above)),
+                  child: FirstThatFits(children: [
+                    badgeRow,
+                    if (rowShare == null)
+                      const SizedBox.shrink()
+                    else
+                      row([rowShare]),
+                  ]),
+                )
+              : badgeRow;
+          return _column(
+            top: top,
+            height: height,
+            // Gone for want of room, the turn still holds its place: the
+            // map's controls do not move into it and out again.
+            leastBottom:
+                nextTurn == null && pinnedHeight > 0 ? top + pinnedHeight : 0,
+            // The next turn is pinned, so the rest scrolls under it.
+            pinned: nextTurn == null
+                ? null
+                : beside
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          nextTurn,
+                          Expanded(child: badges),
+                        ],
+                      )
+                    : shareBeside && liveShare != null
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Flexible(child: nextTurn),
+                              const SizedBox(width: _badgeInset),
+                              liveShare,
+                            ],
+                          )
+                        : Align(
+                            alignment: AlignmentDirectional.topStart,
+                            heightFactor: 1,
+                            child: nextTurn,
+                          ),
+            badges: nextTurn == null || !beside ? badges : null,
           );
         },
       ),
     );
   }
+
+  /// The band's height over the map's control stack, never under [least].
+  double _heightOver(double room, double least) => stackClearance <= 0
+      ? math.max(room, least)
+      : math.max(
+          least,
+          math.max(
+            room - stackClearance,
+            math.min(
+              kMinInteractiveDimension,
+              room - LiveRunMap.controlStackRow,
+            ),
+          ),
+        );
+
+  Widget _warning(
+      BuildContext context, double top, double room, double mapWidth) {
+    final liveShare = this.liveShare;
+    final shareHeight = liveShare == null
+        ? 0.0
+        : LiveShareIndicator.sizeOf(context).height + _badgeGap;
+    final message = warnings?.offCourseMessage;
+    final beside = message == null && _turnBeside(context, mapWidth);
+    final double leadHeight;
+    final Widget lead;
+    if (message == null) {
+      leadHeight = pinnedHeight;
+      lead = nextTurn ?? const SizedBox.shrink();
+    } else {
+      final width = mapWidth - 24;
+      final left =
+          math.max(kMinInteractiveDimension, room - shareHeight);
+      final scale = RunRouteWarnings.textScales.firstWhere(
+          (scale) =>
+              RunRouteWarnings.heightOf(context, message, width,
+                  maxTextScale: scale) <=
+              left,
+          orElse: () => RunRouteWarnings.textScales.last);
+      // Shrunk, the sentence is set wider first: fewer lines need less of it.
+      var drawn = 1.0;
+      double full() =>
+          drawn *
+          RunRouteWarnings.heightOf(context, message, width / drawn,
+              maxTextScale: scale);
+      while (drawn > 0.5 && full() > left) {
+        drawn -= 0.05;
+      }
+      leadHeight = math.min(full(), left);
+      lead = SizedBox(
+        height: leadHeight,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: width / drawn,
+            child: RunRouteWarnings(
+                offCourseMessage: message, maxTextScale: scale),
+          ),
+        ),
+      );
+    }
+    final height =
+        _heightOver(room, leadHeight + (beside ? 0 : shareHeight));
+    Widget whole(double maxHeight, List<Widget> forms) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: math.max(0, maxHeight)),
+          child: FirstThatFits(children: [...forms, const SizedBox.shrink()]),
+        );
+    final share = liveShare == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(left: _badgeInset),
+            child: liveShare,
+          );
+    Widget row(List<Widget> children) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        );
+    return _column(
+      top: top,
+      height: height,
+      pinned: beside
+          ? row([
+              if (share == null) ...[
+                lead,
+                Expanded(child: whole(height, [badges])),
+              ] else ...[
+                Flexible(child: lead),
+                share,
+              ],
+            ])
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                lead,
+                if (share != null)
+                  whole(height - leadHeight, [
+                    row([share, Expanded(child: badges)]),
+                    share,
+                  ]),
+              ],
+            ),
+      // Beside the way back and the live share the chip has no width left.
+      badges: beside == (share != null)
+          ? whole(height - leadHeight, [badges])
+          : null,
+    );
+  }
+
+  Widget _column({
+    required double top,
+    required double height,
+    double leastBottom = 0,
+    required Widget? pinned,
+    required Widget? badges,
+  }) =>
+      Padding(
+        padding: EdgeInsets.fromLTRB(12, top, 12, 0),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height),
+            child: ReportSize(
+              // The gap alone is a band with nothing in it.
+              onSize: (size) => onBottom?.call(math.max(
+                  size.height <= _badgeGap ? 0 : top + size.height,
+                  leastBottom)),
+              child: CustomScrollView(
+                key: const ValueKey('run-top-overlay'),
+                shrinkWrap: true,
+                slivers: [
+                  if (pinned != null) PinnedHeaderSliver(child: pinned),
+                  SliverToBoxAdapter(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ?badges,
+                        const SizedBox(height: _badgeGap),
+                        ?notice,
+                        ?workoutBand,
+                        banners,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// The chip at the top right while recording: how far to the route's end
@@ -9015,11 +9612,47 @@ class RunTopChip extends StatelessWidget {
 /// everything else in [RunTopOverlay]. Off a followed route is the next-turn
 /// pill's to say.
 class RunRouteWarnings extends StatelessWidget {
-  const RunRouteWarnings({super.key, this.offCourseMessage});
+  const RunRouteWarnings(
+      {super.key,
+      this.offCourseMessage,
+      this.maxTextScale = double.infinity});
 
   /// A timed park course's off-course sentence ("You're off the course.
   /// Head back to checkpoint 3."); null hides it.
   final String? offCourseMessage;
+
+  final double maxTextScale;
+
+  /// The ceilings the sentence's text steps down through.
+  static const textScales = [double.infinity, 1.3, 1.0];
+
+  static const double _iconSize = 20;
+  static const double _iconGap = 8;
+  static const double _margin = 4;
+
+  static TextStyle? _styleOf(BuildContext context) => Theme.of(context)
+      .textTheme
+      .titleMedium
+      ?.copyWith(fontWeight: FontWeight.w700);
+
+  /// The room [message] takes on a card [width] wide.
+  static double heightOf(BuildContext context, String message, double width,
+      {double maxTextScale = double.infinity}) {
+    final text = TextPainter(
+      text: TextSpan(
+          text: message,
+          style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+              .merge(_styleOf(context))),
+      textDirection: TextDirection.ltr,
+      textScaler:
+          MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
+    )..layout(
+        maxWidth: math.max(0,
+            width - AppInsets.cardDense.horizontal - _iconSize - _iconGap));
+    final height = math.max(_iconSize, text.height);
+    text.dispose();
+    return height + AppInsets.cardDense.vertical + _margin * 2;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -9034,18 +9667,20 @@ class RunRouteWarnings extends StatelessWidget {
               key: const ValueKey('course-off-course'),
               color: semantic.danger,
               dense: true,
+              margin: const EdgeInsets.symmetric(vertical: _margin),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.wrong_location,
-                      color: semantic.onDanger, size: 20),
-                  const SizedBox(width: 8),
+                      color: semantic.onDanger, size: _iconSize),
+                  const SizedBox(width: _iconGap),
                   Flexible(
                     child: Text(
                       message,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: semantic.onDanger,
-                          fontWeight: FontWeight.w700),
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(maxScaleFactor: maxTextScale),
+                      style:
+                          _styleOf(context)?.copyWith(color: semantic.onDanger),
                     ),
                   ),
                 ],
@@ -9202,9 +9837,7 @@ class RunTopBanners extends StatelessWidget {
                   if (onTurnOnPreciseLocation != null)
                     TextButton(
                       onPressed: onTurnOnPreciseLocation,
-                      style: TextButton.styleFrom(
-                        foregroundColor: semantic.onWarning,
-                      ),
+                      style: AppButtonStyles.label(semantic.onWarning),
                       child: Text(l10n.runTurnOnPreciseLocation),
                     ),
                 ],

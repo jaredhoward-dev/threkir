@@ -1,5 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
-
+import { expireSignIn } from '../fixtures/expired-sign-in';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
@@ -12,33 +11,6 @@ import { USER_A } from '../fixtures/users';
  * Every token request is answered here. None reaches the server, so the shared
  * user's refresh token is never rotated.
  */
-
-const PREFIX = 'base64-';
-
-/** Ages the stored access token past its expiry; answers the sign-in as it was. */
-async function expireSignIn(context: BrowserContext): Promise<string> {
-	const chunks = (await context.cookies())
-		.filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name))
-		.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
-	const whole = chunks.map((c) => c.value).join('');
-	expect(whole.startsWith(PREFIX), 'the stored sign-in cookie changed shape').toBe(true);
-	const json = Buffer.from(whole.slice(PREFIX.length), 'base64url').toString('utf-8');
-	const expired = String(Math.floor(Date.now() / 1000) - 600);
-	const aged = json.replace(/"expires_at":\d+/, `"expires_at":${expired}`);
-	expect(aged).not.toBe(json);
-
-	// Same length, so the same chunks hold it.
-	let rest = PREFIX + Buffer.from(aged, 'utf-8').toString('base64url');
-	expect(rest).toHaveLength(whole.length);
-	await context.addCookies(
-		chunks.map((c) => {
-			const value = rest.slice(0, c.value.length);
-			rest = rest.slice(c.value.length);
-			return { ...c, value };
-		})
-	);
-	return json;
-}
 
 test.describe('a sign-in that cannot be refreshed', () => {
 	test.use({ storageState: USER_A.storageStatePath });

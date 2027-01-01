@@ -565,7 +565,7 @@
 	}
 
 	.rail-item--on {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent);
 	}

@@ -107,6 +107,9 @@ safety contacts a "may be overdue" alert with the live link — once.
    U scope, null = off). Fail-closed: no threshold → no scan match → no
    email, even with confirmed contacts. Both prefs surface on the safety
    settings screens next to the contacts they depend on.
+   On the phone, settings that were not read show an error with Retry in
+   place of the controls: "Off" would be a guess, and changing it would
+   write over the account's own window.
 
 ## Design
 
@@ -337,6 +340,18 @@ channel-agnostic scan rather than forking it.
   SELECT policy already permitted, so there is no migration. Withdrawing is
   **decline, never `removeSafetyContact`**: that one is owner-scoped since
   §720 and would match nothing from this side while reporting success.
+- **An answer to a request says only what the server holds.** Confirm,
+  Decline and Withdraw each return a boolean. A clear yes is said at once,
+  and a reload that fails after it never takes it back. An error or `false`
+  proves nothing (the reply may be lost after the save; the runner may have
+  removed the request), so both platforms read the pending requests and the
+  contact-of list again and report that: still open, now a contact, or no
+  longer open. If that read fails too, the line says it could not tell.
+  Both platforms read the SMS choice back the same way when saving it throws,
+  and say a change still waiting to be sent is only on this browser or phone
+  (decisions § 3753).
+  Pinned in `tests-e2e/settings/safety.spec.ts` and
+  `settings_safety_screen_test.dart`.
 - **Still deferred.** The native-push leg still waits on FCM/APNs.
 
 ## Open decisions (chosen; revisit deliberately)

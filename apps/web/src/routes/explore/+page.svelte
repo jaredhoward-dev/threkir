@@ -4,6 +4,7 @@
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import MapBrowsePage from '#lib/components/MapBrowsePage.svelte';
@@ -12,6 +13,7 @@
 	import ListRow from '#lib/components/ListRow.svelte';
 	import ExploreRows, { type ExploreRow } from '#lib/components/ExploreRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { askSignInAgain } from '#lib/components/SignInUnread.svelte';
 	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import type { MapLayerOption } from '#lib/components/MapLayersSection.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
@@ -39,7 +41,9 @@
 		type ParkCourseSummary,
 		type UpcomingRacePin,
 	} from '#lib/core/data.ts';
+	import { currentSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { tickedParkIds } from '#lib/parks/park_collections.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -89,6 +93,8 @@
 		searchOpening,
 		sheetState,
 		sortBrowseItems,
+		unreadParts,
+		type OwnRead,
 		type MapAt,
 		type MapFacets,
 		type MapLayerId,
@@ -97,6 +103,7 @@
 	import { closestForView, listColumnView, type ListColumnView } from '#lib/explore/explore_list.ts';
 	import { ExploreOverlays, pinColour, type OverlayHit, type PinLayer } from '#lib/explore/explore_overlays.ts';
 	import { loadPersonalHeat, type PersonalHeat } from '#lib/explore/personal_heat.ts';
+	import { closeEntry } from '#lib/util/step_back.ts';
 
 	// Explore (issue #1558, owner decision 2026-12-05): one map with layers on
 	// the shared MapBrowsePage template. Routes, Park courses, Races, Club
@@ -143,7 +150,7 @@
 	const columnView = $derived(listColumnView(wide, tabView));
 	const headed = $derived(columnView !== null);
 	/// "Where you've run" is the signed-in runner's own; signed out, Heat is everyone's.
-	const heatSource = $derived(narrowed.heat === 'mine' && signedIn ? 'mine' : 'popular');
+	const heatSource = $derived(narrowed.heat === 'mine' && (signedIn || auth.checkingSignIn) ? 'mine' : 'popular');
 	const range = $derived(distanceBucketBounds(narrowed.distance, getUnit()));
 	const handedQuery = page.url.searchParams.get('q') ?? '';
 	let query = $state(handedQuery);
@@ -194,6 +201,52 @@
 
 	// --- Data ---------------------------------------------------------------
 
+	// The reads of the runner's own that failed on a sign-in that could not be
+	// refreshed in an open app. Opened by its address, none of them is sent and
+	// `auth.signInUnread` says so; the layout opens the page afresh when the
+	// sign-in comes back.
+	let ownUnread = $state.raw<ReadonlySet<OwnRead>>(new Set());
+	const NEVER_ASKED: readonly OwnRead[] = ['heat', 'ticks', 'routes'];
+	function settled(part: OwnRead, error: unknown) {
+		const now = new Set(untrack(() => ownUnread));
+		if (isSignInUnread(error)) now.add(part);
+		else now.delete(part);
+		ownUnread = now;
+	}
+	const OWN_MISSING: Record<OwnRead, () => string> = {
+		heat: () => m('personalHeatmap.errorTitle'),
+		ticks: () => m('collections.ticksFailed'),
+		view: () => m('mapBrowse.loadFailed'),
+		routes: () => m('routesPage.loadError'),
+	};
+	// Said in the list only: the map stands without its ticks.
+	let ticksFailed = $state(false);
+	let unreadNoteShown = $state(true);
+	const unreadNote = $derived.by(() => {
+		if (!unreadNoteShown) return null;
+		const unread = auth.signInUnread ? new Set([...ownUnread, ...NEVER_ASKED]) : ownUnread;
+		const parts = unreadParts(on, narrowed.heat, unread);
+		if (parts.length === 0) return null;
+		// The heat's line is a title with no stop of its own.
+		return parts.reduceRight(
+			(rest, part) =>
+				part === 'heat'
+					? m('common.sentencePair', { first: OWN_MISSING.heat(), second: rest })
+					: `${OWN_MISSING[part]()} ${rest}`,
+			m('shell.signInUnreadBody'),
+		);
+	});
+	$effect(() => {
+		if (!auth.user || untrack(() => ownUnread.size) === 0) return;
+		untrack(() => {
+			ownUnread = new Set();
+			void loadTicks();
+			void loadSavedIds();
+			if (mineState === 'failed') void loadMine();
+			if (viewFailed && view) void loadView(view, read);
+		});
+	});
+
 	let parks = $state<Park[]>([]);
 	let ticked = $state<Set<string>>(new Set());
 	let courses = $state<ParkCourseSummary[]>([]);
@@ -220,16 +273,28 @@
 	let mapRef: ReturnType<typeof ParksMap> | undefined = $state();
 	let overlays = $state<ExploreOverlays | null>(null);
 
+	async function loadTicks() {
+		await auth.ready();
+		ticksFailed = false;
+		if (!auth.loggedIn) return;
+		try {
+			ticked = tickedParkIds(await fetchParkTicks());
+			settled('ticks', null);
+		} catch (e) {
+			console.error('Explore: park ticks failed', e);
+			settled('ticks', e);
+			ticksFailed = !isSignInUnread(e);
+		}
+	}
+
 	async function loadCatalogues() {
-		const [p, c, s, t] = await Promise.allSettled([
+		const [p, c, s] = await Promise.allSettled([
 			fetchParks(),
 			fetchAllParkCourses(),
 			fetchGlobalSegmentSummaries(),
-			auth.ready().then(() => (auth.loggedIn ? fetchParkTicks() : [])),
+			loadTicks(),
 		]);
 		if (p.status === 'fulfilled') parks = p.value;
-		if (t.status === 'fulfilled') ticked = tickedParkIds(t.value);
-		else console.error('Explore: park ticks failed', t.reason);
 		if (c.status === 'fulfilled') {
 			courses = c.value;
 			coursesKnown = true;
@@ -255,6 +320,7 @@
 		viewLoading = true;
 		const bbox = { minLng: b.west, minLat: b.south, maxLng: b.east, maxLat: b.north };
 		let anyFailed = false;
+		let refused: unknown = null;
 		const jobs: Promise<unknown>[] = [];
 		function guard<T>(job: Promise<T>, take: (v: T) => void) {
 			jobs.push(
@@ -262,14 +328,16 @@
 					(v) => {
 						if (gen === viewGen) take(v);
 					},
-					() => {
+					(e) => {
 						anyFailed = true;
+						if (isSignInUnread(e)) refused = e;
 					},
 				),
 			);
 		}
 		if (read.layers.includes('routes'))
-			guard(fetchDiscoverableRoutesInBbox({ ...bbox, limit: ROUTES_CAP, filter: read.lens, range: read.range }), (v) => {
+			// A visitor's answer to the friends lens is no routes at all.
+			guard((read.lens === 'friends' ? currentSession() : Promise.resolve()).then(() => fetchDiscoverableRoutesInBbox({ ...bbox, limit: ROUTES_CAP, filter: read.lens, range: read.range })), (v) => {
 				routes = v;
 				routesFull = routesCapped(v.length);
 				void parkRoutes.check(v.filter((r) => r.is_official).map((r) => r.id));
@@ -283,6 +351,7 @@
 		await Promise.all(jobs);
 		if (gen === viewGen) {
 			viewFailed = anyFailed;
+			settled('view', refused);
 			viewLoading = false;
 		}
 	}
@@ -310,9 +379,11 @@
 		try {
 			mine = await loadPersonalHeat((done, total) => (mineProgress = { done, total }));
 			mineState = 'ready';
+			settled('heat', null);
 			if (mine.bounds) mapRef?.fitBox(mine.bounds);
 		} catch (e) {
 			console.warn('explore personal heat failed', e);
+			settled('heat', e);
 			mineState = 'failed';
 		}
 	}
@@ -348,6 +419,7 @@
 		if (!auth.loggedIn) return;
 		const { data, error } = await supabase.from('saved_routes').select('route_id').limit(1000);
 		savesUnread = error !== null;
+		settled('routes', error);
 		if (error) {
 			console.warn('[explore] saved routes read failed', error);
 			return;
@@ -750,7 +822,11 @@
 
 	function closeCard() {
 		pick = null;
-		if (page.state.exploreSel) history.back();
+		if (!page.state.exploreSel) return;
+		void closeEntry(async () => {
+			await new Promise((settled) => setTimeout(settled));
+			return !page.state.exploreSel;
+		});
 	}
 
 	function onpick(hits: OverlayHit[]) {
@@ -1024,10 +1100,17 @@
 	onlocate={locate}
 	onzoom={(delta) => mapRef?.zoomBy(delta)}
 	{locating}
-	note={locateNote ?? mineNote}
-	noteAction={!locateNote && mineNote && mineState === 'failed' ? { label: m('mapBrowse.retry'), run: loadMine } : null}
+	note={locateNote ?? unreadNote ?? mineNote}
+	noteAction={locateNote
+		? null
+		: unreadNote
+			? { label: m('mapBrowse.retry'), run: askSignInAgain }
+			: mineNote && mineState === 'failed'
+				? { label: m('mapBrowse.retry'), run: loadMine }
+				: null}
 	ondismissnote={() => {
 		if (locateNote) locateNote = null;
+		else if (unreadNote) unreadNoteShown = false;
 		else mineNoteShown = false;
 	}}
 	{announce}
@@ -1204,6 +1287,16 @@
 				<option value="name">{m('exploreMap.sortName')}</option>
 			</select>
 		</label>
+		<div class="live-region" role="status">
+			{#if ticksFailed && on.includes('parks')}
+				<p class="ticks-failed" data-testid="explore-ticks-failed">
+					<span>{m('collections.ticksFailed')}</span>
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadTicks, ['[data-testid="explore-ticks-failed"] button', '[data-testid="explore-sort"]'])}>
+						{m('mapBrowse.retry')}
+					</button>
+				</p>
+			{/if}
+		</div>
 		<ExploreRows rows={itemRows(listed, 'explore-row')} cards={headed} testid={headed ? 'explore-cards' : undefined} />
 	{/snippet}
 
@@ -1430,7 +1523,7 @@
 		margin: var(--space-2xs) 0 0;
 		font-size: 0.85rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.actions {
 		display: flex;
@@ -1450,6 +1543,14 @@
 		margin: var(--space-2xs) 0;
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
+	}
+	.ticks-failed {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs) var(--space-sm);
+		margin: var(--space-sm) 0;
+		font-size: 0.85rem;
 	}
 	.sort {
 		display: flex;

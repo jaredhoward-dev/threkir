@@ -140,6 +140,22 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		await expect(state.getByRole('button')).toHaveCount(0);
 	});
 
+	test('getting ready names no number when the runs could not be counted', async ({ page, mockRoute }) => {
+		await latestExportIs(page, () => ({ status: 'running', format: 'backup', job_id: 'job-1' }));
+		await mockRoute(page, '**/rest/v1/runs*', (route) =>
+			route.request().method() === 'HEAD' ? route.fulfill({ status: 500 }) : route.fallback()
+		);
+		const counted = page.waitForResponse(
+			(res) => res.request().method() === 'HEAD' && res.url().includes('/rest/v1/runs')
+		);
+		await page.goto('/settings/account/data');
+		expect((await counted).status()).toBe(500);
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'gettingReady');
+		await expect(state.getByRole('heading')).toHaveText('Getting your download ready');
+	});
+
 	test('ready offers Save, the date it goes, what is inside and the Strava steps', async ({
 		page
 	}) => {

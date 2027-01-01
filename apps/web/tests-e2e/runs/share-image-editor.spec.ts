@@ -7,6 +7,7 @@ import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * The run share-image editor (issue #1273 item 2): the map card, the runner's
@@ -122,7 +123,7 @@ async function blockFractions(dialog: ReturnType<Page['getByTestId']>) {
 
 async function openEditor(page: Page, runId: string) {
 	await page.goto(`/runs/${runId}`);
-	await page.locator('button[title="Share image"]').click();
+	await pickRunAction(page, 'run-share-image');
 	const dialog = page.getByTestId('run-share-image-dialog');
 	await expect(dialog).toBeVisible({ timeout: 15_000 });
 	return dialog;

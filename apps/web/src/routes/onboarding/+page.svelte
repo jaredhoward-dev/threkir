@@ -1069,7 +1069,7 @@
 		height: 2.75rem;
 		border-radius: 0.9rem;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.step-icon .material-symbols {

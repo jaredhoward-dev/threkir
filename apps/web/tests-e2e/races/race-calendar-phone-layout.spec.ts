@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { browserDate } from '../fixtures/dates';
 import { deleteRaceListing, insertRaceListing } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * The race calendar at phone width (race_calendar.md § Filters). The search
@@ -57,10 +58,7 @@ test.describe('/races — phone layout', () => {
 		expect(first!.y, 'the first race starts on the first screen').toBeLessThan(viewportHeight);
 		expect(second!.y, 'a second race starts on the first screen too').toBeLessThan(viewportHeight);
 
-		const fits = await page.evaluate(
-			() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
-		);
-		expect(fits, 'no horizontal scroll at 390 px').toBe(true);
+		await expectNoSidewaysScroll(page, 'the race calendar at 390px');
 
 		// Closed by default, and no count while nothing is on.
 		const toggle = page.getByTestId('races-filters-toggle');

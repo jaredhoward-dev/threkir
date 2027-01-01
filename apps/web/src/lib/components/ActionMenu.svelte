@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { keepOnPage } from '#lib/util/keep_on_page.ts';
 	import { MenuButton } from '#lib/util/menu_button.svelte.ts';
 	import { fitsAsButtons, menuOrder, selectItem, type ActionMenuItem } from '#lib/util/action_menu.ts';
 
@@ -116,6 +117,7 @@
 		{#if menu.open}
 			<div
 				bind:this={menu.panel}
+				{@attach keepOnPage}
 				class="action-menu-panel"
 				role="menu"
 				tabindex="-1"
@@ -216,8 +218,8 @@
 		top: calc(100% + 0.3rem);
 		inset-inline-end: 0;
 		z-index: 60;
-		min-width: 16rem;
-		max-width: min(22rem, calc(100vw - 2rem));
+		min-width: min(16rem, calc(100vw - var(--main-offset) - 32px));
+		max-width: min(22rem, calc(100vw - var(--main-offset) - 32px));
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -256,7 +258,7 @@
 		height: 2.4rem;
 		border-radius: 0.75rem;
 		background: color-mix(in srgb, var(--color-primary) 16%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.action-menu-tile .material-symbols {
 		font-size: 1.2rem;

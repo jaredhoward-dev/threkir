@@ -4,8 +4,10 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/widgets/course_line.dart';
+import 'app_font.dart';
 
 const _lat = 37.4;
 const _lng = -78.4;
@@ -183,6 +185,109 @@ void main() {
       await pumpLoop(tester, 2, open);
       final after = tester.getSize(find.byType(CourseDistancePill).first);
       expect(after.height, greaterThan(before.height * 1.7));
+    });
+  });
+
+  group('the checkpoint numbers at the reader\'s text size', () {
+    // 120 m and 180 m apart up the line.
+    const checkpoints = [
+      CourseLineCheckpoint(
+          point: LatLng(_lat + 400 / _mPerDegLat, _lng), label: '1', id: '1'),
+      CourseLineCheckpoint(
+          point: LatLng(_lat + 520 / _mPerDegLat, _lng),
+          label: '2, 13',
+          id: '2'),
+      CourseLineCheckpoint(
+          point: LatLng(_lat + 700 / _mPerDegLat, _lng), label: '3', id: '3'),
+    ];
+
+    Future<MapController> pumpTags(WidgetTester tester, double scale,
+        {required double zoom}) async {
+      await tester.runAsync(loadAppFont);
+      final controller = MapController();
+      await tester.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        theme: AppTheme.light,
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: FlutterMap(
+              mapController: controller,
+              options: MapOptions(
+                initialCenter: const LatLng(_lat + 520 / _mPerDegLat, _lng),
+                initialZoom: zoom,
+              ),
+              children: const [
+                CourseLine(
+                  points: [
+                    LatLng(_lat, _lng),
+                    LatLng(_lat + 1000 / _mPerDegLat, _lng),
+                  ],
+                  colour: Colors.blue,
+                  darkBasemap: false,
+                  checkpoints: checkpoints,
+                  keyPrefix: 'course',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      return controller;
+    }
+
+    Rect tag(WidgetTester tester, String id) =>
+        tester.getRect(find.byKey(ValueKey('course-checkpoint-$id')));
+
+    testWidgets('grow with it where there is room, and stay on their points',
+        (tester) async {
+      final drawn = <double, double>{};
+      for (final scale in [1.0, 1.5, 2.0]) {
+        final controller = await pumpTags(tester, scale, zoom: 17);
+        final origin = tester.getTopLeft(find.byType(FlutterMap));
+        for (final c in checkpoints) {
+          final rect = tag(tester, c.id);
+          final at = controller.camera.latLngToScreenOffset(c.point) + origin;
+          expect((rect.center - at).distance, lessThan(1), reason: c.label);
+          final number = tester.getRect(find.text(c.label));
+          expect(rect.expandToInclude(number), rect, reason: c.label);
+          if (scale == 1) {
+            expect(rect.width, closeTo(14 + 8 * c.label.length, 0.01));
+            expect(rect.height, closeTo(22, 0.01));
+          }
+        }
+        drawn[scale] = tester.getRect(find.text('2, 13')).height;
+      }
+      expect(drawn[1.5]! / drawn[1]!, closeTo(1.5, 0.1));
+      expect(drawn[2]! / drawn[1]!, closeTo(2, 0.1));
+    });
+
+    testWidgets('never cover each other more than they do at ordinary text',
+        (tester) async {
+      Size shared(Rect a, Rect b) => a.overlaps(b)
+          ? a.intersect(b).size
+          : Size.zero;
+      var tight = 0;
+      for (var zoom = 13.5; zoom <= 17; zoom += 0.25) {
+        await pumpTags(tester, 1, zoom: zoom);
+        final numbered =
+            find.byType(CourseCheckpointTag).evaluate().isNotEmpty;
+        final before = numbered
+            ? shared(tag(tester, '1'), tag(tester, '2'))
+            : Size.zero;
+        await pumpTags(tester, 2, zoom: zoom);
+        expect(find.byType(CourseCheckpointTag).evaluate().isNotEmpty, numbered,
+            reason: 'numbers at the same zoom as at ordinary text ($zoom)');
+        if (!numbered) continue;
+        tight++;
+        final after = shared(tag(tester, '1'), tag(tester, '2'));
+        expect(after.width, lessThanOrEqualTo(before.width + 0.01),
+            reason: 'zoom $zoom');
+        expect(after.height, lessThanOrEqualTo(before.height + 0.01),
+            reason: 'zoom $zoom');
+      }
+      expect(tight, greaterThan(5));
     });
   });
 }

@@ -97,6 +97,7 @@ test.describe('admin signal quality — operator view', () => {
 		await page.getByTestId('signal-quality-flag-filter').selectOption('poor_accuracy');
 		const run = page.locator(`[data-testid="signal-quality-run"][data-run="${runId}"]`);
 		await expect(run).toBeVisible();
+		await expect(run.locator('.run-head .muted')).toHaveText(/^Run · /);
 		await expect(run).toContainText('41.5 m');
 		await expect(run).toContainText('Poor accuracy');
 

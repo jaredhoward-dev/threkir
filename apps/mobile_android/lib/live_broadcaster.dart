@@ -35,16 +35,16 @@ import 'privacy.dart';
 /// Privacy-zone enforcement (decisions §33). The Supabase path is
 /// protected server-side by the BEFORE INSERT trigger
 /// `live_run_pings_drop_in_zone` (migration 20260618_001). The Go hub
-/// path bypasses Postgres entirely — it POSTs straight to the hub
-/// service which fans out via WebSocket to anonymous spectators with
-/// no server-side privacy check. To close that leak, [pushPing]
+/// path bypasses Postgres, and the hub reads the broadcaster's zones
+/// itself and drops an in-zone ping on every push
+/// (`apps/job_worker/internal/livehub`). So a phone that has not read
+/// its zones publishes nothing from inside them. [pushPing] also
 /// evaluates [privacyZonesProvider] on every call and silently drops
 /// any ping whose coordinates fall inside one of the runner's
 /// configured privacy zones. The drop happens BEFORE the throttle
 /// window updates so a subsequent out-of-zone ping fires on time
-/// instead of waiting out the full interval. Even on the Supabase
-/// path, client-side dropping cuts wire traffic — every fix sent
-/// just to be silently dropped server-side was wasted bandwidth.
+/// instead of waiting out the full interval, and an in-zone position
+/// never leaves the phone.
 class LiveBroadcaster {
   LiveBroadcaster(
     this._api, {
@@ -61,9 +61,8 @@ class LiveBroadcaster {
   /// Source of the runner's privacy zones, re-evaluated on every
   /// [pushPing] so a mid-run settings change takes effect immediately.
   /// When null or returns an empty list, no client-side clipping
-  /// happens — the Supabase trigger is the server-side fallback for
-  /// that transport, but the Go hub has no equivalent, so production
-  /// callers should always wire a non-null provider.
+  /// happens, and the server-side check of either transport is the only
+  /// one, so production callers should always wire a non-null provider.
   final List<PrivacyZone> Function()? privacyZonesProvider;
 
   String? _runId;
@@ -147,10 +146,8 @@ class LiveBroadcaster {
     // Privacy-zone drop BEFORE updating _lastPingAt so dropped pings
     // don't burn the throttle window — when the runner leaves the zone
     // the very next out-of-zone fix should fire immediately, not wait
-    // out the full 5 s. The Supabase trigger (decisions §33) is the
-    // server-side fallback on the legacy transport; the Go hub has no
-    // equivalent so this client-side gate is the only enforcement when
-    // hubClient is wired.
+    // out the full 5 s. Both transports check again server-side: the
+    // Supabase trigger (decisions §33) and the live hub's own zone read.
     final zones = privacyZonesProvider?.call() ?? const <PrivacyZone>[];
     if (zones.isNotEmpty && isInAnyZone(lat, lng, zones)) {
       return;

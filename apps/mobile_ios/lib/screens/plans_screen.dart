@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppInsets,
+        AppSemanticColors,
         AppSpace,
         AsyncView,
         buildChoiceChip,
@@ -531,7 +532,7 @@ class _StarterTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final enabled = onTap != null;
     final accent = enabled || creating
-        ? theme.colorScheme.primary
+        ? AppSemanticColors.ofTheme(theme).primaryText
         : theme.disabledColor;
     return ListCard(
       key: Key('planStarter-$id'),

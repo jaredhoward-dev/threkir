@@ -28,7 +28,7 @@ const _rowsLeft = <String, int>{
   'lib/screens/settings_account_screen.dart': 1,
   'lib/screens/settings_integrations_screen.dart': 5,
   'lib/screens/settings_pro_screen.dart': 4,
-  'lib/screens/settings_safety_screen.dart': 5,
+  'lib/screens/settings_safety_screen.dart': 3,
 };
 
 /// Title styles that are not section headings.

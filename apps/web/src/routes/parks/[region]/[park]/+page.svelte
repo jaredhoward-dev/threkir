@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
@@ -8,6 +9,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { formatDistance, formatElevation } from '#lib/format/units.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import {
@@ -29,6 +31,7 @@
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
 	import { courseDirections, parseWalkIn, WALK_DIRECTIONS_LABEL } from '#lib/parks/walk_in.ts';
+	import { backUntil } from '#lib/util/step_back.ts';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { BACK_PLACE_KEY } from '#lib/util/back_target.ts';
 	import {
@@ -82,6 +85,16 @@
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsLoaded = $state(false);
 	let recordsFailed = $state(false);
+	// A read of the runner's own view failed on a sign-in that could not be
+	// refreshed. The page loads again when that sign-in comes back.
+	let recordsUnread = $state(false);
+	let monthRunnersUnread = $state(false);
+	const unreadParts = $derived(
+		[
+			auth.signInUnread || recordsUnread ? m('races.anyTimeFastestFailed') : null,
+			auth.signInUnread || monthRunnersUnread ? m('parks.monthRunnersFailed') : null,
+		].filter((part) => part !== null),
+	);
 	// How many ran each course this month where the park is, an auxiliary
 	// read of its own like the records. A course nobody ran this month has
 	// no entry and no line.
@@ -323,10 +336,7 @@
 		const from = selectedSlug;
 		if (!from) return;
 		if (page.state.stacked) {
-			await new Promise<void>((done) => {
-				addEventListener('popstate', () => done(), { once: true });
-				history.back();
-			});
+			await backUntil(() => !new URLSearchParams(location.search).has('course'));
 		} else {
 			const url = shownUrl();
 			await goto(`${url.pathname}${courseSearch(url.search, null)}`, {
@@ -352,7 +362,7 @@
 	let loadSeq = 0;
 
 	async function loadRecords() {
-		recordsFailed = false;
+		recordsFailed = recordsUnread = false;
 		if (!auth.loggedIn) return;
 		try {
 			records = await fetchParkCourseRecords();
@@ -360,11 +370,12 @@
 		} catch (e) {
 			console.error('park course records read failed', e);
 			recordsFailed = true;
+			recordsUnread = isSignInUnread(e);
 		}
 	}
 
 	async function loadMonthRunners(parkId: string, seq = loadSeq) {
-		monthRunnersFailed = false;
+		monthRunnersFailed = monthRunnersUnread = false;
 		if (!auth.loggedIn) return;
 		try {
 			const runners = await fetchParkCourseMonthRunners(parkId);
@@ -373,6 +384,7 @@
 			if (seq !== loadSeq) return;
 			console.error('park course month runners read failed', e);
 			monthRunnersFailed = true;
+			monthRunnersUnread = isSignInUnread(e);
 		}
 	}
 
@@ -688,8 +700,11 @@
 							<span data-testid="park-no-times-yet">{m('parks.noTimesYet')}</span>
 						</p>
 					{/if}
+					{#if unreadParts.length > 0}
+						<SignInUnread missing={unreadParts.join(' ')} />
+					{/if}
 					<div class="live-region" role="status">
-						{#if recordsFailed}
+						{#if recordsFailed && !recordsUnread}
 							<p class="records-failed" data-testid="park-records-failed">
 								{m('races.anyTimeFastestFailed')}
 								<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="park-records-retry"]', '#park-courses-title'])} data-testid="park-records-retry">
@@ -699,7 +714,7 @@
 						{/if}
 					</div>
 					<div class="live-region" role="status">
-						{#if monthRunnersFailed}
+						{#if monthRunnersFailed && !monthRunnersUnread}
 							<p class="records-failed" data-testid="park-month-runners-failed">
 								{m('parks.monthRunnersFailed')}
 								<button
@@ -755,12 +770,13 @@
 	}
 	.detail-header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-md);
 	}
 	.detail-header h1 {
-		flex: 1;
+		flex: 1 1 min(12rem, 100%);
 		min-width: 0;
 		margin: 0;
 		overflow-wrap: anywhere;

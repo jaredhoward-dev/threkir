@@ -3,10 +3,12 @@ import type { Page } from '@playwright/test';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
-import { MIN_MAIN_NODES, STATIC_ROUTES } from '../fixtures/reflow';
+import { expectNoSidewaysScroll, MIN_MAIN_NODES, RESERVED_GUTTER, STATIC_ROUTES } from '../fixtures/reflow';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
+
+test.use({ launchOptions: RESERVED_GUTTER });
 
 /**
  * The routes of reflow-narrow-viewport.spec.ts at twice the text size on a
@@ -32,11 +34,7 @@ async function expectFits(page: Page, route: string, px = 32) {
 		await test.info().attach('cut-off', { body: cut.join('\n'), contentType: 'text/plain' });
 	}
 	expect(wide, `${route} at ${px / 0.16} % text on ${page.viewportSize()?.width} px:\n${wide.join('\n')}`).toEqual([]);
-	const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-		scrollWidth: document.documentElement.scrollWidth,
-		clientWidth: document.documentElement.clientWidth
-	}));
-	expect(scrollWidth, `${route} scrolls sideways`).toBeLessThanOrEqual(clientWidth);
+	await expectNoSidewaysScroll(page, route);
 }
 
 test.describe('nothing is wider than a 390 px screen at 150 % text', () => {

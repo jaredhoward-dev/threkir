@@ -6,7 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMenuButton, AppTheme, DetailHero, MapControlSeat;
+    show AppMenuButton, AppTheme, DetailHero;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_broadcast.dart';
 import '../lib/screens/live_spectator_screen.dart';
@@ -14,6 +14,7 @@ import '../lib/screens/public_run_screen.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import 'map_page_seat.dart';
 import 'screen_rules.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -322,14 +323,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
-      final map = tester.getRect(find.byType(LiveRunMap));
-      final zoomOut = tester
-          .getRect(find.byKey(const ValueKey('live-run-map-zoom-out')));
-      final foot = LiveRunMap.controlStackBase(
-          tester.element(find.byType(LiveRunMap)), map.width);
-      expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
-      expect(foot, greaterThanOrEqualTo(MapControlSeat.gap));
-      expect(map.bottom - zoomOut.bottom, closeTo(foot, 0.5));
+      expectFramedMapSeat(tester);
 
       // Scrolled directly: a drag over the map would pan the map instead.
       final position = tester

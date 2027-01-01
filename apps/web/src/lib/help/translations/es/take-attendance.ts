@@ -3,7 +3,7 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'take-attendance',
 	title: 'Pasar lista en una clase',
-	summary: 'Marca quién vino de verdad a cada ocurrencia de una clase, aparte de quién dijo que vendría, en la web o en la app móvil.',
+	summary: 'Marca quién vino de verdad a cada fecha de una clase, aparte de quién dijo que vendría, en la web o en la app móvil.',
 	sections: [
 		{
 			heading: 'Quién puede pasar lista y dónde',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre la clase. Si se repite, usa **Elige una ocurrencia** para escoger la fecha de hoy, porque la asistencia se registra por ocurrencia.',
+						'Abre la clase. Si se repite, usa **Elige una fecha** para escoger la de hoy, porque la asistencia se registra por separado en cada una.',
 						'Desplázate hasta la lista de asistentes.',
 						'Junto a cada persona, pulsa **Marcar como asistió** o **Marcar como ausente**.',
 						'¿Has pulsado el que no era? Vuelve a pulsar el mismo botón para quitarlo.',

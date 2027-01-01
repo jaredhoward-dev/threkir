@@ -3,7 +3,11 @@ import 'dart:io' show Platform;
 import 'package:api_client/api_client.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppSemanticColors,
+        PageHeader,
+        PushedPage;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -492,7 +496,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       TextSpan(
                         text: l10n.legalTerms,
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: AppSemanticColors.of(context).primaryText,
                           decoration: TextDecoration.underline,
                         ),
                         recognizer: _termsTap,
@@ -501,7 +505,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       TextSpan(
                         text: l10n.legalPrivacy,
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: AppSemanticColors.of(context).primaryText,
                           decoration: TextDecoration.underline,
                         ),
                         recognizer: _privacyTap,

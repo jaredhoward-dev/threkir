@@ -220,7 +220,7 @@
 	   on the dark card (decisions § 529). */
 	.timeline-glyph[data-kind='lift'] { color: var(--section-gym-ink); background: color-mix(in srgb, var(--section-gym) 18%, transparent); }
 	.timeline-glyph[data-kind='meal'] { color: var(--section-nutrition-ink); background: color-mix(in srgb, var(--section-nutrition) 20%, transparent); }
-	.timeline-glyph[data-kind='run'] { color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+	.timeline-glyph[data-kind='run'] { color: var(--color-primary-text); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
 	.timeline-glyph .material-symbols { font-size: 1.25rem; }
 	/* Same 2.25rem footprint as the glyph it replaces, so rows do not shift
 	   sideways when selection mode toggles. */

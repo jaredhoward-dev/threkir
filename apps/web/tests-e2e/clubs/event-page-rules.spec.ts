@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures/test';
 import type { Page } from '@playwright/test';
 
-import { deleteEvent, insertEvent } from '../fixtures/simulate';
+import { expectFilled } from '../fixtures/map-page-rules';
+import { deleteEvent, insertEvent, insertRaceSession } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { openEventActions } from '../fixtures/event-actions';
 
@@ -70,7 +71,7 @@ test.describe('/clubs/[slug]/events/[id] — page actions and the one filled but
 			for (const name of ['Add to calendar', 'Edit event', 'Cancel event', 'Delete event']) {
 				await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
 			}
-			expect(await page.locator('main .btn-primary:visible').count()).toBeLessThanOrEqual(1);
+			await expectFilled(page, [], 'a free event a week out');
 
 			await expectMenuOnScreen(page);
 			const menu = page.getByRole('menu', { name: 'Event actions' });
@@ -105,7 +106,7 @@ test.describe('/clubs/[slug]/events/[id] — page actions and the one filled but
 
 			await expect(page.getByTestId('add-to-calendar')).toHaveCount(0);
 			await expect(page.getByTestId('report-event')).toHaveCount(0);
-			expect(await page.locator('main .btn-primary:visible').count()).toBeLessThanOrEqual(1);
+			await expectFilled(page, [], 'a free event a week out');
 
 			await expectMenuOnScreen(page);
 			const menu = page.getByRole('menu', { name: 'Event actions' });
@@ -115,6 +116,62 @@ test.describe('/clubs/[slug]/events/[id] — page actions and the one filled but
 
 			await menu.getByTestId('report-event').click();
 			await expect(page.locator('.modal', { hasText: /Report this event/ })).toBeVisible({ timeout: 5_000 });
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test("around the start the race director's next control is the one filled button: Arm race, then Fire GO", async ({
+		browser,
+	}) => {
+		const title = `e2e-event-rules race ${Date.now()}`;
+		const startsAt = new Date(Date.now() + 30 * 60_000).toISOString();
+		eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			starts_at: startsAt,
+		});
+
+		const ctx = await browser.newContext({
+			storageState: USER_A.storageStatePath,
+			viewport: { width: WIDTH, height: 844 },
+		});
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			await expect(page.getByTestId('race-arm')).toHaveClass(/btn-primary/, { timeout: 15_000 });
+			await expectFilled(page, [/Arm/], 'half an hour before the start');
+
+			await insertRaceSession({ event_id: eventId, instance_start: startsAt, status: 'armed', started_by: USER_A.id });
+			await page.reload();
+			await expect(page.getByTestId('race-go')).toHaveClass(/btn-primary/, { timeout: 15_000 });
+			await expectFilled(page, [/GO/], 'an armed race');
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test("a class with a template fills its Log as workout alone for a member", async ({ browser }) => {
+		const title = `e2e-event-rules class ${Date.now()}`;
+		eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			category: 'class',
+			discipline: 'Yoga',
+			gym_template: { discipline: 'Yoga', duration_min: 45 },
+		});
+
+		const ctx = await browser.newContext({
+			storageState: USER_B.storageStatePath,
+			viewport: { width: WIDTH, height: 844 },
+		});
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			await expect(page.getByTestId('log-as-workout')).toBeVisible({ timeout: 15_000 });
+			await expectFilled(page, [/workout/i], 'a class');
 		} finally {
 			await ctx.close();
 		}

@@ -200,7 +200,8 @@ test.describe('Guided session — discovery → preview → compare journey', ()
 	});
 
 	test.describe('signed-in user: /coach rail → detail → back-to-coach → full library', () => {
-		test.use({ storageState: USER_A.storageStatePath });
+		// A window under 47rem tall keeps only the rail's heading and library link (decisions § 3742).
+		test.use({ storageState: USER_A.storageStatePath, viewport: { width: 1280, height: 900 } });
 
 		test('discover from the coach guided rail, drill in, and round-trip both entry doors', async ({
 			page

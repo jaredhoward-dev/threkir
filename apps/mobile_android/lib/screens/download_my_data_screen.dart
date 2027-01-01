@@ -587,8 +587,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     } catch (e) {
       debugPrint('[DownloadMyDataScreen] backup share failed: $e');
       if (mounted) {
-        setState(() => _backupShareFailed =
-            l10n.settingsAccountBackupFailed(friendlyError(l10n, e)));
+        setState(() =>
+            _backupShareFailed = l10n.settingsAccountBackupShareFailed);
       }
     }
   }
@@ -764,7 +764,10 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
           key: const Key('backup-share-failed'),
           retryKey: const Key('backup-share-retry'),
           text: shareFailed,
-          onRetry: () => _shareBackup(ready),
+          // The file is in the system's temporary folder, which the phone may
+          // empty at any time.
+          onRetry: () =>
+              ready.file.existsSync() ? _shareBackup(ready) : _exportBackup(),
         ),
       _accountNotice(
         key: const Key('backup-on-device'),

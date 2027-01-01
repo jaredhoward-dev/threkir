@@ -131,7 +131,7 @@
 		font-size: 0.9rem;
 	}
 	.back:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back:focus-visible {
 		outline: 2px solid var(--color-primary);
@@ -201,7 +201,7 @@
 	}
 	.metric-primary dd {
 		font-size: 1.25rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.meta {
 		margin: 0;

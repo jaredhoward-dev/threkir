@@ -97,6 +97,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | GDPR citation | **GDPR 第9条(2)(a)**, 「GDPR 第7条(3)」, 「GDPR 第20条」, 「GDPR 第9条」 (one space after GDPR, ASCII paragraph marks) | settled 2026-11-13 (health-consent gate, #1379), both surfaces; consent wording: CISO/counsel review; never 「GDPR第9条2項(a)」 |
 | waitlist | **キャンセル待ち** everywhere — status 「キャンセル待ち」, 「満員 · キャンセル待ち{n}人」 | settled 2026-11-13 (#1374 round 3.5), both surfaces; never 補欠 |
 | safety contact | **緊急連絡先** everywhere, including 「緊急連絡先のみ」 on the live view | settled 2026-11-13 (#1374 round 3.5), both surfaces; never 安全連絡先 |
+| Not back by… (return-time alert) | **戻り時刻アラート** everywhere: the heading and dialog title, the toasts and the help guide; the time itself is 「戻る予定の時刻」, a deadline 「{time}までに戻る」 | settled 2027-01-01, both surfaces; never 帰宅 (the runner may be going back to a car or a hotel), 帰還 or 「指定時刻までに未帰還」 (`cross_platform_terms.test.ts`). What a contact receives stays 通知 |
 | payouts (a host or fundraiser receiving money: the Payouts page and tab, "Set up payouts", the payout account) | **受け取り** — 「受け取り」, 「受け取りを設定」, 「受け取りの設定を完了する」, 「受け取りアカウント」 | settled 2026-11-13 (#1374 round 3.7), web (mobile has no payouts surface); never 支払い for this, which reads as money paid out by the reader. 支払い / お支払い stays for a reader paying (「お支払いで確定します」, 支払い方法) and 決済 for payment processing (「まだ決済が設定されていません」) |
 | form (TSB), fitness and form | **調子** — 「TSB（調子）」「フィットネス、疲労、調子」「体力と調子」 | settled 2026-11-13 (#1374 round 3.5), both surfaces; コンディション stays for route conditions and Readiness, so it is never form |
 | finish | ゴール (finish line), フィニッシュ (roadbook), 完走 (finished a race), 終了 (ended), 完了 (completed) | mixed — inconsistency 3 |
@@ -108,6 +109,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | update (a post to the club feed from an event) | **お知らせ** — 「お知らせを投稿」 | settled 2026-12-31 (decisions § 3655), both surfaces; never 「更新を投稿」 |
 | cancel a race (the host's control) | **中止** — 「レースを中止」 | settled 2026-12-31 (decisions § 3655), both surfaces; キャンセル stays on the controls for an event, an occurrence and a registration, and on the dismiss button |
 | one-off (event frequency) | **単発** | settled 2026-12-31 (decisions § 3655), both surfaces; 「1回限りのイベント」 stays for the event badge |
+| result (a race result: official, imported, pasted) | **結果** — 「公式結果」「自分の結果をインポート」 | settled 2027-01-01, both surfaces; never 公式記録, because 記録 is *log* and *record* |
 | gym | ジム; 筋トレ for strength training | |
 | nutrition | 栄養 | |
 | log (verb) | 記録 | `navLog` |

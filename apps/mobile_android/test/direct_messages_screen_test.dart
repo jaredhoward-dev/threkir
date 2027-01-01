@@ -433,6 +433,7 @@ class _FakeApi extends ApiClient {
   final List<(String, bool)> archives = [];
   final List<(String, String)> hides = [];
   Object? conversationError;
+  Object? stateError;
   ({bool muted, DateTime? archivedAt, bool markedUnread, bool request})?
       conversationState;
   final List<(String, bool)> unreadMarks = [];
@@ -500,6 +501,7 @@ class _FakeApi extends ApiClient {
       fetchDmConversationState(
       String conversationId) async {
     stateReads.add(conversationId);
+    if (stateError != null) throw stateError!;
     return conversationState;
   }
 }
@@ -1607,6 +1609,35 @@ void main() {
       expect(find.text('Ada'), findsOneWidget);
       expect(find.text('Grace'), findsNothing);
       semantics.dispose();
+    });
+
+    testWidgets('a mute and archive state that was not read is not drawn as '
+        'off', (tester) async {
+      final api = _FakeApi()
+        ..newest = [_msg('m1')]
+        ..stateError = StateError('offline')
+        ..conversationState =
+            (muted: true, archivedAt: null, markedUnread: false, request: false);
+      await _pumpThread(tester, api);
+      await tester.pump();
+      final more = find.byKey(const ValueKey('message-thread-more'));
+      final mute = find.byKey(const ValueKey('message-thread-mute'));
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(mute, findsNothing);
+      expect(
+          find.byKey(const ValueKey('message-thread-archive')), findsNothing);
+      expect(find.byKey(const ValueKey('message-thread-block')), findsOneWidget);
+
+      api.stateError = null;
+      await tester
+          .tap(find.byKey(const ValueKey('message-thread-state-retry')));
+      await tester.pumpAndSettle();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.messagesUnmute), findsOneWidget);
+      expect(mute, findsOneWidget);
+      expect(api.mutes, isEmpty);
     });
 
     testWidgets('Mute and Archive write the viewer\'s state and flip in the menu',

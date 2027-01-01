@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { readCount, readRow, readRows } from '../fixtures/db-read';
@@ -6,7 +8,8 @@ import {
 	deleteEvent,
 	insertEvent,
 	insertRacePings,
-	insertRaceSession
+	insertRaceSession,
+	insertRoute
 } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { openEventActions } from '../fixtures/event-actions';
@@ -28,6 +31,8 @@ import { openEventActions } from '../fixtures/event-actions';
  *   - an organiser's time edit lands and is badged host-edited, and on a
  *     chip-only row it gives the row no gun time,
  *   - removing a course racers picked drops their pick to no course,
+ *   - changing the type to a class and back keeps every course with its line,
+ *     results and RSVPs, and the class asks for no course,
  *   - End with nobody out on course states no DNF count and files none,
  *   - a one-course event asks for no pick and files the RSVP on that course,
  *   - the spectator page shows one finisher board per course, and splits its
@@ -38,7 +43,7 @@ const RICHMOND_RUN_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 
 async function insertCourses(
 	eventId: string,
-	courses: Array<{ name: string; distance_m: number }>
+	courses: Array<{ name: string; distance_m: number; route_id?: string }>
 ): Promise<string[]> {
 	const { data, error } = await getAdminClient()
 		.from('event_courses')
@@ -70,6 +75,7 @@ test.describe('/clubs/[slug]/events/[id] — race courses (organiser)', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	let eventId: string | null = null;
+	let routeId: string | null = null;
 	test.afterEach(async () => {
 		if (eventId) {
 			try {
@@ -78,6 +84,10 @@ test.describe('/clubs/[slug]/events/[id] — race courses (organiser)', () => {
 				/* best-effort */
 			}
 			eventId = null;
+		}
+		if (routeId) {
+			await getAdminClient().from('routes').delete().eq('id', routeId);
+			routeId = null;
 		}
 	});
 
@@ -406,6 +416,197 @@ test.describe('/clubs/[slug]/events/[id] — race courses (organiser)', () => {
 				.single()
 		);
 		expect(rsvp).toEqual({ status: 'going', course_id: null });
+	});
+
+	async function pickTypes(page: Page, ...types: string[]): Promise<void> {
+		await openEventActions(page);
+		await page.getByTestId('edit-event').click();
+		const modal = page.locator('.modal', { hasText: 'Edit event' });
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+		for (const type of types) await modal.getByRole('radio', { name: type }).click();
+	}
+
+	async function saveEdit(page: Page, { warns = false } = {}): Promise<void> {
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		if (warns) {
+			const warn = page.getByRole('dialog', { name: 'Change event type?' });
+			await warn.getByRole('button', { name: 'Change type' }).click();
+		}
+		await expect(page.locator('.modal', { hasText: 'Edit event' })).toHaveCount(0, { timeout: 10_000 });
+	}
+
+	async function storedCourses(id: string) {
+		return readRows(
+			'event_courses by event',
+			getAdminClient().from('event_courses').select('*').eq('event_id', id).order('sort_order')
+		);
+	}
+
+	test('a race changed to a class and back keeps its courses, lines, results and RSVPs', async ({
+		page
+	}) => {
+		const title = `e2e-race-courses-type ${Date.now()}`;
+		const startsAt = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString();
+		const admin = getAdminClient();
+		routeId = await insertRoute({
+			user_id: USER_A.id,
+			name: `e2e race type ${Date.now()}`,
+			waypoints: [
+				{ lat: 37.53, lng: -77.44 },
+				{ lat: 37.535, lng: -77.44 },
+				{ lat: 37.54, lng: -77.44 }
+			],
+			distance_m: 1112
+		});
+		eventId = await insertEvent({
+			club_id: RICHMOND_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			starts_at: startsAt,
+			distance_m: 1112
+		});
+		const { error: routeErr } = await admin
+			.from('events')
+			.update({ route_id: routeId })
+			.eq('id', eventId);
+		if (routeErr) throw new Error(`event route update failed: ${routeErr.message}`);
+		const [main, short] = await insertCourses(eventId, [
+			{ name: 'Out', distance_m: 1112, route_id: routeId },
+			{ name: 'Short', distance_m: 500 }
+		]);
+		const { error: lineErr } = await admin
+			.from('event_courses')
+			.update({
+				finish_gate_lat: 37.535,
+				finish_gate_lng: -77.44,
+				finish_gate_bearing_deg: 90,
+				finish_gate_half_width_m: 20,
+				finish_gate_source: 'organiser'
+			})
+			.eq('id', short);
+		if (lineErr) throw new Error(`line update failed: ${lineErr.message}`);
+		await insertResult({
+			event_id: eventId,
+			instance_start: startsAt,
+			user_id: USER_B.id,
+			course_id: short,
+			duration_s: 150,
+			distance_m: 500
+		});
+		const { error: rsvpErr } = await admin.from('event_attendees').insert({
+			event_id: eventId,
+			instance_start: startsAt,
+			user_id: USER_B.id,
+			status: 'going',
+			course_id: short
+		});
+		if (rsvpErr) throw new Error(`rsvp insert failed: ${rsvpErr.message}`);
+		const before = await storedCourses(eventId);
+		expect(before.map((c) => c.id)).toEqual([main, short]);
+
+		const expectAllKept = async () => {
+			expect(await storedCourses(eventId!)).toEqual(before);
+			const result = await readRow(
+				'result on the short course',
+				admin.from('event_results').select('course_id').eq('event_id', eventId!).single()
+			);
+			expect(result.course_id).toBe(short);
+			const rsvp = await readRow(
+				'rsvp on the short course',
+				admin
+					.from('event_attendees')
+					.select('status, course_id')
+					.eq('event_id', eventId!)
+					.eq('user_id', USER_B.id)
+					.single()
+			);
+			expect(rsvp).toEqual({ status: 'going', course_id: short });
+		};
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		await expect(page.getByTestId('rsvp-course-select')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('course-board')).toHaveCount(1);
+
+		await pickTypes(page, 'Class');
+		await saveEdit(page, { warns: true });
+		await expectAllKept();
+		await expect(page.getByTestId('rsvp-course-select')).toHaveCount(0);
+		await expect(page.getByTestId('event-course-lines')).toHaveCount(0);
+		await page.getByRole('button', { name: "I'm in" }).click();
+		await expect
+			.poll(
+				async () => {
+					const { data } = await admin
+						.from('event_attendees')
+						.select('status, course_id')
+						.eq('event_id', eventId!)
+						.eq('user_id', USER_A.id)
+						.maybeSingle();
+					return data;
+				},
+				{ timeout: 10_000 }
+			)
+			.toEqual({ status: 'going', course_id: null });
+
+		await pickTypes(page, 'Group run');
+		const modal = page.locator('.modal', { hasText: 'Edit event' });
+		await expect(modal.getByTestId('event-main-course-name')).toHaveValue('Out');
+		await expect(modal.getByTestId('event-course-name')).toHaveValue('Short');
+		await expect(modal.getByTestId('event-route-select')).toHaveValue(routeId);
+		await saveEdit(page);
+		await expectAllKept();
+		await expect(page.getByTestId('rsvp-course-select')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('event-course-lines')).toBeVisible();
+		await expect(page.getByTestId('course-board').getByText('2:30')).toBeVisible();
+	});
+
+	test('picking another type and the first one again before saving changes no course', async ({
+		page
+	}) => {
+		eventId = await insertEvent({
+			club_id: RICHMOND_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-race-courses-there-back ${Date.now()}`,
+			starts_at: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+			distance_m: 10000
+		});
+		await insertCourses(eventId, [
+			{ name: '10K', distance_m: 10000 },
+			{ name: '5K', distance_m: 5000 }
+		]);
+		const before = await storedCourses(eventId);
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		await pickTypes(page);
+		const modal = page.locator('.modal', { hasText: 'Edit event' });
+		await expect(modal.getByTestId('event-course-row')).toHaveCount(1, { timeout: 10_000 });
+		await modal.getByRole('radio', { name: 'Social' }).click();
+		await modal.getByRole('radio', { name: 'Group run' }).click();
+		await expect(modal.getByTestId('event-course-row')).toHaveCount(1);
+		await saveEdit(page);
+		expect(await storedCourses(eventId)).toEqual(before);
+	});
+
+	test('a class changed to a run keeps the one course it has, even with no route', async ({
+		page
+	}) => {
+		eventId = await insertEvent({
+			club_id: RICHMOND_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-race-courses-routeless ${Date.now()}`,
+			starts_at: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+			category: 'class'
+		});
+		await insertCourses(eventId, [{ name: '10K', distance_m: 10000 }]);
+		const before = await storedCourses(eventId);
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		await pickTypes(page);
+		await expect(page.getByTestId('event-courses')).toHaveCount(0);
+		await page.getByRole('radio', { name: 'Group run' }).click();
+		await expect(page.getByTestId('event-timing-lines')).toBeVisible({ timeout: 10_000 });
+		await saveEdit(page);
+		expect(await storedCourses(eventId)).toEqual(before);
 	});
 
 	test('End with nobody out on course states no DNF count and files none', async ({ page }) => {

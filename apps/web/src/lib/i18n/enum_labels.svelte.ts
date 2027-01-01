@@ -1,4 +1,5 @@
 import { m } from './store.svelte';
+import type { RunSource } from '../types';
 import { enumLabelKey, isEnumValue, type EnumVocabulary } from './enum_labels';
 
 /// Localized name for a stored narrow-union value. Reading `m()` here makes
@@ -30,4 +31,19 @@ export function clubRoleLabel(value: string | null | undefined): string {
 
 export function rsvpStatusLabel(value: string | null | undefined): string {
 	return label('rsvpStatus', value);
+}
+
+/// Brand marks stay untranslated; the generic sources carry keys.
+export function sourceLabel(source: RunSource): string {
+	const labels: Record<RunSource, string> = {
+		app: m('runs.sourceRecorded'),
+		watch: m('runs.sourceWatch'),
+		healthkit: 'Apple Health',
+		healthconnect: 'Health Connect',
+		strava: 'Strava',
+		garmin: 'Garmin',
+		parkrun: 'parkrun',
+		race: m('runs.sourceRace'),
+	};
+	return labels[source];
 }

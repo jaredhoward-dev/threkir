@@ -380,7 +380,7 @@
 					<span aria-hidden="true">{m('courseLines.metresUnit')}</span>
 				</div>
 			</div>
-			<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={applyForm} data-testid="course-gate-apply">
+			<button type="button" class="btn btn-secondary btn-sm" aria-disabled={busy} onclick={applyForm} data-testid="course-gate-apply">
 				{m('courseLines.apply')}
 			</button>
 		</div>

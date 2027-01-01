@@ -103,7 +103,7 @@
 		margin-bottom: var(--space-xs);
 	}
 	.page-head-back:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.page-head-back .material-symbols {
 		font-size: 1.1rem;

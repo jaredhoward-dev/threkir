@@ -62,6 +62,13 @@ test.describe('/live/event/[id]/[instance] — the zoom pair is the control stac
 			await expect(page.locator('.race-map .maplibregl-ctrl-zoom-in')).toHaveCount(0);
 			await expect(page.locator('.race-map .maplibregl-ctrl-compass')).toHaveCount(0);
 			await expectStackSeat(page.getByTestId('live-event-controls'));
+			// Nothing but the stack stands on the map, and with the map loaded the
+			// page fills no button (issue #1631 rules 3 and 6).
+			const card = page.locator('.race-map').locator('..');
+			await expect(card.locator('button:visible, a.btn:visible')).toHaveCount(
+				await page.getByTestId('live-event-controls').locator('button:visible').count()
+			);
+			await expect(page.locator('.btn-primary:visible')).toHaveCount(0);
 
 			// Show everyone is the stack's round button, at its top, shown once the
 			// reader has moved the map (issue #1631 rule 3).

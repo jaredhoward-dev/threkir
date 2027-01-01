@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, AppSemanticColors;
 
 import '../l10n/gen/app_localizations.dart';
+import 'destructive_alert_dialog.dart';
 
 /// What the runner chose in [showExpectedReturnDialog]: a new deadline, or
 /// clearing the armed one. Null out of the dialog means "changed my mind" —
@@ -56,7 +58,8 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
     context: context,
     builder: (ctx) {
       final theme = Theme.of(ctx);
-      return AlertDialog(
+      return DestructiveAlertDialog(
+        destructive: armed != null,
         scrollable: true,
         title: Text(l10n.runExpectedReturnTitle),
         content: Column(
@@ -70,7 +73,7 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
               Text(
                 l10n.runExpectedReturnActive(label(armed)),
                 style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.primary),
+                    ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
               ),
             ],
             const SizedBox(height: 8),
@@ -105,10 +108,8 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
             TextButton(
               onPressed: () =>
                   Navigator.of(ctx).pop(ExpectedReturnChoice.clear),
-              child: Text(
-                l10n.runExpectedReturnClear,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
+              style: AppButtonStyles.danger(ctx),
+              child: Text(l10n.runExpectedReturnClear),
             ),
         ],
       );

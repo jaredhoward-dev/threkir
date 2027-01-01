@@ -2,7 +2,12 @@ import 'package:api_client/api_client.dart' show SettingsNotAppliedException, se
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, ChoiceChipOption, ChoiceChipRow, SectionHeader, TextLane;
+    show
+        AppButtonStyles,
+        ChoiceChipOption,
+        ChoiceChipRow,
+        SectionHeader,
+        TextLane;
 
 import '../auth_error.dart';
 import '../goals.dart';
@@ -157,8 +162,7 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
               onPressed: _saving ? null : _delete,
               icon: const Icon(Icons.delete_outline),
               label: Text(l10n.goalEditorDelete),
-              style: TextButton.styleFrom(
-                  foregroundColor: AppSemanticColors.of(context).danger),
+              style: AppButtonStyles.danger(context),
             )
           : null,
       children: [

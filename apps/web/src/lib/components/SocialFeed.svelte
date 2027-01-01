@@ -653,7 +653,7 @@
 	}
 	.activity-btn.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 	}
 	.activity-btn .material-symbols { font-size: 1rem; }

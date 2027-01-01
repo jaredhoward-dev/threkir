@@ -14,11 +14,22 @@ import 'package:core_models/core_models.dart' show ActivityType;
 import '../preferences.dart' show activeMapStyle;
 import '../map_zoom_step.dart';
 import '../tile_cache.dart';
-import '../course_gates.dart' show CourseGate;
+import '../course_gates.dart' show CourseGate, gateBoxParts;
+import '../course_line_geometry.dart'
+    show
+        CourseDistanceMark,
+        CoursePillSize,
+        CoursePoint,
+        checkpointNumbersZoom,
+        checkpointTagGrowth,
+        grownTagSize,
+        seatDistanceMarks,
+        widestTagSize;
 import '../gate_crossing.dart' show Gate;
 import 'course_lines_map.dart' show courseGateLayers;
 import 'park_course_map.dart'
     show courseGateBoxLayers, courseStartBoxLayers, courseWalkInLayer;
+import 'course_walk_tag.dart';
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'route_ahead_layer.dart';
@@ -739,6 +750,7 @@ class LiveRunMap extends StatefulWidget {
     this.interactive = true,
     this.controlStack = false,
     this.controlStackLift = 0,
+    this.creditMaxTextScale = double.infinity,
     this.controlStackTop = 0,
     this.onReplay,
     this.replaying = false,
@@ -793,10 +805,13 @@ class LiveRunMap extends StatefulWidget {
   /// than under them. The stack slides to a new lift.
   final double controlStackLift;
 
+  /// Ceiling on the map credit's text scale, for a page with no room for it.
+  final double creditMaxTextScale;
+
   /// Logical pixels from the map's top edge to the foot of an overlay the
   /// host draws over the map there (the recording screen's top band), 0 for
-  /// none. The stack's seat starts 8 dp under it, and [controlStackLift]
-  /// gives way before the stack's last row would cross it.
+  /// none. The stack's seat starts 8 dp under it; with no row of room
+  /// between it and the cards or the credit, the stack is not drawn.
   final double controlStackTop;
 
   /// What a [controlStackLift] raises the stack by: the host's cards and the
@@ -817,17 +832,22 @@ class LiveRunMap extends StatefulWidget {
   /// [mapWidth] wide: the map credit's own height, which wraps and grows with
   /// the text size, and the gap over it. A host's bottom-anchored cards start
   /// there too.
-  static double controlStackBase(BuildContext context, double mapWidth) =>
-      MapControlSeat.gap + mapAttributionHeight(context, mapWidth);
+  static double controlStackBase(BuildContext context, double mapWidth,
+          {double creditMaxTextScale = double.infinity}) =>
+      MapControlSeat.gap +
+      mapAttributionHeight(context, mapWidth,
+          maxTextScale: creditMaxTextScale);
 
   /// The height a host's bottom overlay leaves above itself so one row of
   /// the stack still fits between [controlStackSeatTop] and
   /// [controlStackBase].
   static double controlStackRoom(
-          BuildContext context, double mapWidth, double controlStackTop) =>
+          BuildContext context, double mapWidth, double controlStackTop,
+          {double creditMaxTextScale = double.infinity}) =>
       controlStackSeatTop(controlStackTop) +
       48 +
-      controlStackBase(context, mapWidth);
+      controlStackBase(context, mapWidth,
+          creditMaxTextScale: creditMaxTextScale);
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -1074,6 +1094,142 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       return const [];
     }
   }
+
+  // Made once per line: the tag knows its walk and course by identity, and
+  // both are the same from one fix to the next.
+  List<({double lat, double lng})>? _walkTagWalkOf;
+  List<LatLng> _walkTagWalk = const [];
+  List<Waypoint>? _walkTagCourseOf;
+  List<LatLng> _walkTagCourse = const [];
+
+  void _readWalkTagLines(List<({double lat, double lng})> walk) {
+    if (!identical(walk, _walkTagWalkOf)) {
+      _walkTagWalk = [for (final p in walk) LatLng(p.lat, p.lng)];
+      _walkTagWalkOf = walk;
+    }
+    final course = widget.plannedRoute;
+    if (!identical(course, _walkTagCourseOf)) {
+      _walkTagCourse = [
+        for (final p in course ?? const <Waypoint>[]) LatLng(p.lat, p.lng),
+      ];
+      _walkTagCourseOf = course;
+    }
+  }
+
+  /// The walk's name, over the course line and under every mark and the dot,
+  /// so it covers none of them.
+  List<Widget> _walkTagLayer(
+      BuildContext context, bool darkBasemap, LatLng? runner) {
+    final walk = _walkIn;
+    if (walk == null) return const [];
+    try {
+      _readWalkTagLines(walk);
+      final chrome = MapChromeInsets.of(context);
+      const seat = MapControlSeat.end + 48 + 8;
+      double foot(MapCamera camera) =>
+          math.max(chrome.bottom + widget.bottomPadding,
+              widget.coveredBottom?.call() ?? 0) +
+          mapAttributionHeight(context,
+              camera.nonRotatedSize.width - chrome.left - chrome.right);
+      return [
+        CourseWalkTag(
+          walk: _walkTagWalk,
+          course: _walkTagCourse,
+          label: AppLocalizations.of(context).parksLegendWalkIn,
+          darkBasemap: darkBasemap,
+          clear: (camera) => EdgeInsets.fromLTRB(
+            chrome.left + 8,
+            chrome.top +
+                (_stack
+                    ? LiveRunMap.controlStackSeatTop(widget.controlStackTop)
+                    // The idle glance's two status chips.
+                    : 12 +
+                        2 * (MediaQuery.textScalerOf(context).scale(14) * 1.5 +
+                            16)),
+            chrome.right + widget.endPadding + (_stack ? seat : 8),
+            foot(camera) +
+                LiveRunMap.controlStackLifted(widget.controlStackLift) +
+                8,
+          ),
+          avoid: (camera) => _markRects(camera, runner, seat, foot(camera)),
+        ),
+      ];
+    } catch (e) {
+      debugPrint('live run map: course walk tag failed: $e');
+      return const [];
+    }
+  }
+
+  /// Where the marks over the walk's name are on screen: the course's start
+  /// and finish tags, the checkpoints, the route's pins and the dot.
+  List<Rect> _markRects(
+      MapCamera camera, LatLng? runner, double seat, double foot) {
+    final scale = MediaQuery.textScalerOf(context).scale(11) / 11;
+    final grow = math.max(1.0, scale);
+    Offset at(double lat, double lng) =>
+        camera.latLngToScreenOffset(LatLng(lat, lng));
+    final b = widget.courseBoxes;
+    final centreLng = b == null ? 0.0 : _boxesCentreLng(b);
+    final turned = camera.rotation % 360 != 0;
+    final size = camera.nonRotatedSize;
+    // With no height for its column the control stack lies in a row
+    // ([_controls]), across the map rather than down its edge.
+    final count = 2 +
+        (widget.onHeadingUpChanged == null ? 0 : 1) +
+        (widget.followRunner ? 1 : 0) +
+        (widget.onReplay == null ? 0 : 1);
+    final stackFoot = size.height -
+        foot -
+        MapControlSeat.gap -
+        LiveRunMap.controlStackLifted(widget.controlStackLift);
+    final row = _stack &&
+        stackFoot - LiveRunMap.controlStackSeatTop(widget.controlStackTop) <
+            count * LiveRunMap.controlStackRow - 8;
+    return [
+      if (row)
+        Rect.fromLTRB(
+          size.width -
+              MapChromeInsets.of(context).right -
+              widget.endPadding -
+              MapControlSeat.end -
+              count * LiveRunMap.controlStackRow,
+          stackFoot - LiveRunMap.controlStackRow,
+          size.width,
+          size.height,
+        ),
+      if (b != null)
+        for (final mk in gateBoxParts(b.start, b.finish).markers)
+          // The tags turn with the map, so a turned one is given a circle.
+          turned
+              ? Rect.fromCircle(
+                  center: at(mk.at.lat, mk.at.lng), radius: _boxTagWidth)
+              : Rect.fromLTWH(
+                  at(mk.at.lat, mk.at.lng).dx -
+                      (mk.at.lng <= centreLng ? 12 : _boxTagWidth),
+                  at(mk.at.lat, mk.at.lng).dy - 20,
+                  _boxTagWidth + 12,
+                  40,
+                ),
+      for (final m in widget.liveCheckpoints)
+        if (m.lat.isFinite && m.lng.isFinite)
+          Rect.fromCenter(
+            center: at(m.lat, m.lng),
+            width: (30.0 + 8 * '${m.number}'.length) * grow,
+            height: 24 * grow,
+          ),
+      for (final m in widget.courseMarkers)
+        Rect.fromLTWH(at(m.lat, m.lng).dx - 60 * grow,
+            at(m.lat, m.lng).dy - 10, 120 * grow, 24 + 18 * grow),
+      if (runner != null)
+        Rect.fromCircle(
+            center: at(runner.latitude, runner.longitude), radius: 24),
+      if (!widget.interactive)
+        Rect.fromLTRB(size.width - seat, size.height - foot - seat, size.width,
+            size.height),
+    ];
+  }
+
+  static const double _boxTagWidth = 190;
 
   List<Widget> _courseBoxLayers(BuildContext context, bool darkBasemap) {
     final b = widget.courseBoxes;
@@ -1717,30 +1873,6 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       ..forward();
   }
 
-  List<Widget> _liveCheckpointLayer(BuildContext context) {
-    try {
-      return [
-        MarkerLayer(
-          key: const ValueKey('live-course-checkpoints'),
-          rotate: true,
-          markers: [
-            for (final m in widget.liveCheckpoints)
-              if (m.lat.isFinite && m.lng.isFinite)
-                Marker(
-                  point: LatLng(m.lat, m.lng),
-                  width: 30.0 + 8 * '${m.number}'.length,
-                  height: 24,
-                  child: LiveCheckpointMarker(mark: m),
-                ),
-          ],
-        ),
-      ];
-    } catch (e) {
-      debugPrint('live checkpoint layer failed: $e');
-      return const [];
-    }
-  }
-
   /// Back to the runner at the follow's zoom. Re-centre does it, and so does
   /// either tap on the heading-up toggle: its arrow reads as "take me to
   /// where I am", and turning a map that no longer follows shows the ground
@@ -1877,7 +2009,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // The stack stands above the credit on every map: beside it the zoom row
     // reached the credit at large text.
     double seatGap(double mapWidth) => LiveRunMap.controlStackBase(
-        context, mapWidth - chrome.left - chrome.right);
+        context, mapWidth - chrome.left - chrome.right,
+        creditMaxTextScale: widget.creditMaxTextScale);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -1940,8 +2073,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final accent = mapAccentColour(darkBasemap: darkBasemap);
     // A course marker's disc and its one-line label, which grows with the
     // text size.
-    final markerHeight =
-        math.max(44.0, 24 + MediaQuery.textScalerOf(context).scale(11) * 1.6);
+    final markerText = MediaQuery.textScalerOf(context).scale(11);
+    final markerHeight = math.max(44.0, 24 + markerText * 1.6);
+    final markerWidth = math.max(120.0, 120 * markerText / 11);
 
     return Stack(
       children: [
@@ -2225,13 +2359,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               finish: widget.courseFinishGate,
               darkBasemap: darkBasemap,
             ),
+            ..._walkTagLayer(context, darkBasemap, currentLatLng),
             // L3: boxes that cannot be drawn cost their layers, not the map.
             ..._courseBoxLayers(context, darkBasemap),
 
             // L3: a checkpoint that cannot be drawn costs its layer, never
             // the map under it.
             if (widget.liveCheckpoints.isNotEmpty)
-              ..._liveCheckpointLayer(context),
+              _LiveCheckpointLayer(marks: widget.liveCheckpoints),
 
             // Course markers (aid stations, cutoffs, …). Coloured pins
             // above the trace with a label; tapping one (in edit mode)
@@ -2244,7 +2379,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                   for (final m in widget.courseMarkers)
                     Marker(
                       point: LatLng(m.lat, m.lng),
-                      width: 120,
+                      width: markerWidth,
                       height: markerHeight,
                       // Centre the coloured dot on the coordinate (the label
                       // hangs below). flutter_map anchors the point at the
@@ -2312,6 +2447,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               child: MapAttribution(
                 darkBasemap: darkBasemap,
                 bottomInset: widget.bottomPadding + chrome.bottom,
+                maxTextScale: widget.creditMaxTextScale,
               ),
             ),
           ],
@@ -2324,16 +2460,20 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 LiveRunMap.controlStackSeatTop(widget.controlStackTop);
             // A sheet the map stands under can rise past the stack's room;
             // the seat keeps one row of the stack on the map.
+            final foot =
+                widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth);
             final seatBase = math.min(
-              widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth),
+              foot,
               math.max(0.0, map.maxHeight - seatTop - 48),
             );
-            // The lift is the part that gives way: one 48 dp row of the stack
-            // has to stay between the seat's top and its base.
-            final lift = math.min(
-              LiveRunMap.controlStackLifted(widget.controlStackLift),
-              math.max(0.0, map.maxHeight - seatTop - seatBase - 48),
-            );
+            final lift =
+                LiveRunMap.controlStackLifted(widget.controlStackLift);
+            // No row of the stack fits between the host's top overlay and its
+            // cards or the credit, so there is no map to work either.
+            if ((lift > 0 || widget.controlStackTop > 0) &&
+                map.maxHeight - seatTop - foot - lift < 48) {
+              return const SizedBox.shrink();
+            }
             return Align(
               alignment: Alignment.centerRight,
               child: AnimatedPadding(
@@ -2362,34 +2502,128 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   }
 }
 
-/// Small circular pin for a km / mile distance marker. Mirrors the
-/// `distance-marker-bg` + `distance-marker-text` MapLibre layers on
-/// `RunMap.svelte` (white circle, indigo border, indigo digit).
+/// The numbered pin for a km / mile. Mirrors the `distance-marker-bg` +
+/// `distance-marker-text` MapLibre layers on `RunMap.svelte` (white circle,
+/// coral border, dark digit), and widens to a pill where the number needs it.
 class _DistanceMarkerPin extends StatelessWidget {
   final int label;
   const _DistanceMarkerPin({required this.label});
 
+  static const double diameter = 26;
+  static const EdgeInsets _padding =
+      EdgeInsets.symmetric(horizontal: 5, vertical: 2);
+  static const TextStyle _style = TextStyle(
+    fontSize: 11,
+    height: 1.3,
+    fontWeight: FontWeight.w700,
+    color: Color(0xFF1E293B),
+  );
+
+  /// The size the pin for [label] takes at the reader's text size.
+  static CoursePillSize sizeOf(BuildContext context, int label) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '$label',
+        style: DefaultTextStyle.of(context).style.merge(_style),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final size = _padding.inflateSize(painter.size);
+    painter.dispose();
+    final height = math.max(diameter, size.height.ceilToDouble());
+    return (width: math.max(height, size.width.ceilToDouble()), height: height);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
         color: Colors.white,
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFC24E24), width: 2),
-        boxShadow: const [
+        shape: StadiumBorder(
+          side: BorderSide(color: Color(0xFFC24E24), width: 2),
+        ),
+        shadows: [
           BoxShadow(color: Colors.black26, blurRadius: 3, spreadRadius: 0.5),
         ],
       ),
-      alignment: Alignment.center,
-      child: Text(
-        '$label',
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF1E293B),
-        ),
-      ),
+      child: Center(child: Text('$label', maxLines: 1, style: _style)),
     );
+  }
+}
+
+/// The live checkpoints, each tag grown with the reader's text as far as the
+/// closest two have room at the camera's zoom.
+class _LiveCheckpointLayer extends StatefulWidget {
+  final List<LiveCheckpointMark> marks;
+  const _LiveCheckpointLayer({required this.marks});
+
+  @override
+  State<_LiveCheckpointLayer> createState() => _LiveCheckpointLayerState();
+}
+
+class _LiveCheckpointLayerState extends State<_LiveCheckpointLayer> {
+  (TextStyle, TextScaler, TextDirection)? _measuredFor;
+  final Map<int, ({CoursePillSize base, CoursePillSize full})> _sizes = {};
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      final scaler = MediaQuery.textScalerOf(context);
+      final key = (
+        LiveCheckpointMarker._textStyle(context),
+        scaler,
+        Directionality.of(context),
+      );
+      if (_measuredFor != key) {
+        _measuredFor = key;
+        _sizes.clear();
+      }
+      final marks = [
+        for (final m in widget.marks)
+          if (m.lat.isFinite && m.lng.isFinite) m,
+      ];
+      final sizes = [
+        for (final m in marks)
+          _sizes[m.number] ??= (
+            base: LiveCheckpointMarker.sizeOf(
+                context, m.number, TextScaler.noScaling),
+            full: LiveCheckpointMarker.sizeOf(context, m.number, scaler),
+          ),
+      ];
+      final base = [for (final s in sizes) s.base];
+      final full = [for (final s in sizes) s.full];
+      final widest = widestTagSize(base);
+      final widestFull = widestTagSize(full);
+      final growth = widestFull == widest
+          ? 0.0
+          : checkpointTagGrowth(
+              zoom: MapCamera.of(context).zoom,
+              onePxZoom: checkpointNumbersZoom(
+                  [for (final m in marks) (lat: m.lat, lng: m.lng)],
+                  minGapPx: 1),
+              base: widest,
+              full: widestFull,
+            );
+      return MarkerLayer(
+        key: const ValueKey('live-course-checkpoints'),
+        rotate: true,
+        markers: [
+          for (final (i, m) in marks.indexed)
+            if (grownTagSize(base[i], full[i], growth) case final size)
+              Marker(
+                point: LatLng(m.lat, m.lng),
+                width: size.width,
+                height: size.height,
+                child: LiveCheckpointMarker(mark: m),
+              ),
+        ],
+      );
+    } catch (e) {
+      debugPrint('live checkpoint layer failed: $e');
+      return const SizedBox.shrink();
+    }
   }
 }
 
@@ -2401,6 +2635,44 @@ class LiveCheckpointMarker extends StatelessWidget {
 
   final LiveCheckpointMark mark;
 
+  static const double _tick = 14;
+  static const double _tickGap = 2;
+  static const EdgeInsets _padding =
+      EdgeInsets.symmetric(horizontal: 6, vertical: 2);
+
+  static TextStyle? _style(BuildContext context) => Theme.of(context)
+      .textTheme
+      .labelMedium
+      ?.copyWith(fontWeight: FontWeight.w700);
+
+  static TextStyle _textStyle(BuildContext context) =>
+      DefaultTextStyle.of(context).style.merge(_style(context));
+
+  /// How many numbers have been measured, for the test that a map rebuilt on
+  /// every fix measures each one once.
+  @visibleForTesting
+  static int measured = 0;
+
+  /// The marker's size with its text at [scaler], with room for the tick
+  /// whether or not it is there yet.
+  static CoursePillSize sizeOf(
+      BuildContext context, int number, TextScaler scaler) {
+    measured++;
+    final painter = TextPainter(
+      text: TextSpan(text: '$number', style: _textStyle(context)),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final size = _padding.inflateSize(Size(
+        scaler.scale(_tick) + _tickGap + painter.width, painter.height));
+    painter.dispose();
+    return (
+      width: size.width.ceilToDouble(),
+      height: size.height.ceilToDouble(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -2408,10 +2680,7 @@ class LiveCheckpointMarker extends StatelessWidget {
     final passed = mark.passed;
     final fill = passed ? scheme.primary : scheme.surfaceContainerHighest;
     final ink = passed ? scheme.onPrimary : scheme.onSurfaceVariant;
-    final style = Theme.of(context)
-        .textTheme
-        .labelMedium
-        ?.copyWith(color: ink, fontWeight: FontWeight.w700);
+    final style = _style(context)?.copyWith(color: ink);
     // Never colour alone: a passed checkpoint carries a tick beside its
     // number, an unpassed one only the number.
     final body = DecoratedBox(
@@ -2422,15 +2691,17 @@ class LiveCheckpointMarker extends StatelessWidget {
         shape: StadiumBorder(side: BorderSide(color: ink, width: 1.5)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: _padding,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (passed) ...[
-                Icon(Icons.check, size: 14, color: ink),
-                const SizedBox(width: 2),
+                Icon(Icons.check,
+                    size: MediaQuery.textScalerOf(context).scale(_tick),
+                    color: ink),
+                const SizedBox(width: _tickGap),
               ],
               Text('${mark.number}', style: style),
             ],
@@ -2724,9 +2995,12 @@ const List<Shadow> chevronOutline = [
   Shadow(color: Colors.white, offset: Offset(-1, 1)),
 ];
 
-/// The km / mile badges, thinned to the ones that fit at the current zoom
-/// (`thinDistanceMarkers`). The zoom is snapped down to the half level, as
-/// the chevrons do, so a pinch doesn't re-walk the track every frame.
+/// The km / mile pins that fit at the current zoom, seated as a course's
+/// distance marks are (`seatDistanceMarks`): on the line, or beside it once
+/// the reader's text makes a pin taller than it is at ordinary text. On the
+/// line the zoom is snapped down to the half level, as the chevrons do, so a
+/// pinch doesn't re-place them every frame; beside it a pin must clear the
+/// line as drawn, so the zoom is the camera's own.
 class _DistanceMarkerLayer extends StatefulWidget {
   final List<LatLng> coords;
   final bool useMiles;
@@ -2746,12 +3020,38 @@ class _DistanceMarkerLayerState extends State<_DistanceMarkerLayer> {
   bool? _forMiles;
   double? _forTotal;
   double? _forZoom;
-  List<DistanceMarker> _all = const [];
+  TextScaler? _forScaler;
+  bool _beside = false;
+  List<CoursePoint> _line = const [];
+  List<CourseDistanceMark> _all = const [];
+  final Map<int, CoursePillSize> _sizes = {};
   List<Marker> _markers = const [];
+
+  CoursePillSize _sizeOf(int label) =>
+      _sizes[label] ??= _DistanceMarkerPin.sizeOf(context, label);
+
+  Marker _marker(CourseDistanceMark m) {
+    final size = _sizeOf(m.label);
+    return Marker(
+      point: LatLng(m.lat, m.lng),
+      width: size.width,
+      height: size.height,
+      alignment: Alignment(2 * m.dx / size.width, 2 * m.dy / size.height),
+      child: _DistanceMarkerPin(label: m.label),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final zoom = (MapCamera.of(context).zoom * 2).floor() / 2;
+    final scaler = MediaQuery.textScalerOf(context);
+    final resized = _forScaler != scaler;
+    if (resized) {
+      _forScaler = scaler;
+      _sizes.clear();
+      _beside = _sizeOf(1).height > _DistanceMarkerPin.diameter;
+    }
+    final cameraZoom = MapCamera.of(context).zoom;
+    final zoom = _beside ? cameraZoom : (cameraZoom * 2).floor() / 2;
     final walk =
         !identical(_forCoords, widget.coords) ||
         _forMiles != widget.useMiles ||
@@ -2760,25 +3060,41 @@ class _DistanceMarkerLayerState extends State<_DistanceMarkerLayer> {
       _forCoords = widget.coords;
       _forMiles = widget.useMiles;
       _forTotal = widget.totalDistanceM;
-      _all = computeDistanceMarkers(
-        widget.coords,
-        useMiles: widget.useMiles,
-        totalDistanceM: widget.totalDistanceM,
-      );
-    }
-    if (walk || _forZoom != zoom) {
-      _forZoom = zoom;
-      _markers = [
-        for (final m in thinDistanceMarkers(_all, zoom: zoom))
-          Marker(
-            point: m.position,
-            width: 26,
-            height: 26,
-            child: _DistanceMarkerPin(label: m.label),
+      _line = [
+        for (final p in widget.coords) (lat: p.latitude, lng: p.longitude),
+      ];
+      _all = [
+        for (final m in computeDistanceMarkers(
+          widget.coords,
+          useMiles: widget.useMiles,
+          totalDistanceM: widget.totalDistanceM,
+        ))
+          CourseDistanceMark(
+            lat: m.position.latitude,
+            lng: m.position.longitude,
+            label: m.label,
           ),
       ];
     }
-    return MarkerLayer(rotate: true, markers: _markers);
+    if (walk || resized || _forZoom != zoom) {
+      _forZoom = zoom;
+      _markers = [
+        for (final m in seatDistanceMarks(
+          _all,
+          _line,
+          zoom: zoom,
+          minGapPx: distanceMarkerGapPx,
+          onLineHeightPx: _DistanceMarkerPin.diameter,
+          pillSize: _sizeOf,
+        ))
+          _marker(m),
+      ];
+    }
+    return MarkerLayer(
+      key: const ValueKey('distance-pins'),
+      rotate: true,
+      markers: _markers,
+    );
   }
 }
 

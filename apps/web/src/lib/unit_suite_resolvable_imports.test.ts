@@ -98,10 +98,12 @@ const REPLACES_VIRTUAL_MODULES: Record<string, string> = {
 	'src/lib/core/capped_reads.test.ts': 'runs the shipped reads in data.ts against a capped PostgREST',
 	'src/lib/core/fill_run_heart_rate.test.ts': 'runs the shipped fillRunHeartRate over a database that refuses heart rate',
 	'src/lib/core/visible_people.test.ts': 'runs the shipped people reads in data.ts over a database that holds blocks',
+	'src/lib/integrations/garmin_hr_zones.test.ts': 'runs the shipped importGarminBundle over settings that were and were not read',
 	'src/lib/integrations/garmin_bundle_maps.test.ts': 'runs the shipped importGarminBundle against an account whose Storage refuses maps',
 	'src/lib/settings/settings.test.ts': 'runs the shipped settings queue over a stand-in Supabase client',
 	'src/lib/settings/settings_tabs.test.ts': 'runs two copies of the shipped settings queue over one storage and lock',
 	'src/lib/sentry/client_sdk.test.ts': 'runs the shipped hooks.client.ts and Sentry init over a fake SDK',
+	'src/lib/util/step_back.test.ts': 'runs the shipped back steps over a stand-in history and page',
 	'src/lib/integrations/garmin_bundle_xml_members.test.ts': 'runs the shipped importGarminBundle over real zips',
 };
 

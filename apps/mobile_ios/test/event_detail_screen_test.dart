@@ -1854,7 +1854,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(gone, fails ? findsNothing : findsOneWidget);
-        expect(find.text(l10n.eventLoadError),
+        expect(find.text(l10n.eventDateLoadError),
             fails ? findsOneWidget : findsNothing);
         expect(find.text('Ana', skipOffstage: false), findsOneWidget);
         expect(
@@ -3766,6 +3766,29 @@ void main() {
       expect(social.lastRsvpCourseId, 'c-10k');
     });
 
+    _tallTest('a race changed to a class asks for no course on Going', (
+      tester,
+    ) async {
+      final social = _EventSocial(
+        club: _club('member'),
+        courses: const [fiveK, tenK],
+      );
+      await pumpCourses(tester, social);
+
+      social.category = 'class';
+      social.onChange!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(OptionDialog), findsNothing);
+      expect(social.rsvpCalls, 1);
+      expect(social.lastRsvpCourseId, isNull);
+    });
+
     _tallTest('dismissing the course picker writes no RSVP', (
       tester,
     ) async {
@@ -4906,7 +4929,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(chip(1).selected, isFalse);
       expect(chip(0).selected, isTrue);
-      expect(find.text(l10n.eventLoadError), findsOneWidget);
+      expect(find.text("Couldn't load this date."), findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
 
       social.attendeesFailAt.clear();
       await tester.tap(find.text(l10n.errorStateRetry));

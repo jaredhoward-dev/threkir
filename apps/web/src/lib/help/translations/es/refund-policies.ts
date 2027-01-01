@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Un reembolso es todo o nada: dentro del plazo recuperas el precio completo y fuera de él no recuperas nada. El plazo se mide respecto al inicio de la ocurrencia en la que te inscribiste.',
+					text: 'Un reembolso es todo o nada: dentro del plazo recuperas el precio completo y fuera de él no recuperas nada. El plazo se mide respecto a la hora de inicio de la clase en la fecha para la que te inscribiste.',
 				},
 				{
 					type: 'note',

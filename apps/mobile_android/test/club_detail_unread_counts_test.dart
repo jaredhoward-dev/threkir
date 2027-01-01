@@ -441,7 +441,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       expect(social.replyReads, 1);
-      expect(find.text("Couldn't load this conversation."),
+      expect(find.text("Couldn't load the replies."),
           findsOneWidget);
       expect(find.text('See you there.'), findsNothing);
       expect(find.text('Show replies'), findsOneWidget);
@@ -465,7 +465,7 @@ void main() {
       await tester.tap(find.text('Show replies'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text("Couldn't load this conversation."),
+      expect(find.text("Couldn't load the replies."),
           findsOneWidget);
 
       social.repliesFail = false;
@@ -474,7 +474,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('See you there.'), findsOneWidget);
 
-      expect(find.text("Couldn't load this conversation."), findsNothing);
+      expect(find.text("Couldn't load the replies."), findsNothing);
       expect(find.text('Retry'), findsNothing);
       await tester.pump(const Duration(seconds: 7));
       expect(find.text('See you there.'), findsOneWidget);
@@ -500,7 +500,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(social.postsCreated, 1);
       expect(find.textContaining('Could not post reply'), findsNothing);
-      expect(find.text("Couldn't load this conversation."),
+      expect(find.text("Couldn't load the replies."),
           findsOneWidget);
       expect(find.text('On my way.'), findsNothing);
       await tester.pump(const Duration(seconds: 7));

@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSearchField, ListSkeleton, SheetScaffold;
+    show ActionListTile, AppSearchField, ListSkeleton, SheetScaffold;
 
 import '../audience_level.dart';
 import '../auth_error.dart';
@@ -174,7 +174,9 @@ class _AudienceSheetState extends State<AudienceSheet> {
   /// me, so the choice is held here until the first person is added.
   bool _specificPicked = false;
 
-  AudienceLevel get _level {
+  /// Null while a row with no wider level has its named people unread: it is
+  /// Only me once they are known to be none.
+  AudienceLevel? get _level {
     final stored = audienceOf(
       isPublic: _columns?.isPublic,
       followersOnly: _columns?.followersOnly,
@@ -182,8 +184,12 @@ class _AudienceSheetState extends State<AudienceSheet> {
     );
     return stored == AudienceLevel.private && _specificPicked
         ? AudienceLevel.specific
-        : stored;
+        : stored == AudienceLevel.private && _sharesUnread
+            ? null
+            : stored;
   }
+
+  bool get _sharesUnread => _sharesLoading || _sharesFailed;
 
   @override
   void initState() {
@@ -284,7 +290,8 @@ class _AudienceSheetState extends State<AudienceSheet> {
       return;
     }
     if (next == _level) return;
-    if (next == AudienceLevel.private && _shares.isNotEmpty) {
+    if (next == AudienceLevel.private &&
+        (_shares.isNotEmpty || _sharesUnread)) {
       final ok = await confirmDestructive(
         context,
         title: l10n.audienceRevokeAllTitle,
@@ -506,6 +513,7 @@ class _AudienceSheetState extends State<AudienceSheet> {
               key: const ValueKey('audience-search'),
               controller: _search,
               hint: l10n.audienceSearchHint,
+              hintMaxLines: 6,
               clearTooltip: l10n.commonClearSearch,
               onChanged: (_) => setState(() {}),
             ),
@@ -516,12 +524,12 @@ class _AudienceSheetState extends State<AudienceSheet> {
               )
             else
               for (final p in matches)
-                ListTile(
+                ActionListTile(
                   key: ValueKey('audience-person-${p.id}'),
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.person_outline),
                   title: Text(_nameOf(l10n, p.displayName)),
-                  trailing: sharedIds.contains(p.id)
+                  action: sharedIds.contains(p.id)
                       ? Text(l10n.audienceAlreadyShared)
                       : TextButton(
                           onPressed: _pendingPerson == null && !_columnsFailed

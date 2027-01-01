@@ -125,6 +125,23 @@ void main() {
     });
   });
 
+  test('a long trace seats its pills as the same line of few points does', () {
+    CoursePillSize pill(int label) => (width: 40.0, height: 32.0);
+    List<CourseDistanceMark> place(int steps) => placeCourseDistanceMarks(
+        _straight(20000, steps: steps),
+        zoom: 12,
+        unitMetres: 1000,
+        pillSize: pill);
+    final few = place(40);
+    final many = place(40000);
+    expect(few, isNotEmpty);
+    expect(many.map((m) => m.label), few.map((m) => m.label));
+    for (var i = 0; i < few.length; i++) {
+      expect(many[i].dx, closeTo(few[i].dx, 1));
+      expect(many[i].dy, closeTo(few[i].dy, 1));
+    }
+  });
+
   group('placeCourseDistanceMarks', () {
     test('one mark per kilometre along the drawn line, numbered from 1', () {
       final line = _straight(3500, steps: 35);
@@ -321,6 +338,92 @@ void main() {
                     zoom: 16, unitMetres: 1000)
                 .length));
       });
+    });
+  });
+
+  group('checkpointTagGrowth', () {
+    const base = (width: 30.0, height: 40.0);
+    const full = (width: 60.0, height: 80.0);
+    double at(double apartPx) => checkpointTagGrowth(
+          zoom: math.log(apartPx) / math.ln2,
+          onePxZoom: 0,
+          base: base,
+          full: full,
+        );
+
+    test('runs from an ordinary tag\'s diagonal apart to a grown one\'s', () {
+      expect(at(10), 0);
+      expect(at(50), closeTo(0, 1e-9));
+      expect(at(75), closeTo(0.5, 1e-9));
+      expect(at(100), closeTo(1, 1e-9));
+      expect(at(5000), 1);
+      final half = grownTagSize(base, full, 0.5);
+      expect(half, (width: 45.0, height: 60.0));
+    });
+
+    test('a lone checkpoint grows fully, two on one spot not at all', () {
+      for (final (points, growth) in [
+        ([_north(0)], 1.0),
+        ([_north(0), _north(0)], 0.0),
+      ]) {
+        expect(
+            checkpointTagGrowth(
+              zoom: 15,
+              onePxZoom: checkpointNumbersZoom(points, minGapPx: 1),
+              base: base,
+              full: full,
+            ),
+            growth);
+      }
+    });
+
+    test('nothing to grow is no growth', () {
+      expect(
+          checkpointTagGrowth(zoom: 20, onePxZoom: 0, base: base, full: base),
+          0);
+    });
+  });
+
+  group('seatDistanceMarks', () {
+    List<CourseDistanceMark> marks(List<CoursePoint> line) =>
+        placeCourseDistanceMarks(line,
+            zoom: 22, unitMetres: 1000, minGapPx: 0);
+    List<int> seated(List<CoursePoint> line, double zoom,
+            {double width = 26}) =>
+        [
+          for (final m in seatDistanceMarks(marks(line), line,
+              zoom: zoom,
+              minGapPx: 28,
+              onLineHeightPx: 26,
+              pillSize: (_) => (width: width, height: 26)))
+            m.label,
+        ];
+    final marathon = _straight(42000, steps: 420);
+
+    test('keeps every pin when they already sit apart', () {
+      expect(seated(marathon, 13), [for (var k = 1; k <= 42; k++) k]);
+    });
+
+    test('zoomed out, keeps the tens and drops what would touch them', () {
+      final kept = seated(marathon, 9);
+      expect(kept, containsAll([10, 20, 30, 40]));
+      expect(kept, isNot(contains(5)));
+      expect(kept.length, lessThan(12));
+      expect(kept, [...kept]..sort());
+    });
+
+    test('drops the second leg of an out-and-back that lands on the first',
+        () {
+      final out = _straight(3000, steps: 30);
+      final kept = seated([...out, ...out.reversed.skip(1)], 14);
+      // 1 and 5 share a spot (km 1 out, km 5 back); 5 outranks 1.
+      expect(kept, containsAll([3, 5]));
+      expect(kept, isNot(contains(1)));
+    });
+
+    test('wide pins on the line keep their own width apart', () {
+      // About 60 px a kilometre.
+      expect(seated(marathon, 13, width: 70).length, lessThan(25));
     });
   });
 

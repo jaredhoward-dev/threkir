@@ -290,7 +290,7 @@
 		<div class="error-banner" role="alert">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{t('routesPage.loadError')}</strong>
+				<strong>{t('segments.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline btn-sm segments-retry" onclick={handsFocus(load, ['.segments-retry', '.seg-row'])}>{t('routesPage.retry')}</button>
@@ -360,7 +360,7 @@
 								<div class="error-banner" role="alert">
 									<span class="material-symbols" aria-hidden="true">error</span>
 									<div>
-										<strong>{t('routesPage.loadError')}</strong>
+										<strong>{t('segments.leaderboardFailed')}</strong>
 										<span class="error-detail">{leaderboardErrors.get(seg.id)}</span>
 									</div>
 									<button
@@ -581,7 +581,7 @@
 		color: inherit;
 	}
 	.seg-row:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.seg-name {
 		display: flex;
@@ -650,7 +650,7 @@
 		color: var(--color-text-secondary);
 	}
 	.clear-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-color: var(--color-primary);
 	}
 	.leaderboard ol {

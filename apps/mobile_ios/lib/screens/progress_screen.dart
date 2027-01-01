@@ -1382,7 +1382,7 @@ class _GoalCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final completeColor = AppSemanticColors.of(context).success;
     final accent =
-        progress.complete ? completeColor : theme.colorScheme.primary;
+        progress.complete ? completeColor : AppSemanticColors.ofTheme(theme).primaryText;
     final periodLabel = goal.period == GoalPeriod.week
         ? l10n.dashboardGoalWeekly
         : l10n.dashboardGoalMonthly;

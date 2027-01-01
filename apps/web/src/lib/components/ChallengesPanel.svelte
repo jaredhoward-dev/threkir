@@ -176,7 +176,7 @@
 		gap: 0.1rem;
 		font-size: 0.875rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: none;
 	}
 	.see-all .material-symbols {
@@ -227,7 +227,7 @@
 		padding: 0.05rem 0.45rem;
 		border-radius: 999px;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.78rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;

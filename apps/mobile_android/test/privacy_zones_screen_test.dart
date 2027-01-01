@@ -21,6 +21,7 @@ import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'pump_until.dart';
+import 'raced_settings.dart';
 import 'worst_case_layout.dart';
 
 Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
@@ -38,10 +39,39 @@ Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
 
 Future<({SettingsSyncService sync})> _makeSync() async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues({});
-  final prefs = Preferences();
-  await prefs.init();
-  return (sync: SettingsSyncService(preferences: prefs));
+  return (sync: _ZonesSync(_ZonesService([])));
+}
+
+/// A phone whose settings have not been read: [answers] is what each read of
+/// the server finds, null while it cannot be reached.
+class _UnreadService extends SettingsService {
+  _UnreadService(this.answers) : super(deviceId: 'd', platform: 'android');
+
+  final List<List<Map<String, dynamic>>?> answers;
+  List<Map<String, dynamic>>? _zones;
+  int writes = 0;
+
+  @override
+  Future<SettingsService> load() async {
+    _zones = answers.removeAt(0);
+    return this;
+  }
+
+  @override
+  bool get isServerHydrated => _zones != null;
+
+  @override
+  bool isUniversalKnown(String key) => _zones != null;
+
+  @override
+  bool isUniversalQueued(String key) => false;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      key == 'privacy_zones' && _zones != null ? _zones as T : fallback;
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) async => writes++;
 }
 
 Future<void> _pump(
@@ -915,6 +945,7 @@ void main() {
             cache: SharedPrefsSettingsCache(
                 await SharedPreferences.getInstance()),
           );
+          await service.load();
         });
         final sync = _ZonesSync(service);
         await pushScreen(tester, sync, theme: AppTheme.light);
@@ -969,6 +1000,107 @@ void main() {
         expect(find.text('Privacy zones saved.'), findsNothing);
         await tester.pump(const Duration(seconds: 10));
       });
+    });
+
+    testWidgets('a zone changed elsewhere is shown on an open page, and one '
+        'drawn here is not lost to it', (tester) async {
+      Map<String, dynamic> zone(double lat) =>
+          {'lat': lat, 'lng': -0.12, 'radius_m': 250};
+      final stored = [zone(51.5)];
+      final sync = _ZonesSync(_ZonesService(stored));
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      expect(drawn(tester), hasLength(1));
+
+      stored.add(zone(51.501));
+      sync.synced_();
+      await tester.pump();
+      expect(drawn(tester), hasLength(2));
+
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), hasLength(3));
+      stored.removeAt(0);
+      sync.synced_();
+      await tester.pump();
+      expect(drawn(tester), hasLength(3));
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('Remove takes the zone it asked about when the list changed '
+        'meanwhile', (tester) async {
+      Map<String, dynamic> zone(double lat) =>
+          {'lat': lat, 'lng': -0.12, 'radius_m': 250};
+      final stored = [zone(51.5), zone(51.501)];
+      final sync = _ZonesSync(_ZonesService(stored));
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      final l10n = l10nFor(const Locale('en'));
+      final remove = find.byIcon(Icons.cancel_outlined).last;
+      await tester.tap(remove);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      stored.insert(0, zone(51.499));
+      sync.synced_();
+      await tester.pump();
+      await tester.tap(find.text(l10n.privacyZonesRemoveSemantics));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect([for (final c in drawn(tester)) c.point.latitude], [51.499, 51.5]);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('Clear all leaves a zone added elsewhere while it was asked',
+        (tester) async {
+      Map<String, dynamic> zone(double lat) =>
+          {'lat': lat, 'lng': -0.12, 'radius_m': 250};
+      final stored = [zone(51.5)];
+      final sync = _ZonesSync(_ZonesService(stored));
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      final l10n = l10nFor(const Locale('en'));
+      await tester.ensureVisible(find.text(l10n.privacyZonesClearAll));
+      await tester.pump();
+      await tester.tap(find.text(l10n.privacyZonesClearAll));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      stored.add(zone(51.501));
+      sync.synced_();
+      await tester.pump();
+      await tester.tap(find.text(l10n.privacyZonesClearAll).last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), hasLength(1));
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('zones the account holds are kept by a save after a setting '
+        'changed during the first read', (tester) async {
+      final home = {'lat': 51.5, 'lng': -0.12, 'radius_m': 250};
+      final server = BagServer(
+        universal: {
+          'privacy_zones': [home],
+        },
+        device: {},
+      );
+      late SettingsService service;
+      await tester.runAsync(() async {
+        service = await settingsChangedDuringFirstRead(server);
+      });
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      expect(drawn(tester), hasLength(1));
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      await pumpUntil(
+          tester, () => find.text('Privacy zones saved.').evaluate().isNotEmpty,
+          describe: 'the save');
+      final stored = server.universal['privacy_zones'] as List;
+      expect(stored, hasLength(2));
+      expect((stored.first as Map)['lat'], 51.5);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('zones still queued from an earlier visit are said on open',
@@ -1148,6 +1280,60 @@ void main() {
     });
   });
 
+  group('PrivacyZonesScreen — zones that were not read', () {
+    final save = find.byKey(const ValueKey('privacy-zones-save'));
+    const home = {'lat': 37.5, 'lng': -77.4, 'radius_m': 300};
+
+    testWidgets('says so and offers no map to draw on and no Save, which would '
+        'replace the zones the account has', (tester) async {
+      final service = _UnreadService([null, [home]]);
+      await _pump(tester, sync: _ZonesSync(service));
+      expect(save, findsNothing);
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.text("Couldn't load this section."), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(save, findsOneWidget);
+      expect(
+          tester.widget<CircleLayer>(find.byType(CircleLayer)).circles.single
+              .radius,
+          300);
+      expect(service.writes, 0);
+    });
+
+    testWidgets('are drawn when another read of the settings lands',
+        (tester) async {
+      final service = _UnreadService([null, [home]]);
+      final sync = _ZonesSync(service);
+      await _pump(tester, sync: sync);
+      expect(save, findsNothing);
+      await service.load();
+      sync.synced_();
+      await tester.pump(const Duration(seconds: 1));
+      expect(save, findsOneWidget);
+      expect(find.byType(CircleLayer), findsOneWidget);
+    });
+  });
+
+  testWidgets('Save says the zones were not saved when the account went away '
+      'while editing', (tester) async {
+    final sync = _ZonesSync(_ZonesService([]));
+    await _pump(tester, sync: sync);
+    await tester.tap(find.byType(FlutterMap));
+    await tester.pump(const Duration(seconds: 1));
+    sync.signedOut = true;
+    await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+    await tester.pump();
+    expect(
+        find.text('Save failed: You need to be signed in to do that. '
+            'Sign in and try again.'),
+        findsOneWidget);
+    expect(find.byType(CircleLayer), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   // Locate me is MapFirstPage's map control, above the zone footer: as a
   // Scaffold FAB it sat on Clear all (issue #1374 IK-3).
   group('PrivacyZonesScreen — insets', () {
@@ -1254,6 +1440,9 @@ class _ZonesService extends SettingsService {
   bool queued = false;
 
   @override
+  bool isUniversalKnown(String key) => true;
+
+  @override
   bool isUniversalQueued(String key) => key == 'privacy_zones' && queued;
 
   @override
@@ -1278,12 +1467,16 @@ class _ZonesService extends SettingsService {
 class _ZonesSync extends SettingsSyncService {
   _ZonesSync(this._service) : super(preferences: Preferences());
   final SettingsService _service;
+  bool signedOut = false;
 
   @override
   bool get synced => true;
 
   @override
-  SettingsService? get service => _service;
+  SettingsService? get service => signedOut ? null : _service;
+
+  @override
+  Future<SettingsService> reloadedService() => _service.load();
 
   void synced_() => notifyListeners();
 }

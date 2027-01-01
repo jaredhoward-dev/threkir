@@ -225,10 +225,16 @@
 			// `body_weight_kg` is the same kind of mirror — of the weight series
 			// — and every calorie estimate (web, phone, Wear OS) reads it, so it
 			// goes with the series whenever consent is off (decisions § 2542).
-			await updateUniversal(auth.user.id, {
-				date_of_birth: healthDataConsent && dateOfBirth ? dateOfBirth : null,
-				...(healthDataConsent ? {} : { body_weight_kg: null }),
-			});
+			let queued = false;
+			const onQueued = () => (queued = true);
+			await updateUniversal(
+				auth.user.id,
+				{
+					date_of_birth: healthDataConsent && dateOfBirth ? dateOfBirth : null,
+					...(healthDataConsent ? {} : { body_weight_kg: null }),
+				},
+				onQueued,
+			);
 			if (healthDataConsent && weightDisplay != null && weightDisplay > 0) {
 				// Append a new measurement only when the value changed, so
 				// re-saving the card doesn't pad the time-series.
@@ -243,11 +249,15 @@
 				// the wrist kept its 70 kg default (decisions § 1811). Written
 				// even when the value is unchanged, so a re-save repairs a stale
 				// mirror.
-				await updateUniversal(auth.user.id, { body_weight_kg: kg });
+				await updateUniversal(auth.user.id, { body_weight_kg: kg }, onQueued);
 			}
-			demographicsSaved = true;
 			rebaselineDemographics();
 			prefs.editEnded();
+			if (queued) {
+				showToast(m('common.savedOnBrowser'), 'info', 8000);
+				return;
+			}
+			demographicsSaved = true;
 			showToast(m('prefs.demographicsSavedToast'), 'success');
 			setTimeout(() => (demographicsSaved = false), 2000);
 		} catch (e) {

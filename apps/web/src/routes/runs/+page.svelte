@@ -4,7 +4,8 @@
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { onMount } from 'svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
-	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
+	import { formatPace, formatDistance } from '#lib/core/mock-data.ts';
+	import { sourceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { RUN_SOURCES, sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
 	import {
 		formatDate,
@@ -435,34 +436,19 @@
 		renderLimit = PAGE_SIZE;
 	});
 
-	/// One entry per value `runs_source_check` allows. A `Record<RunSource, _>`
-	/// so tsc refuses an incomplete map, and the ORDER comes from
+	/// One entry per value `runs_source_check` allows. The ORDER comes from
 	/// `RUN_SOURCES` rather than from a second hand-written list — the
 	/// dropdown used to enumerate four of the eight, so a Wear OS runner saw a
 	/// "Watch" badge on every card and no Watch option to filter by, and the
 	/// same held for a Garmin ZIP import, a Health Connect sync and imported
-	/// race results. Deriving it means the next value added to the CHECK
-	/// cannot reach the union (which `check_constraint_unions.mjs` holds
-	/// against it) without failing this map's exhaustiveness.
-	///
-	/// Brand marks stay untranslated; the two generic sources carry keys.
+	/// race results.
 	///
 	/// $derived (not plain const) so the m() labels recompute when the locale
 	/// changes — a top-level const would call m() once at init, capture the
 	/// pre-load locale, and never update (the live-switch + async-chunk race).
-	const sourceFilterLabels = $derived<Record<RunSource, string>>({
-		app: m('runs.sourceRecorded'),
-		watch: m('runs.sourceWatch'),
-		healthkit: 'Apple Health',
-		healthconnect: 'Health Connect',
-		strava: 'Strava',
-		garmin: 'Garmin',
-		parkrun: 'parkrun',
-		race: m('runs.sourceRace'),
-	});
 	const sources = $derived<{ value: RunSource | 'all'; label: string }[]>([
 		{ value: 'all', label: m('runs.sourceAll') },
-		...RUN_SOURCES.map((v) => ({ value: v, label: sourceFilterLabels[v] })),
+		...RUN_SOURCES.map((v) => ({ value: v, label: sourceLabel(v) })),
 	]);
 
 	const activities = $derived<{ value: string; label: string; icon: string }[]>([
@@ -1319,7 +1305,7 @@
 	}
 	.seg-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 	.seg-btn:focus-visible {
@@ -1545,7 +1531,7 @@
 
 	.run-stat:first-child .run-stat-value {
 		font-size: 1.3rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.run-event {
@@ -1620,14 +1606,14 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
 		padding: var(--space-xs);
 	}
 	.link-btn:hover {
-		color: var(--color-primary-hover);
+		text-decoration: underline;
 	}
 
 	/* Select-mode renders the card as <button> instead of <a>. Visuals
@@ -1766,17 +1752,6 @@
 		flex-direction: column;
 		gap: var(--space-xs);
 		flex: 1;
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
 	}
 
 	/* .modal-* classes live in app.css. */

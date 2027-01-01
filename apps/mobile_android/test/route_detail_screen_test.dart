@@ -12,7 +12,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppInsets, AppTheme, MapControlSeat, MapRoundButton, SectionHeader;
+    show AppInsets, AppTheme, MapRoundButton, SectionHeader;
+import '../lib/backend_timeout.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -24,6 +25,9 @@ import '../lib/social_service.dart' show ClubView;
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
+import 'app_font.dart';
+import 'map_page_seat.dart';
+import 'prompt_whole.dart';
 import 'pump_until.dart';
 import 'screen_rules.dart';
 import 'shell_harness.dart';
@@ -177,8 +181,11 @@ class _SectionsApi extends ApiClient {
       const [];
 }
 
-/// Owner ApiClient that records each star and visibility write.
+/// Owner ApiClient that records each star and visibility write. Audience
+/// sharing is off.
 class _FlagApi extends ApiClient {
+  @override
+  Future<bool?> audienceSharingEnabled() async => false;
   bool fail = false;
   final List<String> writes = [];
   @override
@@ -198,6 +205,8 @@ class _FlagApi extends ApiClient {
 
 /// Owner ApiClient whose setRoutePublic blocks on a gate the test controls.
 class _GatedPublicApi extends ApiClient {
+  @override
+  Future<bool?> audienceSharingEnabled() async => false;
   int publicCalls = 0;
   final Completer<void> gate = Completer<void>();
   @override
@@ -213,7 +222,7 @@ class _GatedPublicApi extends ApiClient {
 /// shared with nobody, so Share link opens the "Who can see this" sheet.
 class _AudienceOnApi extends _GatedPublicApi {
   @override
-  Future<bool> audienceSharingEnabled() async => true;
+  Future<bool?> audienceSharingEnabled() async => true;
 
   @override
   Future<({bool isPublic, bool followersOnly})?> fetchAudienceColumns(
@@ -229,6 +238,38 @@ class _AudienceOnApi extends _GatedPublicApi {
   Future<({List<UserProfileRow> followers, List<UserProfileRow> following})>
       fetchFollowGraph(String userId) async =>
           (followers: const <UserProfileRow>[], following: const <UserProfileRow>[]);
+}
+
+/// The check of whether audience sharing is on waits for [answer].
+class _PendingAudienceApi extends _FlagApi {
+  final answer = Completer<bool?>();
+
+  @override
+  Future<bool?> audienceSharingEnabled() => answer.future;
+}
+
+/// The owner's route as the server has it: [sharing] is the answer to whether
+/// audience sharing is on (null fails it), [shares] the named people (null
+/// fails the read).
+class _SharedRouteApi extends _FlagApi {
+  _SharedRouteApi({this.sharing = true, this.followers = false, this.shares = const []});
+
+  final bool? sharing;
+  bool followers;
+  final List<ShareRecipient>? shares;
+
+  @override
+  Future<bool?> audienceSharingEnabled() async => sharing;
+
+  @override
+  Future<({bool isPublic, bool followersOnly})?> fetchAudienceColumns(
+          ShareableKind kind, String id) async =>
+      (isPublic: false, followersOnly: followers);
+
+  @override
+  Future<List<ShareRecipient>> fetchShares(
+          ShareableKind kind, String id) async =>
+      shares ?? (throw Exception('down'));
 }
 
 ClubView _club({
@@ -439,13 +480,7 @@ void main() {
             cm.Waypoint(lat: 51.51, lng: -0.13),
           ]));
       final map = tester.getRect(find.byType(LiveRunMap));
-      final zoomOut = tester
-          .getRect(find.byKey(const ValueKey('live-run-map-zoom-out')));
-      final foot = LiveRunMap.controlStackBase(
-          tester.element(find.byType(LiveRunMap)), map.width);
-      expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
-      expect(foot, greaterThanOrEqualTo(MapControlSeat.gap));
-      expect(map.bottom - zoomOut.bottom, closeTo(foot, 0.5));
+      expectFramedMapSeat(tester);
       final start =
           tester.getRect(find.byKey(const Key('route-detail-start-run')));
       expect(start.bottom, lessThanOrEqualTo(800 - 48));
@@ -814,6 +849,97 @@ void main() {
         await tester.pump();
         await tester.pump(Duration.zero);
       }
+
+      const ana = ShareRecipient(recipientId: 'ana');
+      for (final (name, api, line) in [
+        (
+          'shared with a person',
+          _SharedRouteApi(shares: const [ana]),
+          'Only the people you pick can open it. You can stop sharing with '
+              'anyone at any time.',
+        ),
+        (
+          'open to followers',
+          _SharedRouteApi(followers: true),
+          'People who follow you can open it from a link. It stays out of '
+              'feeds, notifications and search.',
+        ),
+        (
+          'with an unread share list',
+          _SharedRouteApi(shares: null),
+          "Couldn't load who this is shared with.",
+        ),
+        (
+          'whose sharing check failed',
+          _SharedRouteApi(sharing: null),
+          "Couldn't load who this is shared with.",
+        ),
+      ]) {
+        testWidgets('a route $name is not called private', (tester) async {
+          await open(tester, _EditStore(), api);
+          final row = find.widgetWithText(SwitchListTile, 'Who can see this');
+          expect(find.descendant(of: row, matching: find.text(line)),
+              findsOneWidget);
+          expect(tester.widget<SwitchListTile>(row).value, isFalse);
+          expect(find.text('Private route'), findsNothing);
+          expect(find.text('Only you can see this route'), findsNothing);
+        });
+      }
+
+      testWidgets('a route is not called private before its audience is read',
+          (tester) async {
+        final api = _PendingAudienceApi();
+        await open(tester, _EditStore(), api);
+        final row = find.widgetWithText(SwitchListTile, 'Who can see this');
+        expect(find.descendant(of: row, matching: find.text('Loading…')),
+            findsOneWidget);
+        expect(find.text('Private route'), findsNothing);
+        api.answer.complete(false);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Private route'), findsOneWidget);
+      });
+
+      testWidgets('an audience check that never answers is said to have failed',
+          (tester) async {
+        await open(tester, _EditStore(), _PendingAudienceApi());
+        await tester.pump(kBackendLoadTimeout);
+        await tester.pump();
+        final row = find.widgetWithText(SwitchListTile, 'Who can see this');
+        expect(
+            find.descendant(
+                of: row,
+                matching: find.text("Couldn't load who this is shared with.")),
+            findsOneWidget);
+        expect(find.text('Private route'), findsNothing);
+      });
+
+      for (final (name, api, neverPushed) in [
+        ('with sharing off', _SharedRouteApi(sharing: false), false),
+        ('shared with nobody', _SharedRouteApi(), false),
+        ('only on this phone', _SharedRouteApi(sharing: null), true),
+      ]) {
+        testWidgets('a route $name is private', (tester) async {
+          await open(tester, _EditStore(neverPushed: neverPushed), api);
+          final row = find.widgetWithText(SwitchListTile, 'Private route');
+          expect(
+              find.descendant(
+                  of: row, matching: find.text('Only you can see this route')),
+              findsOneWidget);
+        });
+      }
+
+      testWidgets('making a followers route public ends the followers level',
+          (tester) async {
+        await open(tester, _EditStore(), _SharedRouteApi(followers: true));
+        for (final title in ['Who can see this', 'Public route']) {
+          await tester.tap(find.widgetWithText(SwitchListTile, title));
+          await tester.pump();
+          await tester.pump(Duration.zero);
+        }
+        expect(find.widgetWithText(SwitchListTile, 'Private route'),
+            findsOneWidget);
+      });
 
       testWidgets('a change the server took is stored as pushed',
           (tester) async {
@@ -1471,4 +1597,42 @@ void main() {
       expect(pendingStartRunWithRoute.value, isNull);
     });
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('an owner reads the switch titles and the tag hint whole in '
+        'German at ${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      tester.view.physicalSize = const Size(360, 3000);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RouteDetailScreen(
+          route: _route(waypoints: [
+            for (var i = 0; i < 4; i++)
+              cm.Waypoint(lat: 39.96 + i * .002, lng: -75.18),
+          ]),
+          routeStore: LocalRouteStore(),
+          preferences: prefs,
+          apiClient: _ThrowingTagsApi(),
+          isOwner: true,
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      final l10n = lookupAppLocalizations(const Locale('de'));
+      for (final text in [
+        l10n.routeDetailSaveForOfflineTitle,
+        l10n.audienceTitle,
+        l10n.routeDetailAddTagHint,
+      ]) {
+        expectPromptWhole(tester, text);
+      }
+    });
+  }
 }

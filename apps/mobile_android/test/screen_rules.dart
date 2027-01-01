@@ -80,3 +80,44 @@ List<Widget> controlsOnMapBesidesTheStack(WidgetTester tester, Finder map) => [
         if (element.findAncestorWidgetOfExactType<MapRoundButton>() == null)
           element.widget,
     ];
+
+/// The open sheet over a 3-button navigation bar: its surface runs on to the
+/// foot of the screen, its last line scrolls clear of the bar, and it fills
+/// [filled] buttons (none for a sheet whose rows are its own action).
+Future<void> expectSheetClearsNavBar(WidgetTester tester, String name,
+    {int filled = 0}) async {
+  final sheet = find.byType(BottomSheet);
+  expect(sheet, findsOneWidget, reason: '$name is open');
+  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  final bar = tester.view.viewPadding.bottom / tester.view.devicePixelRatio;
+  expect(bar, greaterThan(0), reason: 'measured over a navigation bar');
+  expect(tester.getRect(sheet).bottom, closeTo(height, 0.5), reason: name);
+  final lists = find.descendant(of: sheet, matching: find.byType(Scrollable));
+  for (final e in lists.evaluate()) {
+    final position = ((e as StatefulElement).state as ScrollableState).position;
+    if (position.axis != Axis.vertical) continue;
+    // A lazy list's end is an estimate until its last rows are built.
+    for (var i = 0; i < 20; i++) {
+      final end = position.maxScrollExtent;
+      if (position.pixels == end) break;
+      position.jumpTo(end);
+      await tester.pump();
+    }
+  }
+  final shown =
+      find.descendant(of: sheet, matching: find.byType(Text)).hitTestable();
+  expect(shown, findsWidgets, reason: name);
+  for (final e in find.descendant(of: sheet, matching: find.byType(Text)).evaluate()) {
+    expect(tester.getRect(find.byWidget(e.widget)).bottom,
+        lessThanOrEqualTo(height - bar + 0.5),
+        reason: '$name: "${(e.widget as Text).data}" is under the bar');
+  }
+  expect(
+      find
+          .descendant(
+              of: sheet, matching: find.byWidgetPredicate((w) => w is FilledButton))
+          .evaluate()
+          .length,
+      filled,
+      reason: name);
+}

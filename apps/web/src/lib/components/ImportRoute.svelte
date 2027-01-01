@@ -306,7 +306,7 @@
 	.drop-zone.dragging {
 		border-color: var(--color-primary);
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.drop-zone .material-symbols {
@@ -327,7 +327,7 @@
 		margin-top: var(--space-md);
 		padding: var(--space-sm) var(--space-lg);
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: var(--radius-md);
 		font-family: inherit;

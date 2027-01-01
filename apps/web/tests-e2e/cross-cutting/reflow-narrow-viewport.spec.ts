@@ -1,8 +1,10 @@
 import { test } from '../fixtures/test';
 
-import { expectReflows, STATIC_ROUTES } from '../fixtures/reflow';
+import { expectReflows, RESERVED_GUTTER, STATIC_ROUTES } from '../fixtures/reflow';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+
+test.use({ launchOptions: RESERVED_GUTTER });
 
 /**
  * WCAG 1.4.10 reflow over the STATIC routes: no route may make the document

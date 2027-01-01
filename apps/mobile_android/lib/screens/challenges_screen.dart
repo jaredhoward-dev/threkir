@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppInsets, AppSearchField, AppSpace, AsyncView, EmptyState, FilterBar, HubMenuItem, HubTabBody, ListCard, LoadingState, SectionHeader;
+    show AppInsets, AppSearchField, AppSemanticColors, AppSpace, AsyncView, EmptyState, FilterBar, HubMenuItem, HubTabBody, ListCard, LoadingState, SectionHeader;
 
 import '../backend_timeout.dart';
 import '../catalogue_browse.dart' show fold;
@@ -294,12 +294,12 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
               if (c.myRank != null)
                 Text(l10n.challengesLeaderboardRank(c.myRank!),
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
+                        color: AppSemanticColors.of(context).primaryText,
                         fontWeight: FontWeight.w600)),
               if (c.completedAt != null)
                 Text(l10n.challengesBadgeEarned,
                     style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary)),
+                        color: AppSemanticColors.of(context).primaryText)),
             ],
           ),
         ],

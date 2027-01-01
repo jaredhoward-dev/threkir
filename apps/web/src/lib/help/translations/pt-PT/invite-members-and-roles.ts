@@ -54,7 +54,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Aprovar ou rejeitar pedidos de adesão',
+			heading: 'Aprovar ou recusar pedidos de adesão',
 			blocks: [
 				{
 					type: 'p',
@@ -63,7 +63,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Na web, selecione **Aprovar** ou **Rejeitar** em cada pedido, ou **Aprovar todas** quando houver vários à espera. Rejeitar pede-lhe primeiro uma confirmação.',
+						'Na web, selecione **Aprovar** ou **Recusar** em cada pedido, ou **Aprovar todas** quando houver vários à espera. Recusar pede-lhe primeiro uma confirmação.',
 						'Na app do telemóvel, abra o separador **Membros** do clube e toque em **Aprovar** ou **Recusar** em cada pedido.',
 					],
 				},

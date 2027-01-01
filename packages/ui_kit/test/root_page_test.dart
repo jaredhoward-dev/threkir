@@ -29,11 +29,16 @@ final _heading = find.descendant(
     of: find.byType(PageHeader), matching: find.text(_title));
 
 class _Hub extends StatefulWidget {
-  const _Hub({this.onAction, this.initialIndex = 0, this.collapseTitle});
+  const _Hub(
+      {this.onAction,
+      this.initialIndex = 0,
+      this.collapseTitle,
+      this.titleInStrip = false});
 
   final VoidCallback? onAction;
   final int initialIndex;
   final ValueListenable<bool>? collapseTitle;
+  final bool titleInStrip;
 
   @override
   State<_Hub> createState() => _HubState();
@@ -62,6 +67,7 @@ class _HubState extends State<_Hub> with SingleTickerProviderStateMixin {
         controller: _controller,
         labels: const ['One', 'Two'],
         collapseTitle: widget.collapseTitle,
+        titleInStrip: widget.titleInStrip,
         actions: [
           IconButton(
             key: const ValueKey('root-action'),
@@ -419,6 +425,45 @@ void main() {
     final box = key.currentContext!.findRenderObject()! as RenderBox;
     expect(box.localToGlobal(Offset(0, box.size.height)).dy,
         moreOrLessEquals(tester.getRect(find.byType(TabBar)).bottom));
+  });
+
+  testWidgets('with the title in the strip, the strip is the one bar under the '
+      'status bar, holds the actions and is headed by the title; back out of '
+      'it the title row returns and the list keeps its place', (tester) async {
+    await _phone(tester);
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(_app(_Hub(onAction: () => taps++)));
+    await tester.pump();
+    final action = find.byKey(const ValueKey('root-action'));
+    final list = find.descendant(
+        of: find.byKey(const PageStorageKey('one')),
+        matching: find.byType(Scrollable));
+    final state = tester.state(list);
+
+    await tester
+        .pumpWidget(_app(_Hub(onAction: () => taps++, titleInStrip: true)));
+    await tester.pump();
+    expect(tester.state(list), same(state), reason: 'the turn kept the list');
+    final strip = tester.getRect(find.byType(TabBar));
+    expect(strip.top, _statusBar);
+    expect(find.byType(PageHeader), findsNothing);
+    expect(_semanticsNamed(tester, _title), 1);
+    expect(tester.getRect(action).left, moreOrLessEquals(strip.right));
+    expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+    await tester.tap(action);
+    expect(taps, 1);
+    await tester.tap(find.text('Two'));
+    await tester.pumpAndSettle();
+    expect(find.text('two row 0').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('One'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(_app(_Hub(onAction: () => taps++)));
+    await tester.pumpAndSettle();
+    _expectAtRest(tester, action);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 
   testWidgets('a hub opens on the tab its controller names', (tester) async {

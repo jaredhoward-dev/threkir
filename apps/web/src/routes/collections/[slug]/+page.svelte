@@ -89,7 +89,7 @@
 		<p class="state-msg">{m('collections.loading')}</p>
 	{:else if loadFailed}
 		<h1 class="visually-hidden">{m('collections.title')}</h1>
-		<EmptyState icon="error" tone="danger" title={m('collections.loadFailed')} role="alert" data-testid="collection-load-error">
+		<EmptyState icon="error" tone="danger" title={m('collections.detailLoadFailed')} role="alert" data-testid="collection-load-error">
 			{#snippet actions()}
 				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="collection-load-error"] button', '[data-testid="collection-not-found"] .empty-state-title', '#main-content h1'])}>{m('parks.retry')}</button>
 			{/snippet}
@@ -144,6 +144,9 @@
 </div>
 
 <style>
+	.page {
+		padding: var(--page-padding-y) var(--page-padding-x);
+	}
 	.description {
 		color: var(--color-text-secondary);
 	}

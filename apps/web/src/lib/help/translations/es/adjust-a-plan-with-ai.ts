@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Ajustar con IA convierte una petición como *pasa mi tirada larga al sábado* o *haz más suave la semana que viene* en cambios en un plan que tienes guardado. Puede mover un entrenamiento a otro día de la misma semana, intercambiar dos días, subir o bajar un poco una semana, convertir una semana en semana de recuperación o saltar un entrenamiento.',
+					text: 'Ajustar con IA convierte una petición como *pasa mi tirada larga al sábado* o *haz más suave la semana que viene* en cambios en un plan que tienes guardado. Puede mover un entrenamiento a otro día de la misma semana, intercambiar dos días, subir o bajar un poco una semana, convertir una semana en semana de recuperación u omitir un entrenamiento.',
 				},
 				{
 					type: 'p',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 						'Abre tu plan en la web y selecciona **Ajustar plan**.',
 						'Elige **Ajustar con IA**.',
 						'Escribe qué quieres cambiar y selecciona **Sugerir cambios**.',
-						'Lee los **Cambios sugeridos**: cada entrenamiento que se mueve, se salta o se suaviza, y cada objetivo semanal que cambia, antes y después.',
+						'Lee los **Cambios sugeridos**: cada entrenamiento que se mueve, se omite o se suaviza, y cada objetivo semanal que cambia, antes y después.',
 						'Selecciona **Aplicar cambios sugeridos por la IA** para guardarlos. Hasta entonces, tu plan no ha cambiado; selecciona **Cancelar** para dejarlo como estaba.',
 					],
 				},

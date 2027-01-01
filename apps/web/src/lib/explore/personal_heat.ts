@@ -7,6 +7,7 @@
 
 import type * as GeoJSON from 'geojson';
 import { fetchRunsWithTrack, fetchTrackByPath } from '#lib/core/data.ts';
+import { currentSession } from '#lib/core/session.ts';
 import { toLinePoint } from '#lib/runs/track_line.ts';
 import {
 	buildHeatCells,
@@ -30,6 +31,8 @@ export interface PersonalHeat {
 }
 
 export async function loadPersonalHeat(onprogress?: (done: number, total: number) => void): Promise<PersonalHeat> {
+	// Public runs answer a visitor, so an unread sign-in would read as no runs.
+	await currentSession();
 	const paths = newestTrackPaths(await fetchRunsWithTrack(MAX_TRACKS), MAX_TRACKS);
 	const tracks: TrackPoint[][] = [];
 	let cursor = 0;

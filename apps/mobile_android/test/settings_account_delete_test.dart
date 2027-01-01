@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/account_erasure.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -11,6 +12,8 @@ import '../lib/screens/settings_account_screen.dart';
 import '../lib/undo_queue.dart';
 import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
 import '../lib/widgets/undo_bar.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 
@@ -86,9 +89,11 @@ Future<void> _openDialog(
   _DeleteApi api, {
   Locale locale = const Locale('en'),
   AccountErasure? erasure,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -279,6 +284,18 @@ void main() {
         describe: 'the deleted banner');
     await tester.pump(kTopBannerMaxDuration);
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('the instruction is whole on a small phone in German at '
+        '${scale}x text', (tester) async {
+      await loadAppFont();
+      await _openDialog(tester, _DeleteApi(),
+          locale: const Locale('de'), theme: AppTheme.light);
+      useSmallPhone(tester, scale);
+      await tester.pumpAndSettle();
+      expectPromptWhole(tester, 'Gib „LÖSCHEN“ ein, um zu bestätigen');
+    });
+  }
 
   testWidgets('the word follows the locale', (tester) async {
     final api = _DeleteApi();

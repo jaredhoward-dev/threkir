@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
-    show ListSkeleton, SheetScaffold, wrappingChoiceChip;
+    show AppButtonStyles, ListSkeleton, SheetScaffold, wrappingChoiceChip;
 
 import '../l10n/gen/app_localizations.dart';
 import '../rate_limit_message.dart';
@@ -325,8 +325,7 @@ class _StreamerOverlaySheetState extends State<StreamerOverlaySheet> {
             TextButton(
               key: const ValueKey('streamer-overlay-revoke'),
               onPressed: _busy ? null : _confirmRevoke,
-              style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error),
+              style: AppButtonStyles.danger(context),
               child: Text(l10n.streamerOverlayRevoke),
             ),
           ],

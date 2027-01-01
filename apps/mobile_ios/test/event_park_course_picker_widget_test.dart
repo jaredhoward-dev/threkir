@@ -1,11 +1,14 @@
 // ignore_for_file: avoid_relative_lib_imports
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/event_park_course_picker.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/event_park_course_picker.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 
 const _closed = ParkCourseOption(
   id: 'pc1',
@@ -81,4 +84,27 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('event-park-course-empty')), findsOneWidget);
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('Remove course shows its whole label in German at ${scale}x '
+        'text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: EventParkCoursePicker(
+                social: _Social(), initialCourseId: 'pc1', onChanged: (_) {}),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expectButtonWhole(
+          tester, find.byKey(const Key('event-park-course-clear')));
+    });
+  }
 }

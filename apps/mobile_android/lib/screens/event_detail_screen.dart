@@ -80,6 +80,7 @@ import '../screen_names.dart';
 import 'profile_screen.dart';
 import 'public_run_screen.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/destructive_alert_dialog.dart';
 
 /// Host-only attendance marking is offered iff the viewer organises the
 /// event's club AND the event is a `class` (instructor_business.md M6).
@@ -884,7 +885,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               child: Text(
                 _sessionPlanTitle ?? '',
                 style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: AppSemanticColors.ofTheme(theme).primaryText,
                 ),
               ),
             ),
@@ -2072,7 +2073,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (seq != _pickSeq) return;
       showTopBanner(
         context,
-        l10n.eventLoadError,
+        l10n.eventDateLoadError,
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: () => _pickInstance(dt),
@@ -2691,7 +2692,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         return;
       }
     }
-    if (status == 'going' && !isSameNext && _courses.isNotEmpty) {
+    if (status == 'going' &&
+        !isSameNext &&
+        isAthleticEventCategory(e.row.category) &&
+        _courses.isNotEmpty) {
       if (_courses.length == 1) {
         courseId = _courses.single.id;
       } else {
@@ -3677,7 +3681,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     try {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => DestructiveAlertDialog(
           scrollable: true,
           title: Text(title),
           content: Column(
@@ -3705,8 +3709,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             ),
             TextButton(
               key: const Key('cancel-confirm'),
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(ctx).colorScheme.error),
+              style: AppButtonStyles.danger(ctx),
               onPressed: () {
                 if (refuseTooLong(ctx, [reason])) return;
                 Navigator.of(ctx).pop(true);
@@ -4450,7 +4453,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     };
     final bannerColour = switch (status) {
       'armed' => theme.colorScheme.tertiary,
-      'running' => theme.colorScheme.primary,
+      'running' => AppSemanticColors.ofTheme(theme).primaryText,
       'finished' => theme.colorScheme.onSurfaceVariant,
       'cancelled' => theme.colorScheme.error,
       _ => theme.colorScheme.onSurfaceVariant,
@@ -4654,7 +4657,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                   : l10n.eventRaceRunning,
               key: const ValueKey('race-mode-live'),
               style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.primary),
+                  ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
             ),
             if (!selfTimed)
               Text(l10n.eventRaceAutoEnds(_clock(race.windowClosesAt)),
@@ -5355,7 +5358,7 @@ class _ResultRow extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: row.finisherStatus == 'finished'
-                    ? theme.colorScheme.primary
+                    ? AppSemanticColors.ofTheme(theme).primaryText
                     : theme.colorScheme.onSurfaceVariant,
               ),
             ),

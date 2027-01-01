@@ -202,6 +202,20 @@ class _SwitchDeletingApi extends _SwitchApi {
   }
 }
 
+class _StarredDownApi extends _SignedInApi {
+  bool offline = true;
+
+  @override
+  Future<cm.KeysetPage<cm.Route>> getRoutes({
+    int limit = 200,
+    List<Object?>? after,
+    bool starredOnly = false,
+  }) async =>
+      starredOnly && offline
+          ? throw Exception('offline')
+          : const cm.KeysetPage(<cm.Route>[], null);
+}
+
 class _CountingApi extends _SignedInApi {
   int reads = 0;
 
@@ -320,6 +334,33 @@ void main() {
     // screen; the walk scrolls them away and lays the cards out.
     await walkScrollable(tester, _routeList, 'Routes');
     expect(find.byType(Card), findsWidgets);
+  });
+
+  testWidgets('starred routes that were not read are not "no match"',
+      (tester) async {
+    final prefs = await _makePrefs();
+    // ignore: invalid_use_of_visible_for_testing_member
+    final store = LocalRouteStore()
+      // ignore: invalid_use_of_visible_for_testing_member
+      ..debugSeed(_namedRoutes(['River 5k']));
+    final api = _StarredDownApi();
+    await _pump(tester, prefs: prefs, api: api, routeStore: store);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Starred'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final l10n = AppLocalizations.of(tester.element(find.byType(RoutesScreen)));
+    final error = find.byKey(const ValueKey('routes-starred-error'));
+    expect(error, findsOneWidget);
+    expect(find.text(l10n.routesNoMatch), findsNothing);
+
+    api.offline = false;
+    await tester.tap(
+        find.descendant(of: error, matching: find.text(l10n.errorStateRetry)));
+    await pumpUntil(
+        tester, () => find.text(l10n.routesNoMatch).evaluate().isNotEmpty,
+        describe: 'the answer: none are starred');
+    expect(error, findsNothing);
   });
 
   group('RoutesScreen — initial render', () {

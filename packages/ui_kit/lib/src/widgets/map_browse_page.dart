@@ -20,6 +20,8 @@ class MapBrowseSheet {
     this.card,
     this.note,
     this.controller,
+    this.sideWidth,
+    this.sideHeader,
     this.onScroll,
   });
 
@@ -32,6 +34,12 @@ class MapBrowseSheet {
   /// location), above the list and above an open [card].
   final Widget? note;
   final DraggableScrollableController? controller;
+
+  /// [MapFirstSheet.sideWidth].
+  final double Function(BoxConstraints map)? sideWidth;
+
+  /// [MapFirstSheet.sideHeader].
+  final Widget? sideHeader;
   final bool Function(ScrollNotification notification)? onScroll;
 
   /// The collapsed size until the peek has been measured
@@ -76,6 +84,7 @@ class MapBrowsePage extends StatelessWidget {
     this.overlays = const [],
     this.attribution,
     this.bottomClearance = 0,
+    this.bottomClearanceSpan,
     this.searchKey,
     this.filtersKey,
     this.locateKey,
@@ -115,6 +124,9 @@ class MapBrowsePage extends StatelessWidget {
 
   final Widget? attribution;
   final double bottomClearance;
+
+  /// [MapFirstPage.bottomClearanceSpan].
+  final ({double left, double right})? bottomClearanceSpan;
   final Key? searchKey;
   final Key? filtersKey;
   final Key? locateKey;
@@ -130,53 +142,53 @@ class MapBrowsePage extends StatelessWidget {
     return MapFirstPage(
       map: map,
       appBar: appBar,
-      overlays: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
-          child: LayoutBuilder(builder: (context, constraints) {
-            // The leading widget takes its own width as long as the search
-            // bar keeps [minSearchWidth], so a long view-menu label at a
-            // large text size shrinks before the bar loses its two lines.
-            final leadMax = (constraints.maxWidth -
-                    _roundButtonSize -
-                    AppSpace.sm -
-                    AppSpace.xs -
-                    minSearchWidth)
-                .clamp(0.0, double.infinity);
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (leading case final lead?) ...[
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: leadMax),
-                    child: lead,
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                ],
-                Expanded(
-                  child: _SearchBar(
-                    key: searchKey,
-                    query: query,
-                    label: searchLabel,
-                    summary: layerSummary,
-                    onPressed: onSearch,
-                    clearLabel: clearQueryLabel,
-                    onClear: onClearQuery,
-                  ),
+      topBar: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
+        child: LayoutBuilder(builder: (context, constraints) {
+          // The leading widget takes its own width as long as the search
+          // bar keeps [minSearchWidth], so a long view-menu label at a
+          // large text size shrinks before the bar loses its two lines.
+          final leadMax = (constraints.maxWidth -
+                  _roundButtonSize -
+                  AppSpace.sm -
+                  AppSpace.xs -
+                  minSearchWidth)
+              .clamp(0.0, double.infinity);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (leading case final lead?) ...[
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: leadMax),
+                  child: lead,
                 ),
-                const SizedBox(width: AppSpace.sm),
-                MapRoundButton(
-                  key: filtersKey,
-                  icon: Icons.tune,
-                  label: filtersLabel,
-                  count: filtersCount,
-                  onPressed: onFilters,
-                ),
+                const SizedBox(width: AppSpace.xs),
               ],
-            );
-          }),
-        ),
+              Expanded(
+                child: _SearchBar(
+                  key: searchKey,
+                  query: query,
+                  label: searchLabel,
+                  summary: layerSummary,
+                  onPressed: onSearch,
+                  clearLabel: clearQueryLabel,
+                  onClear: onClearQuery,
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              MapRoundButton(
+                key: filtersKey,
+                icon: Icons.tune,
+                label: filtersLabel,
+                count: filtersCount,
+                onPressed: onFilters,
+              ),
+            ],
+          );
+        }),
+      ),
+      overlays: [
         for (final overlay in overlays)
           Padding(
               padding: const EdgeInsets.only(top: 64), child: overlay),
@@ -196,8 +208,11 @@ class MapBrowsePage extends StatelessWidget {
       ],
       attribution: attribution,
       bottomClearance: bottomClearance,
+      bottomClearanceSpan: bottomClearanceSpan,
       sheet: MapFirstSheet(
         controller: sheet.controller,
+        sideWidth: sheet.sideWidth,
+        sideHeader: sheet.sideHeader,
         onScroll: sheet.onScroll,
         initialSize: MapBrowseSheet.peekSize,
         minSize: MapBrowseSheet.peekSize,

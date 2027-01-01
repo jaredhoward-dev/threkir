@@ -777,6 +777,10 @@
 		bottom: 0;
 		z-index: var(--z-sidebar);
 		border-inline-end: 1px solid var(--sidebar-border);
+		/* A phone on its side is shorter than the menu. Whatever opens out of
+		   it has to be position: fixed, or it is cut at this edge. */
+		overflow: hidden auto;
+		scroll-padding-block: var(--space-md);
 		transition: width var(--transition-base);
 	}
 
@@ -1081,8 +1085,11 @@
 		z-index: 99;
 	}
 	.popover {
+		--popover-bottom: calc(var(--space-md) + 4.5rem);
 		position: fixed;
-		bottom: calc(var(--space-md) + 4.5rem);
+		bottom: var(--popover-bottom);
+		max-height: calc(100dvh - var(--popover-bottom) - var(--space-sm));
+		overflow-y: auto;
 		inset-inline-start: var(--space-md);
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
@@ -1091,6 +1098,11 @@
 		min-width: 14rem;
 		box-shadow: var(--shadow-lg);
 		z-index: 100;
+	}
+	@media (max-height: 30rem) {
+		.popover {
+			--popover-bottom: var(--space-sm);
+		}
 	}
 	.popover-header {
 		display: flex;
@@ -1257,15 +1269,16 @@
 		.sidebar .nav-label,
 		.sidebar .user-details,
 		.sidebar .profile-chevron,
-		.sidebar .collapse-toggle-label,
 		.sidebar .logo-text,
-		.sidebar-head-actions,
-		.collapse-toggle {
+		.sidebar-head-actions {
 			opacity: 0;
 			visibility: hidden;
 			width: 0;
 			overflow: hidden;
 			pointer-events: none;
+		}
+		.collapse-toggle {
+			display: none;
 		}
 		.sidebar .nav-label {
 			visibility: visible;
@@ -1305,6 +1318,7 @@
 		}
 		.app-shell .sidebar {
 			position: static;
+			overflow: visible;
 			width: auto;
 			flex-direction: row;
 			align-items: flex-start;
@@ -1316,7 +1330,6 @@
 			margin: 0;
 		}
 		.sidebar .sidebar-head-actions,
-		.sidebar .collapse-toggle,
 		.sidebar .user-details,
 		.sidebar .profile-chevron,
 		.sidebar .logo-text {
@@ -1379,7 +1392,6 @@
 			min-width: 0;
 			max-width: none;
 			max-height: calc(100dvh - 3.5rem);
-			overflow-y: auto;
 		}
 		/* Fixed, it would lie over the row it now shares the top with. */
 		div:has(> .offline-banner) {

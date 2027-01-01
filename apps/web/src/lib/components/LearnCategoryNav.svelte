@@ -48,7 +48,7 @@
 
 	.category-chip:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	/* The chip for the page you are on. aria-current carries it for a screen

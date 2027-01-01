@@ -1112,7 +1112,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                         ),
                       if (unread)
                         AppErrorState.inline(
-                          message: l10n.messagesThreadLoadError,
+                          message: l10n.clubDetailRepliesLoadFailed,
                           onRetry: () => _readReplies(p.row.id),
                         ),
                       if (replies != null)
@@ -1264,7 +1264,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                   child: Text(
                     formatDateShort(e.nextInstanceStart, tag),
                     style: theme.textTheme.titleSmall?.copyWith(
-                      color: theme.colorScheme.primary,
+                      color: AppSemanticColors.ofTheme(theme).primaryText,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

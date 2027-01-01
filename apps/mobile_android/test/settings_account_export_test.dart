@@ -530,7 +530,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_shareChannel, (call) async {
       shares++;
-      if (shares == 1) throw PlatformException(code: 'share-failed');
+      if (shares < 3) throw PlatformException(code: 'share-failed');
       return 'ok';
     });
     var builds = 0;
@@ -565,11 +565,23 @@ void main() {
     expect(shares, 1);
     expect(find.byKey(const Key('backup-failed')), findsNothing);
     expect(find.byKey(const Key('backup-share-failed')), findsOneWidget);
+    expect(
+      find.text(AppLocalizationsEn().settingsAccountBackupShareFailed),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Backup failed'), findsNothing);
 
     await tester.tap(find.byKey(const Key('backup-share-retry')));
     await settle();
     expect(shares, 2);
     expect(builds, 2, reason: 'the file is there; only the share is repeated');
+    expect(find.byKey(const Key('backup-share-failed')), findsOneWidget);
+
+    File('${tmp.path}/full.zip').deleteSync();
+    await tester.tap(find.byKey(const Key('backup-share-retry')));
+    await settle();
+    expect(builds, 3, reason: 'the phone cleared the file, so it is made again');
+    expect(shares, 3);
     expect(find.byKey(const Key('backup-share-failed')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));

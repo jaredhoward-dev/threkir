@@ -5,6 +5,7 @@
 	import RunEditor from '#lib/components/RunEditor.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { SAVED_ROUTE_PARAM } from '#lib/routes/route_return.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let cameFromRuns = $state(false);
 	afterNavigate(({ from }) => {
@@ -18,12 +19,12 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromRuns) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
 	function handleCancel(): void {
-		if (cameFromRuns) history.back();
+		if (cameFromRuns) leavePage();
 		else goto('/runs');
 	}
 </script>
@@ -68,7 +69,7 @@
 		margin-bottom: var(--space-md);
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back-link .material-symbols {
 		font-size: 1.1rem;

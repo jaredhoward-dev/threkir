@@ -270,15 +270,16 @@
 	// that owns them, so what's on screen is what gets written.
 	function pickCategory(next: EventCategory) {
 		if (category === next) return;
+		const wasAthletic = isAthleticCategory(category);
 		category = next;
-		if (!isAthleticCategory(next)) {
+		if (isAthleticCategory(next)) {
+			if (!wasAthletic) showStoredMainCourse();
+		} else {
 			routeId = '';
 			parkCourseId = '';
 			distanceInUnit = null;
 			paceMin = null;
 			paceSec = null;
-			mainCourseName = '';
-			extraCourses = [];
 		}
 		if (next !== 'class') {
 			discipline = '';
@@ -286,6 +287,15 @@
 			sessionPlanId = '';
 			gymRoutineId = '';
 		}
+	}
+
+	// The main course is edited through the event's own route and distance,
+	// which leaving the type cleared: saving them blank would blank the course.
+	function showStoredMainCourse() {
+		const main = storedCourses[0];
+		if (!main) return;
+		routeId = main.route_id ?? '';
+		distanceInUnit = main.distance_m != null ? +(main.distance_m / metresPerUnit).toFixed(2) : null;
 	}
 
 	function pickSessionPlan(next: string) {
@@ -387,7 +397,7 @@
 			await loadPayoutAccount();
 			await loadSessionPlans();
 			await loadGymRoutines();
-		} else if (isAthleticCategory(existing.category)) {
+		} else {
 			try {
 				const loaded = await fetchEventCourses(existing.id);
 				dirty.seed(() => {
@@ -401,6 +411,7 @@
 						distanceInUnit: c.distance_m != null ? +(c.distance_m / metresPerUnit).toFixed(2) : null,
 						storedDistanceM: c.distance_m
 					}));
+					if (!isAthleticCategory(existing.category) && isAthleticCategory(category)) showStoredMainCourse();
 				});
 			} catch (e) {
 				// Without the stored list a save could not tell an existing
@@ -410,7 +421,9 @@
 				coursesLoadFailed = true;
 			}
 			await loadCourseLines(existing.id);
-			athleticDataAtRisk = await eventHasAthleticData(existing.id);
+			if (isAthleticCategory(existing.category)) {
+				athleticDataAtRisk = await eventHasAthleticData(existing.id);
+			}
 		}
 	});
 
@@ -474,7 +487,8 @@
 
 	function courseDrafts(): CourseDraft[] {
 		if (!isAthleticCategory(category)) return [];
-		if (!routeId && extraCourses.length === 0) return [];
+		const routeCleared = storedCourses[0]?.route_id !== null;
+		if (!routeId && extraCourses.length === 0 && routeCleared) return [];
 		const main = routeById(routeId);
 		const drafts: CourseDraft[] = [
 			{
@@ -511,7 +525,7 @@
 	// planned against the old list would try to delete a course that is gone.
 	// The main course stays first so the retry still edits it in place.
 	async function persistCourses(eventId: string): Promise<string | null> {
-		if (coursesLoadFailed) return null;
+		if (coursesLoadFailed || !isAthleticCategory(category)) return null;
 		const mainId = storedCourses[0]?.id;
 		let failure: string | null = null;
 		try {
@@ -554,7 +568,7 @@
 		}
 		// Switching an athletic event that already has race sessions / results
 		// to a class or social type hides its leaderboard + race controls (they
-		// gate on isAthleticCategory) and orphans those rows. Warn first;
+		// gate on isAthleticCategory); the rows stay stored. Warn first;
 		// athleticDataAtRisk is fail-safe (true when the check couldn't run), so
 		// we warn when unsure. Only reachable in edit mode.
 		if (existing && athleticDataAtRisk && !isAthleticCategory(category)) {
@@ -1073,7 +1087,7 @@
 								<span>{m('eventEditor.courseDistance', { unit: distanceUnitLabel })}</span>
 								<input
 									type="number"
-									step="0.1"
+									step="0.01"
 									min="0"
 									bind:value={c.distanceInUnit}
 									data-testid="event-course-distance"
@@ -1225,7 +1239,7 @@
 					<span>{m('eventEditor.distance')} <span class="optional">{distanceUnitLabel}</span></span>
 					<input
 						type="number"
-						step="0.1"
+						step="0.01"
 						min="0"
 						bind:value={distanceInUnit}
 						placeholder={m('eventEditor.distancePlaceholder')}
@@ -1410,7 +1424,7 @@
 	}
 	.row {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
 		gap: var(--space-sm);
 	}
 	.cat-field {
@@ -1531,7 +1545,7 @@
 		line-height: 1.45;
 	}
 	.charge-explainer a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.editor-form .visibility-toggle {

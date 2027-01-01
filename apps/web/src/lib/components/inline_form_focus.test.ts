@@ -298,6 +298,16 @@ test('a reply whose list cannot be read again puts focus on Retry', async () => 
 	holds('[data-testid="run-social-error"] button');
 });
 
+test('kudos and comments that were not read are not counted', async () => {
+	const answers = [async () => ({ comments: [], error: { message: 'offline' } }), loaded];
+	await open({ show: 'social' }, social(() => answers.shift()?.()));
+	assert.equal(document.querySelector('.kudos-count'), null);
+	assert.equal(document.querySelector('[data-testid="run-comment-count"]'), null);
+	await press('[data-testid="run-social-error"] button');
+	find('.kudos-count');
+	find('[data-testid="run-comment-count"]');
+});
+
 const morgan = { id: 'm1', display_name: 'Morgan', avatar_url: null, handle: 'morgan' };
 const loaded = async () => ({ comments: [comment], error: null });
 

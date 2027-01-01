@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { VOICE_CUE_IDS } from '../../src/lib/settings/voice_cues';
+import { readRow } from '../fixtures/db-read';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -102,6 +104,54 @@ test.describe('/settings/recording voice cues', () => {
 		await setMaster(page, true);
 		await expect(page.getByTestId('voice-cue-types')).toBeVisible();
 
+		await setMaster(page, false);
+	});
+
+	test('a split interval outside its range is stored as the nearest one it takes, and only when typed', async ({ page }) => {
+		const admin = getAdminClient();
+		const stored = async () => {
+			const row = await readRow(
+				'the saved settings',
+				admin.from('user_settings').select('prefs').eq('user_id', USER_A.id).single(),
+			);
+			return (row.prefs as Record<string, unknown>).voice_feedback_interval_km;
+		};
+		await page.goto('/settings/recording');
+		await setMaster(page, true);
+		const field = page.getByLabel(/^Split interval/);
+		for (const [typed, kept] of [['-5', '0.5'], ['40', '10'], ['2', '2'], ['', '2']]) {
+			await field.fill(typed);
+			const saved = page.waitForResponse((r) => r.url().includes('/rpc/merge_my_settings'));
+			await field.blur();
+			expect((await saved).ok()).toBe(true);
+			await expect(field).toHaveValue(kept);
+			expect(await stored()).toBe(Number(kept));
+		}
+
+		const { prefs } = await readRow(
+			'the settings to plant into',
+			admin.from('user_settings').select('prefs').eq('user_id', USER_A.id).single(),
+		);
+		const planted = await admin
+			.from('user_settings')
+			.update({ prefs: { ...(prefs as Record<string, unknown>), voice_feedback_interval_km: 0.3 } as never })
+			.eq('user_id', USER_A.id);
+		expect(planted.error).toBeNull();
+		await page.reload();
+		await expect(field).toHaveValue('0.3', { timeout: 15_000 });
+		let writes = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/rpc/merge_my_settings')) writes++;
+		});
+		await field.focus();
+		await field.press('Tab');
+		await setMaster(page, false);
+		expect(writes).toBe(1);
+		expect(await stored()).toBe(0.3);
+		await setMaster(page, true);
+		await field.fill('1');
+		await field.blur();
+		await expect.poll(stored).toBe(1);
 		await setMaster(page, false);
 	});
 });

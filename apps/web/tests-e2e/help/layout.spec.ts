@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * The help pages sit in the same page frame as every other signed-in page.
@@ -79,10 +80,7 @@ test.describe('/help — shared page frame', () => {
 		for (const { path, frame } of HELP_PAGES) {
 			await page.goto(path);
 			await expect(page.locator(frame).first()).toBeVisible({ timeout: 10_000 });
-			const overflow = await page.evaluate(
-				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-			);
-			expect(overflow, `${path} overflows the phone viewport`).toBeLessThanOrEqual(0);
+			await expectNoSidewaysScroll(page, `${path} on a phone`);
 		}
 	});
 });

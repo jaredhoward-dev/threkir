@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { openCourseReport } from '../fixtures/course-actions';
 import type { Page, Route } from '@playwright/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -121,7 +122,7 @@ async function holdThenFail(page: Page, url: string): Promise<{ sent: Promise<vo
 test('Report a problem stays open while it sends, and shows a failure that lands late', async ({ page }) => {
 	const held = await holdThenFail(page, '**/functions/v1/park-course-report');
 	await page.goto(COURSE_PATH);
-	await page.getByTestId('park-course-report').click();
+	await openCourseReport(page);
 	const dialog = page.getByTestId('park-course-report-dialog');
 	await dialog.getByTestId('park-course-report-reason-course_hazard').check();
 	await dialog.getByTestId('park-course-report-notes').fill('A tree is down across the trail.');

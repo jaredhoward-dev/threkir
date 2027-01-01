@@ -56,6 +56,8 @@
 	let kudos = $state<RunKudosSummary>({ count: 0, viewer_has_kudos: false });
 	let comments = $state<RunCommentWithAuthor[]>([]);
 	let loading = $state(true);
+	/// [kudos] and [comments] hold an answer, not the zero they start at.
+	let countsRead = $state(false);
 	let loadError = $state<string | null>(null);
 	let commentList = $state<HTMLElement>();
 	let kudosBusy = $state(false);
@@ -102,6 +104,7 @@
 			loadError = null;
 			kudos = k.kudos;
 			comments = c.comments;
+			countsRead = true;
 			await loadExtras(c.comments);
 		} catch (e) {
 			showLoadError(e);
@@ -376,13 +379,15 @@
 			<span class="material-symbols">
 				{kudos.viewer_has_kudos ? 'favorite' : 'favorite_border'}
 			</span>
-			<span class="kudos-count">{kudos.count}</span>
+			{#if countsRead}<span class="kudos-count">{kudos.count}</span>{/if}
 			<span class="kudos-label">{t('runSocial.kudosLabel')}</span>
 		</button>
-		<span class="comment-count" data-testid="run-comment-count">
-			<span class="material-symbols">chat_bubble_outline</span>
-			{t('runSocial.commentCount', { n: comments.length })}
-		</span>
+		{#if countsRead}
+			<span class="comment-count" data-testid="run-comment-count">
+				<span class="material-symbols">chat_bubble_outline</span>
+				{t('runSocial.commentCount', { n: comments.length })}
+			</span>
+		{/if}
 	</div>
 
 	<div class="reactions" role="group" aria-label={t('runSocial.reactionsLabel')} data-testid="run-reactions">
@@ -415,7 +420,7 @@
 			<div class="error-banner" role="alert" data-testid="run-social-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
-					<strong>{t('runs.loadFailed')}</strong>
+					<strong>{t('socialFeed.engagementLoadFailed')}</strong>
 					{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 				</div>
 				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => load(), ['[data-testid="run-social-error"] button', '[data-testid="run-comment-count"]'])}>{t('runs.retry')}</button>
@@ -669,7 +674,7 @@
 
 	.kudos-btn:not(:disabled):not([aria-disabled='true']):not(.given):hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	/* A given chip keeps its words in the secondary ink: primary on its own
@@ -751,7 +756,7 @@
 	}
 
 	.mention {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -823,7 +828,7 @@
 		padding: 0.25rem 0.5rem;
 		border: none;
 		background: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -897,7 +902,7 @@
 	}
 
 	.comment-author-link:hover strong {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.comment-head {
@@ -952,7 +957,7 @@
 	}
 
 	.link-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.replies {
@@ -1014,7 +1019,7 @@
 	}
 
 	.muted a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.error-banner {

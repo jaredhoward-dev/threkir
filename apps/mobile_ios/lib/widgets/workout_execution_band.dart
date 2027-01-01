@@ -2,7 +2,12 @@ import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart';
-import 'package:ui_kit/ui_kit.dart' show AppBarAction, AppMenuButton, ProgressBar;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppBarAction,
+        AppMenuButton,
+        AppSemanticColors,
+        ProgressBar;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -124,7 +129,7 @@ class _Band extends StatelessWidget {
             child: Text(
               l10n.runWorkoutCompleteBand,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
                 fontWeight: FontWeight.w600,
               ),
             ));

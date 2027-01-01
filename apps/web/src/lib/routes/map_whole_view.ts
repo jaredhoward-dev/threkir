@@ -98,7 +98,7 @@ export function buildWholeViewControl(
 			glyph.setAttribute('aria-hidden', 'true');
 			glyph.textContent = 'zoom_out_map';
 			glyph.style.color = MAP_CONTROL_INK;
-			glyph.style.fontSize = '1.25rem';
+			glyph.style.fontSize = '20px';
 			glyph.style.lineHeight = '29px';
 			button.appendChild(glyph);
 			button.addEventListener('click', run);

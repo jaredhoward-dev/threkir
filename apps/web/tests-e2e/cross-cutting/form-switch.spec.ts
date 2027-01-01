@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
+import { USER_A } from '../fixtures/users';
 
 /**
  * A `ListRow` switch draws the same inside the shared `.editor-form` layer as
@@ -71,4 +72,17 @@ test.describe('ListRow switch inside .editor-form', () => {
 			});
 		}
 	}
+});
+
+test.describe('ListRow switch on a preferences page', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	test('draws its track, not a 2 px line', async ({ page }) => {
+		await page.goto('/settings/privacy');
+		const switches = page.locator('.prefs-page input.lr-switch');
+		await expect(switches.first()).toBeVisible({ timeout: 15_000 });
+		for (const input of await switches.all()) {
+			expect((await drawn(input)).width).toBeGreaterThanOrEqual(40);
+		}
+	});
 });

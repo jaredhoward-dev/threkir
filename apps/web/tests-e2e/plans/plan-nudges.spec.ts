@@ -8,6 +8,7 @@ import { acceptCookieConsent, planSectionsOpen } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { deletePlan, insertRun } from '../fixtures/simulate';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * Home surfaces the plan's existing re-plan proposals unprompted, and a done
@@ -303,11 +304,7 @@ test.describe('Home plan card and the over-run status', () => {
 			expect(box!.x).toBeGreaterThanOrEqual(0);
 			expect(box!.x + box!.width).toBeLessThanOrEqual(300);
 		}
-		const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-			scrollWidth: document.documentElement.scrollWidth,
-			clientWidth: document.documentElement.clientWidth
-		}));
-		expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+		await expectNoSidewaysScroll(page, 'the plan at 300px');
 	});
 
 	test('with the comeback ramp gate off, a single short week offers no card and resuming offers no re-anchor', async () => {

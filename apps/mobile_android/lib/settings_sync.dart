@@ -507,6 +507,12 @@ class SettingsSyncService extends ChangeNotifier {
       await _showKept(s);
       rethrow;
     }
+    // Settings -> Devices can change one this phone keeps its own copy of.
+    final now = <String, dynamic>{
+      for (final key in changes.keys) key: s.device[key] ?? s.universal[key],
+    };
+    _applyUniversal(now);
+    _applyDevice(now);
     _mirrorAppleWatchHrZones(s);
     notifyListeners();
   }
@@ -628,7 +634,10 @@ class SettingsSyncService extends ChangeNotifier {
     _applyVoiceFeedbackEnabled(prefs);
     final intervalKm = prefs[SettingsKeys.voiceFeedbackIntervalKm];
     if (intervalKm is num) {
-      final metres = (intervalKm * 1000).round();
+      // 0 is the activity's own interval. A negative or a few metres, which
+      // older clients took, would leave it unset or speak without pause.
+      final stored = (intervalKm * 1000).round();
+      final metres = stored < 100 ? 0 : stored;
       if (metres != preferences.splitIntervalMetres) {
         preferences.setSplitIntervalMetres(metres);
       }

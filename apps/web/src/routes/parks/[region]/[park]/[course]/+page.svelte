@@ -11,6 +11,7 @@
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { activeFormatLocale, formatDuration } from '#lib/format/time.ts';
 	import { seasonReopensLabel } from '#lib/parks/season_reopens.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
@@ -80,11 +81,14 @@
 	import OldMatchNote from '#lib/components/OldMatchNote.svelte';
 	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
 	import ParkCourseGroupRuns from '#lib/components/parks/ParkCourseGroupRuns.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import RunMap from '#lib/components/RunMap.svelte';
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
 	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
@@ -99,6 +103,7 @@
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import HeadToHeadDialog from '#lib/components/HeadToHeadDialog.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
+	import { signInUrl } from '#lib/core/post_auth_route.ts';
 	import { smartBack } from '#lib/util/smart_back.ts';
 
 	let { data } = $props();
@@ -133,6 +138,9 @@
 	let fastest = $state<GlobalSegmentLeaderboardEntry[] | null>(null);
 	let completions = $state<CompletionsEntry[] | null>(null);
 	let boardFailed = $state(false);
+	// A board read failed on a sign-in that could not be refreshed. The page
+	// loads again when that sign-in comes back.
+	let boardUnread = $state(false);
 	// The leaderboard card's reading of this year's fastest board. Null while
 	// it loads and when the read failed: the card then only says where it
 	// goes, since the board has its own failed state and retry.
@@ -142,6 +150,15 @@
 	let boardSection = $state<HTMLElement>();
 	let showHeadToHead = $state(false);
 	let showReport = $state(false);
+	const pageActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'report',
+			label: m('parks.report.action'),
+			icon: 'flag',
+			onSelect: () => (showReport = true),
+			testid: 'park-course-report',
+		},
+	]);
 	// The board entry being flagged ("Flag this time", decisions § 2634).
 	let flagEntry = $state<GlobalSegmentLeaderboardEntry | null>(null);
 	// Whether the course has any time at all, on any board: until it has, the
@@ -172,6 +189,8 @@
 			if (!period || boardPeriodParam(period) !== boardPeriodParam(next)) period = next;
 		});
 	});
+
+	const boardSignInHref = $derived(signInUrl(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`));
 
 	function setPeriod(next: BoardPeriod) {
 		period = next;
@@ -301,6 +320,7 @@
 		const { region, park: parkSlug, course: courseSlug } = data;
 		loading = true;
 		loadFailed = false;
+		boardUnread = false;
 		try {
 			const regionCode = regionCodeFromSlug(region);
 			const nextPark = regionCode ? await fetchPark(regionCode, parkSlug) : null;
@@ -361,6 +381,7 @@
 			if (seq !== boardSeq) return;
 			console.error('park course board failed', e);
 			boardFailed = true;
+			boardUnread = isSignInUnread(e);
 		} finally {
 			untrack(() => boardReadsOut--);
 		}
@@ -387,6 +408,7 @@
 			if (seq !== boardSeq) return;
 			console.error('park course board probe failed', e);
 			probeFailed = true;
+			boardUnread = isSignInUnread(e);
 		} finally {
 			untrack(() => boardReadsOut--);
 		}
@@ -591,16 +613,16 @@
 			{const wayfinding = $derived(courseOffersWayfinding(course.status))}
 			{const canSeeRoute = $derived(!!course.route_id && wayfinding)}
 			{const canDownload = $derived(mapTrack.length >= 2 && wayfinding)}
+			<!-- One heading row, then the map: only a closed course's warning
+			     comes between them (issue #1631 rule 2). -->
 			<header class="detail-header">
 				<div class="title-row">
 					<h1>{course.segment.name}</h1>
 					<HelpLink route="/parks/[region]/[park]/[course]" />
+					<div class="page-menu">
+						<ActionMenu items={pageActions} label={m('session.menu')} icon="more_horiz" menuOnly testid="park-course-actions" />
+					</div>
 				</div>
-				<p class="meta">
-					<span class="material-symbols" aria-hidden="true">park</span>
-					{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
-				</p>
-				<ParkPartOf parkId={park.id} />
 				{#if course.status === 'closed'}
 					<p class="closed-banner" data-testid="park-course-closed">
 						<span class="material-symbols" aria-hidden="true">block</span>
@@ -617,6 +639,11 @@
 				     follow (WCAG 1.3.2, 2.4.3). -->
 				{#snippet summaryBlock()}
 					<div class="summary">
+						<p class="meta" data-testid="park-course-meta">
+							<span class="material-symbols" aria-hidden="true">park</span>
+							{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
+						</p>
+						<ParkPartOf parkId={park.id} />
 						<div class="key-stats" data-testid="park-course-stats">
 							<div class="key-stat">
 								<span class="key-stat-value">
@@ -687,7 +714,7 @@
 						<span class="material-symbols" aria-hidden="true">emoji_events</span>
 						<span class="board-card-text">
 							<span class="board-card-title">{m('parks.boardTitle')}</span>
-							{#if !auth.loggedIn}
+							{#if !auth.loggedIn && !auth.signInUnread}
 								<span>{m('parks.signInForBoards')}</span>
 							{:else if !standing || (standing.leaderSeconds == null && !wayfinding)}
 								<!-- A closed course invites nobody to run it. -->
@@ -804,19 +831,6 @@
 								{'text' in credit ? credit.text : m(credit.key)}
 							</p>
 						{/if}
-						<!-- Kept with the notices, away from Navigate: it is for the rare
-						     runner or land manager with a problem, not a next step. -->
-						<p class="report-row">
-							<button
-								type="button"
-								class="report-link"
-								onclick={() => (showReport = true)}
-								data-testid="park-course-report"
-							>
-								<span class="material-symbols" aria-hidden="true">flag</span>
-								{m('parks.report.action')}
-							</button>
-						</p>
 					</div>
 				{/snippet}
 				{#snippet elevationBlock()}
@@ -855,10 +869,12 @@
 					>
 						<SectionHeader title label={m('parks.boardTitle')} id="park-board-title" />
 						<p class="visually-hidden" role="status" data-testid="park-board-status">{boardStatus}</p>
-						{#if !auth.loggedIn}
+						{#if auth.signInUnread || boardUnread}
+							<SignInUnread missing={m('parks.boardFailed')} signInHref={boardSignInHref} />
+						{:else if !auth.loggedIn}
 							<p class="muted" data-testid="park-course-sign-in">
 								{m('parks.signInForBoards')}
-								<a href="/login?return_to={encodeURIComponent(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`)}">{m('parks.signIn')}</a>
+								<a href={boardSignInHref}>{m('parks.signIn')}</a>
 							</p>
 						{:else if probeFailed}
 							<p class="muted board-error" role="alert" data-testid="park-board-error">
@@ -1103,9 +1119,9 @@
 						{@render guideBlock()}
 					</div>
 				{:else}
+					{@render mapBlock()}
 					{@render summaryBlock()}
 					{@render boardCard()}
-					{@render mapBlock()}
 					{@render endsBlock()}
 					{@render actionsBlock()}
 					{@render groupRunsBlock()}
@@ -1166,6 +1182,9 @@
 		align-items: center;
 		gap: var(--space-sm);
 	}
+	.page-menu {
+		margin-inline-start: auto;
+	}
 	.title-row h1 {
 		min-width: 0;
 		margin: 0;
@@ -1180,33 +1199,6 @@
 		font-size: 0.9rem;
 	}
 	.meta .material-symbols {
-		font-size: 1rem;
-	}
-	.report-row {
-		margin: var(--space-sm) 0 0;
-	}
-	.report-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-height: 1.5rem;
-		padding: 0.2rem 0;
-		border: none;
-		background: none;
-		color: var(--color-text-secondary);
-		font: inherit;
-		font-size: 0.85rem;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-	.report-link:hover {
-		color: var(--color-text);
-	}
-	.report-link:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-	.report-link .material-symbols {
 		font-size: 1rem;
 	}
 	.closed-banner {

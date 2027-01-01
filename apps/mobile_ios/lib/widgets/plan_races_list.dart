@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppRadius, ListCard;
+    show AppRadius, AppSemanticColors, ListCard;
 
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -149,7 +149,7 @@ class PlanRacesList extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
+                    color: AppSemanticColors.ofTheme(theme).primaryText,
                   ),
                 ),
               ),

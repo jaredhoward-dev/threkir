@@ -106,7 +106,7 @@
 					loadSettings(userId),
 					audienceSharingEnabled(),
 				]);
-				audienceSharingOn = sharingOn;
+				audienceSharingOn = sharingOn === true;
 				const seeded = audienceOf(
 					privacyDefaultToAudience(effective<string>(settings, 'privacy_default', 'private')),
 					0,
@@ -427,6 +427,9 @@
 	.run-editor {
 		gap: 1.1rem;
 	}
+	.field-hint a {
+		text-decoration: underline;
+	}
 	.editor-form .toggle-field {
 		flex-direction: row;
 		align-items: start;
@@ -444,6 +447,9 @@
 	@media (max-width: 30rem) {
 		.row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
+	@media (max-width: 17rem) {
+		.row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); }
+	}
 	.chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	.chip {
 		padding: 0.4rem 0.9rem;
@@ -456,7 +462,7 @@
 	}
 	.chip.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 	}
 </style>

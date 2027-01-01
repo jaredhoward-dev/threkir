@@ -222,7 +222,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
               hasLeading: true,
             )
           : _loadError
-              ? AppErrorState(message: l10n.challengesLoadFailed, onRetry: _load)
+              ? AppErrorState(message: l10n.challengesDetailLoadFailed, onRetry: _load)
               : _notFound || c == null
               ? EmptyState(
                   icon: Icons.emoji_events,
@@ -279,7 +279,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                                     _parksLine(l10n, c),
                                     key: const Key('challenge-parks-line'),
                                     style: TextStyle(
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color: AppSemanticColors.of(context).primaryText,
                                     ),
                                   ),
                                 ),
@@ -341,7 +341,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         if (c.completedAt != null) ...[
           const SizedBox(height: 8),
           Text(l10n.challengesBadgeEarned,
-              style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+              style: TextStyle(color: AppSemanticColors.of(context).primaryText)),
         ],
       ],
     );

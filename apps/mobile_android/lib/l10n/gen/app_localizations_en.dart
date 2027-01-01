@@ -1975,6 +1975,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get safetyDeclinedToast => 'Request declined.';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return 'Could not confirm the request. You are not this runner\'s safety contact yet. $error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return 'Could not decline the request. It is still open. $error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      'Nothing was confirmed. This request is no longer open. It was already answered, or the runner removed it.';
+
+  @override
+  String get safetyRequestGone =>
+      'This request is no longer open. It was already answered, or the runner removed it.';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return 'We couldn\'t tell whether that was saved. Check here again before you rely on it. $error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'A Threkir runner';
 
   @override
@@ -6001,6 +6024,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityTypeStroller => 'Stroller';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => 'Commute';
+
+  @override
+  String get disciplineCyclocross => 'Cyclocross';
+
+  @override
+  String get disciplineDownhill => 'Downhill';
+
+  @override
+  String get disciplineEasyWalk => 'Casual walk';
+
+  @override
+  String get disciplineEbike => 'E-bike';
+
+  @override
+  String get disciplineGravel => 'Gravel';
+
+  @override
+  String get disciplineHandcycle => 'Handcycle';
+
+  @override
+  String get disciplineIndoor => 'Indoor';
+
+  @override
+  String get disciplineMountain => 'Mountain bike';
+
+  @override
+  String get disciplineObstacle => 'Obstacle course';
+
+  @override
+  String get disciplineRecumbent => 'Recumbent bike';
+
+  @override
+  String get disciplineRucking => 'Rucking';
+
+  @override
+  String get disciplineSpeedWalk => 'Speed walk';
+
+  @override
+  String get disciplineSwimrun => 'Swimrun';
+
+  @override
+  String get disciplineTrack => 'Track';
+
+  @override
+  String get disciplineTransition => 'Transition';
+
+  @override
+  String get disciplineTreadmill => 'Treadmill';
+
+  @override
+  String get disciplineUltra => 'Ultra';
+
+  @override
+  String get disciplineVirtual => 'Virtual';
+
+  @override
+  String get disciplineWheelchair => 'Wheelchair';
+
+  @override
   String get feedActivityAll => 'All';
 
   @override
@@ -7058,7 +7144,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count going';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count going',
+      one: '$count going',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7101,6 +7193,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clubDetailShowRepliesUnknown => 'Show replies';
+
+  @override
+  String get clubDetailRepliesLoadFailed => 'Couldn\'t load the replies.';
 
   @override
   String get clubDetailGoingUnread => 'Couldn\'t check who\'s going.';
@@ -7261,6 +7356,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get eventLoadError =>
       'Couldn\'t load this event. Tap retry to try again.';
+
+  @override
+  String get eventDateLoadError => 'Couldn\'t load this date.';
 
   @override
   String get eventTimeoutError =>
@@ -9794,6 +9892,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'Your backup was made, but it couldn\'t be saved or shared. Keep the app open and try again.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -11715,14 +11817,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Every overridable key is already set; remove one before adding another.';
+      'Every setting is already on the list. Remove one before adding another.';
 
   @override
   String get devicesOverridesSheetTitle => 'Per-device overrides';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'These keys override the universal settings on this device only.';
+      'These settings apply only on the device you picked.';
 
   @override
   String get devicesNoOverrides => 'No overrides on this device.';
@@ -11731,7 +11833,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesAddOverride => 'Add override';
 
   @override
-  String get devicesPickKey => 'Pick a key';
+  String get devicesPickKey => 'Pick a setting';
 
   @override
   String get devicesEnterWholeNumber => 'Enter a whole number.';
@@ -11747,6 +11849,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesAdd => 'Add';
+
+  @override
+  String devicesCuesOff(int count) {
+    return '$count off';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => 'Preferred unit';
@@ -11781,7 +11888,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Speak pace / distance callouts during a run.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Voice feedback interval (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Voice feedback interval';
 
   @override
   String get devicesKeyVoiceIntervalHint => 'Distance between spoken callouts.';
@@ -12096,7 +12203,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Language, theme, distance and weight units, pace format, maps and the undo timer.';
+      'Language, theme, distance and weight units, maps and the undo timer.';
 
   @override
   String get prefsPageRecording => 'Recording & voice';
@@ -15194,6 +15301,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t load your older workouts, so records are left out.';
 
   @override
+  String get gymExerciseLoadError => 'Couldn\'t load this exercise\'s history.';
+
+  @override
   String get gymWorkoutOpenFailed =>
       'Couldn\'t open this workout. Check your connection and try again.';
 
@@ -18090,6 +18200,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get challengesLoadFailed => 'Couldn\'t load challenges.';
+
+  @override
+  String get challengesDetailLoadFailed =>
+      'Couldn\'t load this challenge. It hasn\'t gone anywhere — check your connection and try again.';
 
   @override
   String get challengesProgressUnavailable =>
@@ -21813,7 +21927,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audienceLevelPrivate => 'Only me';
 
   @override
-  String get audienceLevelPrivateHint => 'Nobody else can open it.';
+  String get audienceLevelPrivateHint =>
+      'Nobody else can open it. Your coach, if you have one, can still open your runs.';
 
   @override
   String get audienceLevelFollowers => 'Followers';
@@ -27637,10 +27752,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailSaveAsRouteDescription => 'Run the same way again later';
 
   @override
-  String get runDetailMakePublicDescription => 'Others can see this run';
+  String get runDetailMakePublicDescription =>
+      'Others will be able to see this run';
 
   @override
-  String get runDetailMakePrivateDescription => 'Only you can see this run';
+  String get runDetailMakePrivateDescription =>
+      'Only you, and your coach if you have one, will be able to see this run';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -27723,6 +27840,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'Couldn\'t load collections. Check your connection and try again.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Couldn\'t load this collection. Check your connection and try again.';
 
   @override
   String get collectionsEmptyTitle => 'No collections yet';
@@ -28519,7 +28640,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?';
+      'Any route, distance, target pace and race start settings are cleared. Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Continue?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Change type';
@@ -29690,6 +29811,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeBuilderLoopKeep => 'Keep this loop';
+
+  @override
+  String get routeBuilderCancelGenerating => 'Cancel generating…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Stopped, because you changed what you asked for. Generate again for a new route.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'Couldn\'t make a $target loop here. Check your connection. If it\'s fine, try a longer distance or start somewhere with more roads.';
+  }
 
   @override
   String get routeBuilderLoopMoveMap =>

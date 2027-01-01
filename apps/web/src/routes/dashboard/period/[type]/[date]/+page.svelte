@@ -11,6 +11,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import PeriodSummary from '#lib/components/PeriodSummary.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	type PeriodType = 'week' | 'month' | 'all';
 
@@ -58,7 +59,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromDashboard) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
@@ -146,7 +147,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.skel-card {
@@ -161,16 +162,5 @@
 	.skel-row {
 		display: flex;
 		justify-content: space-between;
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
 	}
 </style>

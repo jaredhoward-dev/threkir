@@ -38,6 +38,7 @@
 		ToldAbout
 	} from '#lib/runs/change_reads.ts';
 	import { isOwnPlace, postMayBeOnPage } from '#lib/social/event_page_change.ts';
+	import { OwnAnswer } from '#lib/social/own_answer.ts';
 	import { currentSession } from '#lib/core/session.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
 	import { page } from '$app/state';
@@ -232,6 +233,7 @@
 		EventPricing,
 		EventOrder
 	} from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	const CANCEL_REASON_MAX = 300;
 
@@ -453,7 +455,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClub) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
@@ -723,7 +725,7 @@
 			showAttach = false;
 			showToast(m('session.attached'), 'success');
 		} catch (e) {
-			showToast(errorCopy(e, m, 'session.saveFailed', 'session.saveFailed'), 'error');
+			showToast(errorCopy(e, m, 'session.event.planFailed', 'session.event.planFailed'), 'error');
 		}
 	}
 
@@ -919,9 +921,10 @@
 			// Courses are a layer over the event, not the event: a failed read
 			// leaves the page working as a single-course event rather than
 			// failing the whole load.
+			// A class or social event may still hold the courses it had as a race.
 			try {
-				courses = await fetchEventCourses(event.id);
-				coursesKnown = true;
+				courses = isAthletic ? await fetchEventCourses(event.id) : [];
+				coursesKnown = isAthletic;
 			} catch (ce) {
 				console.warn('fetchEventCourses failed', ce);
 				if (!coursesKnown) courses = [];
@@ -1015,6 +1018,7 @@
 		if (!event || !club || !activeInstance) return;
 		const instance = activeInstance;
 		const began = reads.begin();
+		const readingDone = ownAnswer.reading();
 		try {
 			await readInstance(event, club.id, instance, o);
 		} catch (e) {
@@ -1023,6 +1027,8 @@
 				// The read ended before its results could land.
 				if (o.tellResults) tellResultsUnread(instance, reads.at(began));
 			}
+		} finally {
+			readingDone();
 		}
 	}
 
@@ -1207,6 +1213,9 @@
 		if (refunds && lands('refunds')) occurrenceRefunds = refunds.value;
 		tellDetails();
 		if (reads.lands('unread', turn) && reads.clears('unread', turn)) changeUnread = null;
+		if (details.failure === null && money.failure === null && place !== 'failed' && !photos.error) {
+			ownAnswer.drewWhole(instance, turn);
+		}
 	}
 
 	let attendeesShown = 0;
@@ -1645,7 +1654,8 @@
 			await reloadInstance();
 		} catch (e: unknown) {
 			void checkStillThere();
-			error = errorCopy(e, m, 'clubEvent.approvalFailed', 'clubEvent.approvalFailed');
+			const failed = approve ? 'clubEvent.approvalFailed' : 'clubEvent.rejectFailed';
+			error = errorCopy(e, m, failed, failed);
 		} finally {
 			resultActionBusy = null;
 		}
@@ -1663,7 +1673,8 @@
 			await reloadInstance();
 		} catch (e: unknown) {
 			void checkStillThere();
-			error = errorCopy(e, m, 'clubEvent.approvalFailed', 'clubEvent.approvalFailed');
+			const failed = approve ? 'clubEvent.approvalFailed' : 'clubEvent.rejectFailed';
+			error = errorCopy(e, m, failed, failed);
 		} finally {
 			resultActionBusy = null;
 		}
@@ -2181,7 +2192,7 @@
 			clearTimeout(pingRetryTimer);
 			pingRetryTimer = null;
 		}
-		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads, claimReads]) r.dispose();
+		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads, claimReads, ownAnswer]) r.dispose();
 		if (channel) {
 			supabase.removeChannel(channel);
 			channel = null;
@@ -2383,6 +2394,16 @@
 		...readsInTurn(reads, { read: readChangedClaims, onFail: tellUnread }),
 		gapMs: PEOPLE_READ_GAP_MS
 	});
+
+	/// The page is read after each answer given on it, and the answer comes back
+	/// as a change too.
+	const ownAnswer = new OwnAnswer({ read: () => pageReads.changed(), owed: () => eventGone || pageOwed() });
+
+	function placeGivenUp(eventId: string, instance: string) {
+		if (myUserId === null) return;
+		const row = { event_id: eventId, user_id: myUserId, instance_start: instance };
+		ownAnswer.took({ deleted: true, row }, reads.begin());
+	}
 
 	function tellUnread(e: unknown, turn: ReadTurn) {
 		// The page says that much already.
@@ -2606,7 +2627,7 @@
 					table: 'event_attendees',
 					filter: `event_id=eq.${event.id}`
 				},
-				(change) => (isOwnPlace(change, myUserId) ? pageReads : peopleReads).changed()
+				(change) => (isOwnPlace(change, myUserId) ? ownAnswer.changed(change) : peopleReads.changed())
 			)
 			.on(
 				'postgres_changes',
@@ -2691,7 +2712,7 @@
 			status,
 			calledOff: activeException ? true : cancellationsKnown ? false : null,
 			check: () => isOccurrenceCalledOff(eventId, instance),
-			send: () => rsvpEvent(eventId, status, instance, courseId)
+			send: () => rsvpEvent(eventId, status, instance, courseId).then((row) => ownAnswer.took({ deleted: false, row }, reads.begin()))
 		});
 		if (sent === 'sent') return true;
 		if (sent === 'date_gone') {
@@ -2723,6 +2744,7 @@
 	async function clearAnswer(eventId: string, instance: string): Promise<void> {
 		try {
 			await clearRsvp(eventId, instance);
+			placeGivenUp(eventId, instance);
 		} catch (e: unknown) {
 			if (!isPaidPlaceRefusal(e)) throw e;
 			showToast(m('clubEvent.paidPlaceKept'), 'error');
@@ -2732,6 +2754,7 @@
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy || eventGone) return;
 		busy = true;
+		const answered = ownAnswer.answering();
 		try {
 			// The "going" button stands for both going and waitlisted (a
 			// waitlisted RSVP is a pending "going"), so clicking it while
@@ -2755,6 +2778,7 @@
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
 			busy = false;
+			answered();
 		}
 	}
 
@@ -2892,6 +2916,7 @@
 	async function joinWaitlist() {
 		if (!event || !activeInstance || waitlistBusy || eventGone) return;
 		waitlistBusy = true;
+		const answered = ownAnswer.answering();
 		try {
 			if (needsCoursePick(courses) && !courseChoice) {
 				courseError = m('clubEvent.pickCourseFirst');
@@ -2907,12 +2932,14 @@
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
 			waitlistBusy = false;
+			answered();
 		}
 	}
 
 	async function confirmLeaveWaitlist() {
 		if (!event || !activeInstance || waitlistBusy) return;
 		waitlistBusy = true;
+		const answered = ownAnswer.answering();
 		try {
 			await clearAnswer(event.id, activeInstance);
 			showLeaveWaitlist = false;
@@ -2922,6 +2949,7 @@
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
 			waitlistBusy = false;
+			answered();
 		}
 	}
 
@@ -2930,8 +2958,12 @@
 	async function confirmGiveUpPlace() {
 		if (!event || !activeInstance || givingUpPlace) return;
 		givingUpPlace = true;
+		const answered = ownAnswer.answering();
 		try {
-			const outcome = await leaveFreePlace(event.id, activeInstance);
+			const { id } = event;
+			const instance = activeInstance;
+			const outcome = await leaveFreePlace(id, instance);
+			if (outcome === 'left') placeGivenUp(id, instance);
 			showGiveUpPlace = false;
 			if (outcome === 'left') showToast(m('clubEvent.placeGivenUp'), 'success');
 			await load({ inPlace: true });
@@ -2944,6 +2976,7 @@
 			void checkStillThere();
 		} finally {
 			givingUpPlace = false;
+			answered();
 		}
 	}
 
@@ -4219,42 +4252,44 @@
 								</span>
 								<span class="dist muted">{formatDistance(r.distance_m)}</span>
 							{/if}
-							{#if r.finisher_status === 'finished' && r.organiser_approved}
-								<button
-									type="button"
-									class="btn-link cert"
-									title={m('clubEvent.downloadCertificate')}
-									aria-disabled={certBusy !== null}
-									onclick={() => downloadCertificate(r)}
-								>
-									{certBusy === rowKey(r) ? '…' : m('clubEvent.certificate')}
-								</button>
-							{/if}
-							{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
-							{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
-							{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
-							{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
-							{/if}
-							{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
-								<button
-									type="button"
-									class="btn-link edit-result"
-									aria-disabled={editBusy || eventGone}
-									onclick={() => openEditResult(r)}
-									data-testid="edit-result"
-								>{m('clubEvent.editResult')}</button>
-							{/if}
-							{#if myUserId && r.user_id === null && !hasMyResult}
-								{#if myClaims.get(r.id) === 'pending'}
-									<span class="claim-pending">{m('clubEvent.claimPending')}</span>
-								{:else}
-									<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
+							<div class="res-actions">
+								{#if r.finisher_status === 'finished' && r.organiser_approved}
+									<button
+										type="button"
+										class="btn-link cert"
+										title={m('clubEvent.downloadCertificate')}
+										aria-disabled={certBusy !== null}
+										onclick={() => downloadCertificate(r)}
+									>
+										{certBusy === rowKey(r) ? '…' : m('clubEvent.certificate')}
+									</button>
 								{/if}
-							{/if}
+								{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
+									<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
+									<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
+									<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
+									<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								{/if}
+								{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
+									<button
+										type="button"
+										class="btn-link edit-result"
+										aria-disabled={editBusy || eventGone}
+										onclick={() => openEditResult(r)}
+										data-testid="edit-result"
+									>{m('clubEvent.editResult')}</button>
+								{/if}
+								{#if myUserId && r.user_id === null && !hasMyResult}
+									{#if myClaims.get(r.id) === 'pending'}
+										<span class="claim-pending">{m('clubEvent.claimPending')}</span>
+									{:else}
+										<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
+									{/if}
+								{/if}
+							</div>
 						</li>
 					{/each}
 				</ol>
@@ -5101,7 +5136,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.hero {
@@ -5142,14 +5177,18 @@
 	}
 	.hero-top {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-sm);
 	}
+	.hero-top :global(.action-menu) {
+		margin-inline-start: auto;
+	}
 	.hero-eyebrow {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}
@@ -5262,7 +5301,7 @@
 		background: none;
 		border: none;
 		padding: 0;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		font-size: 0.85rem;
 		cursor: pointer;
@@ -5458,7 +5497,7 @@
 		align-items: center;
 		gap: 0.4rem;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.4rem 0.85rem;
 		border-radius: var(--radius-md);
 		margin-top: var(--space-sm);
@@ -5506,7 +5545,7 @@
 	.register-price-amount {
 		font-size: 1.4rem;
 		font-weight: 800;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 	}
 	.register-refund-policy {
@@ -5983,7 +6022,7 @@
 	.btn-link {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		font-size: 0.85rem;
 		padding: 0.2rem 0.4rem;
@@ -5998,10 +6037,10 @@
 		gap: 0.35rem;
 	}
 	.result {
-		display: grid;
-		grid-template-columns: 2rem 1.8rem 1fr auto auto;
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.6rem;
+		gap: 0.25rem 0.6rem;
 		padding: 0.35rem 0.5rem;
 		border-radius: var(--radius-md);
 	}
@@ -6009,22 +6048,36 @@
 		background: var(--color-primary-light);
 	}
 	.result .rank {
+		flex: 0 0 2rem;
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-align: center;
 		font-variant-numeric: tabular-nums;
 	}
-	.res-info {
+	.res-actions {
+		flex: 1 0 100%;
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.25rem 0.6rem;
+	}
+	.res-actions:not(:has(*)) {
+		display: none;
+	}
+	/* Under 8rem the name takes a line of its own. */
+	.res-info {
+		flex: 1 1 8rem;
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0 0.4rem;
 		min-width: 0;
 	}
 	.res-info strong {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
+	.result .time { margin-inline-start: auto; }
 	.you {
 		color: var(--color-text-tertiary);
 		font-size: 0.8rem;
@@ -6209,7 +6262,7 @@
 		gap: 0.4rem;
 		margin: 0.3rem 0;
 	}
-	.race-state.armed { color: var(--color-primary); }
+	.race-state.armed { color: var(--color-primary-text); }
 	.race-state.running { color: var(--color-success-text); }
 	.dot {
 		width: 0.6rem;
@@ -6245,7 +6298,6 @@
 		margin: 0.4rem 0 0.6rem;
 	}
 	.result.held { border: 1px dashed var(--color-border); }
-	.result.pending { opacity: 0.7; }
 	.result.pending .rank { color: var(--color-text-tertiary); }
 	.pending-tag {
 		background: var(--color-warning-light);

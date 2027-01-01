@@ -16,6 +16,7 @@ import '../lib/screens/run_detail_screen.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/widgets/section_scroll_view.dart';
+import 'map_page_seat.dart';
 
 late Directory _runsDir;
 
@@ -158,16 +159,9 @@ void main() {
     await _pump(tester,
         screenHeight: 800,
         inset: const FakeViewPadding(top: 24, bottom: 48));
-    final map = tester.getRect(_map);
-    final replay = tester.getRect(_replay);
-    final zoomOut = tester.getRect(_zoomOut);
-    expect(map.right - replay.right, closeTo(MapControlSeat.end, 0.5));
-    expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
-    expect(
-        map.bottom - zoomOut.bottom,
-        closeTo(
-            LiveRunMap.controlStackBase(tester.element(_map), map.width),
-            0.5));
+    expectFramedMapSeat(tester);
+    expect(tester.getRect(_map).right - tester.getRect(_replay).right,
+        closeTo(MapControlSeat.end, 0.5));
 
     // Scrolled directly: a drag over the map would pan the map instead.
     final position = tester

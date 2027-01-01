@@ -96,6 +96,7 @@
 					startedAtBefore: dayWindow.endIso,
 				}),
 			]);
+			if (settings.universalUnknown) throw new Error('settings not read from the server');
 			if (profileRes.error) throw dbError(profileRes.error);
 			weightKg = weight;
 			const prof = profileRes.data as
@@ -405,7 +406,7 @@
 	.goal-total {
 		font-size: 1.5rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.derivation,

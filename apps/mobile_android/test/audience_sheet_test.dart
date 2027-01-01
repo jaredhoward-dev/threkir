@@ -5,10 +5,14 @@ import 'package:api_client/api_client.dart' show ShareableKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ui_kit/ui_kit.dart' show ActionListTile, AppTheme;
+
 import '../lib/audience_level.dart';
 import '../lib/dm_recipients.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/audience_sheet.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 
 class _FakeBackend implements AudienceBackend {
   AudienceColumns? columns =
@@ -20,6 +24,7 @@ class _FakeBackend implements AudienceBackend {
   List<AudiencePerson> following;
   bool failSetLevel = false;
   bool failColumns = false;
+  bool failShares = false;
   final List<String> calls = [];
 
   _FakeBackend({
@@ -35,7 +40,8 @@ class _FakeBackend implements AudienceBackend {
   }
 
   @override
-  Future<List<AudiencePerson>> fetchShares() async => shares;
+  Future<List<AudiencePerson>> fetchShares() async =>
+      failShares ? throw Exception('down') : shares;
 
   @override
   Future<AudienceFollowGraph> fetchFollowGraph() async {
@@ -202,10 +208,10 @@ void main() {
         ),
       );
       final ids = tester
-          .widgetList<ListTile>(
+          .widgetList<ActionListTile>(
             find.byWidgetPredicate(
               (w) =>
-                  w is ListTile &&
+                  w is ActionListTile &&
                   w.key is ValueKey<String> &&
                   (w.key! as ValueKey<String>)
                       .value
@@ -289,6 +295,19 @@ void main() {
     expect(find.text('Not shared with anyone yet.'), findsOneWidget);
   });
 
+  testWidgets('an unread share list is not Only me, and Only me still asks', (
+    tester,
+  ) async {
+    final backend = _FakeBackend(shares: const [_morgan])..failShares = true;
+    await _open(tester, backend);
+    for (final level in audienceLevels) {
+      expect(_selected(tester, level), isFalse);
+    }
+    await _tap(tester, find.byKey(const ValueKey('audience-level-private')));
+    expect(find.text('Stop sharing with everyone?'), findsOneWidget);
+    expect(backend.calls, isEmpty);
+  });
+
   testWidgets('a refused change is reported and the level stays put', (
     tester,
   ) async {
@@ -336,4 +355,38 @@ void main() {
           'https://threkir.com/runs/r1');
     });
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('the people list shows its buttons and search hint whole in '
+        'German at ${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showAudienceSheet(context,
+                  backend: _FakeBackend(
+                      shares: const [_morgan], people: const [_alex, _morgan])),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('de'));
+      expectPromptWhole(tester, l10n.audienceSearchHint);
+      final share = find.widgetWithText(TextButton, l10n.audienceShareAction,
+          skipOffstage: false);
+      await tester.ensureVisible(share);
+      await tester.pumpAndSettle();
+      expectButtonWhole(tester, share);
+    });
+  }
 }

@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
+import { expectFilled } from '../fixtures/map-page-rules';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow, readRow } from '../fixtures/db-read';
 
@@ -177,6 +178,7 @@ test.describe('paid registration — non-charge UI (slice P1)', () => {
 		await expect(cta).toBeVisible();
 		await expect(cta).toContainText(/Register/);
 		await expect(cta).toContainText(/22/);
+		await expectFilled(page, [/Register/], 'a paid event');
 		// FTC pre-purchase disclosure: the host's refund policy must be
 		// visible before the buyer pays, not only at cancel time.
 		await expect(page.getByTestId('register-refund-policy')).toBeVisible();

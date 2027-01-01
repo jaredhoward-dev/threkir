@@ -5,6 +5,7 @@ import { browserDatetimeLocal } from '../fixtures/dates';
 import { switchRunsToAllTime } from '../fixtures/helpers';
 import { setUserSetting, withCleanCurrentWeek } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * End-to-end dashboard journey: setup → mutate → verify across the
@@ -175,9 +176,8 @@ test.describe('dashboard end-to-end journey', () => {
 				timeout: 10_000
 			});
 
-			// Header actions row has a Delete icon button (title="Delete")
-			// that opens a DeleteItemDialog with confirmLabel="Delete".
-			await page.locator('button[title="Delete"]').click();
+			// The actions menu's Delete row opens a DeleteItemDialog with confirmLabel="Delete".
+			await pickRunAction(page, 'run-delete');
 			const dialog = page.getByTestId('run-delete-dialog');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.getByRole('button', { name: 'Delete', exact: true }).click();

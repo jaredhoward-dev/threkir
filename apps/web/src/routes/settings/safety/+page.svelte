@@ -23,9 +23,8 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
-	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings } from '#lib/settings/settings.ts';
+	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings, type PrefsBag } from '#lib/settings/settings.ts';
 	import { onSettingsReadAgain } from '#lib/settings/settings_refresh.ts';
-	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -61,9 +60,10 @@
 			fetchPendingSafetyRequests(),
 			fetchSafetyContactOf(),
 		]);
-		contacts = c.contacts;
-		pending = p.requests;
-		contactOf = co.relationships;
+		// A failed read is not an empty list: keep the last good one.
+		if (!c.error) contacts = c.contacts;
+		if (!p.error) pending = p.requests;
+		if (!co.error) contactOf = co.relationships;
 		const failure = c.error ?? p.error ?? co.error;
 		loadError = failure ? errorCopy(failure, m, 'settings/safety: loadError') : null;
 	}
@@ -80,49 +80,69 @@
 	const offRouteEnabled = isOffRouteEscalationEnabled();
 	let offRouteAlerts = $state(false);
 
-	onMount(async () => {
-		await auth.ready();
+	// Neither control is drawn from a bag that is not the account's: "Off"
+	// would read as the saved choice, and a save would replace the real one.
+	let choices = $state<'loading' | 'ready' | 'failed'>('loading');
+	async function loadChoices() {
 		if (!auth.user) return;
-		const [, settings] = await Promise.all([reload(), loadSettings(auth.user.id)]);
-		show(settings);
-		loading = false;
-	});
+		show(await loadSettings(auth.user.id));
+	}
 
 	onMount(() => onSettingsReadAgain(show));
 
 	function show(settings: LoadedSettings) {
+		if (settings.universalUnknown) {
+			if (choices !== 'ready') choices = 'failed';
+			return;
+		}
 		const v = effective<number>(settings, 'safety_overdue_minutes');
 		overdueMinutes = v && Number.isFinite(v) ? String(v) : 'off';
 		offRouteAlerts = effective<boolean>(settings, 'safety_off_route_alerts') === true;
+		choices = 'ready';
 	}
 
-	/// The server kept another value: a control left on the refused one would
-	/// say the safety net is set when it is not.
-	function showKept(e: unknown) {
-		if (e instanceof SettingsNotAppliedError && auth.user) show(peekCachedSettings(auth.user.id));
+	onMount(async () => {
+		await auth.ready();
+		if (!auth.user) return;
+		await Promise.all([reload(), loadChoices()]);
+		loading = false;
+	});
+
+	/// What stands after a refused save. A control left on the refused value
+	/// would say the safety net is set when it is not, and a value remembered
+	/// here can be that one: settings read again mid-save carry the change.
+	function showKept() {
+		if (auth.user) show(peekCachedSettings(auth.user.id));
+	}
+
+	/// A change that only waits on this browser is not watching over anyone yet.
+	async function saveChoice(changes: PrefsBag, done: 'safety.offRouteSaved' | 'safety.overdueSaved') {
+		let queued = false;
+		await updateUniversal(auth.user!.id, changes, () => (queued = true));
+		if (queued) showToast(m('common.savedOnBrowser'), 'info', 8000);
+		else showToast(m(done), 'success');
 	}
 
 	async function saveOffRoute() {
 		if (!auth.user) return;
 		try {
-			await updateUniversal(auth.user.id, { safety_off_route_alerts: offRouteAlerts });
-			showToast(m('safety.offRouteSaved'), 'success');
+			await saveChoice({ safety_off_route_alerts: offRouteAlerts }, 'safety.offRouteSaved');
 		} catch (e) {
-			showKept(e);
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			showKept();
+			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
 
 	async function saveOverdue() {
 		if (!auth.user) return;
 		try {
-			await updateUniversal(auth.user.id, {
-				safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes),
-			});
-			showToast(m('safety.overdueSaved'), 'success');
+			await saveChoice(
+				{ safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes) },
+				'safety.overdueSaved',
+			);
 		} catch (e) {
-			showKept(e);
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			showKept();
+			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
 
@@ -167,16 +187,53 @@
 		}
 	}
 
+	type Standing = 'open' | 'contact' | 'gone' | 'unread';
+
+	/// An answer that is not a clear yes proves nothing: the server may have
+	/// saved it and lost the reply, or matched no row. Only a fresh read says
+	/// what holds now, so the page reports that and never guesses.
+	async function readStanding(id: string): Promise<Standing> {
+		try {
+			const [p, co] = await Promise.all([fetchPendingSafetyRequests(), fetchSafetyContactOf()]);
+			if (p.error || co.error) return 'unread';
+			pending = p.requests;
+			contactOf = co.relationships;
+		} catch {
+			return 'unread';
+		}
+		if (pending.some((r) => r.id === id)) return 'open';
+		return contactOf.some((r) => r.id === id) ? 'contact' : 'gone';
+	}
+
+	const sayFailed = (
+		key:
+			| 'safety.confirmFailed'
+			| 'safety.declineFailed'
+			| 'safety.answerUnread'
+			| 'safety.contactOfSmsFailed'
+			| 'safety.contactOfWithdrawFailed',
+		failure: unknown,
+	) => showToast(m(key, { error: errorCopy(failure, m, key) }), 'error', 8000);
+
 	async function handleConfirm(req: PendingSafetyRequest) {
 		if (respondingId) return;
 		respondingId = req.id;
 		try {
-			await confirmSafetyRequest(req.id, req.has_phone && smsOptIn.has(req.id));
-			smsOptIn.delete(req.id);
-			await reload();
-			showToast(m('safety.confirmedToast'), 'success');
-		} catch (e) {
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			let failure: unknown;
+			const yes = await confirmSafetyRequest(req.id, req.has_phone && smsOptIn.has(req.id)).catch(
+				(e) => void (failure = e),
+			);
+			const standing = yes ? 'contact' : await readStanding(req.id);
+			if (standing === 'contact') {
+				smsOptIn.delete(req.id);
+				pending = pending.filter((r) => r.id !== req.id);
+				showToast(m('safety.confirmedToast'), 'success');
+				if (yes) await reload();
+			} else if (standing === 'gone') {
+				showToast(m('safety.confirmGone'), 'error', 8000);
+			} else {
+				sayFailed(standing === 'open' ? 'safety.confirmFailed' : 'safety.answerUnread', failure);
+			}
 		} finally {
 			respondingId = null;
 		}
@@ -186,11 +243,17 @@
 		if (respondingId) return;
 		respondingId = req.id;
 		try {
-			await declineSafetyRequest(req.id);
-			await reload();
-			showToast(m('safety.declinedToast'), 'info');
-		} catch (e) {
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			let failure: unknown;
+			if (await declineSafetyRequest(req.id).catch((e) => void (failure = e))) {
+				pending = pending.filter((r) => r.id !== req.id);
+				showToast(m('safety.declinedToast'), 'info');
+				await reload();
+				return;
+			}
+			const standing = await readStanding(req.id);
+			if (standing === 'open') sayFailed('safety.declineFailed', failure);
+			else if (standing === 'unread') sayFailed('safety.answerUnread', failure);
+			else showToast(m('safety.requestGone'), 'info', 8000);
 		} finally {
 			respondingId = null;
 		}
@@ -200,27 +263,37 @@
 		if (contactOfBusyId) return;
 		contactOfBusyId = rel.id;
 		try {
-			const ok = await setSafetySmsOptIn(rel.id, next);
-			await reload();
+			let failure: unknown;
+			const ok = await setSafetySmsOptIn(rel.id, next).catch((e) => void (failure = e));
+			if (failure) {
+				// The server may have saved it before the answer was lost.
+				const standing = await readStanding(rel.id);
+				const held = contactOf.find((r) => r.id === rel.id);
+				if (standing === 'unread' || (held && (held.sms_opt_in_at !== null) !== next)) {
+					input.checked = !next;
+					sayFailed(standing === 'unread' ? 'safety.answerUnread' : 'safety.contactOfSmsFailed', failure);
+					return;
+				}
+				if (!held) {
+					showToast(m('safety.contactOfSmsNoChange'), 'error');
+					return;
+				}
+			} else {
+				await reload();
+			}
 			// A consent control must never read as a state the server didn't
 			// record. Svelte skips re-writing `checked` when the derived value
 			// is unchanged, so a refused write would leave the user's click
 			// standing in the DOM — re-assert it from the reloaded row.
 			const after = contactOf.find((r) => r.id === rel.id);
 			input.checked = after ? after.sms_opt_in_at !== null : next;
-			if (!ok) {
+			if (!ok && !failure) {
 				showToast(m('safety.contactOfSmsNoChange'), 'error');
 				return;
 			}
 			showToast(
 				m(next ? 'safety.contactOfSmsOnToast' : 'safety.contactOfSmsOffToast'),
 				'success',
-			);
-		} catch (e) {
-			input.checked = !next;
-			showToast(
-				m('safety.contactOfSmsFailed', { error: errorCopy(e, m, 'safety.contactOfSmsFailed') }),
-				'error',
 			);
 		} finally {
 			contactOfBusyId = null;
@@ -234,19 +307,19 @@
 		if (contactOfBusyId) return;
 		contactOfBusyId = rel.id;
 		try {
-			const ok = await declineSafetyRequest(rel.id);
-			await reload();
-			showToast(
-				ok ? m('safety.contactOfWithdrawnToast') : m('safety.contactOfSmsNoChange'),
-				ok ? 'info' : 'error',
-			);
-		} catch (e) {
-			showToast(
-				m('safety.contactOfWithdrawFailed', {
-					error: errorCopy(e, m, 'safety.contactOfWithdrawFailed'),
-				}),
-				'error',
-			);
+			let failure: unknown;
+			const yes = await declineSafetyRequest(rel.id).catch((e) => void (failure = e));
+			const standing = yes ? 'gone' : await readStanding(rel.id);
+			if (standing === 'gone') {
+				contactOf = contactOf.filter((r) => r.id !== rel.id);
+				showToast(m('safety.contactOfWithdrawnToast'), 'info');
+				if (yes) await reload();
+			} else {
+				sayFailed(
+					standing === 'unread' ? 'safety.answerUnread' : 'safety.contactOfWithdrawFailed',
+					failure,
+				);
+			}
 		} finally {
 			contactOfBusyId = null;
 			confirmingWithdraw = null;
@@ -368,34 +441,50 @@
 			<h2 id={settingRowId('safety.overdueTitle')}>{m('safety.overdueTitle')}</h2>
 			<p class="tagline">{m('safety.overdueIntro')}</p>
 		</header>
-		<label class="field overdue-field">
-			<span class="label-text">{m('safety.overdueLabel')}</span>
-			<select bind:value={overdueMinutes} onchange={saveOverdue} data-testid="safety-overdue-select">
-				<option value="off">{m('safety.overdueOff')}</option>
-				{#each OVERDUE_CHOICES as minutes (minutes)}
-					<option value={minutes}>{m('safety.overdueMinutesOption', { minutes })}</option>
-				{/each}
-			</select>
-		</label>
+		{#if choices === 'loading'}
+			<SkeletonBlock height="3.25rem" radius="var(--radius-md)" />
+		{:else if choices === 'failed'}
+			<div class="error-banner" role="alert" data-testid="safety-choices-error">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div><strong>{m('profile.sectionLoadError')}</strong></div>
+				<button
+					class="btn btn-outline"
+					onclick={handsFocus(loadChoices, ['[data-testid="safety-choices-retry"]', '[data-testid="safety-overdue-select"]'])}
+					data-testid="safety-choices-retry">{m('safety.retry')}</button
+				>
+			</div>
+		{:else}
+			<label class="field overdue-field">
+				<span class="label-text">{m('safety.overdueLabel')}</span>
+				<select bind:value={overdueMinutes} onchange={saveOverdue} data-testid="safety-overdue-select">
+					<option value="off">{m('safety.overdueOff')}</option>
+					{#each OVERDUE_CHOICES as minutes (minutes)}
+						<option value={minutes}>{m('safety.overdueMinutesOption', { minutes })}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
 		<p class="overdue-note">{m('safety.overdueNote')}</p>
 	</section>
 
 	{#if offRouteEnabled}
-		<section class="card" data-testid="safety-off-route-card">
-			<header class="section-head">
-				<h2 id={settingRowId('safety.offRouteTitle')}>{m('safety.offRouteTitle')}</h2>
-				<p class="tagline" id="safety-off-route-intro">{m('safety.offRouteIntro')}</p>
-			</header>
-			<ListRow
-				kind="toggle"
-				title={m('safety.offRouteLabel')}
-				bind:checked={offRouteAlerts}
-				onchange={saveOffRoute}
-				describedby="safety-off-route-intro"
-				testid="safety-off-route-toggle"
-			/>
-			<p class="overdue-note">{m('safety.offRouteNote')}</p>
-		</section>
+		{#if choices === 'ready'}
+			<section class="card" data-testid="safety-off-route-card">
+				<header class="section-head">
+					<h2 id={settingRowId('safety.offRouteTitle')}>{m('safety.offRouteTitle')}</h2>
+					<p class="tagline" id="safety-off-route-intro">{m('safety.offRouteIntro')}</p>
+				</header>
+				<ListRow
+					kind="toggle"
+					title={m('safety.offRouteLabel')}
+					bind:checked={offRouteAlerts}
+					onchange={saveOffRoute}
+					describedby="safety-off-route-intro"
+					testid="safety-off-route-toggle"
+				/>
+				<p class="overdue-note">{m('safety.offRouteNote')}</p>
+			</section>
+		{/if}
 	{/if}
 
 	{#if pending.length > 0}
@@ -536,6 +625,7 @@
 
 	.error-banner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding: var(--space-md) var(--space-lg);
@@ -545,7 +635,7 @@
 		color: var(--color-text);
 	}
 	.error-banner > div {
-		flex: 1;
+		flex: 1 1 10rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
@@ -561,6 +651,7 @@
 
 	.add-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: var(--space-md);
 		padding-bottom: var(--space-lg);
@@ -573,6 +664,9 @@
 		gap: var(--space-2xs);
 		flex: 1;
 		min-width: 0;
+	}
+	.add-row .field {
+		flex: 1 1 min(12rem, 100%);
 	}
 	.label-text {
 		font-size: 0.82rem;
@@ -598,6 +692,7 @@
 	}
 	.contact {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-md);
@@ -607,6 +702,7 @@
 		background: var(--color-bg-tertiary);
 	}
 	.who {
+		flex: 1 1 min(10rem, 100%);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2xs);
@@ -629,7 +725,7 @@
 	}
 	.badge .material-symbols { font-size: 0.95rem; }
 	.badge.confirmed {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 	.badge.pending {
@@ -637,7 +733,7 @@
 		background: color-mix(in srgb, var(--color-warning) 15%, transparent);
 	}
 	.badge.sms {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 	.who .badge + .badge { margin-top: var(--space-2xs); }

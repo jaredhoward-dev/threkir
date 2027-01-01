@@ -1,5 +1,5 @@
 // Source-scan guard for issue #666 S7-followup, widened in round 12: NO colour
-// source that lacks a 4.5:1 guarantee may paint type. Three families are
+// source that lacks a 4.5:1 guarantee may paint type. Four families are
 // scanned, and each has a correct non-text use, so the rule is positional
 // rather than a ban:
 //
@@ -17,6 +17,11 @@
 //    entry is measured to 1.4.11's 3:1 against its surface and NONE of them is
 //    built to 4.5:1; the round-12 `kinds` scale is the reason this family is
 //    here, because its predecessor was a label colour.
+//  * THE ACCENT, `colorScheme.primary`. Light coral is 4.77:1 on white but
+//    3.88:1 on a dialog, 3.97:1 on the scrolled-under app bar and 4.06:1 on
+//    its own 12% tint, and a call site cannot see which one it will land on.
+//    Type takes `AppSemanticColors.primaryText`; `contrast_guard_test.dart`
+//    computes that token on every one of those surfaces.
 //  * RAW `Color(0x…)` LITERALS, which carry no measurement at all. A literal in
 //    a rasterised share card or over a map basemap is legitimate — neither
 //    follows the device theme — so those are count-pinned per file with the
@@ -101,7 +106,7 @@ enum _Use { text, mark, derived }
 /// carries. `derived` occurrences are counted per family, because what earns an
 /// exemption differs: a boundary token held in a local is one claim, a raw hex
 /// in a share-card rasteriser is another.
-enum _Family { boundary, palette, literal }
+enum _Family { boundary, palette, accent, literal }
 
 final _patterns = <_Family, RegExp>{
   _Family.boundary: RegExp(
@@ -112,6 +117,9 @@ final _patterns = <_Family, RegExp>{
       r'ChartPalette\s*\.\s*(?:of|ofTheme)\s*\([^)]*\)\s*\.\s*\w+'
       r'|\.\s*(?:series|zones|ramp|kinds)\s*\['
       r'|palette\s*\.\s*(?:series|zones|ramp|kinds|bar)\b'),
+  // A thinned accent is a tint, which `thinned_token_register_test` owns.
+  _Family.accent: RegExp(r'\b(?:colorScheme|scheme|cs)\s*\.\s*primary\b'
+      r'(?!\s*\.\s*with)'),
   _Family.literal: RegExp(r'Color\(0x[0-9A-Fa-f]{6,8}\)'),
 };
 
@@ -121,6 +129,8 @@ const _remedies = <_Family, String>{
       'completed-day fill) — use `onSurfaceVariant`',
   _Family.palette: 'a §505 chart scale is measured to 1.4.11\'s 3:1, not to '
       '4.5:1 — the mark keeps the hue, the label takes a text token',
+  _Family.accent: 'light coral is 3.88:1 on a dialog and 4.06:1 on its own '
+      'tint — use `AppSemanticColors.of(context).primaryText`',
   _Family.literal: 'a raw hex carries no measurement — put it in a per-'
       'brightness palette and read a text token here',
 };
@@ -166,6 +176,46 @@ const _derivedAllowlist = <_Family, Map<String, int>>{
     // The workout-kind mark, resolved once for both plan surfaces.
     'lib/workout_kind_color.dart': 1,
   },
+  _Family.accent: {
+    // Each holds the accent in a local or hands it to a widget of our own, and it
+    // lands on a glyph, a fill, a border, a stroke or a map line, which owe 3:1.
+    'lib/exercise_demonstration.dart': 1,
+    'lib/help_illustration.dart': 1,
+    // The runner's own bubble, a fill under `onPrimary`.
+    'lib/screens/coach_screen.dart': 1,
+    // `SectionHeader(iconColor:)`.
+    'lib/screens/event_detail_screen.dart': 1,
+    // The selected line on the map, and a zone's edge.
+    'lib/screens/explore_screen.dart': 1,
+    'lib/screens/privacy_zones_screen.dart': 1,
+    // The unread pill's and the split bar's fill, under `onPrimary`.
+    'lib/screens/messages_screen.dart': 1,
+    'lib/screens/run_detail_screen.dart': 1,
+    // A goal's progress bar and its glyph.
+    'lib/screens/progress_screen.dart': 1,
+    // The phase pill's border.
+    'lib/screens/session_detail_screen.dart': 2,
+    // The kind disc's fill and glyph.
+    'lib/widgets/activity_timeline_list.dart': 2,
+    'lib/widgets/near_you_section.dart': 1,
+    // Glyphs.
+    'lib/widgets/idle_setup_chip.dart': 1,
+    'lib/widgets/nutrition_summary_card.dart': 2,
+    'lib/widgets/run_social_section.dart': 1,
+    // Map pins.
+    'lib/widgets/live_run_map.dart': 1,
+    'lib/widgets/map_pin_dot.dart': 1,
+    // The selected day's bar track, through `colorScheme.copyWith`.
+    'lib/widgets/nutrition_day_picker.dart': 1,
+    // Ring and segment strokes, and the banner's border and glyph.
+    'lib/widgets/nutrition_rings_card.dart': 1,
+    'lib/widgets/race_banner.dart': 1,
+    'lib/widgets/session_progress_strip.dart': 1,
+    // A menu row's glyph, a filter chip's glyph, an active map chip's fill.
+    '../../packages/ui_kit/lib/src/widgets/app_menu.dart': 1,
+    '../../packages/ui_kit/lib/src/widgets/filter_bar.dart': 1,
+    '../../packages/ui_kit/lib/src/widgets/map_overlay_chip.dart': 1,
+  },
 };
 
 /// file -> exact expected count of raw literals in TEXT position, with the
@@ -207,6 +257,7 @@ const _colorHelpers = <String, int>{
 final _foregroundParam = RegExp(
   r'foregroundColor\s*:\s*(?:const\s+)?'
   r'(?:[\w.]*colorScheme\.outlineVariant|[\w.]*colorScheme\.outline\b'
+  r'|[\w.]*(?:colorScheme|scheme|cs)\.primary\b'
   r'|[\w.]*dividerColor\b|Color\(0x[0-9A-Fa-f]{6,8}\))',
 );
 
@@ -242,6 +293,10 @@ const _thinningFixtures = <(String, bool)>[
 /// regex, and the fixtures pin it from both sides.
 _Use classify(String src, int at) {
   for (final parts in enclosingHosts(src, at)) {
+    // `colorScheme.copyWith(role: …)` re-points a role, which may be a fill.
+    if (parts.last == 'copyWith' && parts.contains('colorScheme')) {
+      return _Use.derived;
+    }
     // The trailing segment decides type (`…bodySmall?.copyWith`); a mark may
     // be reached through a named factory, so any segment counts
     // (`Border.all`, `BoxDecoration.lerp`, `canvas.drawLine`).
@@ -369,6 +424,24 @@ void main() {
     expect(blanked.substring(0, hits.single.start).split('\n').length, 2);
   });
 
+  test('the accent matcher sees every spelling of the scheme', () {
+    final accent = _patterns[_Family.accent]!;
+    for (final (source, flagged) in const [
+      ('TextStyle(color: theme.colorScheme.primary)', true),
+      ('TextStyle(color: Theme.of(context).colorScheme.primary)', true),
+      ('TextStyle(color: scheme.primary)', true),
+      ('TextStyle(color: cs.primary)', true),
+      ('TextStyle(color: scheme.primaryContainer)', false),
+      ('TextStyle(color: scheme.onPrimary)', false),
+      ('BoxDecoration(color: scheme.primary.withValues(alpha: 0.1))', false),
+      ('TextStyle(color: AppSemanticColors.of(context).primaryText)', false),
+    ]) {
+      expect(accent.hasMatch(source), flagged, reason: source);
+    }
+    const fill = 'theme.colorScheme.copyWith(surface: theme.colorScheme.primary)';
+    expect(classify(fill, fill.lastIndexOf('colorScheme')), _Use.derived);
+  });
+
   test('the thinning matcher decides every fixture the way the rule says', () {
     final wrong = <String>[];
     for (final (source, shouldFlag) in _thinningFixtures) {
@@ -451,9 +524,12 @@ void main() {
       ('foregroundColor: const Color(0xFF8B5CF6),', true),
       ('foregroundColor: theme.colorScheme.outline,', true),
       ('foregroundColor: t.dividerColor,', true),
+      ('foregroundColor: theme.colorScheme.primary,', true),
+      ('foregroundColor: scheme.primary,', true),
       // must spare: a token with its own text floor, and a FILL argument in the
       // same constructor — the parameter name is the whole signal.
-      ('foregroundColor: theme.colorScheme.primary,', false),
+      ('foregroundColor: AppSemanticColors.of(context).primaryText,', false),
+      ('foregroundColor: scheme.onPrimary,', false),
       ('foregroundColor: theme.colorScheme.onSurfaceVariant,', false),
       ('backgroundColor: const Color(0xFF8B5CF6),', false),
       ('side: const BorderSide(color: Color(0xFF8B5CF6)),', false),
@@ -473,6 +549,10 @@ void main() {
       for (final file in dartFiles(root)) {
         final src = blankNonCode(file.readAsStringSync());
         for (final m in _foregroundParam.allMatches(src)) {
+          // An icon button's foreground is its glyph, a mark.
+          if (enclosingHosts(src, m.start).first.contains('IconButton')) {
+            continue;
+          }
           final line = src.substring(0, m.start).split('\n').length;
           violations.add('${file.path}:$line paints a button label in an '
               'unmeasured colour. `foregroundColor` is type wherever it '

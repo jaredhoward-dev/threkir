@@ -60,7 +60,8 @@ test.describe('/runs/[id] age grade, when its inputs could not be read', () => {
 		run: number,
 		failing: string
 	): Promise<() => void> {
-		let fail = false;
+		// The page remembers settings it has read, so theirs fail from the start.
+		let fail = failing.includes('user_settings');
 		await mockRoute(page, failing, (route) =>
 			fail && route.request().method() === 'GET'
 				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, AppSpace, FieldColumn, FieldPair;
+    show AppButtonStyles, AppSpace, FieldColumn, FieldPair;
 
 import '../a11y_announce.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -277,8 +277,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         onPressed: valid ? _save : null,
       ),
       secondary: TextButton.icon(
-        style: TextButton.styleFrom(
-            foregroundColor: AppSemanticColors.of(context).danger),
+        style: AppButtonStyles.danger(context),
         icon: const Icon(Icons.delete_outline),
         label: Text(l10n.nutritionDelete),
         onPressed: _saving

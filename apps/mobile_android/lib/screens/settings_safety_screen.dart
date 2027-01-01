@@ -1,17 +1,24 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        ActionListTile,
+        AppButtonStyles,
+        AppSemanticColors,
         FieldColumn,
         ListRow,
         ListSkeleton,
+        NamedField,
         PageHeader,
         PageState,
         PushedPage,
         SectionHeader;
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../e164.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../off_route_flag.dart';
@@ -41,6 +48,9 @@ class SettingsSafetyScreen extends StatefulWidget {
   @override
   State<SettingsSafetyScreen> createState() => _SettingsSafetyScreenState();
 }
+
+/// What the server holds on one relationship with somebody else's list.
+enum _Standing { open, contact, gone, unread }
 
 class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   // Mirror the server-side CHECK so the user gets an inline message before a
@@ -101,15 +111,14 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPrefs();
+    if (_prefsKnown) {
+      _loadPrefs();
+    } else {
+      unawaited(_readPrefs());
+    }
     widget.settingsSync?.addListener(_onSync);
     _load();
     _probeSafetyAudience();
-  }
-
-  /// A change that waited offline may have been sent, and not taken.
-  void _onSync() {
-    if (mounted) setState(_loadPrefs);
   }
 
   Future<void> _probeSafetyAudience() async {
@@ -139,7 +148,47 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   /// or cache-backed offline).
   bool get _prefsEditable => widget.settingsSync?.synced == true;
 
+  // Off is a claim that nobody will be alerted, and a change made from a
+  // guessed value is written over the real one, so until every control here
+  // is known none is drawn.
+  bool _prefsRead = false;
+  bool _prefsFailed = false;
+
+  bool get _prefsKnown {
+    final sync = widget.settingsSync;
+    if (sync == null) return true;
+    final service = sync.service;
+    return service != null &&
+        service.isUniversalKnown(SettingsKeys.safetyOverdueMinutes) &&
+        service.isUniversalKnown(SettingsKeys.safetyOffRouteAlerts) &&
+        service.isDeviceKnown(SettingsKeys.autoLiveShare);
+  }
+
+  Future<void> _readPrefs() async {
+    if (_prefsFailed) setState(() => _prefsFailed = false);
+    try {
+      await widget.settingsSync?.reloadedService().timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('safety settings not read: $e');
+    }
+    if (!mounted || _prefsRead) return;
+    setState(() {
+      if (_prefsKnown) {
+        _loadPrefs();
+      } else {
+        _prefsFailed = true;
+      }
+    });
+  }
+
+  /// A change that waited offline may have been sent, and not taken.
+  void _onSync() {
+    if (mounted && (_prefsRead || _prefsKnown)) setState(_loadPrefs);
+  }
+
   void _loadPrefs() {
+    _prefsRead = true;
+    _prefsFailed = false;
     final service = widget.settingsSync?.service;
     if (service == null) return;
     final overdue = service.effective<num>(SettingsKeys.safetyOverdueMinutes);
@@ -155,10 +204,16 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     _recomputeAutoLiveShare();
   }
 
+  /// The server scans for the alerts, so one that is still only on this phone
+  /// is not on yet.
+  bool _queued(String key) =>
+      widget.settingsSync?.service?.isUniversalQueued(key) ?? false;
+
   // A safety switch that reads on while the server still has it off is worse
   // than one that visibly refused: nobody is being alerted, and the control
-  // says otherwise. Every setter below reverts the optimistic value when the
-  // write fails and offers a retry.
+  // says otherwise. Every setter below puts back what the settings hold when
+  // the write fails, not the value it replaced, which may itself have been
+  // refused since, and offers a retry.
   Future<void> _setOverdueMinutes(int? minutes) async {
     final l10n = AppLocalizations.of(context);
     final previous = _overdueMinutes;
@@ -169,14 +224,16 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     try {
       await widget.settingsSync
           ?.updateUniversal({SettingsKeys.safetyOverdueMinutes: minutes});
-      _banner(l10n.safetyOverdueSaved);
+      _banner(_queued(SettingsKeys.safetyOverdueMinutes)
+          ? l10n.commonSavedOnPhone
+          : l10n.safetyOverdueSaved);
     } catch (e) {
       debugPrint('safety overdue save failed: $e');
       if (mounted) {
         setState(() {
           _overdueMinutes = previous;
-          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
+          _loadPrefs();
         });
       }
       _banner(l10n.safetySettingSaveFailed(friendlyError(l10n, e)),
@@ -199,8 +256,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _autoLiveShareExplicit = previous;
-          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
+          _loadPrefs();
         });
       }
       _banner(l10n.safetySettingSaveFailed(friendlyError(l10n, e)),
@@ -218,13 +275,16 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     try {
       await widget.settingsSync
           ?.updateUniversal({SettingsKeys.safetyOffRouteAlerts: value});
+      if (_queued(SettingsKeys.safetyOffRouteAlerts)) {
+        _banner(l10n.commonSavedOnPhone);
+      }
     } catch (e) {
       debugPrint('safety off-route save failed: $e');
       if (mounted) {
         setState(() {
           _offRouteAlerts = previous;
-          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
+          _loadPrefs();
         });
       }
       _banner(l10n.safetySettingSaveFailed(friendlyError(l10n, e)),
@@ -243,8 +303,10 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   /// True when every list on screen is fresh. Each section is read on its
   /// own, so one failed read leaves the other two standing. A failure shows
   /// the stale banner (or, for a section that never loaded, its inline
-  /// error), so a caller only confirms its own write over current lists.
-  Future<bool> _reload() async {
+  /// error), so a caller whose write changes only these lists confirms it only
+  /// over current ones. An answer the server said yes to is passed as [saved]
+  /// and said whatever the reads do.
+  Future<bool> _reload({String? saved}) async {
     final api = widget.api;
     if (api == null || api.userId == null) return true;
     final (contacts, pending, contactOf) = await (
@@ -274,8 +336,10 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       _contactOfFailed = !_contactOfLoaded;
     });
     if (stale) {
-      _banner(AppLocalizations.of(context).commonStaleRefreshFailed,
-          onRetry: _reload);
+      final failed = AppLocalizations.of(context).commonStaleRefreshFailed;
+      _banner(saved == null ? failed : '$saved\n$failed', onRetry: _reload);
+    } else if (saved != null) {
+      _banner(saved);
     }
     return contacts != null && pending != null && contactOf != null;
   }
@@ -295,10 +359,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   }
 
 
-  void _banner(String message, {VoidCallback? onRetry}) {
+  void _banner(String message, {VoidCallback? onRetry, bool long = false}) {
     if (!mounted) return;
     if (onRetry == null) {
-      showTopBanner(context, message);
+      showTopBanner(context, message,
+          duration: Duration(seconds: long ? 6 : 3));
       return;
     }
     showTopBanner(
@@ -362,23 +427,68 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     }
   }
 
+  /// An answer that is not a clear yes proves nothing: the server may have
+  /// saved it and lost the reply, or matched no row. Only a fresh read says
+  /// what holds now, so the screen reports that and never guesses.
+  Future<_Standing> _readStanding(ApiClient api, String id) async {
+    final (pending, contactOf) = await (
+      _settle(api.fetchPendingSafetyRequests()),
+      _settle(api.fetchSafetyContactOf()),
+    ).wait;
+    if (!mounted || pending == null || contactOf == null) {
+      return _Standing.unread;
+    }
+    setState(() {
+      _pending = pending;
+      _pendingLoaded = true;
+      _pendingFailed = false;
+      _contactOf = contactOf;
+      _contactOfLoaded = true;
+      _contactOfFailed = false;
+    });
+    if (pending.any((r) => r.id == id)) return _Standing.open;
+    return contactOf.any((r) => r.id == id)
+        ? _Standing.contact
+        : _Standing.gone;
+  }
+
   Future<void> _confirm(PendingSafetyRequest req) async {
     final l10n = AppLocalizations.of(context);
     final api = widget.api;
     if (api == null || _respondingId != null) return;
     setState(() => _respondingId = req.id);
+    var yes = false;
+    Object failure = '';
     try {
-      await api.confirmSafetyRequest(req.id,
+      yes = await api.confirmSafetyRequest(req.id,
           smsOptIn: req.hasPhone && _smsOptIn.contains(req.id));
-      _smsOptIn.remove(req.id);
-      if (await _reload()) _banner(l10n.safetyConfirmedToast);
     } catch (e) {
-      debugPrint('safety add failed: $e');
-      _banner(l10n.safetyAddFailed(friendlyError(l10n, e)),
-          onRetry: () => _confirm(req));
-    } finally {
-      if (mounted) setState(() => _respondingId = null);
+      debugPrint('safety confirm failed: $e');
+      failure = e;
     }
+    final standing =
+        yes ? _Standing.contact : await _readStanding(api, req.id);
+    if (!mounted) return;
+    switch (standing) {
+      case _Standing.contact:
+        _smsOptIn.remove(req.id);
+        setState(() =>
+            _pending = [..._pending.where((r) => r.id != req.id)]);
+        if (yes) {
+          await _reload(saved: l10n.safetyConfirmedToast);
+        } else {
+          _banner(l10n.safetyConfirmedToast);
+        }
+      case _Standing.gone:
+        _banner(l10n.safetyConfirmGone, long: true);
+      case _Standing.open:
+        _banner(l10n.safetyConfirmFailed(friendlyError(l10n, failure)),
+            onRetry: () => _confirm(req));
+      case _Standing.unread:
+        _banner(l10n.safetyAnswerUnread(friendlyError(l10n, failure)),
+            onRetry: () => _confirm(req));
+    }
+    if (mounted) setState(() => _respondingId = null);
   }
 
   Future<void> _decline(PendingSafetyRequest req) async {
@@ -386,16 +496,32 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     final api = widget.api;
     if (api == null || _respondingId != null) return;
     setState(() => _respondingId = req.id);
+    var yes = false;
+    Object failure = '';
     try {
-      await api.declineSafetyRequest(req.id);
-      if (await _reload()) _banner(l10n.safetyDeclinedToast);
+      yes = await api.declineSafetyRequest(req.id);
     } catch (e) {
-      debugPrint('safety add failed: $e');
-      _banner(l10n.safetyAddFailed(friendlyError(l10n, e)),
-          onRetry: () => _decline(req));
-    } finally {
-      if (mounted) setState(() => _respondingId = null);
+      debugPrint('safety decline failed: $e');
+      failure = e;
     }
+    if (yes) {
+      if (!mounted) return;
+      setState(
+          () => _pending = [..._pending.where((r) => r.id != req.id)]);
+      await _reload(saved: l10n.safetyDeclinedToast);
+    } else {
+      switch (await _readStanding(api, req.id)) {
+        case _Standing.open:
+          _banner(l10n.safetyDeclineFailed(friendlyError(l10n, failure)),
+              onRetry: () => _decline(req));
+        case _Standing.unread:
+          _banner(l10n.safetyAnswerUnread(friendlyError(l10n, failure)),
+              onRetry: () => _decline(req));
+        case _Standing.contact || _Standing.gone:
+          _banner(l10n.safetyRequestGone, long: true);
+      }
+    }
+    if (mounted) setState(() => _respondingId = null);
   }
 
   // The switch reads straight off the reloaded row rather than off an
@@ -416,8 +542,24 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
           : l10n.safetyContactOfSmsNoChange);
     } catch (e) {
       debugPrint('safety sms opt-in failed: $e');
-      _banner(l10n.safetyContactOfSmsFailed(friendlyError(l10n, e)),
-          onRetry: () => _setContactOfSms(rel, value));
+      // The server may have saved it and lost the reply (decisions § 3745).
+      final standing = await _readStanding(api, rel.id);
+      final error = friendlyError(l10n, e);
+      final held = _contactOf.where((r) => r.id == rel.id).firstOrNull;
+      switch (standing) {
+        case _Standing.unread:
+          _banner(l10n.safetyAnswerUnread(error),
+              onRetry: () => _setContactOfSms(rel, value));
+        case _Standing.contact when held?.isSmsOptedIn == value:
+          _banner(value
+              ? l10n.safetyContactOfSmsOnToast
+              : l10n.safetyContactOfSmsOffToast);
+        case _Standing.contact:
+          _banner(l10n.safetyContactOfSmsFailed(error),
+              onRetry: () => _setContactOfSms(rel, value));
+        case _Standing.open || _Standing.gone:
+          _banner(l10n.safetyContactOfSmsNoChange);
+      }
     } finally {
       if (mounted) setState(() => _contactOfBusyId = null);
     }
@@ -444,19 +586,33 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     );
     if (!confirmed || !mounted) return;
     setState(() => _contactOfBusyId = rel.id);
+    var yes = false;
+    Object failure = '';
     try {
-      final ok = await api.declineSafetyRequest(rel.id);
-      if (!await _reload()) return;
-      _banner(ok
-          ? l10n.safetyContactOfWithdrawnToast
-          : l10n.safetyContactOfSmsNoChange);
+      yes = await api.declineSafetyRequest(rel.id);
     } catch (e) {
       debugPrint('safety withdraw failed: $e');
-      _banner(l10n.safetyContactOfWithdrawFailed(friendlyError(l10n, e)),
-          onRetry: () => _withdrawContactOf(rel));
-    } finally {
-      if (mounted) setState(() => _contactOfBusyId = null);
+      failure = e;
     }
+    final standing = yes ? _Standing.gone : await _readStanding(api, rel.id);
+    if (!mounted) return;
+    if (standing == _Standing.gone) {
+      setState(() =>
+          _contactOf = [..._contactOf.where((r) => r.id != rel.id)]);
+      if (yes) {
+        await _reload(saved: l10n.safetyContactOfWithdrawnToast);
+      } else {
+        _banner(l10n.safetyContactOfWithdrawnToast);
+      }
+    } else {
+      final error = friendlyError(l10n, failure);
+      _banner(
+          standing == _Standing.unread
+              ? l10n.safetyAnswerUnread(error)
+              : l10n.safetyContactOfWithdrawFailed(error),
+          onRetry: () => _withdrawContactOf(rel));
+    }
+    if (mounted) setState(() => _contactOfBusyId = null);
   }
 
   @override
@@ -488,41 +644,47 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: FieldColumn(
                     children: [
-                      TextField(
-                        controller: _emailCtl,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        enabled: !_adding,
+                      NamedField(
+                        label: l10n.safetyAddLabel,
                         decoration: InputDecoration(
-                          labelText: l10n.safetyAddLabel,
                           hintText: l10n.safetyAddHint,
                           errorText: _emailError,
                           errorMaxLines: 3,
                         ),
-                        onChanged: (_) {
-                          if (_emailError != null) {
-                            setState(() => _emailError = null);
-                          }
-                        },
-                        onSubmitted: (_) => _adding ? null : _add(),
+                        builder: (decoration) => TextField(
+                          controller: _emailCtl,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          enabled: !_adding,
+                          decoration: decoration,
+                          onChanged: (_) {
+                            if (_emailError != null) {
+                              setState(() => _emailError = null);
+                            }
+                          },
+                          onSubmitted: (_) => _adding ? null : _add(),
+                        ),
                       ),
-                      TextField(
-                        controller: _phoneCtl,
-                        keyboardType: TextInputType.phone,
-                        autocorrect: false,
-                        enabled: !_adding,
+                      NamedField(
+                        label: l10n.safetyPhoneLabel,
                         decoration: InputDecoration(
-                          labelText: l10n.safetyPhoneLabel,
                           errorText: _phoneError,
                           errorMaxLines: 3,
                           hintText: '+447700900123',
                         ),
-                        onChanged: (_) {
-                          if (_phoneError != null) {
-                            setState(() => _phoneError = null);
-                          }
-                        },
-                        onSubmitted: (_) => _adding ? null : _add(),
+                        builder: (decoration) => TextField(
+                          controller: _phoneCtl,
+                          keyboardType: TextInputType.phone,
+                          autocorrect: false,
+                          enabled: !_adding,
+                          decoration: decoration,
+                          onChanged: (_) {
+                            if (_phoneError != null) {
+                              setState(() => _phoneError = null);
+                            }
+                          },
+                          onSubmitted: (_) => _adding ? null : _add(),
+                        ),
                       ),
                     ],
                   ),
@@ -566,7 +728,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                   )
                 else
                   for (final c in _contacts)
-                    ListTile(
+                    ActionListTile(
                       isThreeLine: c.contactPhone != null,
                       title: Text(c.contactEmail),
                       subtitle: Column(
@@ -579,7 +741,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                                 : l10n.safetyStatusPending,
                             style: TextStyle(
                               color: c.isConfirmed
-                                  ? theme.colorScheme.primary
+                                  ? AppSemanticColors.ofTheme(theme).primaryText
                                   : theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -592,7 +754,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                             Text(
                               l10n.safetySmsBadge,
                               style: TextStyle(
-                                  color: theme.colorScheme.primary),
+                                  color: AppSemanticColors.ofTheme(theme).primaryText),
                             )
                           else if (c.isSmsAwaitingOptIn)
                             Text(
@@ -602,10 +764,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                             ),
                         ],
                       ),
-                      trailing: TextButton(
+                      action: TextButton(
                         onPressed: () => _remove(c),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
+                        style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyRemove),
                       ),
                     ),
@@ -623,51 +784,64 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),
-                // The window sits under its label, full width: as a trailing
-                // control "Désactivée" at 2x left the label no room on a
-                // 320 dp phone.
-                ListTile(
-                  title: Text(l10n.safetyOverdueLabel),
-                  subtitle: DropdownButton<int?>(
-                    isExpanded: true,
-                    value: _overdueMinutes,
-                    onChanged: _prefsEditable ? (v) => _setOverdueMinutes(v) : null,
-                    items: [
-                      DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text(l10n.safetyOverdueOff),
-                      ),
-                      for (final minutes in _overdueChoices)
+                if (_prefsFailed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: AppErrorState.inline(
+                      key: const ValueKey('safety-settings-unread'),
+                      message: l10n.profileSectionError,
+                      onRetry: _readPrefs,
+                    ),
+                  )
+                else if (!_prefsRead)
+                  ListSkeleton.section(label: l10n.commonLoading, rows: 2)
+                else ...[
+                  // The window sits under its label, full width: as a trailing
+                  // control "Désactivée" at 2x left the label no room on a
+                  // 320 dp phone.
+                  ListTile(
+                    title: Text(l10n.safetyOverdueLabel),
+                    subtitle: DropdownButton<int?>(
+                      isExpanded: true,
+                      value: _overdueMinutes,
+                      onChanged: _prefsEditable ? (v) => _setOverdueMinutes(v) : null,
+                      items: [
                         DropdownMenuItem<int?>(
-                          value: minutes,
-                          child: Text(l10n.safetyOverdueMinutesOption(minutes)),
+                          value: null,
+                          child: Text(l10n.safetyOverdueOff),
                         ),
-                    ],
+                        for (final minutes in _overdueChoices)
+                          DropdownMenuItem<int?>(
+                            value: minutes,
+                            child: Text(l10n.safetyOverdueMinutesOption(minutes)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                ListRow.toggle(
-                  title: l10n.safetyAutoLiveShareTitle,
-                  subtitle: _safetyAudienceEnabled
-                      ? l10n.safetyAutoLiveShareSafetySubtitle
-                      : l10n.safetyAutoLiveShareSubtitle,
-                  value: _autoLiveShare,
-                  onChanged: _prefsEditable ? _setAutoLiveShare : null,
-                ),
-                if (_offRouteEnabled)
                   ListRow.toggle(
-                    title: l10n.safetyOffRouteTitle,
-                    subtitle: l10n.safetyOffRouteSubtitle,
-                    value: _offRouteAlerts,
-                    onChanged: _prefsEditable ? _setOffRouteAlerts : null,
+                    title: l10n.safetyAutoLiveShareTitle,
+                    subtitle: _safetyAudienceEnabled
+                        ? l10n.safetyAutoLiveShareSafetySubtitle
+                        : l10n.safetyAutoLiveShareSubtitle,
+                    value: _autoLiveShare,
+                    onChanged: _prefsEditable ? _setAutoLiveShare : null,
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    l10n.safetyOverdueNote,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  if (_offRouteEnabled)
+                    ListRow.toggle(
+                      title: l10n.safetyOffRouteTitle,
+                      subtitle: l10n.safetyOffRouteSubtitle,
+                      value: _offRouteAlerts,
+                      onChanged: _prefsEditable ? _setOffRouteAlerts : null,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      l10n.safetyOverdueNote,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
                   ),
-                ),
+                ],
                 if (_pendingFailed) ...[
                   const SizedBox(height: 16),
                   const Divider(height: 1),
@@ -776,7 +950,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                     ),
                   ),
                   for (final rel in _contactOf) ...[
-                    ListTile(
+                    ActionListTile(
                       title: Text(
                         l10n.safetyContactOfFor(
                           (rel.ownerName == null || rel.ownerName!.isEmpty)
@@ -784,12 +958,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                               : rel.ownerName!,
                         ),
                       ),
-                      trailing: TextButton(
+                      action: TextButton(
                         onPressed: _contactOfBusyId != null
                             ? null
                             : () => _withdrawContactOf(rel),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
+                        style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyContactOfWithdraw),
                       ),
                     ),

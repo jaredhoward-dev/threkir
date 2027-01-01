@@ -120,7 +120,8 @@
 		font-size: 1.1rem;
 	}
 	.first-run-alts a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
+		text-decoration: underline;
 	}
 
 	@media (max-width: 480px) {

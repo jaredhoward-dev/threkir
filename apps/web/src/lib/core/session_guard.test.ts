@@ -147,11 +147,35 @@ test('a fundraiser with no row is "not found" only once the sign-in was read', (
 	assert.match(src, /signInUnread \? m\('coachChat\.errorSignInUnread'\) : m\('fundraiser\.loadFailed'\)/);
 });
 
+test('a page open to visitors names what of the runner\'s own it could not load', () => {
+	for (const [page, when, missing] of [
+		['parks/+page.svelte', 'auth.signInUnread || ticksUnread', 'collections.ticksFailed'],
+		['parks/[region]/[park]/[course]/+page.svelte', 'auth.signInUnread || boardUnread', 'parks.boardFailed'],
+		['nutrition/fuel/+page.svelte', "unread && (carbs.source === 'fromDefault' || fluid.source === 'fromDefault')", 'fuelPlan.ratesUnread'],
+	]) {
+		const src = read(`routes/${page}`).replace(/\s+/g, ' ');
+		assert.ok(src.includes(`{#if ${when}} <SignInUnread missing={m('${missing}')}`), page);
+	}
+	for (const page of ['recap/[year]/+page.svelte', 'recap/[year]/[month]/+page.svelte']) {
+		const src = read(`routes/${page}`).replace(/\s+/g, ' ');
+		assert.ok(src.includes("{:else if auth.signInUnread || readUnread} <SignInUnread missing={t('runs.loadFailed')} /> {:else if !auth.user}"), page);
+	}
+	const explore = read('routes/explore/+page.svelte');
+	assert.match(explore, /note=\{locateNote \?\? unreadNote \?\? mineNote\}/);
+	assert.match(read('lib/explore/personal_heat.ts'), /await currentSession\(\);\s*const paths = /);
+});
+
+test('a failed unread count is never answered as none', () => {
+	const data = read('lib/core/data.ts');
+	const fn = data.slice(data.indexOf('export async function fetchUnreadNotificationCount('));
+	assert.match(fn.slice(0, fn.indexOf('\n}')), /if \(error\) throw dbError\(error\);/);
+});
+
 test('Retry asks at once by loading the page again, and stays put offline', () => {
 	const screen = read('lib/components/SignInUnread.svelte');
 	assert.match(screen, /if \(navigator\.onLine\) \{\s*location\.reload\(\);\s*return;/);
 	assert.match(screen, /await auth\.refreshSession\(\);/);
-	assert.match(screen, /href=\{signInHref\}/);
+	assert.match(screen, /const href = \$derived\(signInHref \?\? signInUrl\(/);
 });
 
 test('the Coach chat says it could not open instead of drawing an empty one', () => {

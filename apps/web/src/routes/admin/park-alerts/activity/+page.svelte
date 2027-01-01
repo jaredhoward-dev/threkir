@@ -277,7 +277,7 @@
 	}
 	.periods .active {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	section {
 		display: flex;

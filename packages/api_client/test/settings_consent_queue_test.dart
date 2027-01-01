@@ -177,7 +177,7 @@ void main() {
             .having((e) => e.code, 'code', '42501')),
       );
       expect(service.universal.containsKey('body_weight_kg'), isFalse);
-      expect(cache.universal?.containsKey('body_weight_kg'), isFalse);
+      expect(cache.universal, isNull);
       expect(cache.pending, isEmpty);
       expect(fake.calls, 1, reason: 'the online write is not retried stripped');
     });
@@ -223,6 +223,17 @@ void main() {
       expect(service.isUniversalQueued('privacy_zones'), isFalse);
       expect(cache.pending.single.changes, {'locale': 'de'});
       expect(cache.pending.single.isDevice, isFalse);
+    });
+
+    test('a queued device key is not reported for the account, nor the other '
+        'way round', () async {
+      final (service, fake, _) = await _service();
+      fake.transportError = http.ClientException('Failed host lookup');
+      await service.updateDevice({'auto_live_share': null});
+      await service.updateUniversal({'locale': 'de'});
+      expect(service.isDeviceQueued('auto_live_share'), isTrue);
+      expect(service.isUniversalQueued('auto_live_share'), isFalse);
+      expect(service.isDeviceQueued('locale'), isFalse);
     });
 
     test('a stored key supersedes only its own bag, and never a goal change',

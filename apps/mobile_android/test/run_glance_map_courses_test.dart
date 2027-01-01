@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'package:ui_kit/ui_kit.dart' show MapBrowseSheet;
@@ -25,6 +26,7 @@ import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/run_glance_map_screen.dart';
+import '../lib/widgets/map_attribution.dart';
 import 'map_page_actions.dart';
 import 'supabase_test_init.dart';
 
@@ -185,10 +187,17 @@ void main() {
 
   Future<ValueNotifier<RunGlanceView?>> pump(
     WidgetTester tester,
-    GlanceCourseSource? courses,
-  ) async {
-    tester.view.physicalSize = const Size(400, 800);
+    GlanceCourseSource? courses, {
+    Size size = const Size(400, 800),
+    FakeViewPadding bars = FakeViewPadding.zero,
+    double textScale = 1,
+    TextDirection direction = TextDirection.ltr,
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
+    tester.view.padding = tester.view.viewPadding = bars;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.view.reset);
     final view = ValueNotifier<RunGlanceView?>((
       lat: _lat,
@@ -202,6 +211,8 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) =>
+            Directionality(textDirection: direction, child: child!),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -264,6 +275,181 @@ void main() {
       findsOneWidget,
       reason: 'a picked course is framed with the runner',
     );
+  });
+
+  group('a phone on its side', () {
+    Rect sheetRect(WidgetTester tester) => tester.getRect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('map-first-sheet')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+
+    /// The picked course's start, the runner and the stack are on the map
+    /// beside the sheet, clear of the bars.
+    void expectInSight(
+      WidgetTester tester,
+      String course,
+      Size size,
+      FakeViewPadding bars, {
+      bool rtl = false,
+    }) {
+      final sheet = sheetRect(tester);
+      final map = tester.getRect(find.byType(FlutterMap));
+      final room = rtl
+          ? Rect.fromLTRB(bars.left, map.top, sheet.left, map.bottom)
+          : Rect.fromLTRB(
+              sheet.right,
+              map.top,
+              size.width - bars.right,
+              map.bottom,
+            );
+      final camera = MapCamera.of(
+        tester.element(find.byType(MarkerLayer).first),
+      );
+      final runner =
+          camera.latLngToScreenOffset(const LatLng(_lat, _lng)) + map.topLeft;
+      expect(room.contains(runner), isTrue, reason: '$runner outside $room');
+      expect(
+        runner.dy,
+        lessThan(
+          tester
+              .getRect(
+                find
+                    .descendant(
+                      of: find.byType(MapAttribution),
+                      matching: find.byType(GestureDetector),
+                    )
+                    .first,
+              )
+              .top,
+        ),
+        reason: 'the credit does not cover the runner',
+      );
+      for (final key in [
+        'glance-course-pin-$course',
+        'live-run-map-recentre',
+        'live-run-map-zoom-in',
+        'live-run-map-zoom-out',
+      ]) {
+        final at = tester.getRect(find.byKey(ValueKey(key)));
+        expect(
+          room.contains(at.topLeft) && room.contains(at.bottomRight),
+          isTrue,
+          reason: '$key $at outside $room',
+        );
+        expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
+      }
+    }
+
+    for (final (size, bars) in const [
+      (Size(640, 360), FakeViewPadding(top: 24, right: 48)),
+      (Size(800, 360), FakeViewPadding(top: 24, left: 48)),
+      (
+        Size(800, 360),
+        FakeViewPadding(top: 24, left: 32, right: 32, bottom: 21),
+      ),
+    ]) {
+      for (final textScale in const [1.0, 1.5]) {
+        for (final rtl in const [false, true]) {
+          testWidgets('${size.width.toInt()}x${size.height.toInt()} bars '
+              '${bars.left.toInt()}/${bars.right.toInt()} at ${textScale}x'
+              '${rtl ? ', right to left' : ''}: the sheet stands beside the '
+              'map, the runner and a picked start framed in the rest', (
+            tester,
+          ) async {
+            await pump(
+              tester,
+              source(),
+              size: size,
+              bars: bars,
+              textScale: textScale,
+              direction: rtl ? TextDirection.rtl : TextDirection.ltr,
+            );
+            final sheet = sheetRect(tester);
+            expect(sheet.width, size.width / 2);
+            expect(sheet.bottom, size.height);
+            expect(rtl ? sheet.right : sheet.left, rtl ? size.width : 0);
+            expectInSight(tester, 'near', size, bars, rtl: rtl);
+
+            final row = find.byKey(const ValueKey('glance-course-row-far'));
+            await tester.scrollUntilVisible(
+              row,
+              60,
+              scrollable: find.descendant(
+                of: find.byKey(const ValueKey('map-first-sheet')),
+                matching: find.byType(Scrollable),
+              ),
+            );
+            await tester.pump();
+            await tester.tap(row);
+            await settle(tester);
+            expect(sheetRect(tester), sheet, reason: 'a pick moves nothing');
+            expectInSight(tester, 'far', size, bars, rtl: rtl);
+            final card = tester.getRect(
+              find.byKey(const ValueKey('glance-course-card-far')),
+            );
+            expect(
+              card.top,
+              inInclusiveRange(sheet.top, sheet.top + 48),
+              reason: 'the card opens at its name',
+            );
+            expect(
+              card.left,
+              greaterThanOrEqualTo(rtl ? sheet.left : bars.left),
+            );
+            expect(
+              card.right,
+              lessThanOrEqualTo(rtl ? size.width - bars.right : sheet.right),
+            );
+            final run = find.byKey(const ValueKey('glance-course-run'));
+            await tester.ensureVisible(run);
+            await tester.pump();
+            expect(run.hitTestable(), findsOneWidget);
+            expect(
+              tester.getRect(run).bottom,
+              lessThanOrEqualTo(size.height - bars.bottom),
+            );
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+
+    testWidgets('turning the phone with a course picked frames it again beside '
+        'the card, and back above it', (tester) async {
+      const upright = Size(360, 800);
+      const turned = Size(800, 360);
+      const bars = FakeViewPadding(top: 24, right: 48);
+      await pump(tester, source(), size: upright);
+      final peek = sheetRect(tester);
+      await tester.tap(find.byKey(const ValueKey('glance-courses-peek')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('glance-course-row-far')));
+      await settle(tester);
+      final raised = sheetRect(tester);
+
+      tester.view.physicalSize = turned;
+      tester.view.padding = tester.view.viewPadding = bars;
+      await settle(tester);
+      expectInSight(tester, 'far', turned, bars);
+
+      tester.view.physicalSize = upright;
+      tester.view.padding = tester.view.viewPadding = FakeViewPadding.zero;
+      await settle(tester);
+      expect(sheetRect(tester), raised);
+      expect(
+        tester
+            .getRect(find.byKey(const ValueKey('glance-course-pin-far')))
+            .bottom,
+        lessThan(raised.top),
+      );
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      expect(sheetRect(tester), peek);
+    });
   });
 
   testWidgets('a ride or a DNF on a course is not shown as the runner\'s '

@@ -31,7 +31,6 @@
 	import { AppError } from '#lib/core/app_error.ts';
 	import {
 		editDm,
-		fetchDmImagesEnabled,
 		fetchDmReactions,
 		fetchGroupBlockedPlaceholders,
 		fetchGroupMembers,
@@ -51,7 +50,8 @@
 	import { mergeGroupThread, placeholdersSince } from '#lib/social/group_messages.ts';
 	import { canEditDm, DM_BODY_MAX } from '#lib/social/dm_edit.ts';
 	import { parseDmReaction, withMyDmReaction, type DmReaction, type DmReactionRow } from '#lib/social/dm_reactions.ts';
-	import { DmImageEncodeError, encodeDmImage } from '#lib/social/dm_image_encode.ts';
+	import { PhotoDraft } from '#lib/social/photo_draft.svelte.ts';
+	import MessageComposer from '#lib/components/MessageComposer.svelte';
 
 	const groupId = $derived(page.params.id ?? '');
 	const routeId = $derived(`group/${groupId}`);
@@ -86,11 +86,7 @@
 	let sending = $state(false);
 	let sendError = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
-	let photosEnabled = $state(false);
-	let photoDraft = $state<{ group: string; blob: Blob; preview: string } | null>(null);
-	const groupPhoto = $derived(photoDraft?.group === groupId ? photoDraft : null);
-	let photoInput = $state<HTMLInputElement | null>(null);
-	let preparingPhoto = $state(false);
+	const photo = new PhotoDraft(() => groupId, () => !!auth.user, (message) => (sendError = message));
 
 	let editingId = $state<string | null>(null);
 	let editDraft = $state('');
@@ -122,15 +118,6 @@
 	$effect(() => {
 		const timer = setInterval(() => (now = Date.now()), 15_000);
 		return () => clearInterval(timer);
-	});
-
-	$effect(() => {
-		if (!auth.user) return;
-		void fetchDmImagesEnabled().then((on) => (photosEnabled = on));
-	});
-
-	$effect(() => () => {
-		if (photoDraft) URL.revokeObjectURL(photoDraft.preview);
 	});
 
 	$effect(() => {
@@ -346,46 +333,18 @@
 		}
 	}
 
-	function clearPhotoDraft() {
-		if (photoDraft) URL.revokeObjectURL(photoDraft.preview);
-		photoDraft = null;
-		if (photoInput) photoInput.value = '';
-	}
-
-	async function pickPhoto(e: Event & { currentTarget: HTMLInputElement }) {
-		const file = e.currentTarget.files?.[0];
-		if (!file) return;
-		preparingPhoto = true;
-		sendError = null;
-		try {
-			const id = groupId;
-			const blob = await encodeDmImage(file);
-			if (id !== groupId) return;
-			clearPhotoDraft();
-			photoDraft = { group: id, blob, preview: URL.createObjectURL(blob) };
-		} catch (err) {
-			sendError =
-				err instanceof DmImageEncodeError && err.kind === 'too_large'
-					? tr('messages.photoTooLarge')
-					: tr('messages.photoUnreadable');
-		} finally {
-			preparingPhoto = false;
-			if (photoInput) photoInput.value = '';
-		}
-	}
-
 	async function send() {
 		if (refuseTooLong([draft, DM_BODY_MAX])) return;
 		const id = groupId;
-		const photo = groupPhoto;
+		const picked = photo.current;
 		const body = drafts[id] ?? '';
-		if (!active || sending || preparingPhoto || (!body.trim() && !photo)) return;
+		if (!active || sending || photo.preparing || (!body.trim() && !picked)) return;
 		sending = true;
 		sendError = null;
 		try {
-			const imageId = photo ? await uploadDmImage(photo.blob) : undefined;
+			const imageId = picked ? await uploadDmImage(picked.blob) : undefined;
 			const msg = await sendGroupMessage(id, body, { imageId });
-			if (photo && photoDraft === photo) clearPhotoDraft();
+			photo.sent(picked);
 			// Text typed while a slow send was in flight is the runner's next
 			// message, not this one's leftovers: only the sent words clear.
 			if ((drafts[id] ?? '') === body) {
@@ -405,13 +364,6 @@
 			void loadMembers(id);
 		} finally {
 			sending = false;
-		}
-	}
-
-	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Enter' && !e.shiftKey) {
-			e.preventDefault();
-			void send();
 		}
 	}
 
@@ -708,49 +660,14 @@
 	{#if membership === 'outside'}
 		<p class="muted closed" data-testid="group-left-notice">{tr('groups.leftNotice')}</p>
 	{:else if active}
-		{#if groupPhoto}
-			<div class="photo-draft">
-				<img src={groupPhoto.preview} alt={tr('messages.photoDraftAlt')} />
-				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(clearPhotoDraft, '.composer textarea')} aria-label={tr('messages.photoRemove')}>
-					<span class="material-symbols" aria-hidden="true">close</span>
-				</button>
-			</div>
-		{/if}
-		<div class="composer">
-			{#if photosEnabled}
-				<input
-					bind:this={photoInput}
-					type="file"
-					accept="image/jpeg,image/png,image/webp"
-					class="visually-hidden"
-					tabindex="-1"
-					onchange={(e) => void pickPhoto(e)}
-					data-testid="dm-photo-input"
-				/>
-				<button
-					type="button"
-					class="btn btn-secondary attach"
-					aria-label={tr('messages.photoAttach')}
-					title={tr('messages.photoAttach')}
-					disabled={sending || preparingPhoto}
-					onclick={() => photoInput?.click()}
-				>
-					<span class="material-symbols" aria-hidden="true">add_photo_alternate</span>
-				</button>
-			{/if}
-			<textarea
-				value={draft}
-				oninput={(e) => (drafts[groupId] = e.currentTarget.value)}
-				onkeydown={onKeydown}
-				placeholder={tr('messages.composerPlaceholder')}
-				aria-label={tr('groups.composerLabel', { title })}
-				rows="1"
-				{@attach charLimit(DM_BODY_MAX, () => draft)}
-			></textarea>
-			<button class="btn btn-primary" onclick={send} aria-disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
-				{sending ? '…' : tr('messages.send')}
-			</button>
-		</div>
+		<MessageComposer
+			{draft}
+			{photo}
+			{sending}
+			label={tr('groups.composerLabel', { title })}
+			oninput={(text) => (drafts[groupId] = text)}
+			onsend={send}
+		/>
 	{/if}
 {/if}
 
@@ -873,12 +790,12 @@
 		cursor: pointer;
 	}
 	.icon-action[aria-pressed='true'] {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.icon-action:hover,
 	.icon-action:focus-visible {
 		border-color: var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back {
 		display: none;
@@ -1009,38 +926,6 @@
 		padding: var(--space-md) var(--space-lg);
 		border-top: 1px solid var(--color-border);
 		margin: 0;
-	}
-	.composer {
-		display: flex;
-		gap: 0.5rem;
-		padding: var(--space-md) var(--space-lg);
-		border-top: 1px solid var(--color-border);
-	}
-	.composer textarea {
-		flex: 1 1 auto;
-		resize: none;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		padding: 0.5rem 0.7rem;
-		font: inherit;
-		background: var(--color-bg);
-		color: var(--color-text);
-	}
-	.composer .attach {
-		flex: 0 0 auto;
-		min-width: 2.75rem;
-	}
-	.photo-draft {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-		padding: var(--space-sm) var(--space-lg) 0;
-	}
-	.photo-draft img {
-		max-height: 6rem;
-		max-width: 10rem;
-		border-radius: var(--radius-md);
-		object-fit: cover;
 	}
 	@media (max-width: 48rem) {
 		.back {
