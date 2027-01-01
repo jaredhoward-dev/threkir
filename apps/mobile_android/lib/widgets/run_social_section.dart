@@ -17,6 +17,7 @@ import '../run_reactions.dart';
 import '../screens/profile_screen.dart';
 import '../social_service.dart';
 import '../widgets/char_limit_counter.dart';
+import '../widgets/error_state.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
@@ -45,6 +46,7 @@ class RunSocialSection extends StatefulWidget {
 
 class _RunSocialSectionState extends State<RunSocialSection> {
   bool _loading = true;
+  bool _loadFailed = false;
   bool _kudosBusy = false;
   bool _posting = false;
 
@@ -109,7 +111,10 @@ class _RunSocialSectionState extends State<RunSocialSection> {
 
   Future<void> _load() async {
     if (!mounted) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       final viewerId = _viewerId;
       final results = await Future.wait<dynamic>([
@@ -147,9 +152,13 @@ class _RunSocialSectionState extends State<RunSocialSection> {
         _loading = false;
       });
       await _loadExtras(cs);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('run social load error: $e');
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
     }
   }
 
@@ -487,6 +496,24 @@ class _RunSocialSectionState extends State<RunSocialSection> {
     final l10n = AppLocalizations.of(context);
     if (_loading) {
       return ListSkeleton.section(label: l10n.commonLoading, rows: 3);
+    }
+
+    if (_loadFailed) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppInsets.gutter, 16, AppInsets.gutter, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.runSocialActivity, style: theme.textTheme.titleMedium),
+            AppErrorState.inline(
+              key: const Key('run-social-error'),
+              message: l10n.profileSectionError,
+              onRetry: _load,
+            ),
+          ],
+        ),
+      );
     }
 
     final topLevel = <RunCommentWithAuthor>[];
