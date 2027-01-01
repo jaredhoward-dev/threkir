@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { stripComments } from '../core/strip_comments';
 import { collectRunIdentities } from './garmin_dedupe';
+import { guide } from '../help/guides/import-your-history.ts';
+import { translatableStrings } from '../help/translate.ts';
 
 /// garmin-zip.ts imports the Supabase client, so what it saves is read from
 /// the source (decisions § 3209).
@@ -16,6 +18,12 @@ test('every run from a Garmin file is saved private', () => {
 	assert.ok(saves.length >= 3, 'the savers moved: point this guard at them');
 	assert.equal(priv.length, saves.length, 'a saver would take the runner\'s default audience');
 	assert.equal((source.match(/isPublic|followersOnly/g) ?? []).length, 2, 'nothing sets it again below');
+});
+
+test('the import guide says which imports arrive private', () => {
+	const said = new Map(translatableStrings(guide)).get('s4.b2') ?? '';
+	assert.match(said, /Strava or Garmin export, Health Connect or Apple Health arrive private/);
+	assert.match(said, /connected Strava account follow your default run privacy/);
 });
 
 test('an import that cannot read the runs already here refuses', () => {

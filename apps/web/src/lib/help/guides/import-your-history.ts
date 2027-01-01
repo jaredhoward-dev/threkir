@@ -98,7 +98,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Runs from a Strava archive arrive private, and you can change that on each run. Other imports follow your default run privacy, so check it before a big import if you don\'t want years of runs to appear publicly at once. See [[guide:your-data-and-privacy|Your data and privacy]].',
+					text: 'Runs from a Strava or Garmin export, Health Connect or Apple Health arrive private, and you can change that on each run. Runs from a connected Strava account follow your default run privacy, but never reach more people here than on Strava. See [[guide:your-data-and-privacy|Your data and privacy]].',
 				},
 			],
 		},

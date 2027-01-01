@@ -93,7 +93,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Les courses d\'une archive Strava arrivent privées, et vous pouvez changer cela sur chaque course. Les autres imports suivent la confidentialité par défaut de vos courses : vérifiez-la avant un gros import si vous ne voulez pas que des années de courses deviennent publiques d\'un coup. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]].',
+					text: 'Les courses d\'un export Strava ou Garmin, de Santé Connect ou d\'Apple Santé arrivent privées, et vous pouvez changer cela sur chaque course. Celles d\'un compte Strava connecté suivent la confidentialité par défaut de vos courses, mais ne sont jamais visibles ici par plus de monde que sur Strava. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]].',
 				},
 			],
 		},
@@ -123,7 +123,7 @@ export const translation: GuideTranslation = {
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',
-		's4.b2': '83eb6ad953e627c7',
+		's4.b2': 'b6ede791ac1b4276',
 		's0.b2': '38746dc95049a57f',
 	},
 };
