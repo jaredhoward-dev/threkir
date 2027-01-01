@@ -3,6 +3,8 @@
 /// since before a crop still holds what the runner took off. The phone's run
 /// page does the same over its own store.
 
+import { dbError } from '../core/supabase_error.ts';
+
 /// How long the action waits for the account. No answer is not a change, so
 /// past it the track on the page goes ahead, as it does offline. Short enough
 /// that a browser still takes the tap for the runner's when the share opens.
@@ -51,7 +53,7 @@ export async function recheckTrack<R extends RunTrackFigures & { track: readonly
 	let fresh: R | null;
 	try {
 		const read = await account.run();
-		if (read.error) throw read.error;
+		if (read.error) throw dbError(read.error);
 		if (read.trackUnread) throw new Error('the track did not load');
 		fresh = read.run;
 	} catch (e) {
