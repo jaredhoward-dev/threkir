@@ -810,8 +810,8 @@ class LiveRunMap extends StatefulWidget {
 
   /// Logical pixels from the map's top edge to the foot of an overlay the
   /// host draws over the map there (the recording screen's top band), 0 for
-  /// none. The stack's seat starts 8 dp under it; with cards up
-  /// ([controlStackLift]) and no row of room between, the stack is not drawn.
+  /// none. The stack's seat starts 8 dp under it; with no row of room
+  /// between it and the cards or the credit, the stack is not drawn.
   final double controlStackTop;
 
   /// What a [controlStackLift] raises the stack by: the host's cards and the
@@ -2460,15 +2460,18 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 LiveRunMap.controlStackSeatTop(widget.controlStackTop);
             // A sheet the map stands under can rise past the stack's room;
             // the seat keeps one row of the stack on the map.
+            final foot =
+                widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth);
             final seatBase = math.min(
-              widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth),
+              foot,
               math.max(0.0, map.maxHeight - seatTop - 48),
             );
             final lift =
                 LiveRunMap.controlStackLifted(widget.controlStackLift);
-            // No row of the stack fits over the host's cards, so there is no
-            // map to work either: a button would lie on a card or the credit.
-            if (lift > 0 && map.maxHeight - seatTop - seatBase - lift < 48) {
+            // No row of the stack fits between the host's top overlay and its
+            // cards or the credit, so there is no map to work either.
+            if ((lift > 0 || widget.controlStackTop > 0) &&
+                map.maxHeight - seatTop - foot - lift < 48) {
               return const SizedBox.shrink();
             }
             return Align(

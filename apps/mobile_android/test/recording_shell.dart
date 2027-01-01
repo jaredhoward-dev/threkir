@@ -30,12 +30,14 @@ import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
 import 'tight_recording_page.dart';
 
-const _metrePerDegLng = 111320 * 0.6773;
+const _metrePerDegLat = 111320;
+const _metrePerDegLng = _metrePerDegLat * 0.6773;
 
 /// Phones small enough, upright and on their side, that the recording page's
 /// cards, the stats panel and the map's own chrome do not all fit.
 const uprightPhones = [Size(320, 568), Size(320, 640), Size(360, 640)];
 const sidewaysPhones = [Size(568, 320), Size(640, 360)];
+const roomyPhones = [Size(412, 915)];
 
 const _scales = [1.0, 1.5, 2.0];
 const _bars = {
@@ -62,10 +64,11 @@ class _Geolocator extends GeolocatorPlatform {
   Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
       _positions.stream;
 
-  void emit(double metresEast, int seconds, {double accuracy = 5}) =>
+  void emit(double metresEast, int seconds,
+          {double accuracy = 5, double metresNorth = 0}) =>
       _positions.add(Position(
         longitude: 8.54 + metresEast / _metrePerDegLng,
-        latitude: 47.37,
+        latitude: 47.37 + metresNorth / _metrePerDegLat,
         timestamp: DateTime(2026, 4, 10, 10, 0, seconds),
         accuracy: accuracy,
         altitude: 400,
@@ -284,26 +287,271 @@ List<String> _faults(WidgetTester tester, Finder lead, {Finder? tappable}) {
       faults.add('the words are cut short');
     }
   }
-  if (tappable != null) {
-    final target = tester.renderObject(tappable);
-    final box = tester.getRect(tappable).deflate(4);
+  if (tappable != null) faults.addAll(_missedTaps(tester, tappable));
+  return faults..addAll(tightPageFaults(tester, cards));
+}
+
+List<String> _missedTaps(WidgetTester tester, Finder tappable) {
+  final target = tester.renderObject(tappable);
+  final box = tester.getRect(tappable).deflate(4);
+  return [
     for (final at in [
       box.center,
       box.topLeft,
       box.topRight,
       box.bottomLeft,
       box.bottomRight,
-    ]) {
+    ])
       if (!tester
           .hitTestOnBinding(at)
           .path
-          .any((entry) => entry.target == target)) {
-        faults.add('a tap at $at on $box misses');
+          .any((entry) => entry.target == target))
+        'a tap at $at on $box misses',
+  ];
+}
+
+Future<void> _everySetting(WidgetTester tester, Size phone,
+    void Function(String setting) check) async {
+  for (final scale in _scales) {
+    for (final MapEntry(key: barName, value: bar) in _bars.entries) {
+      for (final locale in _locales) {
+        _usePhone(tester, phone, scale, bar, locale);
+        await _settle(tester);
+        check('${scale}x over $barName in $locale');
       }
     }
   }
-  return faults..addAll(tightPageFaults(tester, cards));
 }
+
+String _named(Size phone) =>
+    '${phone.width.toInt()} x ${phone.height.toInt()}';
+
+/// East for 400 m, a cut-off there, then a left turn.
+cm.Route _turningRoute() => cm.Route(
+      id: 'turning',
+      userId: 'u1',
+      name: 'Turning',
+      waypoints: [
+        for (final (east, north) in const [(0, 0), (400, 0), (400, 400)])
+          cm.Waypoint(
+              lat: 47.37 + north / _metrePerDegLat,
+              lng: 8.54 + east / _metrePerDegLng),
+      ],
+      distanceMetres: 800,
+      isPublic: false,
+    );
+
+Iterable<(String, WidgetTesterCallback)> statsPanelCases(
+    List<Size> phones) sync* {
+  for (final phone in phones) {
+    for (final withCutoff in [false, true]) {
+      yield (
+        '${_named(phone)} ${withCutoff ? 'with' : 'without'} the cut-off '
+            'card: the pace-cue mute takes a tap and a pause is said whole at '
+            'every text size, over both bars, in English and German',
+        (tester) async {
+          final stores = await makeShellStores();
+          await stores.prefs.setAudioCues(true);
+          await stores.prefs.setTargetPaceSecPerKm(300);
+          await _record(tester, stores,
+              api: withCutoff ? _CutoffApi(3600) : null,
+              route: withCutoff ? _turningRoute() : null);
+          for (var i = 0; i < 14; i++) {
+            _geolocator.emit(i * 12.0, i * 2);
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+          final mute = find.byKey(const Key('liveStatsPaceMute'));
+          final chip = find.byKey(const Key('liveStatsPaused'));
+          final faults = <String>[];
+          for (final paused in [false, true]) {
+            if (paused) {
+              await tester.tap(find.descendant(
+                  of: find.byType(LiveStatsOverlay),
+                  matching: find.byIcon(Icons.pause)));
+              await _settle(tester);
+            }
+            await _everySetting(tester, phone, (setting) {
+              final where = '${paused ? 'paused' : 'running'} at $setting';
+              if (tester.takeException() case final Object e) {
+                faults.add('$where: $e');
+              }
+              final found = [
+                ...tightPageFaults(
+                    tester,
+                    tester.getRect(
+                        find.byKey(const ValueKey('map-under-panel-cards')))),
+                if (!tester.any(mute))
+                  'no mute'
+                else ...[
+                  if (tester.getSize(mute).shortestSide < 48)
+                    'the mute is ${tester.getSize(mute)}',
+                  ..._missedTaps(tester, mute),
+                ],
+                if (paused && !tester.any(chip))
+                  'no Paused chip'
+                else if (paused)
+                  ..._chipFaults(tester, chip),
+              ];
+              faults.addAll(found.map((fault) => '$where: $fault'));
+            });
+          }
+          expect(faults, isEmpty);
+          await tester.tap(mute);
+          await _settle(tester);
+          expect(tester.widget<IconButton>(mute).isSelected, isTrue);
+        },
+      );
+    }
+  }
+}
+
+List<String> _chipFaults(WidgetTester tester, Finder chip) {
+  final rect = tester.getRect(chip);
+  final panel = tester.getRect(find.byType(LiveStatsOverlay));
+  final scroll = find.byKey(const Key('liveStatsScroll'));
+  final room = tester.any(scroll) ? tester.getRect(scroll) : panel;
+  return [
+    if (rect.height < 18) 'the Paused chip $rect is too small to read',
+    if (!room.inflate(0.5).contains(rect.topLeft) ||
+        !room.inflate(0.5).contains(rect.bottomRight))
+      'the Paused chip $rect is cut by $room',
+  ];
+}
+
+Iterable<(String, WidgetTesterCallback)> nextTurnCases(
+    List<Size> phones) sync* {
+  for (final phone in phones) {
+    yield (
+      '${_named(phone)}: beside the cut-off card the way back to the route is '
+          'whole, and the next turn whole or gone, at every text size, over '
+          'both bars, in English and German',
+      (tester) async {
+        final stores = await makeShellStores();
+        await _record(tester, stores,
+            api: _CutoffApi(3600), route: _turningRoute());
+        var step = 0;
+        Future<void> run(int fixes, {required double north}) async {
+          for (var i = 1; i <= fixes; i++, step++) {
+            _geolocator.emit(step < 14 ? step * 12.0 : 168, step * 2,
+                metresNorth: north * i);
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+        }
+
+        final faults = <String>[];
+        void look(String state, {required bool required}) {
+          if (tester.takeException() case final Object e) {
+            faults.add('$state: $e');
+          }
+          final cards = tester
+              .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+          final pill = find.byKey(ValueKey(
+              required ? 'next-turn-pill-off-route' : 'next-turn-pill'));
+          final found = tightPageFaults(tester, cards);
+          final card = find.byType(CutoffCard);
+          if (tester.any(card) && cards.height > 0) {
+            final rect = tester.getRect(card);
+            if (rect.top < cards.top - 0.5 || rect.bottom > cards.bottom + 0.5) {
+              found.add('the cut-off card $rect is cut by $cards');
+            }
+          }
+          if (!tester.any(pill)) {
+            if (required) found.add('no way back');
+          } else {
+            final rect = tester.getRect(pill);
+            final band =
+                tester.getRect(find.byKey(const ValueKey('run-top-overlay')));
+            final words =
+                tester.getRect(find.byKey(const ValueKey('next-turn-distance')));
+            if (rect.top < band.top - 0.5 || rect.bottom > band.bottom + 0.5) {
+              found.add('the pill $rect is cut by its band $band');
+            }
+            if (words.height < 20) found.add('its words $words are too small');
+            for (final (name, other) in [
+              if (cards.height > 0) ('the cards', cards),
+              ('the panel', tester.getRect(find.byType(LiveStatsOverlay))),
+            ]) {
+              if (rect.overlaps(other)) {
+                found.add('$name $other cover the pill $rect');
+              }
+            }
+          }
+          faults.addAll(found.map((fault) => '$state: $fault'));
+        }
+
+        await run(14, north: 0);
+        expect(find.byKey(const ValueKey('next-turn-pill')), findsOneWidget);
+        await _everySetting(tester, phone,
+            (setting) => look('on the route at $setting', required: false));
+        await run(10, north: -12);
+        await _everySetting(tester, phone,
+            (setting) => look('off the route at $setting', required: true));
+        expect(faults, isEmpty);
+      },
+    );
+  }
+}
+
+/// A finish held open with a cut-off on the route and a treadmill paired.
+Iterable<(String, WidgetTesterCallback)> raceUndoCardsCases(
+    {required List<Size> tight, required List<Size> roomy}) sync* {
+  for (final phone in [...tight, ...roomy]) {
+    final others = roomy.contains(phone);
+    final beside = others
+        ? ', and at 1x the cut-off and the treadmill switch stay beside it'
+        : '';
+    yield (
+      '${_named(phone)}: while a finish can be undone, Resume is whole at '
+          'every text size$beside',
+      (tester) async {
+        final stores = await makeShellStores(social: _RaceSocial());
+        final device = await SharedPreferences.getInstance();
+        await device.setString('treadmill_device_id', 'AA:BB:CC:DD:EE:FF');
+        await device.setString('treadmill_device_name', 'NordicTrack T9');
+        _armRace(stores);
+        await _record(tester, stores,
+            api: _CutoffApi(3600), route: _turningRoute());
+        final resume = find.byKey(const ValueKey('race-undo-resume'));
+        for (var i = 0; i < 10 && !tester.any(resume); i++) {
+          _geolocator.emit(i * 12.0, i * 2);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final faults = <String>[];
+        await _everySetting(tester, phone, (setting) {
+          faults.addAll(_faults(tester, resume, tappable: resume)
+              .map((fault) => '$setting: $fault'));
+          if (!others || !setting.startsWith('1.0x')) return;
+          final toggle = find.byType(SwitchListTile);
+          final cards = tester
+              .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+          for (final (name, card) in [
+            ('cut-off', find.byType(CutoffCard)),
+            ('treadmill switch', toggle),
+          ]) {
+            if (!tester.any(card)) {
+              faults.add('$setting: no $name');
+            } else if (tester.getRect(card).bottom > cards.bottom + 0.5) {
+              faults.add('$setting: the $name is cut');
+            }
+          }
+        });
+        expect(faults, isEmpty);
+      },
+    );
+  }
+}
+
+void _armRace(ShellStores stores) => stores.raceController
+  ..courseLoader = ((_, _) async => _linedCourse())
+  ..pingWriter = ((_) async {})
+  ..userIdReader = (() => 'user-runner')
+  ..setActiveForTest(ActiveRace(
+    eventId: 'event-1',
+    instanceStart: DateTime.utc(2026, 10, 13, 9),
+    status: 'running',
+    startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+    eventTitle: 'Club 5K',
+  ));
 
 Iterable<(String, WidgetTesterCallback)> raceResumeCases(List<Size> phones) sync* {
   for (final phone in phones) {
@@ -316,19 +564,7 @@ Iterable<(String, WidgetTesterCallback)> raceResumeCases(List<Size> phones) sync
               'takes a tap for its whole window', (tester) async {
             final social = _RaceSocial();
             final stores = await makeShellStores(social: social);
-            stores.raceController
-              ..courseLoader = ((_, _) async => _linedCourse())
-              ..pingWriter = ((_) async {})
-              ..userIdReader = (() => 'user-runner')
-              ..setActiveForTest(ActiveRace(
-                eventId: 'event-1',
-                instanceStart: DateTime.utc(2026, 10, 13, 9),
-                status: 'running',
-                startedAt: DateTime.now()
-                    .toUtc()
-                    .subtract(const Duration(minutes: 1)),
-                eventTitle: 'Club 5K',
-              ));
+            _armRace(stores);
             await _record(tester, stores);
             for (var i = 0; i < 7; i++) {
               _geolocator.emit(i * 12.0, i * 2);
@@ -395,6 +631,7 @@ Iterable<(String, WidgetTesterCallback)> cutoffVerdictCases(List<Size> phones) s
             isPublic: false,
           ),
         );
+        final recording = Stopwatch()..start();
         var step = 0;
         Future<void> run(int fixes, {double accuracy = 5}) async {
           for (var i = 0; i < fixes; i++, step++) {
@@ -411,8 +648,9 @@ Iterable<(String, WidgetTesterCallback)> cutoffVerdictCases(List<Size> phones) s
             _ => run(14),
           };
           if (state == 'expired') {
-            await tester.runAsync(
-                () => Future<void>.delayed(const Duration(seconds: 1)));
+            await pumpUntil(
+                tester, () => recording.elapsed > Duration(seconds: limitS),
+                describe: 'the recording to pass its cut-off time');
             await run(1);
           }
           for (final scale in _scales) {
