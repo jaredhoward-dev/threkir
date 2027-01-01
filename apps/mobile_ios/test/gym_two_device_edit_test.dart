@@ -1582,54 +1582,60 @@ void main() {
         expect(onDisk(), isNot(contains('session_checkin')));
       });
 
-      test('no set typed here is lost, whatever arrived and when', () async {
-        final random = Random(7);
-        for (var round = 0; round < 60; round++) {
-          account
-            ..rows.remove('w')
-            ..put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
-          await phone.clear();
-          await refresh();
-          final landed = random.nextBool();
-          account.delayed = !landed && random.nextBool();
-          final form = [...three, if (random.nextBool()) _in('Press', 4, 40)];
-          await savedOverAnother(three,
-              landed: landed,
-              form: form,
-              web: random.nextBool()
-                  ? null
-                  : () => account.put(
-                      'w', [...account.sets['w']!, _s('Web', 1, 1)]));
-          final web = account.sets['w']!.any((s) => s['exercise_name'] == 'Web');
-          if (random.nextBool()) {
-            account.loseAnswer = true;
+      for (final seed in [7, 8, 9, 10]) {
+        test('no set typed here is lost, whatever arrived and when ($seed)',
+            () async {
+          final random = Random(seed);
+          for (var round = 0; round < 15; round++) {
+            account
+              ..rows.remove('w')
+              ..put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+            await phone.clear();
+            await refresh();
+            final landed = random.nextBool();
+            account.delayed = !landed && random.nextBool();
+            final form = [...three, if (random.nextBool()) _in('Press', 4, 40)];
+            await savedOverAnother(three,
+                landed: landed,
+                form: form,
+                web: random.nextBool()
+                    ? null
+                    : () => account.put(
+                        'w', [...account.sets['w']!, _s('Web', 1, 1)]));
+            final web = account.sets['w']!.any((s) => s['exercise_name'] == 'Web');
+            if (random.nextBool()) {
+              account.loseAnswer = true;
+              await phone.syncWithServer(account);
+              account.loseAnswer = false;
+            }
+            if (random.nextBool()) {
+              phone.dispose();
+              phone = await open();
+            }
+            await phone.updateLocal('w', sets: [
+              for (final s in phone.byId('w')!.sets)
+                _in(s['exercise_name'] as String, s['reps'] as int,
+                    (s['weight_kg'] as num).toDouble()),
+              _in('Last', 2, 20),
+            ]);
             await phone.syncWithServer(account);
-            account.loseAnswer = false;
+            await phone.syncWithServer(account);
+            account.delayed = false;
+            account.takeLate()?.call();
+            expect(
+              _show(account.sets['w']!),
+              unorderedEquals([
+                'Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Last 2x20.0', //
+                if (form.length > 3) 'Press 4x40.0',
+                if (web) 'Web 1x1.0',
+              ]),
+              reason: 'round $round',
+            );
+            expect(phone.hasPending, isFalse);
+            keptText();
           }
-          if (random.nextBool()) phone = await open();
-          await phone.updateLocal('w', sets: [
-            for (final s in phone.byId('w')!.sets)
-              _in(s['exercise_name'] as String, s['reps'] as int,
-                  (s['weight_kg'] as num).toDouble()),
-            _in('Last', 2, 20),
-          ]);
-          await phone.syncWithServer(account);
-          await phone.syncWithServer(account);
-          account.delayed = false;
-          account.takeLate()?.call();
-          expect(
-            _show(account.sets['w']!),
-            unorderedEquals([
-              'Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Last 2x20.0', //
-              if (form.length > 3) 'Press 4x40.0',
-              if (web) 'Web 1x1.0',
-            ]),
-            reason: 'round $round',
-          );
-          expect(phone.hasPending, isFalse);
-          keptText();
-        }
-      });
+        });
+      }
     });
 
     test('one the account never had is saved, with no word of a delete',
