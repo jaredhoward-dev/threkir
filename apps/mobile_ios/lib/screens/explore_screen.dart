@@ -1394,8 +1394,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   /// fails.
   Future<void> _toggleBookmark(ExploreRouteItem item) async {
     final api = widget.apiClient;
+    final userId = api?.userId;
     final saved = _bookmarkedIds;
-    if (api == null || api.userId == null || saved == null) return;
+    if (api == null || userId == null || saved == null) return;
     final id = item.id;
     if (_bookmarkBusy.contains(id)) return;
     final l10n = AppLocalizations.of(context);
@@ -1418,11 +1419,12 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
               : l10n.exploreRoutesSaved(item.name));
     } catch (e) {
       debugPrint('explore bookmark toggle failed: $e');
-      if (!mounted) return;
+      // Another account's saved routes, or ones not read yet, are not this
+      // change's to put back.
+      final held = _bookmarkedIds;
+      if (!mounted || api.userId != userId || held == null) return;
       setState(() {
-        _bookmarkedIds = wasSaved
-            ? {...?_bookmarkedIds, id}
-            : ({...?_bookmarkedIds}..remove(id));
+        _bookmarkedIds = wasSaved ? {...held, id} : ({...held}..remove(id));
       });
       showTopBanner(context, l10n.routeDetailBookmarkFailed(friendlyError(l10n, e)));
     } finally {
