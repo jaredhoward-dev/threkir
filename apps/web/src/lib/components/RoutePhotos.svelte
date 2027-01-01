@@ -389,6 +389,7 @@
 
 	.pending {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-md);
 		padding: var(--space-md);
 		border: 1px dashed var(--color-border);
@@ -399,6 +400,7 @@
 	.pending-thumb {
 		flex-shrink: 0;
 		width: 6rem;
+		max-width: 100%;
 		height: 6rem;
 		border-radius: var(--radius-sm);
 		overflow: hidden;
@@ -413,7 +415,8 @@
 	}
 
 	.pending-fields {
-		flex: 1;
+		flex: 1 1 12rem;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
@@ -425,6 +428,8 @@
 		font-size: 0.85rem;
 	}
 	.pending-fields input {
+		width: 100%;
+		min-width: 0;
 		padding: 0.4rem 0.65rem;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
