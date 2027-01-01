@@ -456,6 +456,41 @@ test.describe('a plan that adjusts itself', () => {
 		expect((await workout(easyId)).target_distance_m).toBe(STALE_RETRY_EXPECTED.easyAfter);
 	});
 
+	test('a change the server rules refuse is asked once, says nothing and leaves the plan as it was', async ({
+		browser,
+		mockRoute
+	}) => {
+		await makePro(runner.id);
+		const { planId, workoutIds } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
+		const longId = workoutIds.get(seedDay(MISSED_LONG_EXPECTED.long));
+		if (!longId) throw new Error('a seeded workout is missing');
+		const before = await workout(longId);
+
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		const page = await ctx.newPage();
+		let applies = 0;
+		await mockRoute(page, '**/rest/v1/rpc/apply_plan_adjustment', async (route) => {
+			applies++;
+			await route.fulfill({
+				status: 400,
+				json: { code: '22023', message: 'apply_plan_adjustment: the changes add distance', details: null, hint: null }
+			});
+		});
+		const refused = page.waitForEvent('console', (m) =>
+			m.text().includes('plan adjust: the server refused the change')
+		);
+		await page.goto(`/plans/${planId}`);
+		await refused;
+
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(page.getByTestId('plan-adjust-card')).toHaveCount(0);
+		await expect(page.getByTestId('plan-adjust-failed')).toHaveCount(0);
+		await expect(page.getByTestId('plan-adjust-pro-line')).toHaveCount(0);
+		expect(applies).toBe(1);
+		expect(await adjustments(planId)).toHaveLength(0);
+		expect(await workout(longId)).toEqual(before);
+	});
+
 	test('a free runner keeps the plan and reads what Pro would have changed', async ({ browser }) => {
 		const { planId } = await seedPlan(runner.id, MISSED_LONG_START, missedLongRunWeek);
 
