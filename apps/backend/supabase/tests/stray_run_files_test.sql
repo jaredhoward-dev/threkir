@@ -121,7 +121,7 @@ rollback to savepoint reasons;
 select is((select enabled from private.feature_flags where name = 'run_file_stray_sweep'), false, 'it comes switched off');
 select is(private.sweep_stray_run_files() -> 'listed', '0'::jsonb, 'off, a pass lists nothing');
 select is_empty($$ select * from private.run_file_erasures $$, 'really');
-select results_eq($$ select armed, listed, counts ->> 'files' from private.stray_run_file_passes $$, $$ values (false, 0, '6') $$,
+select results_eq($$ select armed, listed, counts ->> 'files' from private.stray_run_file_passes where ran_at >= now() $$, $$ values (false, 0, '6') $$,
   'and records what it would have');
 select is((select count(*)::int from jobs where kind = 'run_file_erase'), 0, 'with no job');
 
