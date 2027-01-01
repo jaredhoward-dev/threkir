@@ -685,7 +685,7 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Läufe sind ohne Karte da, weil der GPS-Track in der Datei nicht zur Zeit oder Distanz des Laufs passte.',
+          '$count Läufe sind ohne Karte da, weil der GPS-Track in der Datei nicht zur Zeit oder Distanz des jeweiligen Laufs passte.',
       one:
           '1 Lauf ist ohne Karte da, weil der GPS-Track in der Datei nicht zur Zeit oder Distanz des Laufs passte.',
     );
