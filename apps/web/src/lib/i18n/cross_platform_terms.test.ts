@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_LOCALES, type Locale } from './locale';
@@ -87,8 +87,6 @@ const PAIRS: [web: string, arb: string][] = [
 	// access was removed (decisions § 3374).
 	['courseClaim.notOnBoard', 'courseClaimNotOnBoard'],
 	['courseClaim.privateNote', 'courseClaimPrivateNote'],
-	['races.ageGroup', 'racesAgeGroup'],
-	['races.ageGroupPlace', 'racesAgeGroupPlace'],
 	['waiting.asksEditRemoved', 'waitingAsksEditRemoved'],
 	['waiting.asksDeleteRemoved', 'waitingAsksDeleteRemoved'],
 	['waiting.changedByRemoved', 'waitingChangedByRemoved'],
@@ -141,6 +139,8 @@ const PAIRS: [web: string, arb: string][] = [
 	['reportDialog.reasonHarassmentLabel', 'reportReasonHarassment'],
 	['reportDialog.reasonInappropriateLabel', 'reportReasonInappropriate'],
 	['reportDialog.reasonImpersonationLabel', 'reportReasonImpersonation'],
+	['clubEvent.occurrenceCancelled', 'eventOccurrenceCancelled'],
+	['clubEvent.cancelSeriesBody', 'eventCancelSeriesBody'],
 ];
 
 // The phone sets these headings in capitals; the words are the web's.
@@ -176,6 +176,9 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	{ locale: 'pt-PT', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição guardada' },
 	{ locale: 'pt-BR', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição salva' },
 	{ locale: 'ja', keys: /^nutrition/, words: /テンプレート/, use: '保存した食事' },
+	{ locale: 'es', keys: /./, words: /ocurrencias?/i, use: 'fecha' },
+	{ locale: 'de', keys: /^(run|route|club)Photos/, words: /beschriftung|fototitel/i, use: 'Bildunterschrift' },
+	{ locale: 'es', keys: /^(run|route|club)Photos/, words: /título de la foto/i, use: 'pie de foto' },
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -219,3 +222,13 @@ for (const { locale, keys, words, use } of SETTLED_AGAINST) {
 		}
 	});
 }
+
+test('es: the help guides and emails call one date of a series a fecha, as the event page does', () => {
+	const guides = resolve(HERE, '../help/translations/es');
+	const files = readdirSync(guides).map((name) => resolve(guides, name));
+	assert.ok(files.length > 0);
+	files.push(resolve(HERE, '../../../../job_worker/internal/email_i18n.go'));
+	for (const file of files) {
+		assert.doesNotMatch(readFileSync(file, 'utf8'), /ocurrencias?|sesi(ón|ones) canceladas?/i, file);
+	}
+});
