@@ -908,7 +908,8 @@ Deno.test({
       const readAcct = async (): Promise<Record<string, unknown> | null> => {
         const r = await svc(
           `/rest/v1/instructor_payout_accounts?stripe_connect_account_id=eq.${acctId}` +
-            `&select=charges_enabled,payouts_enabled,details_submitted,onboarded_at`,
+            `&select=charges_enabled,payouts_enabled,details_submitted,onboarded_at,` +
+            `country,default_currency`,
         );
         const rows = await r.json().catch(() => []);
         return Array.isArray(rows) && rows[0] ? rows[0] : null;
@@ -923,6 +924,8 @@ Deno.test({
             charges_enabled: true,
             payouts_enabled: true,
             details_submitted: true,
+            country: 'GB',
+            default_currency: 'gbp',
           },
         },
       };
@@ -940,7 +943,9 @@ Deno.test({
         after?.charges_enabled !== true ||
         after?.payouts_enabled !== true ||
         after?.details_submitted !== true ||
-        after?.onboarded_at == null
+        after?.onboarded_at == null ||
+        after?.country !== 'GB' ||
+        after?.default_currency !== 'gbp'
       ) {
         throw new Error(
           `(a) instructor_payout_accounts not mirrored: ${JSON.stringify(after)}`,
