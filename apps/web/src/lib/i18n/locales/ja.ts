@@ -7291,7 +7291,7 @@ export const messages = {
 	"safety.declineFailed": "依頼を辞退できませんでした。依頼はまだ残っています。{error}",
 	"safety.confirmGone": "承認されませんでした。この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。",
 	"safety.requestGone": "この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。",
-	"safety.answerUnread": "保存されたかどうかわかりませんでした。保存されたものと思わず、このページをもう一度開いて現在の状態を見てください。{error}",
+	"safety.answerUnread": "保存されたかどうかわかりませんでした。保存されたものと思わず、一度開き直して現在の状態を見てください。{error}",
 	"safety.settingSaveFailed": "設定を保存できませんでした：{error}",
 	"safety.unknownRunner": "Threkir のランナー",
 	"safety.overdueTitle": "遅延アラート",

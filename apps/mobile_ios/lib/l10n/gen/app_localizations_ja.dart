@@ -1852,7 +1852,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String safetyAnswerUnread(String error) {
-    return '保存されたかどうかわかりませんでした。保存されたものと思わず、この画面をもう一度開いて現在の状態を見てください。$error';
+    return '保存されたかどうかわかりませんでした。保存されたものと思わず、一度開き直して現在の状態を見てください。$error';
   }
 
   @override

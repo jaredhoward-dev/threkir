@@ -475,7 +475,7 @@
   "safetyDeclineFailed": "依頼を辞退できませんでした。依頼はまだ残っています。{error}",
   "safetyConfirmGone": "承認されませんでした。この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。",
   "safetyRequestGone": "この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。",
-  "safetyAnswerUnread": "保存されたかどうかわかりませんでした。保存されたものと思わず、この画面をもう一度開いて現在の状態を見てください。{error}",
+  "safetyAnswerUnread": "保存されたかどうかわかりませんでした。保存されたものと思わず、一度開き直して現在の状態を見てください。{error}",
   "safetyUnknownRunner": "Threkir のランナー",
   "safetyOverdueTitle": "遅延アラート",
   "safetyOverdueIntro": "ライブ共有中のランがこの時間以上更新されない場合、確認済みの連絡先にライブリンク付きのメールが1通送られます。",
