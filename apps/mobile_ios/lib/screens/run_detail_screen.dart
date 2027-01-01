@@ -401,30 +401,49 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _loadVisibility() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final ({bool isPublic, bool followersOnly})? cols;
     try {
-      final cols = await api.fetchAudienceColumns(ShareableKind.run, run.id);
-      if (!mounted) return;
-      setState(() {
-        _isPublic = cols?.isPublic ?? false;
-        _followersOnly = cols?.followersOnly ?? false;
-      });
+      cols = await api
+          .fetchAudienceColumns(ShareableKind.run, run.id)
+          .timeout(kBackendLoadTimeout);
     } catch (e) {
       debugPrint('run visibility fetch failed: $e');
       return;
     }
-    final audienceOn = await api.audienceSharingEnabled();
+    if (!mounted) return;
+    final isPublic = cols?.isPublic ?? false;
+    final followersOnly = cols?.followersOnly ?? false;
+    final before = _isPublic;
+    // A run that is not public may still be shared, so it waits for the rest.
+    if (isPublic) {
+      setState(() {
+        _isPublic = true;
+        _followersOnly = followersOnly;
+      });
+    }
+    bool? audienceOn;
     var shareCount = 0;
-    var sharesFailed = audienceOn == null;
-    if (audienceOn == true) {
-      try {
-        shareCount = (await api.fetchShares(ShareableKind.run, run.id)).length;
-      } catch (e) {
-        sharesFailed = true;
-        debugPrint('run shares fetch failed: $e');
+    var sharesFailed = false;
+    try {
+      audienceOn =
+          await api.audienceSharingEnabled().timeout(kBackendLoadTimeout);
+      sharesFailed = audienceOn == null;
+      if (audienceOn == true) {
+        shareCount = (await api
+                .fetchShares(ShareableKind.run, run.id)
+                .timeout(kBackendLoadTimeout))
+            .length;
       }
+    } catch (e) {
+      sharesFailed = true;
+      debugPrint('run shares fetch failed: $e');
     }
     if (!mounted) return;
     setState(() {
+      if (!isPublic && _isPublic == before) {
+        _isPublic = false;
+        _followersOnly = followersOnly;
+      }
       _audienceOn = audienceOn != false;
       _shareCount = shareCount;
       _sharesFailed = sharesFailed;

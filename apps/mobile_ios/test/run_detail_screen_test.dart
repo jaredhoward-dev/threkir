@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
+import '../lib/backend_timeout.dart';
 import '../lib/column_limits.dart' show columnLength;
 import '../lib/detail_map_height.dart';
 import '../lib/local_route_store.dart';
@@ -328,6 +329,16 @@ class _SharesApi extends _VisibilityApi {
 class _SharingUnknownApi extends _VisibilityApi {
   @override
   Future<bool?> audienceSharingEnabled() async => null;
+}
+
+/// A run whose check for whether audience sharing is on waits for [answer].
+class _PendingAudienceApi extends _VisibilityApi {
+  _PendingAudienceApi({super.public});
+
+  final answer = Completer<bool?>();
+
+  @override
+  Future<bool?> audienceSharingEnabled() => answer.future;
 }
 
 /// A private run whose line is in the cloud and cannot be downloaded.
@@ -1449,6 +1460,39 @@ void main() {
         );
         expect(find.descendant(of: chip, matching: find.text('Private')),
             findsNothing);
+      });
+
+      testWidgets('a run is not called private before its audience is read',
+          (tester) async {
+        final api = _PendingAudienceApi();
+        await pumpVisibility(tester, api);
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(chip, findsNothing);
+        api.answer.complete(false);
+        await tester.pump();
+        await tester.pump();
+        expect(find.descendant(of: chip, matching: find.text('Private')),
+            findsOneWidget);
+      });
+
+      testWidgets('an audience check that never answers is said to have failed',
+          (tester) async {
+        await pumpVisibility(tester, _PendingAudienceApi());
+        await tester.pump(kBackendLoadTimeout);
+        await tester.pump();
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(
+            find.descendant(of: chip, matching: find.text('Who can see this')),
+            findsOneWidget);
+      });
+
+      testWidgets('a public run is called public without waiting for the rest',
+          (tester) async {
+        await pumpVisibility(tester, _PendingAudienceApi(public: true));
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(find.descendant(of: chip, matching: find.text('Public')),
+            findsOneWidget);
+        await tester.pump(kBackendLoadTimeout);
       });
 
       testWidgets('the consent does not claim the zones were checked against a '

@@ -273,12 +273,17 @@
 	/// § 1874) is a server-gated feature; the control and the narrower
 	/// share link render only when the server says it is on.
 	let audienceSharingOn = $state(false);
+	let audienceRead = $state(false);
 	let shareCount = $state(0);
 	let sharesFailed = $state(false);
 	let showAudience = $state(false);
 	let audienceLevel = $derived(run ? audienceOf(run, shareCount) : 'private');
 	/// Named people could still open a run that reads as private.
 	let audienceUnknown = $derived(sharesFailed && audienceLevel === 'private');
+	/// Until the read answers, making the run public is not offered either: a
+	/// narrower audience may already be chosen.
+	let audienceWaiting = $derived(!audienceRead && !run?.is_public);
+	let audiencePending = $derived(audienceWaiting && audienceLevel === 'private');
 	/// What a public run is once it stops being public.
 	let afterPrivate = $derived(
 		sharesFailed ? m('audience.loadFailed') : shareCount > 0 ? m('audience.levelSpecificHint') : null
@@ -286,7 +291,7 @@
 	let visibilityIcon = $derived(
 		audienceLevel === 'public'
 			? 'public'
-			: audienceLevel === 'followers' || audienceUnknown
+			: audienceLevel === 'followers' || audienceUnknown || audiencePending
 				? 'group'
 				: audienceLevel === 'specific'
 					? 'person_add'
@@ -299,14 +304,16 @@
 				? m('audience.chipFollowers')
 				: audienceLevel === 'specific'
 					? m('audience.chipShared')
-					: m(audienceUnknown ? 'audience.button' : 'runDetail.private')
+					: m(audienceUnknown || audiencePending ? 'audience.button' : 'runDetail.private')
 	);
 	let visibilityChipAria = $derived(
-		audienceSharingOn
-			? m('runDetail.visibilityChipAudienceAria', { level: visibilityLabel })
-			: run?.is_public
-				? m('runDetail.visibilityChipPublicAria')
-				: m('runDetail.visibilityChipPrivateAria')
+		audienceWaiting
+			? `${visibilityLabel}, ${m('shell.loading')}`
+			: audienceSharingOn
+				? m('runDetail.visibilityChipAudienceAria', { level: visibilityLabel })
+				: run?.is_public
+					? m('runDetail.visibilityChipPublicAria')
+					: m('runDetail.visibilityChipPrivateAria')
 	);
 	let bodyWeightKg = $state<number | null>(null);
 	// Hide-calories opt-out (universal `show_calories` pref, default on) —
@@ -827,27 +834,30 @@
 					? m('runDetail.copyShareLink')
 					: narrowed
 						? m('audience.copyLink')
-						: audienceSharingOn
+						: audienceSharingOn || audienceWaiting
 							? m('runDetail.shareLink')
 							: m('runDetail.makePublicCopyLink'),
 				description: shareBusy
 					? m('runDetail.saving')
-					: run.is_public
-						? m('runDetail.menu.shareLink')
-						: audienceSharingOn
-							? m(audienceUnknown ? 'audience.loadFailed' : AUDIENCE_HINT[audienceLevel])
-							: m('runDetail.menu.makePublic'),
+					: audienceWaiting
+						? m('shell.loading')
+						: run.is_public
+							? m('runDetail.menu.shareLink')
+							: audienceSharingOn
+								? m(audienceUnknown ? 'audience.loadFailed' : AUDIENCE_HINT[audienceLevel])
+								: m('runDetail.menu.makePublic'),
 				icon: 'share',
-				disabled: shareBusy,
+				disabled: shareBusy || audienceWaiting,
 				onSelect: () => void handleShare(),
 				testid: 'run-share-btn',
 			},
 		];
-		if (audienceSharingOn) {
+		if (audienceSharingOn || audienceWaiting) {
 			items.push({
 				id: 'audience',
 				label: m('audience.button'),
-				description: audienceUnknown ? m('audience.loadFailed') : visibilityLabel,
+				disabled: audienceWaiting,
+				description: audiencePending ? m('shell.loading') : audienceUnknown ? m('audience.loadFailed') : visibilityLabel,
 				icon: 'group',
 				onSelect: () => (showAudience = true),
 				testid: 'run-audience-btn',
@@ -938,6 +948,11 @@
 	/// shared with. Either read failing leaves the run's audience unread, never
 	/// private; the audience dialog is where it can be retried.
 	async function loadAudience() {
+		await readAudience();
+		audienceRead = true;
+	}
+
+	async function readAudience() {
 		const enabled = await audienceSharingEnabled();
 		audienceSharingOn = enabled !== false;
 		if (!enabled) sharesFailed = enabled === null;
@@ -971,7 +986,7 @@
 	/// it flips public / private through the same confirms Share and the lock
 	/// button use. Going public from here copies nothing; that is Share's job.
 	function handleVisibilityChip() {
-		if (!run || shareBusy) return;
+		if (!run || shareBusy || audienceWaiting) return;
 		if (audienceSharingOn) {
 			showAudience = true;
 			return;
@@ -984,7 +999,7 @@
 	}
 
 	async function handleShare() {
-		if (!run || !auth.user || shareBusy) return;
+		if (!run || !auth.user || shareBusy || audienceWaiting) return;
 		// Skip the prompt when the run is already public — Share becomes
 		// a re-copy-link in that case.
 		if (run.is_public) {
@@ -1283,7 +1298,7 @@
 		if (!run) return null;
 		const time = boardPromptTime({
 			owner: parkCourseAttemptsRunId != null,
-			isPrivate: audienceLevel === 'private' && !audienceUnknown,
+			isPrivate: audienceLevel === 'private' && !audienceUnknown && !audiencePending,
 			dismissed: boardPromptDismissed.includes(run.id),
 			times: parkCourseTimes,
 		});
@@ -2485,7 +2500,7 @@
 							aria-label={visibilityChipAria}
 							aria-haspopup="dialog"
 							onclick={handleVisibilityChip}
-							aria-disabled={shareBusy}
+							aria-disabled={shareBusy || audienceWaiting}
 							data-testid="run-visibility-chip"
 						>
 							<span class="material-symbols" aria-hidden="true">{visibilityIcon}</span>
