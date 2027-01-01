@@ -245,6 +245,7 @@
 	}
 
 	async function archiveCurrentThread() {
+		openingArchiveAt = null;
 		showArchiveConfirm = false;
 		if (!cachedUserId) return;
 		const ts = new Date().toISOString();
@@ -311,8 +312,12 @@
 		return openFailed ? t('coachChat.coach') : t('coachChat.newConversation');
 	});
 
+	/// The past chat being read. One the reader has left meanwhile never opens.
+	let openingArchiveAt: string | null = null;
+
 	async function viewArchive(archivedAt: string) {
 		if (!cachedUserId) return;
+		openingArchiveAt = archivedAt;
 		error = null;
 		const { data, error: err } = await planFilter(
 			supabase
@@ -322,6 +327,7 @@
 				.eq('archived_at', archivedAt)
 				.order('created_at', { ascending: true }),
 		);
+		if (openingArchiveAt !== archivedAt) return;
 		if (err) {
 			console.error('[coach] view archive failed', err);
 			error = t('coachChat.errorLoadArchive');
@@ -336,6 +342,7 @@
 	/// Where the list sits above the chat it has done its job once a chat is
 	/// chosen; the button that opened it takes the focus it held.
 	function leaveList() {
+		openingArchiveAt = null;
 		if (!pageScrolls.current || !sidebarOpen) return;
 		toggleEl?.focus({ preventScroll: true });
 		sidebarOpen = false;
@@ -385,6 +392,7 @@
 			return;
 		}
 		archives = archives.filter((a) => a.archived_at !== archivedAt);
+		if (openingArchiveAt === archivedAt) openingArchiveAt = null;
 		deleteArchiveAt = null;
 		if (viewingArchiveAt === archivedAt) await backToActive();
 	}
@@ -680,6 +688,7 @@
 	}
 
 	async function ask(text: string) {
+		openingArchiveAt = null;
 		if (unsure?.text === text && !(await wasNotSaved(unsure))) return;
 		if (isCutQuestion(messages, cut, text)) {
 			await retryAnswer(text);

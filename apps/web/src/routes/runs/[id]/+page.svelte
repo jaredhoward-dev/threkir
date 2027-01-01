@@ -285,7 +285,8 @@
 	/// narrower audience may already be chosen.
 	let audienceWaiting = $derived(!audienceRead && !run?.is_public);
 	let audiencePending = $derived(audienceWaiting && audienceLevel === 'private');
-	/// What a public run is once it stops being public.
+	/// What a public run is once it stops being public. Known only after
+	/// `audienceRead`, so neither way to make it private is offered before.
 	let afterPrivate = $derived(
 		sharesFailed ? m('audience.loadFailed') : shareCount > 0 ? m('audience.levelSpecificHint') : null
 	);
@@ -308,7 +309,7 @@
 					: m(audienceUnknown || audiencePending ? 'audience.button' : 'runDetail.private')
 	);
 	let visibilityChipAria = $derived(
-		audienceWaiting
+		!audienceRead
 			? `${visibilityLabel}, ${m('shell.loading')}`
 			: audienceSharingOn
 				? m('runDetail.visibilityChipAudienceAria', { level: visibilityLabel })
@@ -868,9 +869,13 @@
 			items.push({
 				id: 'make-private',
 				label: m('runDetail.makePrivate'),
-				description: shareBusy ? m('runDetail.saving') : (afterPrivate ?? m('runDetail.menu.makePrivate')),
+				description: shareBusy
+					? m('runDetail.saving')
+					: audienceRead
+						? (afterPrivate ?? m('runDetail.menu.makePrivate'))
+						: m('shell.loading'),
 				icon: 'lock',
-				disabled: shareBusy,
+				disabled: shareBusy || !audienceRead,
 				onSelect: () => (showMakePrivateConfirm = true),
 				testid: 'run-make-private',
 			});
@@ -987,7 +992,7 @@
 	/// it flips public / private through the same confirms Share and the lock
 	/// button use. Going public from here copies nothing; that is Share's job.
 	function handleVisibilityChip() {
-		if (!run || shareBusy || audienceWaiting) return;
+		if (!run || shareBusy || !audienceRead) return;
 		if (audienceSharingOn) {
 			showAudience = true;
 			return;
@@ -1004,6 +1009,7 @@
 		// Skip the prompt when the run is already public — Share becomes
 		// a re-copy-link in that case.
 		if (run.is_public) {
+			shareConfirmCopiesLink = true;
 			await proceedShare();
 			return;
 		}
@@ -2501,7 +2507,7 @@
 							aria-label={visibilityChipAria}
 							aria-haspopup="dialog"
 							onclick={handleVisibilityChip}
-							aria-disabled={shareBusy || audienceWaiting}
+							aria-disabled={shareBusy || !audienceRead}
 							data-testid="run-visibility-chip"
 						>
 							<span class="material-symbols" aria-hidden="true">{visibilityIcon}</span>

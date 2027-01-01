@@ -5,15 +5,20 @@ import { registerHooks } from 'node:module';
 let entries: string[];
 let at: number;
 /** The page on screen, which trails the address until the next one has loaded. */
-const shown = { url: { pathname: '' } };
-Object.assign(globalThis, { __stepBackPage: shown });
+const shown = { url: { pathname: '' }, state: {} };
+const goto = async (href: string, options: object) => {
+	assert.deepEqual(options, { replace: true, reset: false, state: shown.state });
+	entries[at] = href;
+};
+Object.assign(globalThis, { __stepBackPage: shown, __stepBackGoto: goto });
 registerHooks({
 	resolve(specifier, context, nextResolve) {
-		if (specifier !== '$app/state') return nextResolve(specifier, context);
-		return { url: 'data:text/javascript,export const page = globalThis.__stepBackPage;', shortCircuit: true };
+		const stub = { '$app/state': 'page = globalThis.__stepBackPage', '$app/navigation': 'goto = globalThis.__stepBackGoto' }[specifier];
+		if (!stub) return nextResolve(specifier, context);
+		return { url: `data:text/javascript,export const ${stub};`, shortCircuit: true };
 	},
 });
-const { backUntil, leavePage } = await import('./step_back.ts');
+const { backUntil, closeEntry, leavePage } = await import('./step_back.ts');
 
 function open(list: string[], index: number) {
 	entries = list;
@@ -29,7 +34,10 @@ function stub(name: string, value: unknown) {
 
 beforeEach(() => {
 	listeners = new Set();
-	stub('location', { get pathname() { return entries[at].split(/[?#]/)[0]; } });
+	stub('location', {
+		get pathname() { return entries[at].split(/[?#]/)[0]; },
+		get search() { return new URL(entries[at], 'http://localhost').search; },
+	});
 	stub('history', {
 		go(n: number) {
 			setTimeout(() => {
@@ -49,7 +57,10 @@ afterEach(() => {
 	stub('removeEventListener', real.remove);
 });
 
-const settle = () => new Promise((r) => setTimeout(r, 50));
+/** A walk listens from the press until its last step, however slow the steps are. */
+async function settle() {
+	while (listeners.size > 0) await new Promise((r) => setTimeout(r));
+}
 
 test('leavePage passes every entry of the page and stops at the one before', async () => {
 	open(['/a', '/runs', '/runs/1', '/runs/1#main-content', '/runs/1?x=1#b'], 4);
@@ -98,4 +109,20 @@ test('with nothing further back it gives up, and the next press works', async ()
 	leavePage();
 	await settle();
 	assert.equal(entries[at], '/runs');
+});
+
+test('closing what the page opened keeps the address as it was changed meanwhile', async () => {
+	open(['/a', '/explore?show=routes', '/explore?show=routes&distance=5k', '/explore?show=routes&distance=5k#main-content'], 3);
+	await closeEntry(() => at === 1);
+	assert.deepEqual([at, entries[at]], [1, '/explore?show=routes&distance=5k']);
+});
+
+test('closing goes nowhere else when the address was not changed, or the walk left the page', async () => {
+	const list = ['/runs', '/explore?show=routes', '/explore?show=routes'];
+	open([...list], 2);
+	await closeEntry(() => at === 1);
+	assert.deepEqual([at, entries], [1, list]);
+	open([...list], 2);
+	await closeEntry(() => at === 0);
+	assert.deepEqual([at, entries], [0, list]);
 });
