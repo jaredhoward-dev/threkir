@@ -4,7 +4,7 @@ import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { openAtTextSize } from '../fixtures/large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
-import { deleteRun, insertRun } from '../fixtures/simulate';
+import { deleteEvent, deleteRun, insertEvent, insertRun } from '../fixtures/simulate';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
@@ -13,6 +13,8 @@ import { USER_A } from '../fixtures/users';
  * on a phone: the stat tiles, the section headings with a button beside them,
  * the splits and the map's whole-view button.
  */
+
+const SEED_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 
 const TRACK = Array.from({ length: 40 }, (_, i) => ({
 	lat: 51.46 + i * 0.0008,
@@ -106,5 +108,26 @@ test.describe('a route and a run at large text on a phone', () => {
 		await page.goto(`/runs/${runId}`);
 		await expect(page.locator('#main-content')).toContainText('Aufgezeichnet', { timeout: 15_000 });
 		await expect(page.locator('#main-content')).not.toContainText('Recorded');
+	});
+
+	test("an event's action button stays inside its card", async ({ page }) => {
+		await setStorageOnLoad(page, { local: { locale: 'de' } });
+		const eventId = await insertEvent({ club_id: SEED_CLUB_ID, author_id: USER_A.id, title: 'River half' });
+		try {
+			await openAtTextSize(page, `/clubs/richmond-run-club/events/${eventId}`, 32);
+			const actions = page.getByTestId('event-actions-trigger');
+			await expect(actions).toBeVisible({ timeout: 15_000 });
+			const card = (await page.locator('.hero').boundingBox())!;
+			const button = (await actions.boundingBox())!;
+			expect(button.x).toBeGreaterThanOrEqual(card.x);
+			expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width);
+
+			await actions.click();
+			const menu = (await page.getByTestId('event-actions').locator('.action-menu-panel').boundingBox())!;
+			expect(menu.x).toBeGreaterThanOrEqual(0);
+			expect(menu.x + menu.width).toBeLessThanOrEqual(390);
+		} finally {
+			await deleteEvent(eventId);
+		}
 	});
 });
