@@ -889,6 +889,7 @@
 	}
 	@media (max-width: 24rem) {
 		.device-name { grid-column: 1 / -1; }
+		.device-label { margin-block: 0; }
 	}
 	@media (max-width: 19rem) {
 		.overrides li { grid-template-columns: minmax(0, 1fr); }
