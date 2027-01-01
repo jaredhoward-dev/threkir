@@ -27984,10 +27984,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta corrida fica visível só para si';
 
   @override
-  String get runDetailMakePrivateSharedDescription =>
-      'Esta corrida fica visível só para si e para as pessoas com quem a partilhou';
-
-  @override
   String get runDetailRecalculateDistanceDescription =>
       'Medi-la de novo a partir do trajeto GPS';
 
@@ -58121,10 +58117,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailMakePrivateDescription =>
       'Só você poderá ver esta corrida';
-
-  @override
-  String get runDetailMakePrivateSharedDescription =>
-      'Só você e as pessoas com quem você a compartilhou poderão ver esta corrida';
 
   @override
   String get runDetailRecalculateDistanceDescription =>

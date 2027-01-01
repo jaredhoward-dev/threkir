@@ -1,6 +1,7 @@
 import { afterNavigate, goto } from '$app/navigation';
 import { page } from '$app/state';
 import { lastDeparture } from './nav_departure.ts';
+import { leavePage } from './step_back.ts';
 import { backTargetFrom, isBackTarget, type BackTarget } from './back_target.ts';
 
 /**
@@ -28,8 +29,13 @@ export function referrerBack(fallback: BackTarget): {
 	readonly place: BackTarget['place'];
 	handle: (e: MouseEvent) => void;
 } {
-	let target = $state<BackTarget>(fallback);
-	let pop = false;
+	const savedBack = () => (isBackTarget(page.state.back?.target) ? page.state.back : undefined);
+
+	// The layout mounts a page only once the sign-in is read, which can be after
+	// the navigation that opened it was announced.
+	const mounted = savedBack();
+	let target = $state<BackTarget>(mounted?.target ?? fallback);
+	let pop = mounted?.pop === true;
 	// Coming back to the entry written below is itself a shallow navigation, on
 	// a page that has just mounted, so only a later one is skipped.
 	let placed = false;
@@ -37,8 +43,8 @@ export function referrerBack(fallback: BackTarget): {
 	afterNavigate((nav) => {
 		if (nav.shallow && placed) return;
 		placed = true;
-		const saved = page.state.back;
-		if (saved && isBackTarget(saved.target)) {
+		const saved = savedBack();
+		if (saved) {
 			target = saved.target;
 			pop = saved.pop === true;
 			// A reload hands the state over once; the entry needs it again for the next.
@@ -69,13 +75,7 @@ export function referrerBack(fallback: BackTarget): {
 			if (!pop || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
 			const stacked = page.state.stacked;
-			const here = location.pathname;
-			const step = () => {
-				if (location.pathname === here) history.back();
-				else removeEventListener('popstate', step);
-			};
-			addEventListener('popstate', step);
-			history.go(-1 - (typeof stacked === 'number' && stacked > 0 ? Math.floor(stacked) : 0));
+			leavePage(1 + (typeof stacked === 'number' && stacked > 0 ? Math.floor(stacked) : 0));
 		},
 	};
 }

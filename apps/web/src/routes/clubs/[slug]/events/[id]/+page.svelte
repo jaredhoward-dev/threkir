@@ -233,6 +233,7 @@
 		EventPricing,
 		EventOrder
 	} from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	const CANCEL_REASON_MAX = 300;
 
@@ -454,7 +455,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClub) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 

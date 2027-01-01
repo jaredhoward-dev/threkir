@@ -27958,10 +27958,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo tú podrás ver esta carrera';
 
   @override
-  String get runDetailMakePrivateSharedDescription =>
-      'Solo la verás tú y las personas con quienes la has compartido';
-
-  @override
   String get runDetailRecalculateDistanceDescription =>
       'Medirla de nuevo a partir del recorrido GPS';
 

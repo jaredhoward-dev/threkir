@@ -7359,7 +7359,6 @@
   "runDetailSaveAsRouteDescription": "同じコースを後でまた走る",
   "runDetailMakePublicDescription": "他の人がこのランを見られるようにする",
   "runDetailMakePrivateDescription": "このランを自分だけが見られるようにする",
-  "runDetailMakePrivateSharedDescription": "このランを自分と共有相手だけが見られるようにする",
   "runDetailRecalculateDistanceDescription": "GPSの軌跡から測り直す",
   "simWatchPushWorkoutDescription": "今日のワークアウトを時計に送る",
   "simWatchPushCourseDescription": "たどるコースを送る",

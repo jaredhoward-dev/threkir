@@ -25929,10 +25929,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailMakePrivateDescription => 'このランを自分だけが見られるようにする';
 
   @override
-  String get runDetailMakePrivateSharedDescription =>
-      'このランを自分と共有相手だけが見られるようにする';
-
-  @override
   String get runDetailRecalculateDistanceDescription => 'GPSの軌跡から測り直す';
 
   @override

@@ -27971,10 +27971,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur du kannst diesen Lauf dann sehen';
 
   @override
-  String get runDetailMakePrivateSharedDescription =>
-      'Nur du und die Personen, mit denen du diesen Lauf geteilt hast, können ihn dann sehen';
-
-  @override
   String get runDetailRecalculateDistanceDescription =>
       'Neu aus der GPS-Spur berechnen';
 

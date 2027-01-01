@@ -101,6 +101,7 @@ const REPLACES_VIRTUAL_MODULES: Record<string, string> = {
 	'src/lib/settings/settings.test.ts': 'runs the shipped settings queue over a stand-in Supabase client',
 	'src/lib/settings/settings_tabs.test.ts': 'runs two copies of the shipped settings queue over one storage and lock',
 	'src/lib/sentry/client_sdk.test.ts': 'runs the shipped hooks.client.ts and Sentry init over a fake SDK',
+	'src/lib/util/step_back.test.ts': 'runs the shipped back steps over a stand-in history and page',
 	'src/lib/integrations/garmin_bundle_xml_members.test.ts': 'runs the shipped importGarminBundle over real zips',
 };
 

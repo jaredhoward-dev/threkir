@@ -27638,10 +27638,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only you will be able to see this run';
 
   @override
-  String get runDetailMakePrivateSharedDescription =>
-      'Only you and the people you shared it with will be able to see this run';
-
-  @override
   String get runDetailRecalculateDistanceDescription =>
       'Measure it again from the GPS track';
 

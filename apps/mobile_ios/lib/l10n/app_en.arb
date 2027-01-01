@@ -35677,10 +35677,6 @@
   "@runDetailMakePrivateDescription": {
     "description": "Run menu row description under Make private"
   },
-  "runDetailMakePrivateSharedDescription": "Only you and the people you shared it with will be able to see this run",
-  "@runDetailMakePrivateSharedDescription": {
-    "description": "Under Make private in a public run's More menu, when the run was also shared with specific people: they keep their access after it is made private."
-  },
   "runDetailRecalculateDistanceDescription": "Measure it again from the GPS track",
   "@runDetailRecalculateDistanceDescription": {
     "description": "Run menu row description under Recalculate distance"

@@ -42495,12 +42495,6 @@ abstract class AppLocalizations {
   /// **'Only you will be able to see this run'**
   String get runDetailMakePrivateDescription;
 
-  /// Under Make private in a public run's More menu, when the run was also shared with specific people: they keep their access after it is made private.
-  ///
-  /// In en, this message translates to:
-  /// **'Only you and the people you shared it with will be able to see this run'**
-  String get runDetailMakePrivateSharedDescription;
-
   /// Run menu row description under Recalculate distance
   ///
   /// In en, this message translates to:

@@ -20,6 +20,7 @@ class _FakeBackend implements AudienceBackend {
   List<AudiencePerson> following;
   bool failSetLevel = false;
   bool failColumns = false;
+  bool failShares = false;
   final List<String> calls = [];
 
   _FakeBackend({
@@ -35,7 +36,8 @@ class _FakeBackend implements AudienceBackend {
   }
 
   @override
-  Future<List<AudiencePerson>> fetchShares() async => shares;
+  Future<List<AudiencePerson>> fetchShares() async =>
+      failShares ? throw Exception('down') : shares;
 
   @override
   Future<AudienceFollowGraph> fetchFollowGraph() async {
@@ -287,6 +289,19 @@ void main() {
     await _tap(tester, find.widgetWithText(TextButton, 'Only me'));
     expect(backend.calls, ['setLevel:private']);
     expect(find.text('Not shared with anyone yet.'), findsOneWidget);
+  });
+
+  testWidgets('an unread share list is not Only me, and Only me still asks', (
+    tester,
+  ) async {
+    final backend = _FakeBackend(shares: const [_morgan])..failShares = true;
+    await _open(tester, backend);
+    for (final level in audienceLevels) {
+      expect(_selected(tester, level), isFalse);
+    }
+    await _tap(tester, find.byKey(const ValueKey('audience-level-private')));
+    expect(find.text('Stop sharing with everyone?'), findsOneWidget);
+    expect(backend.calls, isEmpty);
   });
 
   testWidgets('a refused change is reported and the level stays put', (

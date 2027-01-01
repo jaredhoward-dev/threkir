@@ -7359,7 +7359,6 @@
   "runDetailSaveAsRouteDescription": "Voltar a correr o mesmo percurso mais tarde",
   "runDetailMakePublicDescription": "Os outros poderão ver esta corrida",
   "runDetailMakePrivateDescription": "Esta corrida fica visível só para si",
-  "runDetailMakePrivateSharedDescription": "Esta corrida fica visível só para si e para as pessoas com quem a partilhou",
   "runDetailRecalculateDistanceDescription": "Medi-la de novo a partir do trajeto GPS",
   "simWatchPushWorkoutDescription": "Enviar o treino de hoje para o relógio",
   "simWatchPushCourseDescription": "Enviar um percurso para seguir",

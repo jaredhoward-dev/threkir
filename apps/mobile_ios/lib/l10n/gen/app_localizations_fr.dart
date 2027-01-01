@@ -28050,10 +28050,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous seul pourrez voir cette course';
 
   @override
-  String get runDetailMakePrivateSharedDescription =>
-      'Vous et les personnes avec qui vous l\'avez partagée serez les seuls à pouvoir voir cette course';
-
-  @override
   String get runDetailRecalculateDistanceDescription =>
       'La mesurer à nouveau à partir de la trace GPS';
 
