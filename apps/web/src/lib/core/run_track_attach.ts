@@ -66,6 +66,8 @@ export interface RunFigures {
 /// The figures an import states for a track, and the service whose file it is.
 export interface RecordedFigures extends RunFigures {
 	source: 'strava' | 'garmin';
+	/// Other distances the same file gives, as a TCX has the watch's and its line's.
+	otherDistancesM?: number[];
 }
 
 /// Room for a figure rounded elsewhere; a crop worth hiding moves it by more.
@@ -112,11 +114,13 @@ interface StoredFigures {
 }
 
 /// Whether [run] still starts, lasts and measures what [from] states.
-function hasFigures(run: StoredFigures, from: RunFigures): boolean {
+function hasFigures(run: StoredFigures, from: RecordedFigures): boolean {
 	return (
 		Math.abs(Date.parse(run.started_at) - Date.parse(from.startedAt)) < 1000 &&
 		Math.abs((run.duration_s ?? 0) - from.durationS) <= 1 &&
-		run.distances_m.some((m) => m !== null && Math.abs(m - from.distanceM) <= FIGURES_TOLERANCE_M)
+		[from.distanceM, ...(from.otherDistancesM ?? [])].some((stated) =>
+			run.distances_m.some((m) => m !== null && Math.abs(m - stated) <= FIGURES_TOLERANCE_M),
+		)
 	);
 }
 

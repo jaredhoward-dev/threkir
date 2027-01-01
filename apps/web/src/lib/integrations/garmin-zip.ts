@@ -200,15 +200,10 @@ async function attachMap(
 	}
 }
 
-/// The figures the file states, at the distance nearest the one [held] has.
-function recordedFigures({ startedAt, distancesM, durationS }: FileEffort, held: HeldRun): RecordedFigures {
-	const off = (m: number) => Math.abs(m - (held.distance_m ?? 0));
-	return {
-		source: 'garmin',
-		startedAt,
-		distanceM: [...distancesM].sort((a, b) => off(a) - off(b))[0],
-		durationS,
-	};
+/// The figures the file states. A run may have been stored with either of a
+/// TCX's distances.
+function recordedFigures({ startedAt, distancesM: [distanceM, ...otherDistancesM], durationS }: FileEffort): RecordedFigures {
+	return { source: 'garmin', startedAt, distanceM, otherDistancesM, durationS };
 }
 
 /// The run already here that a skipped file is: the one with its Garmin id, or
@@ -247,7 +242,7 @@ async function fillHeld(
 ): Promise<void> {
 	if (!held || held.id === null) return;
 	const { id } = held;
-	const giveMap = () => attachMap(id, file, recordedFigures(effort, held), entry, collector);
+	const giveMap = () => attachMap(id, file, recordedFigures(effort), entry, collector);
 	if (!held.hasTrack || held.mapMayBeLost) await giveMap();
 	if (mayLackHeartRate(held, file.heartRate)) {
 		await giveHeartRate(id, file.heartRate, collector, async () => (await giveMap()) && file.track.some((p) => p.bpm != null));

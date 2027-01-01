@@ -12,12 +12,13 @@ import 'xml_doctype.dart';
 class RouteParser {
   /// Parse a GPX XML string into a [Route] — the FIRST track in the file.
   /// Use [routesFromGpx] to get every track.
-  static Route fromGpx(String xmlString) {
-    final all = routesFromGpx(xmlString);
+  static Route fromGpx(String xmlString) => _firstRouteIn(parseXml(xmlString));
+
+  static Route _firstRouteIn(XmlDocument doc) {
+    final all = _routesIn(doc);
     if (all.isNotEmpty) return all.first;
     // A pointless file still surfaces the name it declared, so the caller can
     // say WHICH import came back empty.
-    final doc = parseXml(xmlString);
     return _buildRoute(
         _containerName(doc, const ['trk', 'metadata', 'rte']), const []);
   }
@@ -47,12 +48,10 @@ class RouteParser {
         recordings.add([track]);
       }
     }
-    if (recordings.length < 2 && (recordings.firstOrNull?.length ?? 0) < 2) {
-      return (
-        route: fromGpx(xmlString),
-        exportedRunId: _exportedRunIdIn(doc),
-      );
+    if (recordings.isEmpty) {
+      return (route: _firstRouteIn(doc), exportedRunId: _exportedRunIdIn(doc));
     }
+    final onlyTrack = recordings.length == 1 && recordings.single.length == 1;
     final recording = recordings.firstWhere(
         (tracks) => tracks.first.points.length >= 2,
         orElse: () => recordings.first);
@@ -60,7 +59,8 @@ class RouteParser {
       route: _buildRoute(
           recording.first.name ?? _containerName(doc, const ['metadata']),
           [for (final track in recording) ...track.points]),
-      exportedRunId: recording.first.exportedRunId,
+      exportedRunId:
+          onlyTrack ? _exportedRunIdIn(doc) : recording.first.exportedRunId,
     );
   }
 
@@ -94,8 +94,10 @@ class RouteParser {
   /// New York loop imported as a single route with a 5,500 km transatlantic
   /// leg — poisoning its distance, elevation and map. Mirrors the web
   /// importer's one-route-per-track contract (`integrations/import.ts`).
-  static List<Route> routesFromGpx(String xmlString) {
-    final doc = parseXml(xmlString);
+  static List<Route> routesFromGpx(String xmlString) =>
+      _routesIn(parseXml(xmlString));
+
+  static List<Route> _routesIn(XmlDocument doc) {
     final docName = _containerName(doc, const ['metadata']);
     final routes = <Route>[];
 

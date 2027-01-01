@@ -230,6 +230,11 @@ test("another service's file is held to the run's own figures, and a run edited 
 	const track = [at(0), at(1800)];
 	assert.equal(mapMayBePutBack(run, track, file), true);
 	assert.equal(mapMayBePutBack({ ...run, distances_m: [5120, 5000] }, track, file), true, 'its distance was recomputed here');
+	assert.equal(
+		mapMayBePutBack({ ...run, distances_m: [5030, 5120] }, track, { ...file, otherDistancesM: [5120] }),
+		true,
+		'it came with the other distance of the file',
+	);
 	for (const edited of [{ started_at: '2019-03-10T01:16:00+00:00' }, { duration_s: 1740 }, { distances_m: [4900, null] }]) {
 		assert.equal(mapMayBePutBack({ ...run, ...edited }, track, file), false, JSON.stringify(edited));
 		assert.equal(mapFitsRun({ ...run, ...edited }, track, file), true, 'one that never had a map is given it');

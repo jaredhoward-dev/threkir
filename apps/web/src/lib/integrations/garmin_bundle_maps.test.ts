@@ -489,7 +489,7 @@ test('a map the run lost is put back, with the figures the file states, and a st
 	}
 	const { recorded } = account.attached[0].input;
 	assert.deepEqual(recorded && { ...recorded, distanceM: Math.round(recorded.distanceM) }, {
-		source: 'garmin', startedAt: '2026-06-01T06:30:00Z', distanceM: run.distance_m, durationS: 180,
+		source: 'garmin', startedAt: '2026-06-01T06:30:00Z', distanceM: run.distance_m, otherDistancesM: [], durationS: 180,
 	});
 });
 
