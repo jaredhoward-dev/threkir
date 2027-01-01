@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
-import { SEEDED_YEAR } from '../fixtures/dates';
+import { SEEDED_RUNS_YEAR } from '../fixtures/seeded-data';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -50,8 +50,8 @@ test.describe('toast live regions', () => {
 			})
 		);
 
-		await page.goto(`/recap/${SEEDED_YEAR}`);
-		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_RUNS_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_RUNS_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 

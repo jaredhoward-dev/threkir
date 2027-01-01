@@ -108,19 +108,13 @@ Future<void> _openDobRow(WidgetTester tester, AppLocalizations l10n) async {
   await tester.pumpAndSettle();
 }
 
+/// The year grid opens scrolled to 30 years ago and builds only the years near
+/// it, so a fixed birth year drops out of reach as the calendar moves on.
+final _birthYear = DateTime.now().year - 36;
+
 /// Drive the calendar from its year grid to a confirmed date. The picker
 /// opens on the year list (#222), so pick a year, then a day, then confirm.
-/// The list opens near today's year less a few decades, so the year asked for
-/// may be built only once it is scrolled back to.
 Future<void> _pickDate(WidgetTester tester, {required int year}) async {
-  await tester.scrollUntilVisible(
-    find.text('$year'),
-    -50,
-    scrollable: find.descendant(
-        of: find.byType(YearPicker), matching: find.byType(Scrollable)),
-  );
-  await tester.ensureVisible(find.text('$year'));
-  await tester.pumpAndSettle();
   await tester.tap(find.text('$year'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('15').first);
@@ -142,11 +136,11 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
     await _openDobRow(tester, l10n);
-    await _pickDate(tester, year: 1990);
+    await _pickDate(tester, year: _birthYear);
 
     expect(api.ageRecordCalls, 1,
         reason: 'the age record must be written without an Art 9 consent');
-    expect(api.ageRecordWritten?.year, 1990);
+    expect(api.ageRecordWritten?.year, _birthYear);
     expect(sync.writes.last[SettingsKeys.dateOfBirth], isNull,
         reason: 'the Art 9 mirror write must clear, not carry, the date');
     expect(sync.bag.containsKey(SettingsKeys.dateOfBirth), isFalse,
@@ -161,10 +155,10 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
     await _openDobRow(tester, l10n);
-    await _pickDate(tester, year: 1990);
+    await _pickDate(tester, year: _birthYear);
 
-    expect(api.ageRecordWritten?.year, 1990);
-    expect(sync.bag[SettingsKeys.dateOfBirth], startsWith('1990-'));
+    expect(api.ageRecordWritten?.year, _birthYear);
+    expect(sync.bag[SettingsKeys.dateOfBirth], startsWith('$_birthYear-'));
   });
 
   testWidgets('the row reads the age record, not only the Art 9 mirror',
