@@ -80,6 +80,8 @@
 	import OldMatchNote from '#lib/components/OldMatchNote.svelte';
 	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
 	import ParkCourseGroupRuns from '#lib/components/parks/ParkCourseGroupRuns.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import RunMap from '#lib/components/RunMap.svelte';
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
@@ -142,6 +144,15 @@
 	let boardSection = $state<HTMLElement>();
 	let showHeadToHead = $state(false);
 	let showReport = $state(false);
+	const pageActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'report',
+			label: m('parks.report.action'),
+			icon: 'flag',
+			onSelect: () => (showReport = true),
+			testid: 'park-course-report',
+		},
+	]);
 	// The board entry being flagged ("Flag this time", decisions § 2634).
 	let flagEntry = $state<GlobalSegmentLeaderboardEntry | null>(null);
 	// Whether the course has any time at all, on any board: until it has, the
@@ -595,6 +606,9 @@
 				<div class="title-row">
 					<h1>{course.segment.name}</h1>
 					<HelpLink route="/parks/[region]/[park]/[course]" />
+					<div class="page-menu">
+						<ActionMenu items={pageActions} label={m('session.menu')} icon="more_horiz" menuOnly testid="park-course-actions" />
+					</div>
 				</div>
 				<p class="meta">
 					<span class="material-symbols" aria-hidden="true">park</span>
@@ -804,19 +818,6 @@
 								{'text' in credit ? credit.text : m(credit.key)}
 							</p>
 						{/if}
-						<!-- Kept with the notices, away from Navigate: it is for the rare
-						     runner or land manager with a problem, not a next step. -->
-						<p class="report-row">
-							<button
-								type="button"
-								class="report-link"
-								onclick={() => (showReport = true)}
-								data-testid="park-course-report"
-							>
-								<span class="material-symbols" aria-hidden="true">flag</span>
-								{m('parks.report.action')}
-							</button>
-						</p>
 					</div>
 				{/snippet}
 				{#snippet elevationBlock()}
@@ -1166,6 +1167,9 @@
 		align-items: center;
 		gap: var(--space-sm);
 	}
+	.page-menu {
+		margin-inline-start: auto;
+	}
 	.title-row h1 {
 		min-width: 0;
 		margin: 0;
@@ -1180,33 +1184,6 @@
 		font-size: 0.9rem;
 	}
 	.meta .material-symbols {
-		font-size: 1rem;
-	}
-	.report-row {
-		margin: var(--space-sm) 0 0;
-	}
-	.report-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-height: 1.5rem;
-		padding: 0.2rem 0;
-		border: none;
-		background: none;
-		color: var(--color-text-secondary);
-		font: inherit;
-		font-size: 0.85rem;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-	.report-link:hover {
-		color: var(--color-text);
-	}
-	.report-link:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-	.report-link .material-symbols {
 		font-size: 1rem;
 	}
 	.closed-banner {

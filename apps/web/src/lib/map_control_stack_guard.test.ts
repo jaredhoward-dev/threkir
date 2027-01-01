@@ -1066,6 +1066,16 @@ test("the privacy page fills Add a zone alone (rule 6)", () => {
 	assert.deepEqual(inPageFills(source, markup, 3), []);
 });
 
+test("a course page's report is a row of its menu, never a button among its notices (rule 5)", () => {
+	const source = byPath.get('routes/parks/[region]/[park]/[course]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style'));
+	const heading = markup.slice(markup.indexOf('<header class="detail-header">'), markup.indexOf('</header>'));
+	assert.match(heading, /<ActionMenu items=\{pageActions\}[^>]*\bmenuOnly\b[^>]*testid="park-course-actions"/);
+	assert.match(source, /const pageActions = [\s\S]*?id: 'report',[\s\S]*?showReport = true/);
+	assert.doesNotMatch(markup, /showReport = true/);
+});
+
 /// A component the route page draws in the page itself that still fills a
 /// button, and who answers for it. Everything else it imports fills nothing.
 const ROUTE_PAGE_FILLS: Record<string, string> = {
