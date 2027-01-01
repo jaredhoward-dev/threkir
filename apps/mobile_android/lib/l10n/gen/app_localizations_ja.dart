@@ -5520,6 +5520,69 @@ class AppLocalizationsJa extends AppLocalizations {
   String get activityTypeStroller => 'ベビーカー';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => '通勤';
+
+  @override
+  String get disciplineCyclocross => 'シクロクロス';
+
+  @override
+  String get disciplineDownhill => 'ダウンヒル';
+
+  @override
+  String get disciplineEasyWalk => '散歩';
+
+  @override
+  String get disciplineEbike => '電動アシスト自転車';
+
+  @override
+  String get disciplineGravel => 'グラベル';
+
+  @override
+  String get disciplineHandcycle => 'ハンドサイクル';
+
+  @override
+  String get disciplineIndoor => '屋内';
+
+  @override
+  String get disciplineMountain => 'マウンテンバイク';
+
+  @override
+  String get disciplineObstacle => '障害物コース';
+
+  @override
+  String get disciplineRecumbent => 'リカンベント';
+
+  @override
+  String get disciplineRucking => '荷重ウォーク';
+
+  @override
+  String get disciplineSpeedWalk => '速歩き';
+
+  @override
+  String get disciplineSwimrun => 'スイムラン';
+
+  @override
+  String get disciplineTrack => 'トラック';
+
+  @override
+  String get disciplineTransition => 'トランジション';
+
+  @override
+  String get disciplineTreadmill => 'トレッドミル';
+
+  @override
+  String get disciplineUltra => 'ウルトラ';
+
+  @override
+  String get disciplineVirtual => 'バーチャル';
+
+  @override
+  String get disciplineWheelchair => '車いす';
+
+  @override
   String get feedActivityAll => 'すべて';
 
   @override
@@ -10933,6 +10996,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get devicesAdd => '追加';
+
+  @override
+  String devicesCuesOff(int count) {
+    return '$count件オフ';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => '優先する単位';

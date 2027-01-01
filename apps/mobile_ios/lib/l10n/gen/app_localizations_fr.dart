@@ -6065,6 +6065,69 @@ class AppLocalizationsFr extends AppLocalizations {
   String get activityTypeStroller => 'Poussette';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => 'Trajet domicile-travail';
+
+  @override
+  String get disciplineCyclocross => 'Cyclo-cross';
+
+  @override
+  String get disciplineDownhill => 'Descente';
+
+  @override
+  String get disciplineEasyWalk => 'Promenade';
+
+  @override
+  String get disciplineEbike => 'Vélo électrique';
+
+  @override
+  String get disciplineGravel => 'Gravel';
+
+  @override
+  String get disciplineHandcycle => 'Handbike';
+
+  @override
+  String get disciplineIndoor => 'En intérieur';
+
+  @override
+  String get disciplineMountain => 'VTT';
+
+  @override
+  String get disciplineObstacle => 'Course à obstacles';
+
+  @override
+  String get disciplineRecumbent => 'Vélo couché';
+
+  @override
+  String get disciplineRucking => 'Marche lestée';
+
+  @override
+  String get disciplineSpeedWalk => 'Marche rapide';
+
+  @override
+  String get disciplineSwimrun => 'Swimrun';
+
+  @override
+  String get disciplineTrack => 'Piste';
+
+  @override
+  String get disciplineTransition => 'Transition';
+
+  @override
+  String get disciplineTreadmill => 'Tapis de course';
+
+  @override
+  String get disciplineUltra => 'Ultra';
+
+  @override
+  String get disciplineVirtual => 'Virtuel';
+
+  @override
+  String get disciplineWheelchair => 'Fauteuil roulant';
+
+  @override
   String get feedActivityAll => 'Tout';
 
   @override
@@ -11917,6 +11980,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get devicesAdd => 'Ajouter';
+
+  @override
+  String devicesCuesOff(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count désactivées',
+      one: '$count désactivée',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => 'Unité préférée';

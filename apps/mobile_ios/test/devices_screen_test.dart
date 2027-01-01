@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
@@ -41,7 +43,11 @@ class _DevicesApi extends ApiClient {
           deviceId: 'this-device-id',
           platform: 'android',
           label: 'Pixel 9 Pro XL with a very long custom device name',
-          prefs: const {'units': 'mi'},
+          prefs: const {
+            'preferred_unit': 'mi',
+            'push_subscription': {'endpoint': 'https://push.test/secret'},
+            'not_in_this_build': 'x',
+          },
           lastSeenAt: DateTime.now().subtract(const Duration(hours: 3)),
           updatedAt: DateTime.now(),
         ),
@@ -70,31 +76,6 @@ class _SwitchDevicesApi extends _DevicesApi {
     required Object? value,
   }) async =>
       written.add(key);
-}
-
-class _PushDeviceApi extends _SwitchDevicesApi {
-  @override
-  Future<List<UserDeviceSettingRow>> fetchMyDevices() async => [
-        for (final (id, prefs) in [
-          ('browser', {'preferred_unit': 'mi'}),
-          ('second-browser', <String, dynamic>{}),
-        ])
-          UserDeviceSettingRow(
-            userId: 'u',
-            deviceId: id,
-            platform: 'web',
-            label: id,
-            prefs: {
-              ...prefs,
-              'push_subscription': const {
-                'endpoint': 'https://push.example/dummy',
-                'keys': {'p256dh': 'dummy', 'auth': 'dummy'},
-              },
-            },
-            lastSeenAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          ),
-      ];
 }
 
 class _FailingDevicesApi extends ApiClient {
@@ -141,32 +122,6 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
   });
 
-  testWidgets('a browser\'s push subscription is not counted, listed or '
-      'written as an override', (tester) async {
-    final api = _PushDeviceApi();
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
-    ));
-    await tester.pumpAndSettle();
-    final l10n = lookupAppLocalizations(const Locale('en'));
-    expect(find.textContaining(l10n.devicesOverrideCount(1)), findsOneWidget);
-    expect(find.textContaining('override'), findsOneWidget);
-
-    await tester.tap(find.byType(AppMenuButton).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.devicesEditOverrides));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('push'), findsNothing);
-    await tester.tap(find.byTooltip(l10n.settingsDevicesRemoveOverride));
-    await tester.pump();
-    await tester.tap(find.text(l10n.devicesSave));
-    await tester.pumpAndSettle();
-
-    expect(api.written, ['preferred_unit']);
-  });
-
   testWidgets('a failed read is an error with Retry, never "no devices"',
       (tester) async {
     final api = _FailingDevicesApi();
@@ -184,6 +139,32 @@ void main() {
     await tester.tap(find.text(l10n.errorStateRetry));
     await tester.pumpAndSettle();
     expect(find.byType(EmptyState), findsOneWidget);
+  });
+
+  testWidgets('only settings with a name are counted and listed',
+      (tester) async {
+    final api = _SwitchDevicesApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(find.textContaining(l10n.devicesOverrideCount(1)), findsOneWidget);
+    await tester.tap(find.byType(AppMenuButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.devicesEditOverrides));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.devicesKeyPreferredUnitLabel), findsOneWidget);
+    expect(find.textContaining('push'), findsNothing);
+    expect(find.textContaining('not_in_this_build'), findsNothing);
+
+    await tester.tap(find.byTooltip(l10n.settingsDevicesRemoveOverride));
+    await tester.pump();
+    await tester.tap(find.text(l10n.devicesSave));
+    await tester.pumpAndSettle();
+    expect(api.written, ['preferred_unit']);
   });
 
   // Issue #1374: a device row is a ListCard.row; a long name, the "this
@@ -249,6 +230,36 @@ void main() {
           reason: 'registry must include every D/UD key from settings.md '
               'and exclude purely-universal keys (hr_zones, weekly goal, '
               'privacy_default, etc.) that have no device-scope semantics');
+    });
+
+    test('every setting the registry scopes to a device has a name', () {
+      const notASetting = {'push_subscription', 'safety_nudge_dismissed_at'};
+      final scoped = {
+        for (final line
+            in File('../../docs/backend/settings.md').readAsLinesSync())
+          if (line.split(RegExp(r'(?<!\\)\|')) case final cells
+              when cells.length > 3 &&
+                  const {'D', 'UD'}.contains(cells[3].trim()))
+            cells[1].trim().replaceAll('`', ''),
+      };
+      expect(scoped.length, greaterThan(10));
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = lookupAppLocalizations(locale);
+        expect({
+          for (final key in scoped)
+            if (devicePrefName(l10n, key) == null) key
+        }, notASetting);
+      }
+    });
+
+    test('the spoken cues say how many are off', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      String cues(Map<String, dynamic> v) =>
+          overrideValueLabel(l10n, 'voice_cue_types', v);
+      expect(cues({}), 'On');
+      expect(cues({'splits': true}), 'On');
+      expect(cues({'splits': false, 'off_route': true, 'guided_run': false}),
+          '2 off');
     });
 
     test('a stored value reads as Settings names it', () {

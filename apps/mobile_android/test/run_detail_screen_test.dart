@@ -2058,6 +2058,28 @@ void main() {
       expect(find.text('Trail'), findsOneWidget);
     });
 
+    testWidgets('a discipline with no word shows nothing, not the code',
+        (tester) async {
+      final run = _run(
+          metadata: {'activity_type': 'run', 'sub_sport': 'lap_swimming'});
+      await _pump(tester, run);
+      expect(find.textContaining(RegExp('swimming', caseSensitive: false)),
+          findsNothing);
+      expect(find.byIcon(Icons.terrain), findsNothing);
+    });
+
+    testWidgets('a virtual run is named, not printed as its code',
+        (tester) async {
+      await _pump(
+          tester,
+          _run(metadata: {
+            'activity_type': 'run',
+            'sub_sport': 'virtual_activity',
+          }));
+      expect(find.text('Virtual'), findsOneWidget);
+      expect(find.textContaining('_activity'), findsNothing);
+    });
+
     testWidgets(
         'renders the Incomplete badge from metadata.recovered_unfinished',
         (tester) async {

@@ -1264,6 +1264,17 @@
 
 	const COMPOSER_MAX_PX = 160;
 
+	let composerWidth = $state(0);
+	const composerPrompt = $derived(busy ? t('coachChat.composerBusy') : t('coachChat.composerIdle'));
+	/// The composer is one line until the runner types, so a longer prompt is cut.
+	const promptFits = $derived.by(() => {
+		const pen = composerEl && composerWidth && document.createElement('canvas').getContext('2d');
+		if (!composerEl || !pen) return false;
+		const style = getComputedStyle(composerEl);
+		pen.font = style.font;
+		return pen.measureText(composerPrompt).width < composerWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+	});
+
 	function autoGrowComposer() {
 		if (!composerEl) return;
 		composerEl.style.height = 'auto';
@@ -1514,7 +1525,7 @@
 								icon="calendar_month"
 								ariaLabel={t('coachChat.planContext')}
 								title={t('coachChat.planContextTitle')}
-								suffix={c?.planWeeks ? `· ${c.planWeeks}w` : undefined}
+								suffix={c?.planWeeks ? `· ${t('coachChat.planWeeks', { weeks: c.planWeeks })}` : undefined}
 								footer={seasonPlans.length === 1 ? seasonHint : undefined}
 							/>
 						{:else if c?.planReadFailed}
@@ -1526,7 +1537,7 @@
 						{:else if c?.planName}
 							<span class="chip" title={t('coachChat.planLoaded')}>
 								<span class="material-symbols">calendar_month</span>
-								{c.planName}{#if c.planWeeks}<span class="chip-meta"> · {c.planWeeks}w</span>{/if}
+								{c.planName}{#if c.planWeeks}<span class="chip-meta"> · {t('coachChat.planWeeks', { weeks: c.planWeeks })}</span>{/if}
 							</span>
 						{:else}
 							<span class="chip chip-muted" title={t('coachChat.noActivePlanTitle')}>
@@ -1818,11 +1829,8 @@
 			>
 				<textarea
 					bind:this={composerEl}
-					placeholder={pageScrolls.current
-						? t('messages.composerPlaceholder')
-						: busy
-							? t('coachChat.composerBusy')
-							: t('coachChat.composerIdle')}
+					bind:clientWidth={composerWidth}
+					placeholder={promptFits ? composerPrompt : t('messages.composerPlaceholder')}
 					bind:value={draft}
 					oninput={autoGrowComposer}
 					onkeydown={onComposerKeydown}
@@ -2256,9 +2264,10 @@
 	.composer {
 		display: flex; gap: 0.5rem; padding: var(--space-sm);
 		border-top: 1px solid var(--color-border); align-items: flex-end;
+		flex-wrap: wrap; justify-content: flex-end;
 	}
 	.composer textarea {
-		flex: 1; background: var(--color-bg-secondary);
+		flex: 1 1 8rem; background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border); border-radius: var(--radius-md);
 		padding: 0.5rem 0.75rem; color: inherit; font: inherit; line-height: 1.4;
 		resize: none; min-height: 2.4rem; max-height: 10rem; overflow-y: auto;
@@ -2331,10 +2340,9 @@
 		.scroll { overflow: visible; }
 		.scroll :global(:is(a, button)) { scroll-margin-bottom: calc(var(--composer-height) + 0.5rem); }
 		.composer {
-			position: sticky; bottom: 0; flex-wrap: wrap; justify-content: flex-end;
+			position: sticky; bottom: 0;
 			background: var(--color-surface);
 		}
-		.composer textarea { flex: 1 1 8rem; }
 		.jump-latest {
 			position: sticky; bottom: calc(var(--composer-height) + 0.5rem); left: auto; transform: none;
 			align-self: center; margin-top: -2.75rem;

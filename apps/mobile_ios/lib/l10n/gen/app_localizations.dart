@@ -8941,6 +8941,132 @@ abstract class AppLocalizations {
   /// **'Stroller'**
   String get activityTypeStroller;
 
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (bmx)
+  ///
+  /// In en, this message translates to:
+  /// **'BMX'**
+  String get disciplineBmx;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (commute)
+  ///
+  /// In en, this message translates to:
+  /// **'Commute'**
+  String get disciplineCommute;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (cyclocross)
+  ///
+  /// In en, this message translates to:
+  /// **'Cyclocross'**
+  String get disciplineCyclocross;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (downhill)
+  ///
+  /// In en, this message translates to:
+  /// **'Downhill'**
+  String get disciplineDownhill;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (easyWalk)
+  ///
+  /// In en, this message translates to:
+  /// **'Casual walk'**
+  String get disciplineEasyWalk;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ebike)
+  ///
+  /// In en, this message translates to:
+  /// **'E-bike'**
+  String get disciplineEbike;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (gravel)
+  ///
+  /// In en, this message translates to:
+  /// **'Gravel'**
+  String get disciplineGravel;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (handcycle)
+  ///
+  /// In en, this message translates to:
+  /// **'Handcycle'**
+  String get disciplineHandcycle;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (indoor)
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor'**
+  String get disciplineIndoor;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (mountain)
+  ///
+  /// In en, this message translates to:
+  /// **'Mountain bike'**
+  String get disciplineMountain;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (obstacle)
+  ///
+  /// In en, this message translates to:
+  /// **'Obstacle course'**
+  String get disciplineObstacle;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (recumbent)
+  ///
+  /// In en, this message translates to:
+  /// **'Recumbent bike'**
+  String get disciplineRecumbent;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (rucking)
+  ///
+  /// In en, this message translates to:
+  /// **'Rucking'**
+  String get disciplineRucking;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (speedWalk)
+  ///
+  /// In en, this message translates to:
+  /// **'Speed walk'**
+  String get disciplineSpeedWalk;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (swimrun)
+  ///
+  /// In en, this message translates to:
+  /// **'Swimrun'**
+  String get disciplineSwimrun;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (track)
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get disciplineTrack;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (transition)
+  ///
+  /// In en, this message translates to:
+  /// **'Transition'**
+  String get disciplineTransition;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (treadmill)
+  ///
+  /// In en, this message translates to:
+  /// **'Treadmill'**
+  String get disciplineTreadmill;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ultra)
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra'**
+  String get disciplineUltra;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (virtual)
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual'**
+  String get disciplineVirtual;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (wheelchair)
+  ///
+  /// In en, this message translates to:
+  /// **'Wheelchair'**
+  String get disciplineWheelchair;
+
   /// Feed activity filter chip — all activity types
   ///
   /// In en, this message translates to:
@@ -17573,6 +17699,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get devicesAdd;
+
+  /// Per-device settings list: value of Spoken cues, how many of them are turned off
+  ///
+  /// In en, this message translates to:
+  /// **'{count} off'**
+  String devicesCuesOff(int count);
 
   /// Override key label: preferred unit
   ///
