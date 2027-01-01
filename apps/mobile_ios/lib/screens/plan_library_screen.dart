@@ -501,7 +501,7 @@ class _PlanLibraryPreviewScreenState extends State<PlanLibraryPreviewScreen> {
             )
           else if (_weeksError)
             AppErrorState.inline(
-              message: l10n.planLibraryLoadError,
+              message: l10n.planDetailLoadError,
               onRetry: _loadWeeks,
             )
           else
@@ -598,7 +598,7 @@ class _PlanLibraryLinkScreenState extends State<PlanLibraryLinkScreen> {
               hasLeading: false,
             )
           : _error
-              ? AppErrorState(message: l10n.planLibraryLoadError, onRetry: _load)
+              ? AppErrorState(message: l10n.planDetailLoadError, onRetry: _load)
               : Center(
                   key: const Key('planLibraryLinkNotFound'),
                   child: EmptyState(

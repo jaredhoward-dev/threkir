@@ -724,7 +724,7 @@
 			showAttach = false;
 			showToast(m('session.attached'), 'success');
 		} catch (e) {
-			showToast(errorCopy(e, m, 'session.saveFailed', 'session.saveFailed'), 'error');
+			showToast(errorCopy(e, m, 'session.event.planFailed', 'session.event.planFailed'), 'error');
 		}
 	}
 

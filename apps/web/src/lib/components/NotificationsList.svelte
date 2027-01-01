@@ -357,7 +357,7 @@
 		<div class="error-banner" role="alert" data-testid="notifications-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('profile.loadError')}</strong>
+				<strong>{m('notificationsList.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button

@@ -9920,6 +9920,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'Votre sauvegarde a été créée, mais elle n\'a pas pu être enregistrée ni partagée. Gardez l\'application ouverte et réessayez.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -28132,6 +28136,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'Impossible de charger les collections. Vérifie ta connexion et réessaie.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Impossible de charger cette collection. Vérifiez votre connexion et réessayez.';
 
   @override
   String get collectionsEmptyTitle => 'Pas encore de collections';

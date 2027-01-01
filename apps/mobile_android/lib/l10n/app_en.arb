@@ -12694,6 +12694,10 @@
       }
     }
   },
+  "settingsAccountBackupShareFailed": "Your backup was made, but it couldn't be saved or shared. Keep the app open and try again.",
+  "@settingsAccountBackupShareFailed": {
+    "description": "Shown under a finished backup, above Try again, when the share sheet could not open. The file is held only while the app is open."
+  },
   "settingsAccountBackupPartial": "Export is partial — {count} of {total, plural, one{{total} run} other{{total} runs}}.",
   "@settingsAccountBackupPartial": {
     "description": "Banner shown after a server-built export that came back short of the account run history",
@@ -35767,7 +35771,11 @@
   },
   "collectionsFailed": "Couldn't load collections. Check your connection and try again.",
   "@collectionsFailed": {
-    "description": "Error state when the collections or a checklist could not be read"
+    "description": "Error state when the collections list could not be read"
+  },
+  "collectionsDetailFailed": "Couldn't load this collection. Check your connection and try again.",
+  "@collectionsDetailFailed": {
+    "description": "Error state on one collection's page when it could not be read"
   },
   "collectionsEmptyTitle": "No collections yet",
   "@collectionsEmptyTitle": {

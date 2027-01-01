@@ -245,7 +245,7 @@
 	<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
 		<span class="material-symbols" aria-hidden="true">error</span>
 		<div>
-			<strong>{m('runs.loadFailed')}</strong>
+			<strong>{m('segments.loadFailed')}</strong>
 			{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 		</div>
 		<button class="btn btn-outline btn-sm" onclick={handsFocus(load, AFTER_LOAD)}>{m('runs.retry')}</button>
@@ -279,7 +279,7 @@
 	{#if catalogueFailed || (checkFailed && efforts.length === 0)}
 		<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
-			<strong>{m('runs.loadFailed')}</strong>
+			<strong>{m('segments.loadFailed')}</strong>
 			<button class="btn btn-outline btn-sm" onclick={handsFocus(load, AFTER_LOAD)}>{m('runs.retry')}</button>
 		</div>
 	{/if}

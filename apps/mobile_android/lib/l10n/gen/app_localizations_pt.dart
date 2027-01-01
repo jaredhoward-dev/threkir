@@ -9891,6 +9891,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'A sua cópia de segurança foi criada, mas não foi possível guardá-la nem partilhá-la. Mantenha a aplicação aberta e tente novamente.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -28065,6 +28069,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar as coleções. Verifique a sua ligação e tente novamente.';
 
   @override
+  String get collectionsDetailFailed =>
+      'Não foi possível carregar esta coleção. Verifique a sua ligação e tente novamente.';
+
+  @override
   String get collectionsEmptyTitle => 'Ainda não há coleções';
 
   @override
@@ -40034,6 +40042,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String settingsAccountBackupFailed(Object error) {
     return 'Falha no backup: $error';
   }
+
+  @override
+  String get settingsAccountBackupShareFailed =>
+      'Seu backup foi criado, mas não foi possível salvá-lo nem compartilhá-lo. Mantenha o app aberto e tente novamente.';
 
   @override
   String settingsAccountBackupPartial(int count, int total) {
@@ -58195,6 +58207,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get collectionsFailed =>
       'Não foi possível carregar as coleções. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Não foi possível carregar esta coleção. Verifique sua conexão e tente novamente.';
 
   @override
   String get collectionsEmptyTitle => 'Nenhuma coleção ainda';

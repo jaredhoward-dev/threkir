@@ -9902,6 +9902,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'Dein Backup wurde erstellt, konnte aber nicht gespeichert oder geteilt werden. Lass die App geöffnet und versuche es erneut.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -28051,6 +28055,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'Sammlungen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Diese Sammlung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
 
   @override
   String get collectionsEmptyTitle => 'Noch keine Sammlungen';
