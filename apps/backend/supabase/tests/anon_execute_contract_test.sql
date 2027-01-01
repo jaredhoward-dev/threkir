@@ -66,7 +66,7 @@
 -- (9) names the anon-callable functions that are not declared read-only. The
 -- phone and the web read a 42501 as "signed out"; a function that writes for a
 -- signed-in caller, open to anon, answers an ended sign-in with success and
--- changes nothing (decisions § NUM-SRV5). Each name here works the same with
+-- changes nothing (decisions § 3693). Each name here works the same with
 -- or without an account.
 
 begin;

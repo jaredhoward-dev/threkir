@@ -1,5 +1,5 @@
 -- Pins 20280726500000_run_timing_pass_pending.sql and 20280817100000
--- (decisions § 3541, § NUM-SRV1): when a
+-- (decisions § 3541, § 3689): when a
 -- timing pass counts as on its way, when a lost one stops counting, and that
 -- nobody but the run's owner is told anything.
 

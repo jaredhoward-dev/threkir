@@ -1,4 +1,4 @@
--- Pins 20280817100300 (issue #1638, decisions § NUM-SRV2): an import announces
+-- Pins 20280817100300 (issue #1638, decisions § 3690): an import announces
 -- no record and no badge, however recent its runs, and a linked Strava account
 -- still announces the run it delivers as it happens.
 

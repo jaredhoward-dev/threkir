@@ -650,7 +650,7 @@ interface MergeAnswer {
 	status?: number;
 }
 
-/// One merge, dated by the server's clock (decisions § NUM-SETTINGS). A change
+/// One merge, dated by the server's clock (decisions § 3695). A change
 /// the server already holds a newer value for is not applied there, and the bag
 /// it answers with says so. An answer without a bag means our idea of the clock
 /// was off and nothing was applied: the answer corrects it and the send is made

@@ -13,7 +13,7 @@
 -- group the viewer has read through must cost a handful of calls, where the
 -- previous body ran it once per message. Counted on the tables as they come and
 -- again under statistics that had the planner sort the whole group (decisions
--- § NUM-SRV3), and
+-- § 3691), and
 -- the rows the walk reads are counted too.
 
 begin;

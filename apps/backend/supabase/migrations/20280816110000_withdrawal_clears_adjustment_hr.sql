@@ -1,5 +1,5 @@
 -- Withdrawing health-data consent also clears the heart-rate targets kept
--- inside plan_adjustments.changes (issue #1753, decisions § NUM-ADJHR).
+-- inside plan_adjustments.changes (issue #1753, decisions § 3688).
 --
 -- An adjustment records each session as it was, heart-rate targets included,
 -- in `restore`, so that Keep the original week can put it back. The withdrawal

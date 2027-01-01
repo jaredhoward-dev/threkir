@@ -2,7 +2,7 @@ import 'dart:math';
 
 /// The server's clock as this app knows it, so that a settings change can be
 /// dated on one clock whatever this phone's own says (decisions
-/// § NUM-SETTINGS). Mirrors `SettingsClock` in
+/// § 3695). Mirrors `SettingsClock` in
 /// `apps/web/src/lib/settings/settings_clock.ts`.
 ///
 /// A reading lies between the moment it was asked for and the moment it came

@@ -1,6 +1,6 @@
 /// The server's clock as this page knows it, so that a settings change can be
 /// dated on one clock whatever this device's own says (decisions
-/// § NUM-SETTINGS). Mirrors `SettingsClock` in
+/// § 3695). Mirrors `SettingsClock` in
 /// `packages/api_client/lib/src/settings_clock.dart`.
 ///
 /// A reading lies between the moment it was asked for and the moment it came

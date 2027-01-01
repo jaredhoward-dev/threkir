@@ -1,5 +1,5 @@
 -- A settings change that arrives late no longer replaces a newer one
--- (decisions § NUM-SETTINGS).
+-- (decisions § 3695).
 --
 -- merge_my_settings applied changes in the order they arrived. A request the
 -- client gave up on, or one from a phone that was offline for a day, could put

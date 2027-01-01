@@ -1,5 +1,5 @@
 -- An import announces no record and no badge, last week's runs included
--- (issue #1638, decisions § NUM-SRV2, replacing part of § 2266 and § 3209).
+-- (issue #1638, decisions § 3690, replacing part of § 2266 and § 3209).
 --
 -- Both announcements went by age: a run under seven days old was news whoever
 -- wrote it. An archive or a health store can arrive newest first, so each of last

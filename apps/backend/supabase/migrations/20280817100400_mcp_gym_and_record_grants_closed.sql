@@ -1,5 +1,5 @@
 -- The connector's role loses its column SELECT on gym_workouts and
--- personal_records (decisions § NUM-SRV6, finishing § 3644 and § 3645).
+-- personal_records (decisions § 3694, finishing § 3644 and § 3645).
 --
 -- Neither grant has a reader: the `mcp` Edge Function selects from `runs` and
 -- `session_plans` only; gym workouts come through mcp_gym_workouts() and

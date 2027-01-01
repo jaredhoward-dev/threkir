@@ -1073,7 +1073,7 @@ class SettingsService {
   /// is left queued for a later [load].
   static const int _clockTries = 3;
 
-  /// One merge, dated by the server's clock (decisions § NUM-SETTINGS). A
+  /// One merge, dated by the server's clock (decisions § 3695). A
   /// change the server already holds a newer value for is not applied there,
   /// and the bag it answers with says so. An answer without a bag means our
   /// idea of the clock was off and nothing was applied: the answer corrects it

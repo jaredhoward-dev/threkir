@@ -225,7 +225,7 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   any other bag writer should go through `updateUniversal` / `updateDevice`
   rather than writing the table.
 - **The newer change wins, whatever order they arrive in** (decisions
-  § NUM-SETTINGS, migration `20280818100000`). The server keeps the time each
+  § 3695, migration `20280818100000`). The server keeps the time each
   key last changed (`private.settings_change_times`; one time per goal inside
   `run_goals`) and applies a change to a key only when it was made at that time
   or later. So a request the client gave up on, a day-old change from a phone

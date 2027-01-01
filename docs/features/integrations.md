@@ -839,7 +839,7 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 
 **Badges and records**
 
-- B1: badges are awarded, and announced only when the write holds a run `private.run_is_news` admits: one recorded here, or B3's. Before § NUM-SRV2 an import under seven days old was announced too, so an archive read newest first announced last week's runs one by one (`imports_announce_no_records_test.sql`, `imports_quiet_private_once_test.sql`, and `imports_flood_test.sql` for 160 runs at once).
+- B1: badges are awarded, and announced only when the write holds a run `private.run_is_news` admits: one recorded here, or B3's. Before § 3690 an import under seven days old was announced too, so an archive read newest first announced last week's runs one by one (`imports_announce_no_records_test.sql`, `imports_quiet_private_once_test.sql`, and `imports_flood_test.sql` for 160 runs at once).
 - B2: a personal record in an import, or over seven days old, is logged and not announced (`imports_announce_no_records_test.sql`, `personal_record_notifications_test.sql`). The phone also sends an import oldest first, so runs reach the server in the order they were run (`loadQueuedImports`, `_saveRuns`; `strava_import_service_test.dart`, `save_imported_runs_test.dart`).
 - B3: a run from a linked Strava account is announced like one recorded here when it is under seven days old, started after the account's sync last finished (`last_sync_at`), and no later Strava run is held. A first sync and an activity added to Strava late are quiet; a sync that catches up on missed days announces theirs (`imports_announce_no_records_test.sql`).
 

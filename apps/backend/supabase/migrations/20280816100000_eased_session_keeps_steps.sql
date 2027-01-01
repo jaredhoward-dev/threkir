@@ -1,5 +1,5 @@
 -- A tempo, interval or marathon-pace day eased after a pause keeps its steps
--- (issue #1753, decisions § NUM-EASED).
+-- (issue #1753, decisions § 3687).
 --
 -- A pause_return scales a day's distance, and apply_plan_adjustment cleared the
 -- steps of any day whose distance changed, so an eased interval day held

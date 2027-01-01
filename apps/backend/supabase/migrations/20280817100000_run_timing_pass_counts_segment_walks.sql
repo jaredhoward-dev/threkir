@@ -1,5 +1,5 @@
 -- run_timing_pass_pending counts a catalogue segment's walk too
--- (decisions § NUM-SRV1, extending § 3541).
+-- (decisions § 3689, extending § 3541).
 --
 -- A new or changed catalogue segment queues `{segment_id, after_run_id?}`
 -- batches over the existing runs, and each run a batch reaches gets the whole

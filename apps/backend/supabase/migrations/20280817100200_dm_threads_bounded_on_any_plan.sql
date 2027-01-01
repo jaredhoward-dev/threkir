@@ -1,5 +1,5 @@
 -- The message list reads a large group's newest message and no others,
--- whatever the planner's statistics say (decisions § NUM-SRV3, finishing
+-- whatever the planner's statistics say (decisions § 3691, finishing
 -- § 2461's bound).
 --
 -- 20271223011359 took each group's newest readable message with ORDER BY ...

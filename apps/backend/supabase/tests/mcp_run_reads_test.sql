@@ -1,4 +1,4 @@
--- Pins migrations 20280302100000 and 20280817100400 (decisions § 3106, § NUM-SRV6): what the Claude
+-- Pins migrations 20280302100000 and 20280817100400 (decisions § 3106, § 3694): what the Claude
 -- connector's run tools read through definer functions.
 --
 --   1. mcp_hidden_run_counts counts only the caller's own activities from the

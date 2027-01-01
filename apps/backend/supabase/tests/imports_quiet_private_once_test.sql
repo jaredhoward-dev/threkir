@@ -1,4 +1,4 @@
--- Pins 20280422170000 and 20280817100300 (issue #1638, decisions § 3209, § NUM-SRV2): an import of old runs
+-- Pins 20280422170000 and 20280817100300 (issue #1638, decisions § 3209, § 3690): an import of old runs
 -- earns badges without announcing them, a run brought back from a backup counts
 -- as an import, and what an import must not do that was right already.
 
