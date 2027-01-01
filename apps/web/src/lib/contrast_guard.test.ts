@@ -1738,6 +1738,7 @@ test('the accent and secondary match mobile AppTheme in both themes', () => {
 	);
 	for (const [marker, symbol, token] of [
 		[':root {', 'coralDeep', 'color-primary'],
+		[':root {', 'coralText', 'color-primary-text'],
 		[':root {', 'violet', 'color-secondary-text'],
 		[':root[data-theme="dark"]', 'coral', 'color-primary'],
 		[':root[data-theme="dark"]', 'lilac', 'color-secondary'],

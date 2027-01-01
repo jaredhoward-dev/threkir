@@ -50,10 +50,10 @@ class AppTheme {
   /// The accent as type on light, same hue one step deeper. [coralDeep] clears
   /// 4.5:1 only on white and [snow]; on a dialog it is 3.88:1, on the
   /// scrolled-under app bar 3.97:1 and on its own 12% tint 4.06:1. This is
-  /// 5.01, 5.12 and 5.24:1 there, and 4.76:1 on its worst container. Read it
+  /// 5.28, 5.40 and 5.52:1 there, and 5.02:1 on its worst container. Read it
   /// as [AppSemanticColors.primaryText]; fills, borders and standalone glyphs
   /// keep the accent.
-  static const Color coralText = Color(0xFFA8401B);
+  static const Color coralText = Color(0xFFA33D19);
 
   /// The coral container pair, one tonal step each side of the accent: light
   /// paints [coralTint] under [coralInk], dark the same two swapped. Seeding
