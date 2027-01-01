@@ -341,6 +341,49 @@ void main() {
     });
   });
 
+  group('checkpointTagGrowth', () {
+    const base = (width: 30.0, height: 40.0);
+    const full = (width: 60.0, height: 80.0);
+    double at(double apartPx) => checkpointTagGrowth(
+          zoom: math.log(apartPx) / math.ln2,
+          onePxZoom: 0,
+          base: base,
+          full: full,
+        );
+
+    test('runs from an ordinary tag\'s diagonal apart to a grown one\'s', () {
+      expect(at(10), 0);
+      expect(at(50), closeTo(0, 1e-9));
+      expect(at(75), closeTo(0.5, 1e-9));
+      expect(at(100), closeTo(1, 1e-9));
+      expect(at(5000), 1);
+      final half = grownTagSize(base, full, 0.5);
+      expect(half, (width: 45.0, height: 60.0));
+    });
+
+    test('a lone checkpoint grows fully, two on one spot not at all', () {
+      for (final (points, growth) in [
+        ([_north(0)], 1.0),
+        ([_north(0), _north(0)], 0.0),
+      ]) {
+        expect(
+            checkpointTagGrowth(
+              zoom: 15,
+              onePxZoom: checkpointNumbersZoom(points, minGapPx: 1),
+              base: base,
+              full: full,
+            ),
+            growth);
+      }
+    });
+
+    test('nothing to grow is no growth', () {
+      expect(
+          checkpointTagGrowth(zoom: 20, onePxZoom: 0, base: base, full: base),
+          0);
+    });
+  });
+
   group('seatDistanceMarks', () {
     List<CourseDistanceMark> marks(List<CoursePoint> line) =>
         placeCourseDistanceMarks(line,

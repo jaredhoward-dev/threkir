@@ -47,9 +47,11 @@ Future<void> _pump(
   double controlStackLift = 0,
   Waypoint? keepInView,
   double height = 600,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -1421,6 +1423,70 @@ void main() {
       expect(switcher.duration, Duration.zero);
       expect(find.byKey(const ValueKey('live-checkpoint-1-ahead')), findsNothing,
           reason: 'no fade-out of the old marker is left behind');
+    });
+
+    testWidgets('the numbers grow with the reader\'s text, on their points, '
+        'and crowd each other no more than at ordinary text', (tester) async {
+      await tester.runAsync(loadAppFont);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const near = LatLng(51.5, -0.1);
+      const far = LatLng(51.5012, -0.1);
+      Rect tag(int n, String state) =>
+          tester.getRect(find.byKey(ValueKey('live-checkpoint-$n-$state')));
+      Future<({Rect near, Rect far, double number})> at(
+          double scale, double zoom) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          theme: AppTheme.light,
+          track: [_w(51.5, -0.1), _w(51.5005, -0.1)],
+          currentPosition: _w(51.5005, -0.1),
+          followRunner: false,
+          liveCheckpoints: const [
+            LiveCheckpointMark(lat: 51.5, lng: -0.1, number: 1, passed: true),
+            LiveCheckpointMark(
+                lat: 51.5012, lng: -0.1, number: 12, passed: false),
+          ],
+        );
+        final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+        map.mapController!.move(const LatLng(51.5006, -0.1), zoom);
+        await tester.pump();
+        final origin = tester.getTopLeft(find.byType(FlutterMap));
+        final camera = map.mapController!.camera;
+        final one = tag(1, 'passed');
+        final twelve = tag(12, 'ahead');
+        expect(
+            (one.center - origin - camera.latLngToScreenOffset(near)).distance,
+            lessThan(1));
+        expect(
+            (twelve.center - origin - camera.latLngToScreenOffset(far))
+                .distance,
+            lessThan(1));
+        return (
+          near: one,
+          far: twelve,
+          number: tester.getRect(find.text('12')).height,
+        );
+      }
+
+      final plain = await at(1, 17);
+      expect(plain.number, closeTo(16, 0.01));
+      expect(plain.near.height, closeTo(20, 0.01));
+      for (final scale in [1.5, 2.0]) {
+        final large = await at(scale, 17);
+        expect(large.number / plain.number, closeTo(scale, 0.1));
+        expect(large.near.overlaps(large.far), isFalse);
+      }
+      for (var zoom = 13.0; zoom < 17; zoom += 0.5) {
+        double shared(({Rect near, Rect far, double number}) m) =>
+            math.max(0, m.far.bottom - m.near.top);
+        final before = await at(1, zoom);
+        final after = await at(2, zoom);
+        expect(shared(after), lessThanOrEqualTo(shared(before) + 0.01),
+            reason: 'zoom $zoom');
+      }
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('a checkpoint that cannot be placed costs only itself',

@@ -501,3 +501,43 @@ bool checkpointNumbersShown({
     shown
         ? zoom >= numbersZoom - kCheckpointNumbersHysteresisZoom
         : zoom >= numbersZoom;
+
+/// How far checkpoint tags grow at [zoom] from [base], the widest tag at
+/// ordinary text, to [full], the widest at the reader's text: 1 where the
+/// closest two are far enough apart that grown tags cannot meet, 0 where they
+/// have no more room than tags of [base] need. [onePxZoom] is the zoom those
+/// two are one pixel apart at ([checkpointNumbersZoom] with a gap of 1).
+double checkpointTagGrowth({
+  required double zoom,
+  required double onePxZoom,
+  required CoursePillSize base,
+  required CoursePillSize full,
+}) {
+  double diagonal(CoursePillSize s) =>
+      math.sqrt(s.width * s.width + s.height * s.height);
+  final from = diagonal(base);
+  final to = diagonal(full);
+  if (to <= from) return 0;
+  final apart = math.pow(2, zoom - onePxZoom);
+  return ((apart - from) / (to - from)).clamp(0.0, 1.0).toDouble();
+}
+
+/// The size [growth] of the way from [base] to [full].
+CoursePillSize grownTagSize(
+  CoursePillSize base,
+  CoursePillSize full,
+  double growth,
+) =>
+    (
+      width: base.width + (full.width - base.width) * growth,
+      height: base.height + (full.height - base.height) * growth,
+    );
+
+/// The widest and the tallest of [sizes] as one size.
+CoursePillSize widestTagSize(Iterable<CoursePillSize> sizes) => sizes.fold(
+      (width: 0, height: 0),
+      (a, b) => (
+        width: math.max(a.width, b.width),
+        height: math.max(a.height, b.height),
+      ),
+    );
