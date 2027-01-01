@@ -4565,7 +4565,7 @@ export const messages = {
 	"explore.searchPlacesHeading": "Lieux",
 	"explore.searchPlacesFailed": "La recherche de lieux est indisponible pour le moment.",
 	"explore.nearestHeading": "Le plus proche d'ici",
-	"explore.buildHere": "Créer un parcours ici",
+	"explore.buildHere": "Créer un itinéraire ici",
 	"explore.pageTitle": "Explorer",
 	"explore.searchLabel": "Rechercher un nom ou un lieu",
 	"explore.mapLabel": "Carte Explorer",

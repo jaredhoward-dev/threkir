@@ -8055,7 +8055,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailDriftOverFlag(int pct) {
-    return '今週はここまで、計画より$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
+    return '今週はここまで、プランより$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
   }
 
   @override
@@ -8185,7 +8185,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planDetailReplanOnTrack => '計画は順調です — 調整は不要です。';
+  String get planDetailReplanOnTrack => 'プランは順調です — 調整は不要です。';
 
   @override
   String get planDetailReplanRunsUnavailable =>
@@ -8794,7 +8794,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachSuggestPlanOnTrack => '目標タイムに向けて順調ですか？';
 
   @override
-  String get coachSuggestPlanLongRun => '今週のロングランはなぜ大切なの？';
+  String get coachSuggestPlanLongRun => '今週のロング走はなぜ大切なの？';
 
   @override
   String get coachSuggestPlanToday => '今日のワークアウトでは何に集中すべき？';
@@ -25624,7 +25624,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreNearestSegment => '最も近いセグメント';
 
   @override
-  String get exploreBuildRouteHere => 'ここでルートを作る';
+  String get exploreBuildRouteHere => 'ここでルートを作成';
 
   @override
   String get exploreMapZoomIn => '拡大';

@@ -9687,7 +9687,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String coachGenericError(int code) {
-    return 'Erreur Coach ($code)';
+    return 'Erreur du Coach ($code)';
   }
 
   @override
@@ -9700,7 +9700,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get coachTransportError =>
-      'Impossible de joindre Coach. Vérifiez votre connexion et réessayez.';
+      'Impossible de joindre le Coach. Vérifiez votre connexion et réessayez.';
 
   @override
   String get coachStreamFailed =>

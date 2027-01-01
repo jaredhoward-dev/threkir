@@ -4565,7 +4565,7 @@ export const messages = {
 	"explore.searchPlacesHeading": "Orte",
 	"explore.searchPlacesFailed": "Die Ortssuche ist gerade nicht verfügbar.",
 	"explore.nearestHeading": "Am nächsten",
-	"explore.buildHere": "Hier eine Strecke erstellen",
+	"explore.buildHere": "Hier eine Route erstellen",
 	"explore.pageTitle": "Entdecken",
 	"explore.searchLabel": "Nach Name oder Ort suchen",
 	"explore.mapLabel": "Entdecken-Karte",

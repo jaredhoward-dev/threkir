@@ -165,6 +165,7 @@ const PAIRS: [web: string, arb: string][] = [
 	['races.officialResult', 'racesOfficialResult'],
 	['clubEvent.occurrenceCancelled', 'eventOccurrenceCancelled'],
 	['clubEvent.cancelSeriesBody', 'eventCancelSeriesBody'],
+	['explore.buildHere', 'exploreBuildRouteHere'],
 ];
 
 // The same words, where the two catalogues name the count differently.
@@ -209,6 +210,7 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	{ locale: 'pt-BR', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição salva' },
 	{ locale: 'ja', keys: /^nutrition/, words: /テンプレート/, use: '保存した食事' },
 	{ locale: 'es', keys: /./, words: /ocurrencias?/i, use: 'fecha' },
+	{ locale: 'de', keys: /./, words: /zielpace/i, use: 'Zieltempo' },
 	{ locale: 'de', keys: /^(run|route|club)Photos/, words: /beschriftung|fototitel/i, use: 'Bildunterschrift' },
 	{ locale: 'es', keys: /^(run|route|club)Photos/, words: /título de la foto/i, use: 'pie de foto' },
 	{ locale: 'ja', keys: /^races/, words: /公式記録|記録を(インポート|貼り付け)/, use: '結果' },

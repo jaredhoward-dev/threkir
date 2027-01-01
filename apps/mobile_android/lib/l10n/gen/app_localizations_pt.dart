@@ -6406,7 +6406,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String profileNotifClubPost(String name) {
-    return '$name publicou num clube em que participas';
+    return '$name publicou num clube em que participa';
   }
 
   @override
@@ -6700,10 +6700,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Um evento a que vai comparecer está a chegar';
 
   @override
-  String get profileNotifAchievement => 'Ganhaste uma nova conquista';
+  String get profileNotifAchievement => 'Ganhou uma nova conquista';
 
   @override
-  String get profileNotifChallengeComplete => 'Completaste um desafio';
+  String get profileNotifChallengeComplete => 'Completou um desafio';
 
   @override
   String get profileNotifContentHidden =>
@@ -9265,7 +9265,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workoutAdviceTempo =>
-      '“Confortavelmente difícil”. deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
+      '“Confortavelmente difícil”. Deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
 
   @override
   String get workoutAdviceInterval =>
@@ -9642,11 +9642,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get coachArchiveConfirm => 'Novo chat';
 
   @override
-  String get coachSignInFirst => 'Por favor, entre primeiro.';
+  String get coachSignInFirst => 'Inicie sessão primeiro.';
 
   @override
   String get coachSessionExpired =>
-      'A sua sessão expirou. Por favor, entre novamente.';
+      'A sua sessão expirou. Inicie sessão novamente.';
 
   @override
   String coachDailyLimitError(int limit) {
@@ -17568,7 +17568,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os marcadores que vieram no ficheiro podem ser alterados depois de a rota sincronizar.';
 
   @override
-  String get routeMarkerSnapToggle => 'Ajustar à linha do percurso';
+  String get routeMarkerSnapToggle => 'Ajustar à linha da rota';
 
   @override
   String get routeMarkerPlaced =>
@@ -25959,12 +25959,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String eventRacePreflightFarStart(String course) {
-    return '$course: a linha de partida está a mais de 100 m do trajeto.';
+    return '$course: a linha de partida está a mais de 100 m da rota.';
   }
 
   @override
   String eventRacePreflightFarFinish(String course) {
-    return '$course: a linha de chegada está a mais de 100 m do trajeto.';
+    return '$course: a linha de chegada está a mais de 100 m da rota.';
   }
 
   @override
@@ -47707,7 +47707,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Os marcadores que vieram no arquivo podem ser alterados depois que a rota sincronizar.';
 
   @override
-  String get routeMarkerSnapToggle => 'Ajustar à linha do percurso';
+  String get routeMarkerSnapToggle => 'Ajustar à linha da rota';
 
   @override
   String get routeMarkerPlaced =>
@@ -56092,12 +56092,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String eventRacePreflightFarStart(String course) {
-    return '$course: a linha de largada está a mais de 100 m do trajeto.';
+    return '$course: a linha de largada está a mais de 100 m da rota.';
   }
 
   @override
   String eventRacePreflightFarFinish(String course) {
-    return '$course: a linha de chegada está a mais de 100 m do trajeto.';
+    return '$course: a linha de chegada está a mais de 100 m da rota.';
   }
 
   @override
