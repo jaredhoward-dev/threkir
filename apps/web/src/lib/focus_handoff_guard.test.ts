@@ -454,8 +454,7 @@ const CLOSER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 /// moved yet. A count may only go down.
 const ANSWERS_DISABLING: Record<string, number> = {};
 const ANSWER_LEAVES: Record<string, { count: number; why: string }> = {
-	'routes/messages/[[id]]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
-	'routes/messages/group/[id]/+page.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
+	'lib/components/MessageComposer.svelte': { count: 1, why: ATTACH_OPENS_PICKER },
 	'routes/oauth/consent/+page.svelte': { count: 1, why: LEAVES_PAGE },
 	'routes/plans/[id]/+page.svelte': { count: 1, why: CLOSES_DIALOG },
 };

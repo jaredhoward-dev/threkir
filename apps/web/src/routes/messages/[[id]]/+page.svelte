@@ -20,7 +20,8 @@
 	import DmReactions from '#lib/components/DmReactions.svelte';
 	import DmImage from '#lib/components/DmImage.svelte';
 	import { parseDmReaction, withMyDmReaction, type DmReaction, type DmReactionRow } from '#lib/social/dm_reactions.ts';
-	import { DmImageEncodeError, encodeDmImage } from '#lib/social/dm_image_encode.ts';
+	import { PhotoDraft } from '#lib/social/photo_draft.svelte.ts';
+	import MessageComposer from '#lib/components/MessageComposer.svelte';
 	import { coachAssistEnabled } from '#lib/coach/coach_assist_flag.ts';
 	import { bodyRestatesAttachment, hasDmRouteAttachment } from '#lib/social/dm_attachment.ts';
 	import {
@@ -48,7 +49,6 @@
 		isActiveCoachOf,
 		fetchDmReactions,
 		setDmReaction,
-		fetchDmImagesEnabled,
 		uploadDmImage,
 		type DirectMessage
 	} from '#lib/core/data.ts';
@@ -63,13 +63,6 @@
 	// set, would put an older picture back; both are dropped.
 	let reactionReadSeq = 0;
 	let reactionWrites = 0;
-	// Photos (migration 20271213121604): offered only while the server's gate
-	// is open; one picked photo at a time, shown only in the conversation it
-	// was picked in.
-	let photosEnabled = $state(false);
-	let photoDraft = $state<{ thread: string; blob: Blob; preview: string } | null>(null);
-	let photoInput = $state<HTMLInputElement | null>(null);
-	let preparingPhoto = $state(false);
 	// Drafts are PER THREAD. A single top-level draft followed the viewer into
 	// whichever conversation they clicked next — the composer lives inside the
 	// `{#if !activeId}{:else}` branch, so switching threads never tears it down
@@ -99,6 +92,7 @@
 	const activePartnerId = $derived(activeTarget?.kind === 'partner' ? activeTarget.partnerId : null);
 	const draft = $derived(activeId ? (drafts[activeId] ?? '') : '');
 	let me = $derived(auth.user?.id ?? null);
+	const photo = new PhotoDraft(() => activeId, () => !!auth.user, (message) => (sendError = message));
 	let activeThread = $derived(
 		messagesInbox.threads.find((t) => dmThreadRouteId(t) === activeId) ?? null
 	);
@@ -302,43 +296,6 @@
 				}
 				actionError = errorCopy(e, tr, 'messages.reactionRefused', 'messages.reactionRefused');
 			}
-		}
-	}
-
-	$effect(() => {
-		if (!auth.user) return;
-		void fetchDmImagesEnabled().then((on) => (photosEnabled = on));
-	});
-
-	$effect(() => () => {
-		if (photoDraft) URL.revokeObjectURL(photoDraft.preview);
-	});
-
-	function clearPhotoDraft() {
-		if (photoDraft) URL.revokeObjectURL(photoDraft.preview);
-		photoDraft = null;
-		if (photoInput) photoInput.value = '';
-	}
-
-	async function pickPhoto(e: Event & { currentTarget: HTMLInputElement }) {
-		const file = e.currentTarget.files?.[0];
-		const id = activeId;
-		if (!file || !id) return;
-		preparingPhoto = true;
-		sendError = null;
-		try {
-			const blob = await encodeDmImage(file);
-			if (id !== activeId) return;
-			clearPhotoDraft();
-			photoDraft = { thread: id, blob, preview: URL.createObjectURL(blob) };
-		} catch (err) {
-			sendError =
-				err instanceof DmImageEncodeError && err.kind === 'too_large'
-					? tr('messages.photoTooLarge')
-					: tr('messages.photoUnreadable');
-		} finally {
-			preparingPhoto = false;
-			if (photoInput) photoInput.value = '';
 		}
 	}
 
@@ -688,18 +645,18 @@
 		if (refuseTooLong([draft, DM_BODY_MAX])) return;
 		const id = activeId;
 		const partnerId = activePartnerId;
-		const photo = photoDraft?.thread === id ? photoDraft : null;
-		if (!id || !partnerId || blockedByMe || (!draft.trim() && !photo) || sending || preparingPhoto) return;
+		const picked = photo.current;
+		if (!id || !partnerId || blockedByMe || (!draft.trim() && !picked) || sending || photo.preparing) return;
 		sending = true;
 		sendError = null;
 		try {
 			const body = drafts[id] ?? '';
-			const imageId = photo ? await uploadDmImage(photo.blob) : undefined;
+			const imageId = picked ? await uploadDmImage(picked.blob) : undefined;
 			const msg = await sendDm(partnerId, body, undefined, {
 				aiAssisted: assistedDrafts[id] === true,
 				imageId
 			});
-			if (photo && photoDraft === photo) clearPhotoDraft();
+			photo.sent(picked);
 			localWrites++;
 			messages = mergeDmMessages(messages, [msg]);
 			void scrollToNewest();
@@ -777,13 +734,6 @@
 		} else if (e.key === 'Escape') {
 			e.preventDefault();
 			cancelEdit();
-		}
-	}
-
-	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Enter' && !e.shiftKey) {
-			e.preventDefault();
-			void send();
 		}
 	}
 
@@ -1064,63 +1014,17 @@
 		{#if draftAssisted}
 			<p class="assisted-note" data-testid="dm-assisted-note">{tr('coachAssist.composerNote')}</p>
 		{/if}
-		{#if photoDraft && photoDraft.thread === activeId}
-			<div class="photo-draft" data-testid="dm-photo-draft">
-				<img src={photoDraft.preview} alt={tr('messages.photoDraftAlt')} />
-				<button
-					type="button"
-					class="btn btn-secondary btn-sm"
-					onclick={handsFocus(clearPhotoDraft, '.composer .attach')}
-					aria-label={tr('messages.photoRemove')}
-					data-testid="dm-photo-remove"
-				>
-					<span class="material-symbols" aria-hidden="true">close</span>
-				</button>
-			</div>
-		{/if}
-		<div class="composer">
-			{#if photosEnabled}
-				<input
-					bind:this={photoInput}
-					type="file"
-					accept="image/jpeg,image/png,image/webp"
-					class="visually-hidden"
-					tabindex="-1"
-					onchange={(e) => void pickPhoto(e)}
-					data-testid="dm-photo-input"
-				/>
-				<button
-					type="button"
-					class="btn btn-secondary attach"
-					aria-label={tr('messages.photoAttach')}
-					title={tr('messages.photoAttach')}
-					disabled={sending || preparingPhoto}
-					onclick={() => photoInput?.click()}
-					data-testid="dm-attach-photo"
-				>
-					<span class="material-symbols" aria-hidden="true">add_photo_alternate</span>
-				</button>
-			{/if}
-			<textarea
-				value={draft}
-				oninput={(e) => {
-					if (!activeId) return;
-					drafts[activeId] = e.currentTarget.value;
-					if (!e.currentTarget.value.trim()) delete assistedDrafts[activeId];
-				}}
-				onkeydown={onKeydown}
-				placeholder={tr('messages.composerPlaceholder')}
-				rows="1"
-				{@attach charLimit(DM_BODY_MAX, () => draft)}
-			></textarea>
-			<button
-				class="btn btn-primary"
-				onclick={send}
-				aria-disabled={sending || preparingPhoto || (!draft.trim() && photoDraft?.thread !== activeId)}
-			>
-				{sending ? '…' : tr('messages.send')}
-			</button>
-		</div>
+		<MessageComposer
+			{draft}
+			{photo}
+			{sending}
+			oninput={(text) => {
+				if (!activeId) return;
+				drafts[activeId] = text;
+				if (!text.trim()) delete assistedDrafts[activeId];
+			}}
+			onsend={send}
+		/>
 	{/if}
 {/if}
 
@@ -1365,44 +1269,6 @@
 		font-size: 0.8rem;
 		padding: 0 var(--space-lg);
 		margin: 0;
-	}
-	/* Send drops under the box before the box is too narrow to type in. */
-	.composer {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		padding: var(--space-md) var(--space-lg);
-		border-top: 1px solid var(--color-border);
-	}
-	.composer textarea {
-		flex: 1 1 8rem;
-		min-width: 0;
-		resize: none;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		padding: 0.5rem 0.7rem;
-		font: inherit;
-		background: var(--color-bg);
-		color: var(--color-text);
-	}
-	.composer .attach {
-		flex: 0 0 auto;
-		min-width: 2.75rem;
-	}
-	.composer > :global(:last-child) {
-		margin-inline-start: auto;
-	}
-	.photo-draft {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-		padding: var(--space-sm) var(--space-lg) 0;
-	}
-	.photo-draft img {
-		max-height: 6rem;
-		max-width: 10rem;
-		border-radius: var(--radius-md);
-		object-fit: cover;
 	}
 	/* The layout shows one pane at a time on narrow screens; this is the
 	   way back to the list. */
