@@ -31,6 +31,14 @@ void main() {
       expect(m.height, 56.0);
     });
 
+    test('on a short screen only the label grows, and the bar with it', () {
+      expect(bottomNavMetrics(1.0, shortScreen: true), bottomNavMetrics(1.0));
+      final m = bottomNavMetrics(1.5, shortScreen: true);
+      expect(m.height, 74.0);
+      expect(m.showLabels, isTrue);
+      expect(bottomNavMetrics(2.0, shortScreen: true), bottomNavMetrics(2.0));
+    });
+
     test('treats a nonsense scale as the default rather than collapsing', () {
       for (final bad in [0.0, -1.0, double.nan, double.infinity]) {
         final m = bottomNavMetrics(bad);

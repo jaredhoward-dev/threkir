@@ -23,11 +23,13 @@ void simulateThreeButtonBar(WidgetTester tester) {
 }
 
 /// Reads the screen and its navigation bar from the test view, so it measures
-/// under [simulateThreeButtonBar] and under the worst-case phone alike.
-void expectMapPageSeat(WidgetTester tester) {
+/// under [simulateThreeButtonBar] and under the worst-case phone alike. A page
+/// in the shell ends on the shell's own bar instead, whose top is [shellBar].
+void expectMapPageSeat(WidgetTester tester, {double? shellBar}) {
   final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
   final navBar = tester.view.viewPadding.bottom / tester.view.devicePixelRatio;
-  expect(navBar, greaterThan(0), reason: 'measured over a navigation bar');
+  expect(shellBar ?? navBar, greaterThan(0),
+      reason: 'measured over a navigation bar');
   final column = find.byKey(const ValueKey('map-first-controls'));
   expect(column, findsOneWidget);
   final columnRect = tester.getRect(column);
@@ -41,7 +43,8 @@ void expectMapPageSeat(WidgetTester tester) {
           ? (a.right >= b.right ? a : b)
           : (a.bottom > b.bottom ? a : b));
 
-  final barTop = screen.height - navBar;
+  final barTop = shellBar ?? screen.height - navBar;
+  final pageFoot = shellBar ?? screen.height;
   final sideBar = tester.view.viewPadding.right / tester.view.devicePixelRatio;
   expect(screen.width - sideBar - lowest.right, closeTo(MapControlSeat.end, 0.5),
       reason: 'the end inset every map page gives its stack');
@@ -86,7 +89,7 @@ void expectMapPageSeat(WidgetTester tester) {
         .first);
     expect(list.bottom, lessThanOrEqualTo(barTop + 0.5),
         reason: "the sheet's list ends above the navigation bar");
-    expect(surface.bottom, closeTo(screen.height, 0.5),
+    expect(surface.bottom, closeTo(pageFoot, 0.5),
         reason: "the sheet's surface runs on under the bar");
   } else if (panel.evaluate().isNotEmpty) {
     foot = tester.getRect(panel).top;
@@ -95,7 +98,7 @@ void expectMapPageSeat(WidgetTester tester) {
         .first);
     expect(list.bottom, lessThanOrEqualTo(barTop + 0.5),
         reason: "the panel's content ends above the navigation bar");
-    expect(tester.getRect(panel).bottom, closeTo(screen.height, 0.5),
+    expect(tester.getRect(panel).bottom, closeTo(pageFoot, 0.5),
         reason: "the panel's surface runs on under the bar");
   } else {
     foot = barTop;

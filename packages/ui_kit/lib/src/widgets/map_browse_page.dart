@@ -21,6 +21,7 @@ class MapBrowseSheet {
     this.note,
     this.controller,
     this.sideWidth,
+    this.sideHeader,
     this.onScroll,
   });
 
@@ -36,6 +37,9 @@ class MapBrowseSheet {
 
   /// [MapFirstSheet.sideWidth].
   final double Function(BoxConstraints map)? sideWidth;
+
+  /// [MapFirstSheet.sideHeader].
+  final Widget? sideHeader;
   final bool Function(ScrollNotification notification)? onScroll;
 
   /// The collapsed size until the peek has been measured
@@ -80,6 +84,7 @@ class MapBrowsePage extends StatelessWidget {
     this.overlays = const [],
     this.attribution,
     this.bottomClearance = 0,
+    this.bottomClearanceSpan,
     this.searchKey,
     this.filtersKey,
     this.locateKey,
@@ -119,6 +124,9 @@ class MapBrowsePage extends StatelessWidget {
 
   final Widget? attribution;
   final double bottomClearance;
+
+  /// [MapFirstPage.bottomClearanceSpan].
+  final ({double left, double right})? bottomClearanceSpan;
   final Key? searchKey;
   final Key? filtersKey;
   final Key? locateKey;
@@ -200,9 +208,11 @@ class MapBrowsePage extends StatelessWidget {
       ],
       attribution: attribution,
       bottomClearance: bottomClearance,
+      bottomClearanceSpan: bottomClearanceSpan,
       sheet: MapFirstSheet(
         controller: sheet.controller,
         sideWidth: sheet.sideWidth,
+        sideHeader: sheet.sideHeader,
         onScroll: sheet.onScroll,
         initialSize: MapBrowseSheet.peekSize,
         minSize: MapBrowseSheet.peekSize,

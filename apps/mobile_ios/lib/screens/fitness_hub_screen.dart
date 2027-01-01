@@ -17,6 +17,7 @@ import '../race_service.dart';
 import '../settings_sync.dart';
 import '../social_service.dart';
 import '../training_service.dart';
+import '../widgets/run_side_panel.dart' show isShortScreen;
 import 'gym_screen.dart';
 import 'nutrition_screen.dart';
 import 'plans_screen.dart';
@@ -317,6 +318,7 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
       ),
       controller: _controller,
       collapseTitle: _collapseTitle,
+      titleInStrip: isShortScreen(context),
       labels: [
         for (final t in _tabs) t.label(l10n),
       ],

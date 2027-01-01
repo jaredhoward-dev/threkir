@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, ReaderPlaceDot;
+import 'package:ui_kit/ui_kit.dart' show AppTabBar, AppTheme, PageHeader, ReaderPlaceDot;
 
 import '../lib/fitness_surface_requests.dart';
 import '../lib/geocoding.dart' show GeocodingFetcher;
@@ -25,6 +25,8 @@ import '../lib/screens/group_run_form_screen.dart' show GroupRunForm;
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
 import '../lib/social_service.dart' show SocialService;
+import '../lib/widgets/map_attribution.dart';
+import 'app_font.dart';
 import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'pump_until.dart';
@@ -364,6 +366,7 @@ Future<void> _pump(
   SocialService? social,
   FakeViewPadding bars = FakeViewPadding.zero,
   TextDirection direction = TextDirection.ltr,
+  ThemeData? theme,
 }) async {
   SharedPreferences.setMockInitialValues(stored);
   final prefs = Preferences();
@@ -376,6 +379,7 @@ Future<void> _pump(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(MaterialApp(
+    theme: theme,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (_, child) => Directionality(textDirection: direction, child: child!),
@@ -650,6 +654,183 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  group('under the Training tab', () {
+    const views = ValueKey('routes-view-bar');
+
+    Future<void> openExplore(WidgetTester tester, Size size,
+        FakeViewPadding bars, double textScale) async {
+      await loadAppFont();
+      // Two credits, as the MapTiler basemap has on a phone.
+      dotenv.loadFromString(
+          envString: 'TILE_URL_TEMPLATE='
+              'offline-no-network://tiles/{z}/{x}/{y}.png');
+      addTearDown(() => dotenv.loadFromString(isOptional: true));
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = bars;
+      tester.view.viewPadding = bars;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpShell(tester, await makeShellStores(),
+          api: _ShellApi(pins: [_pin('a', 'Alpha')]), theme: AppTheme.light);
+      fitnessSurfaceRequests.request(FitnessTab.routes,
+          routesShow: RoutesShow.routes);
+      await settleShell(tester);
+      await _settle(tester, _count(1), 'a route in view');
+      // The offline notice lies over the page while it shows.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await pumpUntilStoreWritesSettle(tester);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    Rect mapRect(WidgetTester tester) =>
+        tester.getRect(find.byKey(const ValueKey('explore-map')));
+
+    void expectStack(WidgetTester tester, Rect room) {
+      for (final f in [
+        find.byKey(const ValueKey('explore-locate')),
+        find.byTooltip('Zoom in'),
+        find.byTooltip('Zoom out'),
+      ]) {
+        expect(f.hitTestable(), findsOneWidget, reason: '$f');
+        final r = tester.getRect(f);
+        expect(r.width, greaterThanOrEqualTo(48));
+        expect(r.height, greaterThanOrEqualTo(48));
+        expect(room.contains(r.topLeft) && room.contains(r.bottomRight), isTrue,
+            reason: '$f $r outside $room');
+      }
+    }
+
+    for (final (size, bars, textScale, least) in const [
+      (Size(640, 360), FakeViewPadding(top: 24, right: 48), 1.0, 220.0),
+      (Size(640, 360), FakeViewPadding(top: 24, right: 48), 1.5, 200.0),
+      (Size(640, 360), FakeViewPadding(top: 24, left: 48), 1.5, 200.0),
+      (Size(640, 360), FakeViewPadding(top: 24, bottom: 24), 1.0, 196.0),
+      (Size(640, 360), FakeViewPadding(top: 24, bottom: 24), 1.5, 188.0),
+      (Size(800, 360), FakeViewPadding(top: 24, right: 48), 1.5, 200.0),
+      (Size(844, 390), FakeViewPadding(left: 47, right: 47, bottom: 21), 1.5,
+          300.0),
+    ]) {
+      testWidgets(
+          '${size.width.toInt()}x${size.height.toInt()} at ${textScale}x over '
+          'bars ${bars.left.toInt()}/${bars.right.toInt()}/'
+          '${bars.bottom.toInt()}: the map has its height, Locate me and the '
+          'zoom pair, and every tab, view and destination is in reach',
+          (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openExplore(tester, size, bars, textScale);
+
+        final map = mapRect(tester);
+        expect(map.height, greaterThanOrEqualTo(least));
+        final search = tester.getRect(find.byKey(const ValueKey('explore-search')));
+        expectStack(
+            tester,
+            Rect.fromLTRB(
+                search.left, search.bottom, map.right, map.bottom));
+        expect(
+            tester
+                .getRect(find.byType(MapAttribution))
+                .overlaps(search.deflate(0.5)),
+            isFalse,
+            reason: 'the search bar is clear of the credit');
+        final nav = find.byKey(const ValueKey('shell-nav-bar'));
+        if (tester.any(nav)) {
+          expectMapPageSeat(tester, shellBar: tester.getRect(nav).top);
+          final button = tester.getRect(find.byType(FloatingActionButton));
+          for (final credit in find
+              .descendant(
+                  of: find.byType(MapAttribution), matching: find.byType(Text))
+              .evaluate()) {
+            expect(tester.getRect(find.byWidget(credit.widget)).overlaps(button),
+                isFalse,
+                reason: 'the docked button covers no credit');
+          }
+        }
+
+        expect(find.semantics.byLabel('Training'), findsAtLeast(1));
+        final strip = find.byType(AppTabBar);
+        for (final tab in const ['Runs', 'Plans', 'Races & courses', 'Routes']) {
+          final f = find.descendant(of: strip, matching: find.text(tab));
+          await tester.ensureVisible(f);
+          await tester.pump();
+          expect(f.hitTestable(), findsOneWidget, reason: tab);
+        }
+        for (final view in RoutesShow.values) {
+          final f = find.descendant(
+              of: find.byKey(views),
+              matching: find.byKey(ValueKey('tab-view-${view.name}')));
+          await tester.ensureVisible(f);
+          await tester.pump();
+          expect(f.hitTestable(), findsOneWidget, reason: view.name);
+          expect(tester.getSize(f).height, greaterThanOrEqualTo(48));
+        }
+        for (final destination in const ['Home', 'Social', 'You']) {
+          expect(find.text(destination).hitTestable(), findsOneWidget);
+        }
+
+        final mine = find.byKey(const ValueKey('tab-view-mine'));
+        await tester.ensureVisible(mine);
+        await tester.pump();
+        await tester.tap(mine);
+        await settleShell(tester);
+        expect(find.byKey(const ValueKey('explore-map')).hitTestable(),
+            findsNothing);
+        expect(find.byKey(const Key('hub-menu')).hitTestable(), findsOneWidget,
+            reason: "My routes keeps its menu, at the strip's end");
+        expect(tester.getSize(find.byKey(const Key('hub-menu'))).height,
+            greaterThanOrEqualTo(48));
+        await tester.tap(find.byKey(const Key('hub-menu')));
+        await settleShell(tester);
+        expect(
+            find.byKey(const ValueKey('routes-import-action')).hitTestable(),
+            findsOneWidget);
+        expect(tester.takeException(), isNull);
+        semantics.dispose();
+        await close(tester);
+      });
+    }
+
+    testWidgets('upright, the title, the tabs, the views and the bar stand '
+        'where they did, and a turn there and back keeps the map',
+        (tester) async {
+      const upright = Size(360, 780);
+      const uprightBars = FakeViewPadding(top: 24, bottom: 48);
+      await openExplore(tester, upright, uprightBars, 1);
+      void expectUpright() {
+        expect(tester.getRect(find.byType(AppTabBar)).top, 24 + 56);
+        final bar = tester.getRect(find.byKey(views));
+        expect(bar.top, 24 + 56 + 48);
+        expect(bar.width, 360);
+        expect(mapRect(tester),
+            Rect.fromLTRB(0, 24 + 56 + 48, 360, 780 - 48 - 64));
+      }
+
+      expectUpright();
+      final map = _mapOf(tester);
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.padding = const FakeViewPadding(top: 24, right: 48);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, right: 48);
+      await settleShell(tester);
+      expect(tester.getRect(find.byType(AppTabBar)).top, 24);
+      expect(_mapOf(tester), same(map));
+      tester.view.physicalSize = upright;
+      tester.view.padding = uprightBars;
+      tester.view.viewPadding = uprightBars;
+      await settleShell(tester);
+      expectUpright();
+      expect(_mapOf(tester), same(map));
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+  });
+
   group('a phone on its side', () {
     Rect sheetRect(WidgetTester tester) => tester.getRect(find
         .descendant(
@@ -751,6 +932,47 @@ void main() {
         }
       }
     }
+
+    testWidgets('568x320 at 2x text: Locate me and the zoom pair fit under the '
+        'search bar in every language', (tester) async {
+      await loadAppFont();
+      dotenv.loadFromString(
+          envString: 'TILE_URL_TEMPLATE='
+              'offline-no-network://tiles/{z}/{x}/{y}.png');
+      addTearDown(() => dotenv.loadFromString(isOptional: true));
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      const size = Size(568, 320);
+      const bars = FakeViewPadding(top: 24, right: 48);
+      for (final locale in AppLocalizations.supportedLocales) {
+        tester.platformDispatcher.localeTestValue = locale;
+        tester.platformDispatcher.localesTestValue = [locale];
+        await _pump(tester, _Api(pins: [_pin('a', 'Alpha')]),
+            layers: const [MapLayerId.routes],
+            size: size,
+            bars: bars,
+            textScale: 2,
+            theme: AppTheme.light);
+        await _settle(tester, find.byKey(const ValueKey('explore-pin-a')),
+            'a route in view');
+        await _raised(tester);
+        final search =
+            tester.getRect(find.byKey(const ValueKey('explore-search')));
+        final l10n =
+            AppLocalizations.of(tester.element(find.byType(ExploreScreen)));
+        for (final f in [
+          find.byKey(const ValueKey('explore-locate')),
+          find.byTooltip(l10n.exploreMapZoomIn),
+          find.byTooltip(l10n.exploreMapZoomOut),
+        ]) {
+          expect(f.hitTestable(), findsOneWidget, reason: '$locale $f');
+          expect(tester.getRect(f).top, greaterThanOrEqualTo(search.bottom),
+              reason: '$locale');
+        }
+        expect(tester.takeException(), isNull, reason: '$locale');
+        await _unmount(tester);
+      }
+    });
 
     testWidgets('everything found is framed in the map beside the sheet',
         (tester) async {

@@ -29,6 +29,7 @@ class MapFirstSheet {
     this.maxSize = 0.85,
     this.snapSizes,
     this.sideWidth,
+    this.sideHeader,
     this.onScroll,
   }) : assert(minSize <= initialSize && initialSize <= maxSize),
        // The map keeps a band at the top even with the sheet raised, where
@@ -58,6 +59,24 @@ class MapFirstSheet {
   /// phone on its side a share of the height is a line or two of text. The
   /// width includes a side bar or cutout at that edge.
   final double Function(BoxConstraints map)? sideWidth;
+
+  /// What the page shows above its map (a hub tab's view chips), at the top
+  /// of the sheet while it stands beside the map, where a row across the page
+  /// would take the map's height. The page leaves its own row out there, by
+  /// [widthBeside].
+  final Widget? sideHeader;
+
+  /// [rule]'s answer for a page laid out in [box], with no keyboard up: a
+  /// tablet's map is as short as a turned phone's while someone types over
+  /// it.
+  static double widthBeside(BuildContext context, BoxConstraints box,
+      double Function(BoxConstraints map)? rule) {
+    if (rule == null) return 0;
+    final view = View.of(context);
+    return rule(box.copyWith(
+        maxHeight: box.maxHeight +
+            view.viewInsets.bottom / view.devicePixelRatio));
+  }
 
   /// Every scroll notification from the sheet's list, for a page that loads
   /// more as the list nears its end.
@@ -190,6 +209,7 @@ class MapFirstPage extends StatefulWidget {
     this.panelColor,
     this.sheet,
     this.bottomClearance = 0,
+    this.bottomClearanceSpan,
     this.maxPanelFraction = 0.6,
   }) : assert(panel == null || sheet == null,
            'a map-first page has a pinned panel or a sheet, not both');
@@ -235,6 +255,11 @@ class MapFirstPage extends StatefulWidget {
 
   /// Height the host covers at the bottom of a hosted page.
   final double bottomClearance;
+
+  /// Where across the page that is (a docked button, not a whole bar), from
+  /// its left edge. Beside a sheet the map is short, so only the credit keeps
+  /// clear of it, at its side, and the controls stand on the bar.
+  final ({double left, double right})? bottomClearanceSpan;
 
   /// The most of the page the [header] and the [panel] take together, so the
   /// map keeps the rest at any text size. With both, each gets half.
@@ -334,17 +359,6 @@ class _MapFirstPageState extends State<MapFirstPage> {
   double? _reopenAt;
 
   double _topBarHeight = 0;
-
-  /// The rule's answer for the map as it is with no keyboard up: a tablet's
-  /// map is as short as a turned phone's while someone types over it.
-  double _sideWidth(MapFirstSheet? sheet, BoxConstraints box) {
-    final rule = sheet?.sideWidth;
-    if (rule == null) return 0;
-    final view = View.of(context);
-    return rule(box.copyWith(
-        maxHeight: box.maxHeight +
-            view.viewInsets.bottom / view.devicePixelRatio));
-  }
 
   void _place(MapFirstSheet? sheet, {required bool beside}) {
     if (_beside && !beside) _sheetMoved = false;
@@ -448,7 +462,11 @@ class _MapFirstPageState extends State<MapFirstPage> {
   /// lowered. The footer and the credit always show. Beside the sheet
   /// ([columns]) nothing can be lowered, so the ones that do not fit stand in
   /// further columns instead.
-  Widget _floating({required bool showControls, bool columns = false}) {
+  Widget _floating({
+    required bool showControls,
+    bool columns = false,
+    double creditStart = 0,
+  }) {
     final controls = widget.controls;
     final footer = widget.footer;
     final attribution = widget.attribution;
@@ -462,7 +480,11 @@ class _MapFirstPageState extends State<MapFirstPage> {
             child: footer,
           ),
         ),
-      ?attribution,
+      if (attribution != null)
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: creditStart),
+          child: attribution,
+        ),
     ];
     return _FitFromBottom(
       key: const ValueKey('map-first-controls'),
@@ -488,7 +510,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
     final ltr = Directionality.of(context) == TextDirection.ltr;
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight - covered;
-      final side = _sideWidth(sheet, box);
+      final side = MapFirstSheet.widthBeside(context, box, sheet?.sideWidth);
       final beside = side > 0;
       _place(sheet, beside: beside);
       final overFoot = sheet != null && !beside;
@@ -505,6 +527,15 @@ class _MapFirstPageState extends State<MapFirstPage> {
       final mapInset = EdgeInsets.only(
           left: ltr ? under : 0, right: ltr ? 0 : under);
       final mapChrome = chrome - mapInset;
+      final span = beside ? widget.bottomClearanceSpan : null;
+      final creditStart = span == null
+          ? 0.0
+          : math.max(
+              0.0,
+              MapControlSeat.gap +
+                  (ltr
+                      ? span.right - chrome.left
+                      : box.maxWidth - span.left - chrome.right));
       final rest = sheet == null ? 0.0 : _restSize(context, sheet, height);
       double extentNow(double extent) => sheet == null
           ? 0
@@ -544,13 +575,18 @@ class _MapFirstPageState extends State<MapFirstPage> {
                   alignment: Alignment.bottomCenter,
                   heightFactor: beside ? null : 1,
                   child: Padding(
-                    padding: chrome,
+                    padding: span == null
+                        ? chrome
+                        : chrome.copyWith(bottom: system.bottom),
                     child: MediaQuery.removePadding(
                       context: context,
                       removeLeft: true,
                       removeRight: true,
                       removeBottom: standsOnSystemBar,
-                      child: _floating(showControls: true, columns: beside),
+                      child: _floating(
+                          showControls: true,
+                          columns: beside,
+                          creditStart: creditStart),
                     ),
                   ),
                 ),
@@ -662,7 +698,13 @@ class _MapFirstPageState extends State<MapFirstPage> {
           shape: const RoundedRectangleBorder(
               borderRadius: BorderRadiusDirectional.horizontal(
                   end: Radius.circular(AppRadius.xl))),
-          top: const SizedBox(height: AppSpace.smPlus),
+          top: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sheet.sideHeader case final header?) _sides(header),
+              const SizedBox(height: AppSpace.smPlus),
+            ],
+          ),
         ),
       );
 

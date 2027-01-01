@@ -321,6 +321,8 @@ void main() {
           attribution: const Text('credit'),
           sheet: MapFirstSheet(
             sideWidth: (_) => side,
+            sideHeader: const SizedBox(
+                key: ValueKey('side-header'), height: 48),
             slivers: [
               SliverList.list(children: [
                 for (var i = 0; i < 40; i++)
@@ -335,6 +337,9 @@ void main() {
         matching: find.byType(Material));
     final sheet = tester.getRect(surface.first);
     expect(sheet, const Rect.fromLTRB(0, 56, 400, 390));
+    const header = ValueKey('side-header');
+    expect(tester.getRect(find.byKey(header)),
+        const Rect.fromLTRB(47, 56, 400, 104));
     expect(tester.getRect(find.byKey(const ValueKey('map'))),
         const Rect.fromLTRB(400 - AppRadius.xl, 56, 844, 390),
         reason: 'the map is the part in sight, and the sheet\'s round corners');
@@ -357,6 +362,7 @@ void main() {
         reason: 'its list scrolls; the sheet does not move');
 
     await _pump(tester, page(0), size: screen, inset: bars);
+    expect(find.byKey(header), findsNothing);
     expect(tester.getRect(surface.first).width, 844);
     expect(tester.takeException(), isNull);
   });
@@ -398,6 +404,48 @@ void main() {
       for (final l in const ['a', 'b', 'c']) {
         expect(find.byTooltip(l).hitTestable(), findsOneWidget);
       }
+    });
+  }
+
+  for (final direction in TextDirection.values) {
+    testWidgets('beside a sheet only the credit keeps clear of a docked button, '
+        'at its side, ${direction.name}', (tester) async {
+      tester.view.physicalSize = const Size(640, 260);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget page(double side) => MaterialApp(
+            home: Directionality(
+              textDirection: direction,
+              child: Scaffold(
+                body: MapFirstPage(
+                  map: _map,
+                  bottomClearance: 28,
+                  bottomClearanceSpan: (left: 292, right: 348),
+                  controls: [
+                    MapRoundButton(
+                        icon: Icons.add, label: 'a', onPressed: () {}),
+                  ],
+                  attribution:
+                      const SizedBox(key: ValueKey('credit'), height: 20),
+                  sheet: MapFirstSheet(
+                      sideWidth: (_) => side, slivers: const []),
+                ),
+              ),
+            ),
+          );
+      await tester.pumpWidget(page(320));
+      await tester.pump();
+      final credit = tester.getRect(find.byKey(const ValueKey('credit')));
+      expect(credit.bottom, 260);
+      final ltr = direction == TextDirection.ltr;
+      expect(ltr ? credit.left : credit.right,
+          ltr ? 348 + MapControlSeat.gap : 292 - MapControlSeat.gap);
+      expect(tester.getRect(find.byTooltip('a')).bottom,
+          credit.top - MapControlSeat.gap);
+
+      await tester.pumpWidget(page(0));
+      await tester.pump();
+      expect(tester.getRect(find.byKey(const ValueKey('credit'))).width, 640);
     });
   }
 
