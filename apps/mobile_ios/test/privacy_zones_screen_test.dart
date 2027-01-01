@@ -13,7 +13,7 @@ import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
 import 'package:api_client/api_client.dart'
-    show SettingsNotAppliedException, SettingsService;
+    show SettingsNotAppliedException, SettingsService, zonesChanged;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import '../lib/settings_cache.dart';
@@ -1023,7 +1023,9 @@ void main() {
           const SettingsNotAppliedException(['privacy_zones']));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(drawn(), 3);
+      expect(drawn(), 2,
+          reason: 'the one just drawn and the one the server holds, not the '
+              'one it says it did not take');
       expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
       await tester.pump(const Duration(seconds: 10));
       await back(tester);
@@ -1046,6 +1048,35 @@ void main() {
               .widgetList<CircleLayer>(find.byType(CircleLayer))
               .fold(0, (n, l) => n + l.circles.length),
           1);
+    });
+
+    testWidgets('an edit open while an earlier save was sent keeps the zones '
+        'the server held beside it', (tester) async {
+      final held = <Map<String, dynamic>>[];
+      final service = _ZonesService(held)..queued = true;
+      final sync = _ZonesSync(service);
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+      held.add({'lat': 1.0, 'lng': 1.0, 'radius_m': 200.0});
+      service.queued = false;
+      sync.synced_();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      expect(service.saved.single['privacy_zones_from'], isEmpty);
+      expect(service.saved.single['privacy_zones'], hasLength(1));
+      service.pending.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(held, hasLength(2));
+      expect(
+          tester
+              .widgetList<CircleLayer>(find.byType(CircleLayer))
+              .fold(0, (n, l) => n + l.circles.length),
+          2,
+          reason: 'the page shows both once saved');
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('a failed save says so and back still asks', (tester) async {
@@ -1233,7 +1264,14 @@ class _ZonesService extends SettingsService {
   Future<void> updateUniversal(Map<String, dynamic> changes) {
     saved.add(changes);
     calls.add(Completer<void>());
-    return calls.last.future;
+    return calls.last.future.then((_) {
+      final stored = zonesChanged(_zones, changes['privacy_zones_from'],
+              changes['privacy_zones'])
+          .cast<Map<String, dynamic>>();
+      _zones
+        ..clear()
+        ..addAll(stored);
+    });
   }
 }
 
