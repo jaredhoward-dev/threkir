@@ -84,6 +84,7 @@ Every item below is one of: (a) blocked on an external credential / account, (b)
 - [ ] **Accepting or declining a safety contact request that fails says "Could not add contact" (web and phone).** Needs a line for each in seven languages.
 - [ ] **"Only you" leaves out a runner's coach (web and phone, decisions § 3721).** The policy "active coach reads athlete runs" lets an active coach read private runs, so "Only you will be able to see this run" and `audience.levelPrivateHint` are not true for a runner with a coach. Read in the code, not run.
 - [ ] **Someone who joined while a race was a class has an RSVP with no course after the type is changed back (decisions § 3729).** Nothing asks them to pick one until they answer again.
+- [ ] **Until the first read of who a run or route is shared with finishes, its page can briefly show the private wording (decisions § 3724, § 3734).** Web and phone; only a failed read is worded as unread.
 - [ ] **`/u/[id]`'s Back and `/group-runs/new`'s Cancel can do nothing in a fresh tab (web, decisions § 3717).** They go back whenever `history.length > 1`, which the skip link alone makes true. Read in the code, not run.
 - [ ] **A failed check of whether audience sharing is on counts as off (web and phone, decisions § 3724),** so a shared run can still read "Private".
 - [ ] **On the phone, unread state that still reads as none:** the nearby area in Preferences (default-off feature), the cut-off card when a route's markers were not read, and plan and personal bests on Home and Progress, which fall back quietly.
