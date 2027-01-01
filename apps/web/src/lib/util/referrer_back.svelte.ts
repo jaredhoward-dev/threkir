@@ -18,7 +18,8 @@ import { backTargetFrom, isBackTarget, type BackTarget } from './back_target.ts'
  * `page.state` along keeps it as well. Pages that write their own shallow state pass
  * `page.state` along so the saved target survives, and set `stacked` to the
  * entries they pushed over their own (an opened preview), which the pop
- * steps over.
+ * steps over. Same-page hash entries (the skip link, an in-page anchor) have
+ * no such count, so the pop keeps going back until the page is left.
  *
  * Call once during component init, like `smartBack`.
  */
@@ -68,6 +69,12 @@ export function referrerBack(fallback: BackTarget): {
 			if (!pop || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
 			const stacked = page.state.stacked;
+			const here = location.pathname;
+			const step = () => {
+				if (location.pathname === here) history.back();
+				else removeEventListener('popstate', step);
+			};
+			addEventListener('popstate', step);
 			history.go(-1 - (typeof stacked === 'number' && stacked > 0 ? Math.floor(stacked) : 0));
 		},
 	};

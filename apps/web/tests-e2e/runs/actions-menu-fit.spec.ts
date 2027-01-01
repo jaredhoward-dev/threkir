@@ -11,6 +11,8 @@ import { USER_A } from '../fixtures/users';
  * public run with audience sharing on holds all eight.
  */
 
+const TITLE = 'A long Sunday run along the river with Alexandra and the others';
+
 for (const width of [320, 390]) {
 	test.describe(`/runs/[id] actions menu at ${width}px`, () => {
 		test.use({ storageState: USER_A.storageStatePath, viewport: { width, height: 844 } });
@@ -18,7 +20,7 @@ for (const width of [320, 390]) {
 		let runId = '';
 
 		test.beforeEach(async () => {
-			runId = await insertRun({ user_id: USER_A.id, distance_m: 9_000, duration_s: 2_700, is_public: true });
+			runId = await insertRun({ user_id: USER_A.id, distance_m: 9_000, duration_s: 2_700, is_public: true, metadata: { title: TITLE } });
 		});
 
 		test.afterEach(async () => {
@@ -50,6 +52,20 @@ for (const width of [320, 390]) {
 			await expect(menu).toBeHidden();
 			await expect(page.getByTestId('run-actions-trigger')).toBeFocused();
 			await expect(page.locator('.detail-header-top').getByTestId('run-share-btn')).toHaveCount(0);
+		});
+
+		test('a long title wraps and keeps more than half the width, with the actions below it', async ({ page }) => {
+			await page.goto(`/runs/${runId}`);
+			const title = page.locator('.detail-header h1');
+			await expect(title).toHaveText(TITLE);
+			const lineHeight = await title.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+			const titleBox = (await title.boundingBox())!;
+			const actions = (await page.getByTestId('run-actions-trigger').boundingBox())!;
+			expect(titleBox.height, 'the title wraps').toBeGreaterThan(lineHeight * 1.5);
+			expect(titleBox.width).toBeGreaterThan(width / 2);
+			expect(actions.x + actions.width).toBeLessThanOrEqual(width);
+			expect(actions.y, 'the actions sit below the title').toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+			await expectNoSidewaysScroll(page, `/runs/[id] at ${width}px with a long title`);
 		});
 	});
 }

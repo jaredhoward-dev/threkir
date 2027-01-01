@@ -217,3 +217,10 @@ export async function showAllPlanWeeks(page: Page) {
 	if ((await earlier.getAttribute('aria-expanded')) !== 'true') await earlier.click();
 	await expect(earlier).toHaveAttribute('aria-expanded', 'true');
 }
+
+/** Follow the skip link from the keyboard, which adds a `#main-content` history entry to the page. */
+export async function skipToMain(page: Page): Promise<void> {
+	await page.locator('a.skip-link').focus();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/#main-content$/);
+}

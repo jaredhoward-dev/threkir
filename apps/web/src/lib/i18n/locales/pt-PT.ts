@@ -1768,7 +1768,7 @@ export const messages = {
 	"runDetail.editAria": "Editar título e notas",
 	"runDetail.edit": "Editar",
 	"runDetail.menu.shareLink": "Um link que qualquer pessoa pode abrir",
-	"runDetail.menu.makePublic": "Os outros podem ver esta corrida",
+	"runDetail.menu.makePublic": "Os outros poderão ver esta corrida",
 	"runDetail.menu.makePrivate": "Esta corrida fica visível só para si",
 	"runDetail.menu.shareImage": "Uma imagem do mapa e das estatísticas",
 	"runDetail.menu.saveAsRoute": "Voltar a correr o mesmo percurso mais tarde",

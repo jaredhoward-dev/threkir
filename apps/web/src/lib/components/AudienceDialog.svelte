@@ -31,6 +31,7 @@
 		type AudienceColumns,
 		type AudienceLevel
 	} from '#lib/social/run_visibility.ts';
+	import { AUDIENCE_HINT } from '#lib/social/audience_hint.ts';
 
 	interface Props {
 		open: boolean;
@@ -206,12 +207,6 @@
 		specific: 'person_add',
 		public: 'public'
 	};
-	const HINT: Record<AudienceLevel, MessageKey> = {
-		private: 'audience.levelPrivateHint',
-		followers: 'audience.levelFollowersHint',
-		specific: 'audience.levelSpecificHint',
-		public: 'audience.levelPublicHint'
-	};
 </script>
 
 <Modal {open} {onclose} title={tr('audience.title')} narrow data-testid="audience-dialog">
@@ -228,7 +223,7 @@
 				<span class="material-symbols" aria-hidden="true">{ICON[option]}</span>
 				<span class="level-text">
 					<strong>{tr(LABEL[option])}</strong>
-					<span class="hint">{tr(HINT[option])}</span>
+					<span class="hint">{tr(AUDIENCE_HINT[option])}</span>
 				</span>
 			</button>
 		{/each}
