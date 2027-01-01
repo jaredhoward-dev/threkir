@@ -81,6 +81,8 @@ Every item below is one of: (a) blocked on an external credential / account, (b)
 - [ ] **In the phone's destructive dialogs, light theme, Cancel and Delete are nearly the same colour (decisions § 3711).** Draw Cancel in `onSurface`.
 - [ ] **Accepting or declining a safety contact request that fails says "Could not add contact" (web and phone).** Needs a line for each in seven languages.
 - [ ] **"Only you" leaves out a runner's coach (web and phone, decisions § 3721).** The policy "active coach reads athlete runs" lets an active coach read private runs, so "Only you will be able to see this run" and `audience.levelPrivateHint` are not true for a runner with a coach. Read in the code, not run.
+- [ ] **`/u/[id]`'s Back and `/group-runs/new`'s Cancel can do nothing in a fresh tab (web, decisions § 3717).** They go back whenever `history.length > 1`, which the skip link alone makes true. Read in the code, not run.
+- [ ] **A failed check of whether audience sharing is on counts as off (web and phone, decisions § 3724),** so a shared run can still read "Private".
 - [ ] **The Coach composer's placeholder is cut at ordinary text on a phone (web).** At 390 × 844 the field is 38 px wide and the sentence needs 195 px.
 - [ ] **Raw keys still shown, with no existing string.** The FIT activity subtype on a run ("Virtual_activity", web and phone), a device preference with no name and the Add override hint on `/settings/devices`, and "12w" on the Coach's plan chip.
 - [ ] **On the phone, unread state that still reads as none:** the nearby area in Preferences (default-off feature), the cut-off card when a route's markers were not read, and plan and personal bests on Home and Progress, which fall back quietly.
