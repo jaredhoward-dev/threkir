@@ -67,7 +67,9 @@
 	let picked = $state<AudienceLevel | null>(null);
 
 	const stored = $derived(audienceOf({ is_public: isPublic, followers_only: followersOnly }, shares.length));
-	const level = $derived(picked ?? stored);
+	/// A row with no wider level is "Only me" only once the named people are read.
+	const sharesUnread = $derived(sharesLoading || sharesFailed);
+	const level = $derived(picked ?? (stored === 'private' && sharesUnread ? null : stored));
 	const sharedIds = $derived(new Set(shares.map((s) => s.recipientId)));
 	const shown = $derived(filterDmRecipients(candidates, query));
 
@@ -127,7 +129,7 @@
 			onrequestpublic();
 			return;
 		}
-		if (next === 'private' && shares.length > 0) {
+		if (next === 'private' && (shares.length > 0 || sharesUnread)) {
 			confirmRevokeAll = true;
 			return;
 		}

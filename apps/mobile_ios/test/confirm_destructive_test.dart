@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/confirm_destructive.dart';
 import '../lib/widgets/confirm_discard.dart';
+import '../lib/widgets/delete_item_dialog.dart';
+import '../lib/widgets/destructive_alert_dialog.dart';
 
-Future<bool?> _open(
+Future<Object?> _open(
   WidgetTester tester,
-  Future<bool> Function(BuildContext) run,
-) async {
-  bool? result;
+  Future<Object?> Function(BuildContext) run, {
+  ThemeData? theme,
+}) async {
+  Object? result;
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -29,12 +35,79 @@ Future<bool?> _open(
   return result;
 }
 
+/// The colour [label] is painted in, after every theme and default.
+Color _ink(WidgetTester tester, String label) =>
+    tester.renderObject<RenderParagraph>(find.text(label)).text.style!.color!;
+
 Finder _dialogButton(String label) => find.descendant(
       of: find.byType(AlertDialog),
       matching: find.widgetWithText(TextButton, label),
     );
 
 void main() {
+  for (final (name, theme) in [
+    ('light', AppTheme.light),
+    ('dark', AppTheme.dark),
+  ]) {
+    final ink = theme.colorScheme.onSurface;
+    final red = theme.colorScheme.error;
+    final accent = AppSemanticColors.ofTheme(theme).primaryText;
+
+    testWidgets('Cancel is in the text colour beside a red confirm, in $name',
+        (tester) async {
+      await _open(
+        tester,
+        (ctx) => confirmDestructive(ctx,
+            title: 'Delete route?', confirmLabel: 'Delete'),
+        theme: theme,
+      );
+      expect(_ink(tester, 'Cancel'), ink);
+      expect(_ink(tester, 'Delete'), red);
+    });
+
+    testWidgets(
+        'with two kinds of delete, only Cancel is in the text colour, in $name',
+        (tester) async {
+      await _open(
+        tester,
+        (ctx) => askWhichDelete(ctx,
+            title: 'Delete run?', body: 'Gone.', confirmLabel: 'Delete'),
+        theme: theme,
+      );
+      expect(_ink(tester, 'Cancel'), ink);
+      expect(_ink(tester, 'Delete for good'), red);
+      expect(_ink(tester, 'Delete'), accent);
+    });
+
+    testWidgets('outlined choices follow, and a harmless state keeps the accent, '
+        'in $name', (tester) async {
+      for (final destructive in [true, false]) {
+        await _open(
+          tester,
+          (ctx) => showDialog<void>(
+            context: ctx,
+            builder: (ctx) => DestructiveAlertDialog(
+              destructive: destructive,
+              scrollable: true,
+              content: OutlinedButton(
+                  onPressed: () {}, child: const Text('outlined')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('plain')),
+              ],
+            ),
+          ),
+          theme: theme,
+        );
+        expect(_ink(tester, 'outlined'), destructive ? ink : accent);
+        expect(_ink(tester, 'plain'), destructive ? ink : accent);
+        await tester.tap(find.text('plain'));
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
   testWidgets('cancel comes first and the confirm carries error emphasis',
       (tester) async {
     await _open(

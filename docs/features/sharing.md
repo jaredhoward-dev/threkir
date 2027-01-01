@@ -14,7 +14,7 @@ A run or a route the owner can see sits at one of four levels, chosen in **Who c
 | **Public** | `is_public = true` | anyone with the link; appears in feeds and search |
 
 - **Named people** are picked from the owner's follow graph, either direction (people they follow and people who follow them), never a stranger, and never across a block. The rail enforces it (`private.can_share_with`), not only the picker.
-- **Revocable at any time.** A revoke deletes the grant; access is checked on every read, so it ends on the recipient's next request. Choosing Only me revokes every grant first (with a confirm when any are live). The wider levels leave grants in place: they come back into force if the owner narrows again.
+- **Revocable at any time.** A revoke deletes the grant; access is checked on every read, so it ends on the recipient's next request. Choosing Only me revokes every grant first (with a confirm when any are live). The wider levels leave grants in place: they come back into force if the owner narrows again, so **Make private** on a public run with named people says the people you pick can still open it. A share list that could not be read is said to be unread, never shown as private or Only me (run detail and the audience dialog, web and phone).
 - **Clipped.** Every non-owner sees the track and the route polyline with the owner's privacy zones trimmed (decisions § 33 unchanged): runs through `clip-public-track`, routes through `clip_route_for_viewer`.
 - **Never broadcast.** Feeds, `run_completed` notifications (§ 96), profile lists, the sitemap, heatmap, challenges and the `public_runs` / `public_routes` views all key on `is_public`, which neither narrower level touches. A shared run is opened from a link, not discovered.
 

@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Mit KI anpassen macht aus einer Bitte wie *leg meinen langen Lauf auf Samstag* oder *mach nächste Woche leichter* Änderungen an einem gespeicherten Plan. Es kann ein Training auf einen anderen Tag derselben Woche verschieben, zwei Tage tauschen, eine Woche etwas hoch- oder herunterskalieren, eine Woche zur Erholungswoche machen oder ein Training auslassen.',
+					text: 'Mit KI anpassen macht aus einer Bitte wie *leg meinen langen Lauf auf Samstag* oder *mach nächste Woche leichter* Änderungen an einem gespeicherten Plan. Es kann ein Training auf einen anderen Tag derselben Woche verschieben, zwei Tage tauschen, eine Woche etwas hoch- oder herunterskalieren, eine Woche zur Erholungswoche machen oder ein Training überspringen.',
 				},
 				{
 					type: 'p',
@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 						'Öffne deinen Plan im Web und wähle **Plan anpassen**.',
 						'Wähle **Mit KI anpassen**.',
 						'Schreib, was geändert werden soll, und wähle dann **Änderungen vorschlagen**.',
-						'Lies die **Vorgeschlagene Änderungen**: jedes Training, das verschoben, ausgelassen oder erleichtert wird, und jedes geänderte Wochenziel, jeweils vorher und nachher.',
+						'Prüfe die Liste **Vorgeschlagene Änderungen**: jedes Training, das verschoben, übersprungen oder erleichtert wird, und jedes geänderte Wochenziel, jeweils vorher und nachher.',
 						'Wähle **KI-Vorschläge übernehmen**, um sie zu speichern. Bis dahin hat sich an deinem Plan nichts geändert; wähle **Abbrechen**, um ihn so zu lassen.',
 					],
 				},

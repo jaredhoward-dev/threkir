@@ -94,7 +94,10 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | gym | **Gym** as the feature and tab name (web `nav.gym`, `gym.title`; mobile `gymTitle`, `fitnessTabGym`, "pestaña Gym"); a gym workout is an **entreno**; prose may keep "sesiones de gimnasio" | settled 2026-11-10, phone aligned to web |
 | gun time / chip time | **Tiempo bruto** / Tiempo chip (`races.gunTime`, `racesGunTime`, "¡Meta! Tiempo bruto {time}") | settled 2026-11-10; never "Tiempo oficial" for gun time (web `clubEvent.timeSplitGun*` still says "oficial", open) |
 | RSVP "I'm in" | **Me apunto** (`clubEvent.imIn`, `eventRsvpGoing`) | settled 2026-11-10; never "Voy" |
-| RSVP going status; occurrence (one date of a repeating event) | **Asiste** (`rsvpStatus.going`, `clubDetailGoing`); **ocurrencia** — "Elige una ocurrencia" (in capitals on the phone), "Cancelar esta ocurrencia" | settled 2026-12-30, phone aligned to web; never "Asistiré". "Añadir esta fecha" (calendar) stays |
+| RSVP going status; the count of people going | **Asiste** (`rsvpStatus.going`, `clubDetailGoing`); « 1 asiste », « 3 asisten » (`clubHome.goingCount`, `clubDetailGoingCount`) | settled 2026-12-30, phone aligned to web; never "Asistiré" |
+| occurrence (one date of a repeating event) | **fecha** — "Elige una fecha" (in capitals on the phone), "Cancelar esta fecha", "Restablecer esta fecha", "Añadir esta fecha", "Fechas canceladas" | settled 2027-01-01, web, phone, help and email; never "ocurrencia" or "sesión" (`cross_platform_terms.test.ts`). People are registered "para esta fecha"; "en esta fecha" says when they registered. Where a sentence also names the date field, or a day, reword so each *fecha* is clear |
+| one-off (an event that does not repeat) | **Una vez** as a frequency (the editor, Discover's filter); **Evento único** as the event's badge | settled 2027-01-01, both surfaces; never "Puntual", which also means on time |
+| caption (of a photo) | **pie de foto**, on screen and for a screen reader | settled 2027-01-01; never "título de la foto" |
 | update (a post to the club feed) | **novedad** — "Publicar una novedad", "Publicar novedad" | settled 2026-12-31 (decisions § 3655), both surfaces; never "actualización", which reads as a software update |
 | segment effort | **intento** ("No hay intentos de segmento") | web `segments.*` / `segmentEfforts.*`; phone aligned 2026-11-10 |
 | nutrition | Nutrición | |
@@ -111,6 +114,8 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | auto-pause | — | no catalogue string yet; build from "pausa" ("Carrera en pausa", "Pausar") → "Pausa automática", and flag it as a new term |
 | kudos | kudos ("dar kudos", "quitar/retirar kudos") | |
 | workout / session | Entrenamiento / sesión | |
+| skip a workout / skipped | **Omitir** / **omitido** (entrenamiento), **omitida** (sesión, carrera) — un-skip **Deshacer omisión** | settled 2027-01-01, both surfaces and help; never "saltado" for the status. *Saltarse* stays in prose for a session *missed* ("cuando te saltas una sesión clave") and in coaching advice ("en vez de saltártelo"). Skipping a step, a set or setup is **Saltar** |
+| missed (a planned workout whose day passed) | **Perdido** / **perdidos** ("Perdidos seguidos"), **perdida** (sesión); the plan grid's screen-reader suffix says "no realizado" | settled 2027-01-01, both surfaces; never "omitido", which is the one the runner skipped on purpose |
 | warm-up / cool-down / recovery | Calentamiento / Enfriamiento / Recuperación | |
 | taper (the plan phase and the act) | **Puesta a punto** — phase label `planPhaseTaper` / `planPhase.taper` "Puesta a punto", "Puesta a punto en torno a carreras B/C", "estás en la puesta a punto", "Bien para una puesta a punto o una semana de recuperación", "En puesta a punto: una sesión dura no te hará daño" | settled 2026-11-13; never "afinamiento" / "afinando", "tapering", or "descarga", which is a *deload* / step-back week ("semana de descarga") |
 | challenge | Desafío | web also "reto" (0 / 7) |

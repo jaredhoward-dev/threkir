@@ -76,7 +76,9 @@
               "Só quando o Threkir o ativar: registar um treino de ginásio ou uma sessão guiada de que lhe fale, e remover o que ela registou se não o tiver alterado desde então.",
               "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar.",
               "Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar ou mudar o nome de um plano; adicionar ou alterar uma prova e o seu tempo-alvo; e adicionar ténis e bicicletas.",
-              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar água, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição."
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu. Esta permissão não deixa a app alterar a água que adicionar diretamente no Threkir.",
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: registar uma das suas refeições guardadas ou receitas. Isto não permite à app alterar a refeição guardada nem a receita.",
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: criar um plano de nutrição se não estiver a seguir nenhum. A app não pode alterar nem eliminar um plano de nutrição."
             ]
           }
         ]
@@ -836,7 +838,7 @@
         ]
       },
       {
-        "heading": "Aprovar ou rejeitar pedidos de adesão",
+        "heading": "Aprovar ou recusar pedidos de adesão",
         "blocks": [
           {
             "type": "p",
@@ -845,7 +847,7 @@
           {
             "type": "list",
             "items": [
-              "Na web, selecione **Aprovar** ou **Rejeitar** em cada pedido, ou **Aprovar todas** quando houver vários à espera. Rejeitar pede-lhe primeiro uma confirmação.",
+              "Na web, selecione **Aprovar** ou **Recusar** em cada pedido, ou **Aprovar todas** quando houver vários à espera. Recusar pede-lhe primeiro uma confirmação.",
               "Na app do telemóvel, abra o separador **Membros** do clube e toque em **Aprovar** ou **Recusar** em cada pedido."
             ]
           }
@@ -3261,7 +3263,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Ajustar com IA transforma um pedido como *passa a minha corrida longa para sábado* ou *torna a próxima semana mais leve* em alterações a um plano que guardou. Pode mudar um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou saltar um treino."
+            "text": "Ajustar com IA transforma um pedido como *passar a minha corrida longa para sábado* ou *tornar a próxima semana mais leve* em alterações a um plano que guardou. Pode mudar um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou ignorar um treino."
           },
           {
             "type": "p",
@@ -3283,7 +3285,7 @@
               "Abra o seu plano na web e selecione **Ajustar plano**.",
               "Escolha **Ajustar com IA**.",
               "Escreva o que quer alterar e selecione **Sugerir alterações**.",
-              "Leia as **Alterações sugeridas**: cada treino que muda de dia, é saltado ou fica mais leve, e cada objetivo semanal que muda, antes e depois.",
+              "Leia as **Alterações sugeridas**: cada treino que muda de dia, é ignorado ou fica mais leve, e cada objetivo semanal que muda, antes e depois.",
               "Selecione **Aplicar alterações sugeridas pela IA** para as guardar. Até lá, nada mudou no seu plano; selecione **Cancelar** para o deixar como estava."
             ]
           }
@@ -3633,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As corridas de uma exportação do Strava chegam privadas, e pode alterar isso em cada corrida. As outras importações seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
+            "text": "As corridas de uma exportação do Strava ou da Garmin, da Conexão Saúde ou da app Saúde da Apple chegam privadas, e pode alterar isso em cada corrida. As de uma conta do Strava ligada seguem a privacidade predefinida das suas corridas, mas nunca são importadas com uma visibilidade mais ampla do que a que têm no Strava. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
           }
         ]
       }
@@ -4591,7 +4593,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Se preferir a semana como estava, escolha manter a semana original no local onde a alteração é mostrada. As suas sessões voltam aos dias e distâncias que tinham antes, exceto as que já correu, saltou ou alterou entretanto, ou cujo dia já passou."
+            "text": "Se preferir a semana como estava, escolha manter a semana original no local onde a alteração é mostrada. As suas sessões voltam aos dias e distâncias que tinham antes, exceto as que já correu, ignorou ou alterou entretanto, ou cujo dia já passou."
           },
           {
             "type": "p",

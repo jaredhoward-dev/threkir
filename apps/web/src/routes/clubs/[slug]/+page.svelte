@@ -95,6 +95,7 @@
 		ClubPostWithAuthor,
 		ClubMember
 	} from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let slug = $derived(page.params.slug as string);
 	// Fold this in-app (CSR) club page onto the public, crawlable
@@ -142,7 +143,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClubs) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 	let clubRoutes = $state<Route[]>([]);

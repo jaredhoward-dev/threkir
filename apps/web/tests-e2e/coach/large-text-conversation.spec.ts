@@ -148,7 +148,7 @@ test('at the ordinary text size the log scrolls by itself and the page does not'
 	]) {
 		await page.setViewportSize({ width, height });
 		await openAtTextSize(page, '/messages/coach', 16);
-		await expect(page.getByPlaceholder(/Ask about today/)).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('form.composer textarea')).toBeVisible({ timeout: 15_000 });
 		expect(
 			await page.evaluate(() => [
 				getComputedStyle(document.querySelector('.scroll[role="log"]')!).overflowY,

@@ -1,10 +1,12 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../deleted_items.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../offline_sync_store.dart';
 import 'confirm_destructive.dart';
+import 'destructive_alert_dialog.dart';
 
 /// What the runner answered, which is also what they were told.
 enum DeleteChoice {
@@ -70,7 +72,7 @@ Future<DeleteChoice?> askWhichDelete(
     context: context,
     builder: (ctx) {
       dialog = ModalRoute.of(ctx);
-      return AlertDialog(
+      return DestructiveAlertDialog(
         scrollable: true,
         title: Text(title),
         content: Text(body),
@@ -88,6 +90,9 @@ Future<DeleteChoice?> askWhichDelete(
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, DeleteChoice.restorable),
+            style: TextButton.styleFrom(
+              foregroundColor: AppSemanticColors.of(ctx).primaryText,
+            ),
             child: Text(confirmLabel),
           ),
         ],

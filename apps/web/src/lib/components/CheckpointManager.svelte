@@ -46,7 +46,7 @@
 		try {
 			checkpoints = await fetchEventCheckpoints(eventId);
 		} catch (e) {
-			showToast(errorCopy(e, m, 'checkpoint.loadFailed', 'checkpoint.loadFailed'), 'error');
+			showToast(errorCopy(e, m, 'checkpoint.listLoadFailed', 'checkpoint.listLoadFailed'), 'error');
 		}
 	}
 	async function load() {

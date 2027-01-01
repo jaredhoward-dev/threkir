@@ -456,6 +456,24 @@ void main() {
       expect(find.text("Progress couldn't load."), findsOneWidget);
     });
 
+    testWidgets('a checklist that could not be read names the one collection',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionChecklistScreen(
+          api: _FakeApi(failCollections: true), collection: _national)));
+      await tester.pumpAndSettle();
+      expect(
+          find.textContaining("Couldn't load this collection"), findsOneWidget);
+      expect(find.textContaining("Couldn't load collections"), findsNothing);
+    });
+
+    worstCaseTestWidgets('Collection checklist unread', (tester, locale) async {
+      await tester.pumpWidget(_app(
+          CollectionChecklistScreen(
+              api: _FakeApi(failCollections: true), collection: _national),
+          locale: locale));
+      await tester.pumpAndSettle();
+    });
+
     worstCaseTestWidgets('Collection checklist', (tester, locale) async {
       await tester.pumpWidget(_app(
           CollectionChecklistScreen(

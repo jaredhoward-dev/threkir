@@ -36,7 +36,7 @@ test.describe('/u/[me]?tab=notifications — load failure', () => {
 
 		// The error banner surfaces with a retry — and the empty-inbox copy
 		// must NOT be what the user sees.
-		await expect(page.getByText("Couldn't load this profile.")).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText("Couldn't load your notifications.")).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
 		await expect(page.getByText('No notifications yet', { exact: false })).toHaveCount(0);
 		await expect(page.getByRole('link', { name: 'Find people' })).toHaveCount(0);
@@ -66,13 +66,13 @@ test.describe('/u/[me]?tab=notifications — load failure', () => {
 		});
 
 		await page.goto(`/u/${USER_A.id}?tab=notifications`);
-		await expect(page.getByText("Couldn't load this profile.")).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText("Couldn't load your notifications.")).toBeVisible({ timeout: 10_000 });
 
 		await page.getByRole('button', { name: 'Retry' }).click();
 
 		// The retry succeeds (empty result): the error clears and the
 		// friendly empty state takes its place.
-		await expect(page.getByText("Couldn't load this profile.")).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.getByText("Couldn't load your notifications.")).toHaveCount(0, { timeout: 10_000 });
 		await expect(page.getByText('No notifications yet', { exact: false })).toBeVisible({
 			timeout: 10_000
 		});

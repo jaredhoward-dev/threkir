@@ -1854,7 +1854,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(gone, fails ? findsNothing : findsOneWidget);
-        expect(find.text(l10n.eventLoadError),
+        expect(find.text(l10n.eventDateLoadError),
             fails ? findsOneWidget : findsNothing);
         expect(find.text('Ana', skipOffstage: false), findsOneWidget);
         expect(
@@ -4906,7 +4906,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(chip(1).selected, isFalse);
       expect(chip(0).selected, isTrue);
-      expect(find.text(l10n.eventLoadError), findsOneWidget);
+      expect(find.text("Couldn't load this date."), findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
 
       social.attendeesFailAt.clear();
       await tester.tap(find.text(l10n.errorStateRetry));

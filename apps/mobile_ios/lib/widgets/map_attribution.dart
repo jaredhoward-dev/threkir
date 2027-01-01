@@ -56,6 +56,9 @@ class MapAttribution extends StatelessWidget {
   /// The strip lifts clear of it rather than hiding behind it.
   final double bottomInset;
 
+  /// Ceiling on the credit's text scale.
+  final double maxTextScale;
+
   /// Overrides the env probe. Tests only — production resolves through
   /// dotenv.
   @visibleForTesting
@@ -65,6 +68,7 @@ class MapAttribution extends StatelessWidget {
     super.key,
     required this.darkBasemap,
     this.bottomInset = 0,
+    this.maxTextScale = double.infinity,
     this.creditsOverride,
   });
 
@@ -118,6 +122,8 @@ class MapAttribution extends StatelessWidget {
                             child: Text(
                               mapCreditLabel(l10n, credit),
                               style: _creditStyle.copyWith(color: ink),
+                              textScaler: MediaQuery.textScalerOf(context)
+                                  .clamp(maxScaleFactor: maxTextScale),
                             ),
                           ),
                         ),
@@ -181,7 +187,8 @@ const double kMapAttributionTapTarget = 24;
 /// stack that stands above it. Measured, because the credits wrap: two of them
 /// at large text on a narrow phone are two rows, and the stack stood on the
 /// second.
-double mapAttributionHeight(BuildContext context, double mapWidth) {
+double mapAttributionHeight(BuildContext context, double mapWidth,
+    {double maxTextScale = double.infinity}) {
   final credits = currentBasemapCredits();
   if (credits.isEmpty) return 0;
   final l10n = AppLocalizations.of(context);
@@ -193,7 +200,8 @@ double mapAttributionHeight(BuildContext context, double mapWidth) {
   for (final credit in credits) {
     final painter = TextPainter(
       text: TextSpan(text: mapCreditLabel(l10n, credit), style: style),
-      textScaler: MediaQuery.textScalerOf(context),
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: maxTextScale),
       textDirection: Directionality.of(context),
     )..layout(maxWidth: available);
     final width = painter.width;

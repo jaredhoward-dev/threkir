@@ -55,6 +55,7 @@ DmThread _groupRow({
   String membership = 'active',
   String? lastBody = 'see you there',
   String lastKind = 'text',
+  bool muted = false,
 }) =>
     DmThread(
       conversationId: id,
@@ -68,6 +69,7 @@ DmThread _groupRow({
       lastAt: DateTime.utc(2026, 11, 10, 9),
       lastFromMe: false,
       unread: 0,
+      muted: muted,
     );
 
 UserProfileRow _person(String id, String name) => UserProfileRow(
@@ -81,6 +83,7 @@ class _FakeApi extends ApiClient {
   /// Holds a send in flight until completed.
   Completer<void>? sendGate;
   List<DmThread> threads = [];
+  Object? threadsError;
   List<GroupInvite> invites = [];
   List<DirectMessageRow> messages = [];
   List<GroupPlaceholder> placeholders = [];
@@ -111,7 +114,10 @@ class _FakeApi extends ApiClient {
   }
 
   @override
-  Future<List<DmThread>> fetchDmThreads() async => threads;
+  Future<List<DmThread>> fetchDmThreads() async {
+    if (threadsError != null) throw threadsError!;
+    return threads;
+  }
 
   @override
   Future<List<GroupInvite>> fetchGroupInvites() async => invites;
@@ -840,6 +846,30 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('group-menu')));
       await tester.pumpAndSettle();
       expect(find.text('Unmute'), findsOneWidget);
+    });
+
+    testWidgets('a mute that was not read is not drawn as off', (tester) async {
+      final api = _FakeApi()
+        ..messages = [_msg('m1')]
+        ..threads = [_groupRow(muted: true)]
+        ..threadsError = StateError('offline');
+      await _pumpThread(tester, api);
+      await tester.pump();
+      final menu = find.byKey(const ValueKey('group-menu'));
+      final mute = find.byKey(const ValueKey('group-mute-toggle'));
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(mute, findsNothing);
+      expect(find.byKey(const ValueKey('group-leave')), findsOneWidget);
+
+      api.threadsError = null;
+      await tester.tap(find.byKey(const ValueKey('group-mute-retry')));
+      await tester.pumpAndSettle();
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Unmute'), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-mute-retry')), findsNothing);
+      expect(api.calls.where((c) => c.startsWith('mute')), isEmpty);
     });
 
     testWidgets('leaving mid-send keeps a failed message and what was typed '

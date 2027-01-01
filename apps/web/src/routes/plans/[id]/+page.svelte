@@ -156,6 +156,7 @@
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import type { WeekStart } from '#lib/format/calendar.ts';
 	import type { TrainingPlan, PlanWeek, PlanWorkout, ClubWithMeta } from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	const lifetime = componentLifetime();
 
@@ -227,8 +228,8 @@
 	let backHref = $state('/plans');
 	let backLabel = $state(m('planDetail.backAllPlans'));
 	let cameFromKnownParent = $state(false);
-	// /dashboard + /plans restore via history.back() (preserves the parent's
-	// scroll + filter snapshot). The club Templates tab can't: history.back()
+	// /dashboard + /plans restore by going back (preserves the parent's
+	// scroll + filter snapshot). The club Templates tab can't: going back
 	// from a template chain can land on an unrelated surface (e.g. /runs), so
 	// we navigate to the captured club URL explicitly instead.
 	let backViaHistory = $state(false);
@@ -1187,7 +1188,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromKnownParent && backViaHistory) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 

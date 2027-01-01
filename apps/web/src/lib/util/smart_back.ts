@@ -1,4 +1,5 @@
 import { afterNavigate } from '$app/navigation';
+import { leavePage } from './step_back.ts';
 
 /**
  * Wire a history-aware back control. When the user soft-navigated into the
@@ -8,7 +9,7 @@ import { afterNavigate } from '$app/navigation';
  * there is no in-app history entry to pop, so `handle` is a no-op and the
  * anchor's `href` takes over — which is also what restores a fresh list.
  *
- * `history.back()` (a popstate) re-triggers SvelteKit's snapshot restore on the
+ * Going back (a popstate) re-triggers SvelteKit's snapshot restore on the
  * source page, so a list's scroll/filter state survives the return trip; a
  * plain `href` soft-nav would not. That makes "pop to the referrer" strictly
  * better than a hardcoded parent for every detail/create page reachable from
@@ -30,7 +31,7 @@ export function smartBack(match?: (fromPath: string) => boolean): {
 	afterNavigate(({ from }) => {
 		if (canPop) return;
 		const fromPath = from?.url.pathname;
-		if (!fromPath) return;
+		if (!fromPath || fromPath === location.pathname) return;
 		if (match && !match(fromPath)) return;
 		canPop = true;
 	});
@@ -41,7 +42,7 @@ export function smartBack(match?: (fromPath: string) => boolean): {
 		handle(e: MouseEvent) {
 			if (!canPop) return;
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	};
 }

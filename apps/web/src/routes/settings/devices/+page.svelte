@@ -25,6 +25,8 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import type { PrefsBag } from '#lib/settings/settings.ts';
+	import { DEVICE_PREF_NAMES, isDevicePref, type DevicePref } from '#lib/settings/device_pref_names.ts';
+	import { readVoiceCueMap } from '#lib/settings/voice_cues.ts';
 	import type { Json } from '#lib/database.types.ts';
 
 	interface DeviceRow {
@@ -118,7 +120,7 @@
 		if (!auth.user) return;
 		const device = devices.find((d) => d.device_id === deviceId);
 		if (!device) return;
-		const trimmed = nextLabel.trim();
+		const trimmed = nextLabel.replace(/\s+/g, ' ').trim();
 		const current = device.label ?? '';
 		if (trimmed === current) return;
 		const { error } = await supabase
@@ -208,11 +210,11 @@
 		});
 	}
 
-	/// The push subscription is this browser's sending credential, kept in the
-	/// same bag. Clearing it here would stop another device's notifications
-	/// while its own switch still said on.
-	function overridesOf(prefs: PrefsBag): [string, unknown][] {
-		return Object.entries(prefs).filter(([key]) => key !== 'push_subscription');
+	/// The bag also holds what is no setting, the push subscription among it:
+	/// clearing that here would stop another device's notifications while its
+	/// own switch still said on.
+	function overridesOf(prefs: PrefsBag): [DevicePref, unknown][] {
+		return Object.entries(prefs).flatMap(([key, value]) => (isDevicePref(key) ? [[key, value]] : []));
 	}
 
 	let expanded = $state<string | null>(null);
@@ -221,10 +223,14 @@
 		expanded = expanded === deviceId ? null : deviceId;
 	}
 
-	function formatPrefValue(v: unknown, shape?: KeyEditor['shape']): string {
+	function formatPrefValue(key: DevicePref, v: unknown): string {
+		const shape = overridableKeys.find((o) => o.key === key)?.shape;
 		if (v === null || v === undefined) return '—';
 		if (typeof v === 'boolean') return v ? m('settingsDevices.valueOn') : m('settingsDevices.valueOff');
-		if (typeof v === 'object') return JSON.stringify(v);
+		if (typeof v === 'object') {
+			const off = Object.values(readVoiceCueMap(v)).filter((on) => !on).length;
+			return off === 0 ? m('settingsDevices.valueOn') : m('settingsDevices.cuesOff', { count: off });
+		}
 		if (shape?.kind === 'enum') return shape.options.find((o) => o.value === v)?.label ?? String(v);
 		if (shape?.kind === 'number' && shape.unit) return `${v} ${shape.unit}`;
 		return String(v);
@@ -275,8 +281,7 @@
 	/// keys are deliberately excluded — you can't override a universal
 	/// value on a single device, so offering to do so would be a lie.
 	interface KeyEditor {
-		key: string;
-		label: string;
+		key: DevicePref;
 		shape:
 			| { kind: 'bool' }
 			| { kind: 'number'; min?: number; max?: number; step?: number; unit?: string }
@@ -285,18 +290,16 @@
 
 	const overridableKeys = $derived<KeyEditor[]>([
 		// Device-scope (D) — per-browser / per-device only.
-		{ key: 'voice_feedback_enabled', label: m('settingsDevices.keyVoiceFeedback'), shape: { kind: 'bool' } },
+		{ key: 'voice_feedback_enabled', shape: { kind: 'bool' } },
 		{
 			key: 'voice_feedback_interval_km',
-			label: m('settingsDevices.keyVoiceInterval'),
 			shape: { kind: 'number', min: 0.1, max: 10, step: 0.1, unit: 'km' },
 		},
-		{ key: 'haptic_feedback_enabled', label: m('settingsDevices.keyHapticFeedback'), shape: { kind: 'bool' } },
-		{ key: 'keep_screen_on', label: m('settingsDevices.keyKeepScreenOn'), shape: { kind: 'bool' } },
+		{ key: 'haptic_feedback_enabled', shape: { kind: 'bool' } },
+		{ key: 'keep_screen_on', shape: { kind: 'bool' } },
 		// Universal-with-device-override (UD).
 		{
 			key: 'preferred_unit',
-			label: m('settingsDevices.keyPreferredUnit'),
 			shape: {
 				kind: 'enum',
 				options: [
@@ -307,7 +310,6 @@
 		},
 		{
 			key: 'default_activity_type',
-			label: m('settingsDevices.keyDefaultActivity'),
 			shape: {
 				kind: 'enum',
 				options: ACTIVITY_TYPES.map((v) => ({ value: v as string, label: activityTypeLabel(v) })),
@@ -315,7 +317,6 @@
 		},
 		{
 			key: 'map_style',
-			label: m('settingsDevices.keyMapStyle'),
 			shape: {
 				kind: 'enum',
 				options: [
@@ -328,7 +329,6 @@
 		},
 		{
 			key: 'units_pace_format',
-			label: m('settingsDevices.keyPaceFormat'),
 			shape: {
 				kind: 'enum',
 				options: [
@@ -343,7 +343,7 @@
 
 	let addingForDevice = $state<string | null>(null);
 	let addBusy = $state(false);
-	let addKey = $state<string>('voice_feedback_enabled');
+	let addKey = $state<DevicePref>('voice_feedback_enabled');
 	let addValueBool = $state<boolean>(false);
 	let addValueNumber = $state<string>('');
 	let addValueEnum = $state<string>('');
@@ -460,17 +460,26 @@
 					<span class="material-symbols device-icon" aria-hidden="true">{platformIcon(d.platform)}</span>
 					<div class="device-info">
 						<div class="device-name">
-							<input
-								type="text"
-								class="device-label-input"
-								aria-label={m('settingsDevices.deviceLabelAria')}
-								value={d.label ?? ''}
-								placeholder={platformLabel(d.platform)}
-								onblur={(e) => renameDevice(d.device_id, (e.currentTarget as HTMLInputElement).value)}
-								onkeydown={(e) => {
-									if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-								}}
-							/>
+							<span class="device-label" data-value={d.label || platformLabel(d.platform)}>
+								<textarea
+									rows="1"
+									cols="1"
+									class="device-label-input"
+									aria-label={m('settingsDevices.deviceLabelAria')}
+									value={d.label ?? ''}
+									placeholder={platformLabel(d.platform)}
+									oninput={(e) => {
+										const { value, parentElement } = e.currentTarget;
+										parentElement!.dataset.value = value || platformLabel(d.platform);
+									}}
+									onblur={(e) => renameDevice(d.device_id, e.currentTarget.value)}
+									onkeydown={(e) => {
+										if (e.key !== 'Enter' || e.isComposing) return;
+										e.preventDefault();
+										e.currentTarget.blur();
+									}}
+								></textarea>
+							</span>
 							{#if d.device_id === currentDeviceId}
 								<span class="current-badge">{m('settingsDevices.thisDevice')}</span>
 							{/if}
@@ -530,14 +539,9 @@
 						{#if expanded === d.device_id}
 							<ul class="overrides">
 								{#each overridesOf(d.prefs) as [k, v]}
-									{const editor = $derived(overridableKeys.find((o) => o.key === k))}
 									<li>
-										{#if editor}
-											<span class="override-key">{editor.label}</span>
-										{:else}
-											<code>{k}</code>
-										{/if}
-										<span class="override-value">{formatPrefValue(v, editor?.shape)}</span>
+										<span class="override-key">{m(DEVICE_PREF_NAMES[k])}</span>
+										<span class="override-value">{formatPrefValue(k, v)}</span>
 										<button
 											type="button"
 											class="override-clear"
@@ -601,12 +605,13 @@
 	bodyClass="add-dialog-body"
 >
 	{#if addingForDevice}
+		{const target = $derived(devices.find((d) => d.device_id === addingForDevice))}
 		{const ed = $derived(currentEditor())}
 			<label class="field">
 				<span class="field-label">{m('settingsDevices.fieldKey')}</span>
 				<select bind:value={addKey} class="input">
 					{#each overridableKeys as k}
-						<option value={k.key}>{k.label} — {k.key}</option>
+						<option value={k.key}>{m(DEVICE_PREF_NAMES[k.key])}</option>
 					{/each}
 				</select>
 			</label>
@@ -646,9 +651,9 @@
 					</select>
 				{/if}
 			</label>
-			<p class="dialog-hint">
-				{m('settingsDevices.dialogHintPrefix')}<code>user_device_settings.prefs.{addKey}</code>{m('settingsDevices.dialogHintSuffix')}
-			</p>
+			{#if target}
+				<p class="dialog-hint">{m('settingsDevices.dialogHint', { device: deviceName(target) })}</p>
+			{/if}
 			<div class="dialog-actions">
 				<button type="button" class="btn btn-outline btn-sm" onclick={() => (addingForDevice = null)}>
 					{m('settingsDevices.cancel')}
@@ -689,22 +694,41 @@
 	.device-info { flex: 1; min-width: 0; }
 	.device-name {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
-		overflow: hidden;
+		gap: 0.2rem 0.5rem;
 	}
-	.device-label-input {
-		font: inherit;
-		font-weight: 700;
-		color: var(--color-text);
-		background: transparent;
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm);
-		padding: 0.15rem 0.4rem;
+	/* The hidden copy of the name gives the field its height, so a long name
+	   wraps where an input would cut it. */
+	.device-label {
+		display: inline-grid;
 		margin: -0.15rem -0.4rem;
 		min-width: 8rem;
 		max-width: 22rem;
 		flex: 0 1 auto;
+	}
+	.device-label::after {
+		content: attr(data-value) ' ';
+		visibility: hidden;
+	}
+	.device-label::after,
+	.device-label-input {
+		grid-area: 1 / 1;
+		min-width: 0;
+		font: inherit;
+		font-weight: 700;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		border: 1px solid transparent;
+		padding: 0.15rem 0.4rem;
+	}
+	.device-label-input {
+		width: 100%;
+		overflow: hidden;
+		resize: none;
+		color: var(--color-text);
+		background: transparent;
+		border-radius: var(--radius-sm);
 	}
 	.device-label-input:hover {
 		border-color: var(--color-border);
@@ -751,7 +775,7 @@
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		color: var(--color-primary-text);
-		background: rgba(79, 70, 229, 0.12);
+		background: var(--color-primary-light);
 		padding: 0.1rem 0.4rem;
 		border-radius: 9999px;
 		letter-spacing: 0.03em;
@@ -805,10 +829,6 @@
 		font-size: 0.82rem;
 		overflow-wrap: anywhere;
 	}
-	.overrides code {
-		font-family: ui-monospace, monospace;
-		color: var(--color-text-secondary);
-	}
 	.override-value {
 		color: var(--color-text);
 		font-variant-numeric: tabular-nums;
@@ -859,7 +879,11 @@
 		.override-value { grid-row: 2; }
 		.override-clear { grid-area: 1 / 2 / span 2; }
 	}
-	@media (max-width: 19rem) {
+	@media (max-width: 24rem) {
+		.device-name { grid-column: 1 / -1; }
+		.device-label { margin-block: 0; }
+	}
+	@media (max-width: 22rem) {
 		.overrides li { grid-template-columns: minmax(0, 1fr); }
 		.override-clear { grid-area: auto; justify-self: start; }
 	}
@@ -907,12 +931,6 @@
 		font-size: 0.78rem;
 		color: var(--color-text-tertiary);
 		margin: 0;
-	}
-	.dialog-hint code {
-		font-family: ui-monospace, monospace;
-		background: var(--color-bg-tertiary);
-		padding: 0.1rem 0.3rem;
-		border-radius: var(--radius-sm);
 	}
 	.dialog-actions {
 		display: flex;

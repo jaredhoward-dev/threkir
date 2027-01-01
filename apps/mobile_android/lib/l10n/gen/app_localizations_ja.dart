@@ -5520,6 +5520,69 @@ class AppLocalizationsJa extends AppLocalizations {
   String get activityTypeStroller => 'ベビーカー';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => '通勤';
+
+  @override
+  String get disciplineCyclocross => 'シクロクロス';
+
+  @override
+  String get disciplineDownhill => 'ダウンヒル';
+
+  @override
+  String get disciplineEasyWalk => '散歩';
+
+  @override
+  String get disciplineEbike => '電動アシスト自転車';
+
+  @override
+  String get disciplineGravel => 'グラベル';
+
+  @override
+  String get disciplineHandcycle => 'ハンドサイクル';
+
+  @override
+  String get disciplineIndoor => '屋内';
+
+  @override
+  String get disciplineMountain => 'マウンテンバイク';
+
+  @override
+  String get disciplineObstacle => '障害物コース';
+
+  @override
+  String get disciplineRecumbent => 'リカンベント';
+
+  @override
+  String get disciplineRucking => '加重ウォーク';
+
+  @override
+  String get disciplineSpeedWalk => '速歩き';
+
+  @override
+  String get disciplineSwimrun => 'スイムラン';
+
+  @override
+  String get disciplineTrack => 'トラック';
+
+  @override
+  String get disciplineTransition => 'トランジション';
+
+  @override
+  String get disciplineTreadmill => 'トレッドミル';
+
+  @override
+  String get disciplineUltra => 'ウルトラ';
+
+  @override
+  String get disciplineVirtual => 'バーチャル';
+
+  @override
+  String get disciplineWheelchair => '車いす';
+
+  @override
   String get feedActivityAll => 'すべて';
 
   @override
@@ -6533,7 +6596,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count人参加';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count人が参加',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6708,6 +6776,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventLoadError => 'このイベントを読み込めませんでした。再試行してください。';
+
+  @override
+  String get eventDateLoadError => 'この日付を読み込めませんでした。';
 
   @override
   String get eventTimeoutError => '接続がタイムアウトしました。ネットワークを確認して再試行してください。';
@@ -8050,7 +8121,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailDriftOverFlag(int pct) {
-    return '今週はここまで、計画より$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
+    return '今週はここまで、プランより$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
   }
 
   @override
@@ -8180,7 +8251,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planDetailReplanOnTrack => '計画は順調です — 調整は不要です。';
+  String get planDetailReplanOnTrack => 'プランは順調です — 調整は不要です。';
 
   @override
   String get planDetailReplanRunsUnavailable =>
@@ -8789,7 +8860,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachSuggestPlanOnTrack => '目標タイムに向けて順調ですか？';
 
   @override
-  String get coachSuggestPlanLongRun => '今週のロングランはなぜ大切なの？';
+  String get coachSuggestPlanLongRun => '今週のロング走はなぜ大切なの？';
 
   @override
   String get coachSuggestPlanToday => '今日のワークアウトでは何に集中すべき？';
@@ -9099,6 +9170,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String settingsAccountBackupFailed(Object error) {
     return 'バックアップに失敗しました：$error';
   }
+
+  @override
+  String get settingsAccountBackupShareFailed =>
+      'バックアップは作成されましたが、保存も共有もできませんでした。アプリを開いたまま、もう一度お試しください。';
 
   @override
   String settingsAccountBackupPartial(int count, int total) {
@@ -10921,6 +10996,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get devicesAdd => '追加';
+
+  @override
+  String devicesCuesOff(int count) {
+    return '$count件オフ';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => '優先する単位';
@@ -17413,7 +17493,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String racesMatchPrompt(String name) {
-    return 'これは$nameでしたか？公式結果をインポートします。';
+    return 'これは$nameでしたか？公式結果をインポートしましょう。';
   }
 
   @override
@@ -17479,7 +17559,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '全体ではなくあなたの結果だけをインポートするため、ゼッケン番号を入力してください。';
 
   @override
-  String get racesPasteResultHint => 'レースの結果ページから完走の詳細を入力してください。';
+  String get racesPasteResultHint => 'レースの結果ページから完走情報を入力してください。';
 
   @override
   String get racesSave => '保存';
@@ -25619,7 +25699,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreNearestSegment => '最も近いセグメント';
 
   @override
-  String get exploreBuildRouteHere => 'ここでルートを作る';
+  String get exploreBuildRouteHere => 'ここでルートを作成';
 
   @override
   String get exploreMapZoomIn => '拡大';
@@ -25991,6 +26071,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsFailed => 'コレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
+  String get collectionsDetailFailed =>
+      'このコレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
 
   @override
   String get collectionsEmptyTitle => 'コレクションはまだありません';
@@ -26749,7 +26833,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？';
+      '記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。設定済みのルート、距離、目標ペースは消去され、種類を戻しても復元されません。続行しますか？';
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';

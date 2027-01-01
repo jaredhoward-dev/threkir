@@ -181,9 +181,6 @@ export const JARGON = {
 	tts: {
 		term: /\bTTS\b/,
 		insteadSay: 'what the phone does: it reads the cues aloud',
-		expandedIn: {
-			'settingsDevices.keyVoiceFeedback': 'names the feature, voice feedback, beside the acronym',
-		},
 	},
 } as const satisfies Record<string, JargonEntry>;
 

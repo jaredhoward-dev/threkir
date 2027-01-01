@@ -39,7 +39,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Los horarios se guardan relativos a cada ocurrencia del evento. Si mueves el evento, o una de sus ocurrencias, sus horarios de carrera se mueven con él. Si cambias los horarios en el editor, todas las ocurrencias que aún no han empezado toman los nuevos horarios.',
+					text: 'Los horarios se guardan relativos a cada fecha del evento. Si mueves el evento, o una de sus fechas, sus horarios de carrera se mueven con él. Si cambias los horarios en el editor, los nuevos se aplican a todas las fechas cuya carrera aún no ha empezado.',
 				},
 			],
 		},

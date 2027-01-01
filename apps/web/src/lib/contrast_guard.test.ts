@@ -2439,6 +2439,25 @@ test('a coral link inside a guide paragraph is underlined', () => {
 	assert.match(rule?.body ?? '', /text-decoration:\s*underline/);
 });
 
+// The indigo the app wore before the coral. A literal does not follow the accent
+// when it moves, so three tints kept it under coral words and marks.
+test('nothing is tinted with the indigo the accent used to be', () => {
+	const retired = /rgba?\(\s*79\s*,\s*70\s*,\s*229\b/;
+	const hits = styledSources().filter(({ source }) => retired.test(source)).map(({ path }) => path);
+	assert.deepEqual(hits, [], 'tint with --color-primary-light');
+});
+
+test('a primary glyph clears 3:1 on the primary tint, over the card and the page', () => {
+	for (const { label, marker } of THEMES) {
+		const primary = resolveToken(marker, 'color-primary');
+		for (const surface of ['color-surface', 'color-bg-secondary']) {
+			const ground = mixOverHex(primary, tintShare(marker, 'color-primary-light'), resolveToken(marker, surface));
+			const ratio = contrastRatio(primary, ground);
+			assert.ok(ratio >= AA_NON_TEXT, `${ratio.toFixed(3)}:1 over --${surface} in ${label}`);
+		}
+	}
+});
+
 test('coral text stays in the accent hue', () => {
 	const light = resolveToken(':root {', 'color-primary-text');
 	const gap = Math.abs(hueAngle(light) - hueAngle(resolveToken(':root {', 'color-primary')));

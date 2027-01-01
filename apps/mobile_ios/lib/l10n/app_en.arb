@@ -7553,6 +7553,90 @@
   "@activityTypeStroller": {
     "description": "The one activity_type vocabulary — running while pushing a stroller"
   },
+  "disciplineBmx": "BMX",
+  "@disciplineBmx": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (bmx)"
+  },
+  "disciplineCommute": "Commute",
+  "@disciplineCommute": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (commute)"
+  },
+  "disciplineCyclocross": "Cyclocross",
+  "@disciplineCyclocross": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (cyclocross)"
+  },
+  "disciplineDownhill": "Downhill",
+  "@disciplineDownhill": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (downhill)"
+  },
+  "disciplineEasyWalk": "Casual walk",
+  "@disciplineEasyWalk": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (easyWalk)"
+  },
+  "disciplineEbike": "E-bike",
+  "@disciplineEbike": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ebike)"
+  },
+  "disciplineGravel": "Gravel",
+  "@disciplineGravel": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (gravel)"
+  },
+  "disciplineHandcycle": "Handcycle",
+  "@disciplineHandcycle": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (handcycle)"
+  },
+  "disciplineIndoor": "Indoor",
+  "@disciplineIndoor": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (indoor)"
+  },
+  "disciplineMountain": "Mountain bike",
+  "@disciplineMountain": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (mountain)"
+  },
+  "disciplineObstacle": "Obstacle course",
+  "@disciplineObstacle": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (obstacle)"
+  },
+  "disciplineRecumbent": "Recumbent bike",
+  "@disciplineRecumbent": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (recumbent)"
+  },
+  "disciplineRucking": "Rucking",
+  "@disciplineRucking": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (rucking)"
+  },
+  "disciplineSpeedWalk": "Speed walk",
+  "@disciplineSpeedWalk": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (speedWalk)"
+  },
+  "disciplineSwimrun": "Swimrun",
+  "@disciplineSwimrun": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (swimrun)"
+  },
+  "disciplineTrack": "Track",
+  "@disciplineTrack": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (track)"
+  },
+  "disciplineTransition": "Transition",
+  "@disciplineTransition": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (transition)"
+  },
+  "disciplineTreadmill": "Treadmill",
+  "@disciplineTreadmill": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (treadmill)"
+  },
+  "disciplineUltra": "Ultra",
+  "@disciplineUltra": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ultra)"
+  },
+  "disciplineVirtual": "Virtual",
+  "@disciplineVirtual": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (virtual)"
+  },
+  "disciplineWheelchair": "Wheelchair",
+  "@disciplineWheelchair": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (wheelchair)"
+  },
   "feedActivityAll": "All",
   "@feedActivityAll": {
     "description": "Feed activity filter chip — all activity types"
@@ -9048,7 +9132,7 @@
   "@clubDetailNextEvent": {
     "description": "Section label on the next-event card"
   },
-  "clubDetailGoingCount": "{count} going",
+  "clubDetailGoingCount": "{count, plural, one{{count} going} other{{count} going}}",
   "@clubDetailGoingCount": {
     "description": "Attendee count line on event cards",
     "placeholders": {
@@ -9305,6 +9389,10 @@
   "eventLoadError": "Couldn't load this event. Tap retry to try again.",
   "@eventLoadError": {
     "description": "Error shown when loading the event fails"
+  },
+  "eventDateLoadError": "Couldn't load this date.",
+  "@eventDateLoadError": {
+    "description": "Banner on the event page when the picked date of a repeating event could not be read; the page goes back to the date it had, and the banner offers Retry. First sentence of web key clubEvent.instanceLoadError."
   },
   "eventTimeoutError": "Connection timed out. Check your network and try again.",
   "@eventTimeoutError": {
@@ -12690,6 +12778,10 @@
       }
     }
   },
+  "settingsAccountBackupShareFailed": "Your backup was made, but it couldn't be saved or shared. Keep the app open and try again.",
+  "@settingsAccountBackupShareFailed": {
+    "description": "Shown under a finished backup, above Try again, when the share sheet could not open. The file is held only while the app is open."
+  },
   "settingsAccountBackupPartial": "Export is partial — {count} of {total, plural, one{{total} run} other{{total} runs}}.",
   "@settingsAccountBackupPartial": {
     "description": "Banner shown after a server-built export that came back short of the account run history",
@@ -15217,6 +15309,15 @@
   "devicesAdd": "Add",
   "@devicesAdd": {
     "description": "Confirm button in the add-override sheet"
+  },
+  "devicesCuesOff": "{count} off",
+  "@devicesCuesOff": {
+    "description": "Per-device settings list: value of Spoken cues, how many of them are turned off",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "devicesKeyPreferredUnitLabel": "Preferred unit",
   "@devicesKeyPreferredUnitLabel": {
@@ -35661,11 +35762,11 @@
   "@runDetailSaveAsRouteDescription": {
     "description": "Run menu row description under Save as route"
   },
-  "runDetailMakePublicDescription": "Others can see this run",
+  "runDetailMakePublicDescription": "Others will be able to see this run",
   "@runDetailMakePublicDescription": {
     "description": "Run menu row description under Make public"
   },
-  "runDetailMakePrivateDescription": "Only you can see this run",
+  "runDetailMakePrivateDescription": "Only you will be able to see this run",
   "@runDetailMakePrivateDescription": {
     "description": "Run menu row description under Make private"
   },
@@ -35759,7 +35860,11 @@
   },
   "collectionsFailed": "Couldn't load collections. Check your connection and try again.",
   "@collectionsFailed": {
-    "description": "Error state when the collections or a checklist could not be read"
+    "description": "Error state when the collections list could not be read"
+  },
+  "collectionsDetailFailed": "Couldn't load this collection. Check your connection and try again.",
+  "@collectionsDetailFailed": {
+    "description": "Error state on one collection's page when it could not be read"
   },
   "collectionsEmptyTitle": "No collections yet",
   "@collectionsEmptyTitle": {
@@ -36858,7 +36963,7 @@
   "@eventEditCategoryChangeTitle": {
     "description": "Club event edit form: title of the warning before an athletic event with race sessions or results becomes a class or social event. Web key eventEditor.categoryChangeTitle."
   },
-  "eventEditCategoryChangeWarning": "This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?",
+  "eventEditCategoryChangeWarning": "Race results recorded so far stay saved, but the page of a class or social event doesn't show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn't come back. Continue?",
   "@eventEditCategoryChangeWarning": {
     "description": "Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning."
   },
