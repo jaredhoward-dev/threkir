@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Ajustar com IA transforma um pedido como *passa a minha corrida longa para sábado* ou *torna a próxima semana mais leve* em alterações a um plano que guardou. Pode mudar um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou ignorar um treino.',
+					text: 'Ajustar com IA transforma um pedido como *passar a minha corrida longa para sábado* ou *tornar a próxima semana mais leve* em alterações a um plano que guardou. Pode mudar um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou ignorar um treino.',
 				},
 				{
 					type: 'p',

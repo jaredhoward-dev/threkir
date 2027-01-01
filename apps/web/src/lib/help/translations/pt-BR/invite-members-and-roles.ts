@@ -17,7 +17,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'**Qualquer pessoa pode entrar**: as pessoas selecionam **Entrar no clube** na página do clube e entram na hora.',
 						'**Requer aprovação**: as pessoas selecionam **Solicitar entrada** e esperam em uma fila até que um administrador as aprove.',
-						'**Somente por convite**: as pessoas precisam de um link de convite de um administrador.',
+						'**Apenas por convite**: as pessoas precisam de um link de convite de um administrador.',
 					],
 				},
 			],

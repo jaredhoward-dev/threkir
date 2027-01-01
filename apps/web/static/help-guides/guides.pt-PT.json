@@ -76,7 +76,7 @@
               "Só quando o Threkir o ativar: registar um treino de ginásio ou uma sessão guiada de que lhe fale, e remover o que ela registou se não o tiver alterado desde então.",
               "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar.",
               "Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar ou mudar o nome de um plano; adicionar ou alterar uma prova e o seu tempo-alvo; e adicionar ténis e bicicletas.",
-              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu. Isto não permite à app alterar a água adicionada por si.",
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu. Esta permissão não deixa a app alterar a água que adicionar diretamente no Threkir.",
               "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: registar uma das suas refeições guardadas ou receitas. Isto não permite à app alterar a refeição guardada nem a receita.",
               "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: criar um plano de nutrição se não estiver a seguir nenhum. A app não pode alterar nem eliminar um plano de nutrição."
             ]
@@ -3263,7 +3263,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Ajustar com IA transforma um pedido como *passa a minha corrida longa para sábado* ou *torna a próxima semana mais leve* em alterações a um plano que guardou. Pode mudar um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou ignorar um treino."
+            "text": "Ajustar com IA transforma um pedido como *passar a minha corrida longa para sábado* ou *tornar a próxima semana mais leve* em alterações a um plano que guardou. Pode mudar um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou ignorar um treino."
           },
           {
             "type": "p",

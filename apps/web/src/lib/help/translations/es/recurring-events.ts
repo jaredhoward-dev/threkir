@@ -71,7 +71,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. En ella aparece **Esta fecha se canceló.** y ya nadie puede confirmar su asistencia. Para recuperarla, selecciona **Restablecer esta fecha**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Fechas canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web.',
+					text: 'Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La página de esa fecha muestra **Esta fecha se canceló.** y ya nadie puede confirmar su asistencia. Para recuperar la fecha, selecciona **Restablecer esta fecha**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Fechas canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web.',
 				},
 				{
 					type: 'note',

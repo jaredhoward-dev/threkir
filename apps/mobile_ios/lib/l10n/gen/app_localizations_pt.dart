@@ -9268,7 +9268,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workoutAdviceTempo =>
-      '“Confortavelmente difícil”. Deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
+      '“Confortavelmente forte”. Deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
 
   @override
   String get workoutAdviceInterval =>
@@ -9898,7 +9898,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountBackupShareFailed =>
-      'A sua cópia de segurança foi criada, mas não foi possível guardá-la nem partilhá-la. Mantenha a aplicação aberta e tente novamente.';
+      'A sua cópia de segurança foi criada, mas não foi possível guardá-la nem partilhá-la. Mantenha a app aberta e tente novamente.';
 
   @override
   String settingsAccountBackupPartial(int count, int total) {
@@ -17471,7 +17471,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return '$n perdidos';
+    return 'Perdidos: $n';
   }
 
   @override
@@ -25961,7 +25961,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String eventRacePreflightSelfCross(String course) {
-    return '$course: o trajeto cruza a sua própria linha de chegada antes do fim, por isso uma chegada pela linha pode ser antecipada.';
+    return '$course: a rota cruza a sua própria linha de chegada antes do fim, por isso uma chegada pela linha pode ser antecipada.';
   }
 
   @override
@@ -39427,7 +39427,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get workoutAdviceTempo =>
-      '“Confortavelmente difícil”. Você deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
+      '“Confortavelmente forte”. Você deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
 
   @override
   String get workoutAdviceInterval =>
@@ -47621,7 +47621,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return '$n perdidos';
+    return 'Perdidos: $n';
   }
 
   @override
@@ -56105,7 +56105,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String eventRacePreflightSelfCross(String course) {
-    return '$course: o trajeto cruza a própria linha de chegada antes do fim, então uma chegada pela linha pode vir cedo demais.';
+    return '$course: a rota cruza a própria linha de chegada antes do fim, então uma chegada pela linha pode vir cedo demais.';
   }
 
   @override

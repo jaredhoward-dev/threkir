@@ -4644,7 +4644,7 @@
   "coachingAthleteAssignError": "No se pudo asignar el plan. Inténtalo de nuevo.",
   "coachingAthleteComplete": "completado",
   "coachingAthleteDoneCount": "{done} de {total} hechos",
-  "coachingAthleteMissedCount": "{n} perdidos",
+  "coachingAthleteMissedCount": "Perdidos: {n}",
   "coachingAthleteStatusDone": "Hecho",
   "coachingAthleteStatusMissed": "Perdido",
   "coachingAthleteStatusUpcoming": "Próximo",

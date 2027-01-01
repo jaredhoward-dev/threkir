@@ -5825,7 +5825,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreRoutesSearchFailed =>
-      'Suche fehlgeschlagen. Tippe auf Wiederholen, um es erneut zu versuchen.';
+      'Suche fehlgeschlagen. Tippe auf „Erneut versuchen“.';
 
   @override
   String get exploreRoutesLoadMoreFailed =>
@@ -5833,7 +5833,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreRoutesNearbyFailed =>
-      'Routen in der Nähe konnten nicht gefunden werden. Tippe auf Wiederholen, um es erneut zu versuchen.';
+      'Routen in der Nähe konnten nicht gefunden werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get exploreRoutesEmptyNoMatch =>
@@ -6950,7 +6950,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get clubsLoadError =>
-      'Clubs konnten nicht geladen werden. Tippe auf Wiederholen.';
+      'Clubs konnten nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get clubsBadgePrivate => 'PRIVAT';
@@ -7342,7 +7342,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventLoadError =>
-      'Dieses Event konnte nicht geladen werden. Tippe auf Wiederholen.';
+      'Dieses Event konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get eventDateLoadError => 'Dieses Datum konnte nicht geladen werden.';
@@ -7946,7 +7946,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get plansLoadError =>
-      'Trainingspläne konnten nicht geladen werden. Tippe auf Wiederholen, um es erneut zu versuchen.';
+      'Trainingspläne konnten nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get plansStatusActive => 'aktiv';
@@ -8720,7 +8720,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailLoadError =>
-      'Dieser Plan konnte nicht geladen werden. Tippe auf Wiederholen.';
+      'Dieser Plan konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get planDetailNotFound => 'Plan nicht gefunden.';
@@ -9112,7 +9112,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get workoutLoadError =>
-      'Dieses Training konnte nicht geladen werden. Tippe auf Wiederholen.';
+      'Dieses Training konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get workoutNotFound => 'Training nicht gefunden.';
@@ -19859,7 +19859,8 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get sessionLoadError => 'Sitzungen konnten nicht geladen werden.';
+  String get sessionLoadError =>
+      'Deine Session-Pläne konnten nicht geladen werden.';
 
   @override
   String get sessionDetailLoadError =>
@@ -19999,7 +20000,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get prefsVoiceCueTypesLabel => 'Gesprochene Ansagen';
+  String get prefsVoiceCueTypesLabel => 'Sprachansagen';
 
   @override
   String get prefsCueSplits => 'Splits';

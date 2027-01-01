@@ -17439,7 +17439,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return '$n perdidos';
+    return 'Perdidos: $n';
   }
 
   @override

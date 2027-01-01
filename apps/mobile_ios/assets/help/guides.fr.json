@@ -3263,11 +3263,11 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Ajuster avec l'IA transforme une demande comme *déplace ma sortie longue au samedi* ou *allège la semaine prochaine* en modifications d'un plan que vous avez enregistré. Elle peut déplacer une séance vers un autre jour de la même semaine, échanger deux jours, augmenter ou réduire un peu une semaine, transformer une semaine en semaine de récupération, ou ignorer une séance."
+            "text": "Ajuster avec l'IA transforme une demande comme *déplacez ma sortie longue à samedi* ou *allégez la semaine prochaine* en modifications d'un plan que vous avez enregistré. Elle peut déplacer une séance vers un autre jour de la même semaine, échanger deux jours, augmenter ou réduire un peu une semaine, transformer une semaine en semaine de récupération, ou ignorer une séance."
           },
           {
             "type": "p",
-            "text": "Ce sont les règles de plan de Threkir qui appliquent chaque modification. L'IA n'écrit jamais une séance, une distance ou une allure : une demande comme *ajoute une séance de côtes* reçoit donc une note indiquant que ce n'est pas possible. Pour tout le reste, utilisez **Modifier le plan**."
+            "text": "Ce sont les règles de plan de Threkir qui appliquent chaque modification. L'IA n'écrit jamais une séance, une distance ou une allure : une demande comme *ajoutez une séance de côtes* reçoit donc une note indiquant que ce n'est pas possible. Pour tout le reste, utilisez **Modifier le plan**."
           },
           {
             "type": "note",

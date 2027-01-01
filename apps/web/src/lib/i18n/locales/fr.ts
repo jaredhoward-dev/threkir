@@ -3320,7 +3320,7 @@ export const messages = {
 	"coachingAthlete.complianceBarLabel": "{pct}% des séances terminées",
 	"coachingAthlete.complete": "terminé",
 	"coachingAthlete.doneCount": "{done}/{total} faits",
-	"coachingAthlete.missedCount": "{n} manqués",
+	"coachingAthlete.missedCount": "Manqués : {n}",
 	"coachingAthlete.statusDone": "Fait",
 	"coachingAthlete.statusMissed": "Manqué",
 	"coachingAthlete.statusSkipped": "Ignoré",

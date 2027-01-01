@@ -13209,7 +13209,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSocialReplyHint => 'Écrivez une réponse…';
 
   @override
-  String get runSocialCommentHint => 'Ajouter un commentaire…';
+  String get runSocialCommentHint => 'Ajoutez un commentaire…';
 
   @override
   String get runSocialRunnerFallback => 'Coureur';
@@ -17506,7 +17506,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return '$n manqués';
+    return 'Manqués : $n';
   }
 
   @override
@@ -28137,7 +28137,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get collectionsFailed =>
-      'Impossible de charger les collections. Vérifie ta connexion et réessaie.';
+      'Impossible de charger les collections. Vérifiez votre connexion et réessayez.';
 
   @override
   String get collectionsDetailFailed =>
@@ -28161,7 +28161,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get collectionsSignIn =>
-      'Connecte-toi pour voir dans quels parcs tu as couru.';
+      'Connectez-vous pour voir dans quels parcs vous avez couru.';
 
   @override
   String get collectionsClosedForNow => 'Fermé pour le moment';
