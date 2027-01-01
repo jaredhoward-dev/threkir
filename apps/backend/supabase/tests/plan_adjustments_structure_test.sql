@@ -498,7 +498,7 @@ select is(pg_temp.steps('05'), (select jsonb_set(reps::jsonb, '{repeats,count}',
   'with three of its five repeats');
 select is(
   (select (pa.changes->0->'after'->>'target_distance_m')::numeric from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
-  7200::numeric, 'the record the card reads holds the stored distance');
+  7200::numeric, 'and the record of the eased day holds that distance');
 select is(pg_temp.keep(), 1, 'Keep the original week puts the eased session back');
 select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:150-165:6-7', 'at its own distance and time');
 select is(pg_temp.steps('05'), (select reps::jsonb from padj_steps), 'with all five repeats');
