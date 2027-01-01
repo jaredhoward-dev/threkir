@@ -380,6 +380,9 @@ void main() {
       expect(none!.top, 156);
       expect(none.bottom, 640 - 436);
 
+      // One dp less, and it would lie on the credit.
+      expect(await stackRect(top: 149, lift: 0), isNull);
+
       // With no overlay the seat starts 12 dp down and the lift is whole.
       final free = await stackRect(top: 0, lift: 100);
       expect(free!.bottom, 640 - 436 - 108);
