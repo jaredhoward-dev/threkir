@@ -202,10 +202,16 @@ function runCacheContract(name: string, factory: () => PrefsCache): void {
 		cache.markSent('user-a', 'device-1', Array.from({ length: SENT_RECORD_MAX }, (_, i) => `n${i}`));
 		assert.equal(cache.readSent('user-a', 'device-1').length, SENT_RECORD_MAX);
 		assert.equal(cache.readSent('user-a', 'device-1')[0], 'n0');
+		cache.markSent('user-a', 'device-1', ['kept-other'], ['privacy_default']);
+		cache.markSent('user-b', 'device-1', ['kept-b'], ['locale']);
+		assert.deepEqual(cache.readNotApplied('user-a', 'device-1', 'kept-other'), ['privacy_default']);
+		assert.deepEqual(cache.readNotApplied('user-a', 'device-1', 'n0'), []);
 		cache.markSent('user-b', 'device-1', ['b']);
 		cache.dropUser('user-a');
 		assert.deepEqual(cache.readSent('user-a', 'device-1'), []);
-		assert.deepEqual(cache.readSent('user-b', 'device-1'), ['b']);
+		assert.deepEqual(cache.readSent('user-b', 'device-1'), ['kept-b', 'b']);
+		assert.deepEqual(cache.readNotApplied('user-a', 'device-1', 'kept-other'), []);
+		assert.deepEqual(cache.readNotApplied('user-b', 'device-1', 'kept-b'), ['locale']);
 	});
 
 	test(`${name}: dropUser clears every entry for that user, leaves others`, () => {
@@ -465,6 +471,19 @@ test('LocalStoragePrefsCache: a change an old tab made later goes behind the one
 	assert.deepEqual(cache.readPending('u', 'd').map((c) => c.id), order);
 	assert.deepEqual(new LocalStoragePrefsCache().readPending('u', 'd').map((c) => c.id), order, 'and stays there');
 	assert.equal(storage.getItem('settings_cache_pending_u_d'), null);
+});
+
+test('LocalStoragePrefsCache: with no room to record what was not applied, no send is recorded', () => {
+	const storage = makeStorageStub();
+	const setItem = storage.setItem.bind(storage);
+	storage.setItem = (key, value) => {
+		if (key.includes('not_applied')) throw new DOMException('full', 'QuotaExceededError');
+		setItem(key, value);
+	};
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const cache = new LocalStoragePrefsCache();
+	cache.markSent('u', 'd', ['x'], ['privacy_default']);
+	assert.deepEqual(cache.readSent('u', 'd'), [], 'the tab that waits sends it itself and is told');
 });
 
 test('LocalStoragePrefsCache: with no room to move it, the old queue is still read and kept', () => {

@@ -29,6 +29,7 @@ import {
 	pushOrQueue,
 	pushWithoutRefusedHealthPrefs,
 } from './settings_write';
+import { forgetSettingsNotKept, settingsNotKept } from './settings_not_kept';
 import { CLOCK_SAME_US, SettingsClock } from './settings_clock';
 import { settingsPing } from './settings_ping';
 import { underSettingsLock } from './settings_lock';
@@ -89,6 +90,7 @@ export function dropUserCache(userId: string): void {
 		if (key === userId || key.startsWith(`${userId}/`)) serverBags.delete(key);
 	}
 	lines.delete(userId);
+	forgetSettingsNotKept();
 	savedCache.dropUser(userId);
 	pageCache.dropUser(userId);
 	cacheOverride?.dropUser(userId);
@@ -197,10 +199,12 @@ function nextStamp(cache: PrefsCache, userId: string, deviceId: string): ChangeS
 		next = { line: Math.random().toString(36).slice(2), n: 1 };
 	}
 	lines.set(userId, next);
-	// A clock that moved since the server was heard no longer differs from it by
-	// what is known.
-	const unmoved = heardAt === null || Math.abs(gained(heardAt.wall, heardAt.steady)) <= CLOCK_SAME_US;
-	const clock = unmoved ? serverClock.state : null;
+	// A clock put back since the server was heard no longer differs from it by
+	// what is known. One that gained is most often a computer that slept: what is
+	// known is kept, and counts only if it still holds when the change is sent
+	// (`dated`; the server answers a send whose clock is off with its own).
+	const putBack = heardAt !== null && gained(heardAt.wall, heardAt.steady) < -CLOCK_SAME_US;
+	const clock = putBack ? null : serverClock.state;
 	return { ...next, ...(clock && { ahead: serverClock.ahead ?? 0, heard: clock.heard }) };
 }
 
@@ -365,7 +369,8 @@ export function withoutSuperseded(
 }
 
 /// What is left of this change to send, read once the lock is held: null when
-/// the record says another tab already sent it, and otherwise the queue's entry
+/// the record says another tab already sent it (`readNotApplied` then has what
+/// the server did not take), and otherwise the queue's entry
 /// as it stands, which a later change landing from another tab may have trimmed
 /// of the keys it replaced. An entry that is missing without a record was lost,
 /// not sent (storage refused it, or a tab's write crossed another's), so the
@@ -608,7 +613,10 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 		// Dropped at a sign-out while it waited for its turn.
 		if (!unsettled.includes(waiting)) return;
 		const left = stillToSend(cache, userId, deviceId, waiting);
-		if (left === null) return settle(waiting);
+		if (left === null) {
+			lost = cache.readNotApplied(userId, deviceId, waiting.change.id);
+			return settle(waiting);
+		}
 		await pushOrQueue({
 			push: async () => {
 				const answer = await pushUniversal(cache, userId, waiting.change, left);
@@ -645,7 +653,10 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 		// Dropped at a sign-out while it waited for its turn.
 		if (!unsettled.includes(waiting)) return;
 		const left = stillToSend(cache, userId, deviceId, waiting);
-		if (left === null) return settle(waiting);
+		if (left === null) {
+			lost = cache.readNotApplied(userId, deviceId, waiting.change.id);
+			return settle(waiting);
+		}
 		await pushOrQueue({
 			push: async () => {
 				const answer = await pushDevice(cache, userId, deviceId, waiting.change, left);
@@ -893,20 +904,27 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 	if (queue.length === 0) return;
 	const answered = { universal: false, device: false };
 	const sent = new Set<string>();
+	const notKept = new Set<string>();
 	const unsent = await drainQueue(queue, async (change) => {
 		let whole = true;
 		const named = { ...change, id: change.id ?? newId(0) };
+		let lost: readonly string[] = [];
 		if (change.isDevice) {
-			if ((await pushDevice(cache, userId, deviceId, named, change.changes)).stamped) answered.device = true;
+			const answer = await pushDevice(cache, userId, deviceId, named, change.changes);
+			if (answer.stamped) answered.device = true;
+			lost = answer.lost;
 		} else {
 			await pushWithoutRefusedHealthPrefs(change.changes, async (c) => {
 				whole = c === change.changes;
-				if ((await pushUniversal(cache, userId, named, c)).stamped) answered.universal = true;
+				const answer = await pushUniversal(cache, userId, named, c);
+				if (answer.stamped) answered.universal = true;
+				lost = answer.lost;
 			});
 		}
 		// Only what was stored in full: a tab still waiting on a change that was
 		// refused sends it itself, and so can say it was refused.
-		if (whole) cache.markSent(userId, deviceId, [change.id ?? '']);
+		if (whole) cache.markSent(userId, deviceId, [change.id ?? ''], lost);
+		for (const key of lost) notKept.add(key);
 		sent.add(change.id ?? '');
 	});
 	const left = new Set(unsent.map((c) => c.id));
@@ -924,6 +942,11 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 	if (answered.universal) {
 		const bag = serverBags.get(userId) ?? cache.readUniversal(userId) ?? {};
 		cache.writeUniversal(userId, withUnsent(cache, userId, deviceId, bag, false));
+	}
+	// Signed out while it was being sent: the next person is not told.
+	if (notKept.size > 0 && cache.readUniversal(userId) !== null) {
+		tellSettingsReadAgain(peekCachedSettings(userId), settingsMoment());
+		settingsNotKept([...notKept]);
 	}
 }
 

@@ -95,7 +95,11 @@ export interface PrefsCache {
 	/// Ids of changes that need no send any more: the server stored them, or a
 	/// newer stored change replaced every key they held. Oldest first.
 	readSent(userId: string, deviceId: string): string[];
-	markSent(userId: string, deviceId: string, ids: readonly string[]): void;
+	/// `notApplied` names the keys of the change `ids` holds that the server kept
+	/// another value for, so a tab still waiting on it can say so. A record that
+	/// cannot hold them is not made: that tab then sends the change itself.
+	markSent(userId: string, deviceId: string, ids: readonly string[], notApplied?: readonly string[]): void;
+	readNotApplied(userId: string, deviceId: string, id: string): readonly string[];
 	/// The line this browser's changes are numbered on, and the last number.
 	readLine(userId: string, deviceId: string): ChangeLine | null;
 	writeLine(userId: string, deviceId: string, line: ChangeLine): void;
@@ -114,6 +118,7 @@ const K_CHANGE = 'settings_cache_change_';
 /// own. Only read, to move what it holds (`adopt`).
 const K_PENDING = 'settings_cache_pending_';
 const K_SENT = 'settings_cache_sent_';
+const K_NOT_APPLIED = 'settings_cache_not_applied_';
 const K_LINE = 'settings_cache_line_';
 const K_CLOCK = 'settings_cache_clock_';
 
@@ -165,6 +170,20 @@ function textMark(text: string): string {
 
 function sentKey(userId: string, deviceId: string): string {
 	return `${K_SENT}${userId}_${deviceId}`;
+}
+
+function notAppliedKey(userId: string, deviceId: string): string {
+	return `${K_NOT_APPLIED}${userId}_${deviceId}`;
+}
+
+function withNotApplied(held: PrefsBag | null, ids: readonly string[], keys: readonly string[]): PrefsBag {
+	const rest = Object.entries(held ?? {}).filter(([id]) => !ids.includes(id));
+	return Object.fromEntries([...rest, ...ids.map((id) => [id, [...keys]] as const)].slice(-SENT_RECORD_MAX));
+}
+
+function keysOf(held: PrefsBag | null, id: string): string[] {
+	const keys = held?.[id];
+	return Array.isArray(keys) ? keys.map(String) : [];
 }
 
 function lineKey(userId: string, deviceId: string): string {
@@ -403,9 +422,22 @@ export class LocalStoragePrefsCache implements PrefsCache {
 		}
 	}
 
-	markSent(userId: string, deviceId: string, ids: readonly string[]): void {
+	readNotApplied(userId: string, deviceId: string, id: string): readonly string[] {
+		try {
+			return keysOf(decodeMap(this.store?.getItem(notAppliedKey(userId, deviceId)) ?? null), id);
+		} catch {
+			return [];
+		}
+	}
+
+	markSent(userId: string, deviceId: string, ids: readonly string[], notApplied: readonly string[] = []): void {
 		if (ids.length === 0) return;
 		try {
+			if (notApplied.length > 0) {
+				const key = notAppliedKey(userId, deviceId);
+				const held = decodeMap(this.store?.getItem(key) ?? null);
+				this.store?.setItem(key, JSON.stringify(withNotApplied(held, ids, notApplied)));
+			}
 			const next = withSent(this.readSent(userId, deviceId), ids);
 			this.store?.setItem(sentKey(userId, deviceId), JSON.stringify(next));
 		} catch {
@@ -430,10 +462,11 @@ export class LocalStoragePrefsCache implements PrefsCache {
 			const ownChanges = `${K_CHANGE}${userId}_`;
 			const sentPrefix = `${K_SENT}${userId}_`;
 			const linePrefix = `${K_LINE}${userId}_`;
+			const notAppliedPrefix = `${K_NOT_APPLIED}${userId}_`;
 			for (let i = 0; i < store.length; i++) {
 				const k = store.key(i);
 				if (!k) continue;
-				const prefixes = [devicePrefix, pendingPrefix, ownChanges, sentPrefix, linePrefix];
+				const prefixes = [devicePrefix, pendingPrefix, ownChanges, sentPrefix, linePrefix, notAppliedPrefix];
 				if (exact.includes(k) || prefixes.some((p) => k.startsWith(p))) {
 					stale.push(k);
 				}
@@ -453,6 +486,7 @@ export class InMemoryPrefsCache implements PrefsCache {
 	private device = new Map<string, PrefsBag>();
 	private pending = new Map<string, PendingChange[]>();
 	private sent = new Map<string, string[]>();
+	private notApplied = new Map<string, PrefsBag>();
 	private lines = new Map<string, ChangeLine>();
 	private clocks = new Map<string, unknown>();
 
@@ -514,7 +548,15 @@ export class InMemoryPrefsCache implements PrefsCache {
 		return [...(this.sent.get(sentKey(userId, deviceId)) ?? [])];
 	}
 
-	markSent(userId: string, deviceId: string, ids: readonly string[]): void {
+	readNotApplied(userId: string, deviceId: string, id: string): readonly string[] {
+		return keysOf(this.notApplied.get(notAppliedKey(userId, deviceId)) ?? null, id);
+	}
+
+	markSent(userId: string, deviceId: string, ids: readonly string[], notApplied: readonly string[] = []): void {
+		if (notApplied.length > 0) {
+			const key = notAppliedKey(userId, deviceId);
+			this.notApplied.set(key, withNotApplied(this.notApplied.get(key) ?? null, ids, notApplied));
+		}
 		this.sent.set(sentKey(userId, deviceId), withSent(this.readSent(userId, deviceId), ids));
 	}
 
@@ -536,6 +578,9 @@ export class InMemoryPrefsCache implements PrefsCache {
 		const sentPrefix = `${K_SENT}${userId}_`;
 		for (const k of Array.from(this.sent.keys())) {
 			if (k.startsWith(sentPrefix)) this.sent.delete(k);
+		}
+		for (const k of Array.from(this.notApplied.keys())) {
+			if (k.startsWith(`${K_NOT_APPLIED}${userId}_`)) this.notApplied.delete(k);
 		}
 		for (const k of Array.from(this.lines.keys())) {
 			if (k.startsWith(`${K_LINE}${userId}_`)) this.lines.delete(k);
@@ -656,8 +701,9 @@ export function fenceWrites(inner: PrefsCache, live: () => boolean): PrefsCache 
 			if (live()) inner.updatePending(userId, deviceId, change);
 		},
 		readSent: (userId, deviceId) => inner.readSent(userId, deviceId),
-		markSent: (userId, deviceId, ids) => {
-			if (live()) inner.markSent(userId, deviceId, ids);
+		readNotApplied: (userId, deviceId, id) => inner.readNotApplied(userId, deviceId, id),
+		markSent: (userId, deviceId, ids, notApplied) => {
+			if (live()) inner.markSent(userId, deviceId, ids, notApplied);
 		},
 		readLine: (userId, deviceId) => inner.readLine(userId, deviceId),
 		writeLine: (userId, deviceId, line) => {

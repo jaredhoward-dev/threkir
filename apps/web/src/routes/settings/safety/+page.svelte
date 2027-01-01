@@ -24,6 +24,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings } from '#lib/settings/settings.ts';
+	import { onSettingsReadAgain } from '#lib/settings/settings_refresh.ts';
 	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
@@ -86,6 +87,8 @@
 		show(settings);
 		loading = false;
 	});
+
+	onMount(() => onSettingsReadAgain(show));
 
 	function show(settings: LoadedSettings) {
 		const v = effective<number>(settings, 'safety_overdue_minutes');

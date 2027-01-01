@@ -9,6 +9,7 @@ import { registerHooks } from 'node:module';
 import { InMemoryPrefsCache } from './settings_cache';
 import type { PrefsBag } from './settings_overlay';
 import { onSettingsReadAgain } from './settings_refresh';
+import { onSettingsNotKept } from './settings_not_kept';
 import { SettingsNotAppliedError } from './settings_write';
 
 type Answer = { data: unknown; error: { message: string; code?: string } | null; status?: number };
@@ -604,4 +605,76 @@ test('a slow first reading of the clock is taken again', async () => {
 	} finally {
 		Date.now = realNow;
 	}
+});
+
+/// Runs `work` with the wall clock `ms` ahead of where it was, and nothing
+/// said to the page's other clock: a computer that slept, or a clock moved on.
+async function laterBy<T>(ms: number, work: () => Promise<T>): Promise<T> {
+	const realNow = Date.now;
+	Date.now = () => realNow() + ms;
+	try {
+		return await work();
+	} finally {
+		Date.now = realNow;
+	}
+}
+
+test('a change made offline after the computer slept is certain, unless it was the clock that moved', async () => {
+	const hour = 3_600_000;
+	for (const slept of [true, false]) {
+		cache = new InMemoryPrefsCache();
+		settings.__setCacheForTests(cache);
+		serverAheadMs = 0;
+		onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+		await updateUniversal(user, { locale: 'fr' });
+		const madeAt = await laterBy(2 * hour, async () => {
+			onMerge = () => offline;
+			await updateUniversal(user, { privacy_zones: [] });
+			return Date.now();
+		});
+		await laterBy(5 * hour, async () => {
+			if (!slept) serverAheadMs = -5 * hour;
+			onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+			await loadSettings(user);
+		});
+		assert.deepEqual(sends.at(-1)?.p_changes, { privacy_zones: [] });
+		assert.equal(sends.at(-1)?.p_certain, slept);
+		if (slept) near(sends.at(-1)?.p_made_us ?? 0, madeAt);
+	}
+});
+
+test('a waiting change the server did not take is said once and shown', async () => {
+	let said = 0;
+	const shown: unknown[] = [];
+	onMerge = () => ({ data: { privacy_zones: ['theirs'] }, error: null });
+	const leave = (changes: PrefsBag) => cache.appendPending(user, deviceId, { id: 'x', isDevice: false, changes });
+
+	notApplied = ['time_zone'];
+	leave({ time_zone: 'UTC' });
+	await loadSettings(user);
+	notApplied = ['privacy_zones'];
+	leave({ privacy_zones: [] });
+	const stopShowing = onSettingsReadAgain((s) => shown.push(s.universal.privacy_zones));
+	const loaded = await loadSettings(user);
+	stopShowing();
+	assert.deepEqual(loaded.universal.privacy_zones, ['theirs']);
+	assert.deepEqual(shown, [['theirs']]);
+
+	let stop = onSettingsNotKept(() => said++);
+	assert.equal(said, 1, 'the shell that listens later still hears of it, and not of a key nobody chose');
+	stop();
+	notApplied = [];
+	await loadSettings(user);
+	stop = onSettingsNotKept(() => said++);
+	assert.equal(said, 1);
+
+	stop();
+	notApplied = ['privacy_zones'];
+	cache.markSent(user, deviceId, []);
+	cache.appendPending(user, deviceId, { id: 'y', isDevice: false, changes: { privacy_zones: [] } });
+	await loadSettings(user);
+	settings.dropUserCache(user);
+	stop = onSettingsNotKept(() => said++);
+	stop();
+	assert.equal(said, 1, 'the next person is not told');
 });

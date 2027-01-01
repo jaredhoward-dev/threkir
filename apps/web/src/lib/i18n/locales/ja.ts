@@ -6626,6 +6626,7 @@ export const messages = {
 	"prefs.demographicsSavedToast": "保存しました。",
 	"prefs.saveFailed": "保存に失敗しました：{error}",
 	"prefs.zoneSaveFailed": "プライバシーゾーンを保存できませんでした。そのエリアは公開共有でまだ表示されます：{error}",
+	"prefs.waitingNotKept": "設定の変更の一部が適用されませんでした。設定が正しいか確認してください。",
 	"prefs.activityLevel": "活動レベル",
 	"prefs.activity_sedentary": "ほとんど座っている（デスクワーク）",
 	"prefs.activity_light": "軽い活動（日常の動きが少ない）",

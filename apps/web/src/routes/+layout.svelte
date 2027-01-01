@@ -25,6 +25,7 @@
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
 	import { dmUnreadStore, DM_UNREAD_POLL_MS } from '#lib/stores/dm_unread.svelte.ts';
 	import { m, initLocale } from '#lib/i18n/store.svelte.ts';
+	import { onSettingsNotKept } from '#lib/settings/settings_not_kept.ts';
 	import { holdsServerMarkup } from '#lib/i18n/catalogue_set.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
@@ -201,9 +202,11 @@
 				if (!ended) stop = followSettingsChanges();
 			})
 			.catch((e) => console.warn('settings follow not started', e));
+		const stopTelling = onSettingsNotKept(() => showToast(m('prefs.waitingNotKept'), 'error', 10_000));
 		return () => {
 			ended = true;
 			stop?.();
+			stopTelling();
 		};
 	});
 

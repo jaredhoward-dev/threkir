@@ -6631,6 +6631,7 @@ export const messages = {
 	"prefs.demographicsSavedToast": "Enregistré.",
 	"prefs.saveFailed": "Échec de l'enregistrement : {error}",
 	"prefs.zoneSaveFailed": "Vos zones de confidentialité n'ont pas été enregistrées, cette zone reste donc visible sur les partages publics : {error}",
+	"prefs.waitingNotKept": "Certaines modifications de vos réglages n'ont pas été appliquées. Vérifiez que vos réglages sont corrects.",
 	"prefs.activityLevel": "Niveau d'activité",
 	"prefs.activity_sedentary": "Surtout assis (travail de bureau)",
 	"prefs.activity_light": "Légèrement actif (peu de mouvement quotidien)",

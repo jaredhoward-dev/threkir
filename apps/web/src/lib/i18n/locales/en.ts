@@ -6649,6 +6649,7 @@ export const en = {
 	"prefs.demographicsSavedToast": "Saved.",
 	"prefs.saveFailed": "Couldn't save: {error}",
 	"prefs.zoneSaveFailed": "Your privacy zones were not saved, so that area is still visible on public shares: {error}",
+	"prefs.waitingNotKept": "Some changes to your settings were not applied. Check that your settings are right.",
 	"prefs.activityLevel": "Activity level",
 	"prefs.activity_sedentary": "Mostly sitting (desk job)",
 	"prefs.activity_light": "Lightly active (light daily movement)",

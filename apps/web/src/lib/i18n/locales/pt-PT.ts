@@ -6630,6 +6630,7 @@ export const messages = {
 	"prefs.demographicsSavedToast": "Guardado.",
 	"prefs.saveFailed": "Falha ao guardar: {error}",
 	"prefs.zoneSaveFailed": "As suas zonas de privacidade não foram guardadas, pelo que essa área continua visível nas partilhas públicas: {error}",
+	"prefs.waitingNotKept": "Algumas alterações às suas definições não foram aplicadas. Verifique se as suas definições estão corretas.",
 	"prefs.activityLevel": "Nível de atividade",
 	"prefs.activity_sedentary": "Dia sedentário (trabalho de escritório)",
 	"prefs.activity_light": "Dia levemente ativo (pouca movimentação diária)",

@@ -24,6 +24,7 @@ type MergeParams = {
 let merges: PrefsBag[] = [];
 let sends: MergeParams[] = [];
 let serverPrefs: PrefsBag = {};
+let notApplied: (changes: PrefsBag) => string[] = () => [];
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
 
 type Session = { user: { id: string }; access_token: string } | null;
@@ -60,7 +61,7 @@ const read = {
 				const answer = await onMerge(merges.length, params.p_changes);
 				return answer.data === null
 					? answer
-					: { ...answer, data: { clock_us: Date.now() * 1000, prefs: answer.data } };
+					: { ...answer, data: { clock_us: Date.now() * 1000, prefs: answer.data, not_applied: notApplied(params.p_changes) } };
 			},
 		};
 		return request;
@@ -149,6 +150,7 @@ beforeEach(() => {
 	signedInAs = user;
 	getSession = readSignIn;
 	serverPrefs = {};
+	notApplied = () => [];
 	onMerge = () => offline;
 });
 
@@ -436,6 +438,28 @@ test("a change the other tab's drain had refused is refused to the tab that made
 	held.open();
 	await Promise.all([first, load, told]);
 	assert.equal(cache.readUniversal(user)?.privacy_default, undefined);
+});
+
+test("a change the other tab's drain sent and the server did not take is not saved for the tab that made it", async () => {
+	const held = gate();
+	onMerge = async (call, changes) => {
+		if (call === 1) await held.passed;
+		return { data: 'privacy_default' in changes ? { privacy_default: 'private' } : { ...changes }, error: null };
+	};
+	notApplied = (changes) => ('privacy_default' in changes ? ['privacy_default'] : []);
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	const told = assert.rejects(tabA.updateUniversal(user, { privacy_default: 'public' }), {
+		code: 'not_applied',
+		keys: ['privacy_default'],
+	});
+	await tick();
+	const load = tabB.loadSettings(user);
+	await tick();
+	await tick();
+	held.open();
+	await Promise.all([first, load, told]);
+	assert.equal(merges.length, 2, 'the other tab sent it');
+	assert.equal(cache.readUniversal(user)?.privacy_default, 'private');
 });
 
 test('a send that never answers ends, frees the other tab and stays queued', { timeout: 10_000 }, async () => {
