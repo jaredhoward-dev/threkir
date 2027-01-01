@@ -647,7 +647,9 @@ test('a waiting change the server did not take is said once and shown', async ()
 	let said = 0;
 	const shown: unknown[] = [];
 	onMerge = () => ({ data: { privacy_zones: ['theirs'] }, error: null });
-	const leave = (changes: PrefsBag) => cache.appendPending(user, deviceId, { id: 'x', isDevice: false, changes });
+	let left = 0;
+	const leave = (changes: PrefsBag) =>
+		cache.appendPending(user, deviceId, { id: `left-${left++}`, isDevice: false, changes });
 
 	notApplied = ['time_zone'];
 	leave({ time_zone: 'UTC' });
@@ -670,8 +672,7 @@ test('a waiting change the server did not take is said once and shown', async ()
 
 	stop();
 	notApplied = ['privacy_zones'];
-	cache.markSent(user, deviceId, []);
-	cache.appendPending(user, deviceId, { id: 'y', isDevice: false, changes: { privacy_zones: [] } });
+	leave({ privacy_zones: [] });
 	await loadSettings(user);
 	settings.dropUserCache(user);
 	stop = onSettingsNotKept(() => said++);
