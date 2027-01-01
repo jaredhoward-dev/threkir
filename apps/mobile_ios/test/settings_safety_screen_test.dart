@@ -1489,6 +1489,14 @@ void main() {
       expect(sync.universalWrites, [
         {'safety_off_route_alerts': true},
       ]);
+      final saved = lookupAppLocalizations(const Locale('en')).commonSavedOnPhone;
+      expect(find.text(saved), findsNothing);
+
+      sync._service.offline = true;
+      await tester.tap(offRoute);
+      await tester.pumpAndSettle();
+      expect(find.text(saved), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
 
       // Reset the global flag so no later test in the file sees the toggle.
       dotenv.clean();
@@ -1567,6 +1575,22 @@ void main() {
         isFalse,
       );
       await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('an SMS choice on a relationship that ended meanwhile says so',
+        (tester) async {
+      final api = await pumpContactOf(tester);
+      api
+        ..optInRefused = true
+        ..withdrawn = true;
+      await tester.tap(find.widgetWithText(
+          SwitchListTile, 'Alert me by SMS as well as email'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text(lookupAppLocalizations(const Locale('en'))
+              .safetyContactOfSmsNoChange),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
     });
 
     for (final (name, saved, readsFail, on) in const [

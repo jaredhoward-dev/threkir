@@ -1027,6 +1027,29 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('Remove takes the zone it asked about when the list changed '
+        'meanwhile', (tester) async {
+      Map<String, dynamic> zone(double lat) =>
+          {'lat': lat, 'lng': -0.12, 'radius_m': 250};
+      final stored = [zone(51.5), zone(51.501)];
+      final sync = _ZonesSync(_ZonesService(stored));
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      final l10n = l10nFor(const Locale('en'));
+      final remove = find.byIcon(Icons.cancel_outlined).last;
+      await tester.tap(remove);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      stored.insert(0, zone(51.499));
+      sync.synced_();
+      await tester.pump();
+      await tester.tap(find.text(l10n.privacyZonesRemoveSemantics));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect([for (final c in drawn(tester)) c.point.latitude], [51.499, 51.5]);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('Clear all leaves a zone added elsewhere while it was asked',
         (tester) async {
       Map<String, dynamic> zone(double lat) =>
