@@ -1,3 +1,10 @@
+import 'package:flutter_test/flutter_test.dart';
+
 import 'recording_shell.dart';
 
-void main() => cutoffVerdictCases(uprightPhones);
+void main() {
+  useRecordingShell();
+  for (final (name, body) in cutoffVerdictCases(uprightPhones)) {
+    testWidgets(name, body);
+  }
+}

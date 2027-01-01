@@ -169,7 +169,7 @@ RaceCourse _linedCourse() {
 
 late _Geolocator _geolocator;
 
-void _useRecordingShell() {
+void useRecordingShell() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await initializeDateFormatting();
@@ -305,13 +305,12 @@ List<String> _faults(WidgetTester tester, Finder lead, {Finder? tappable}) {
   return faults..addAll(tightPageFaults(tester, cards));
 }
 
-void raceResumeCases(List<Size> phones) {
-  _useRecordingShell();
+Iterable<(String, WidgetTesterCallback)> raceResumeCases(List<Size> phones) sync* {
   for (final phone in phones) {
     for (final scale in _scales) {
       for (final MapEntry(key: barName, value: bar) in _bars.entries) {
         for (final locale in _locales) {
-          testWidgets(
+          yield (
               '${phone.width.toInt()} x ${phone.height.toInt()} at ${scale}x '
               'over $barName in $locale: Not finished? Resume is whole and '
               'takes a tap for its whole window', (tester) async {
@@ -361,22 +360,22 @@ void raceResumeCases(List<Size> phones) {
             await tester.tap(resume);
             await pumpUntil(tester, () => social.deletes == 1,
                 describe: 'the filed finish to be withdrawn');
-          });
+          },
+          );
         }
       }
     }
   }
 }
 
-void cutoffVerdictCases(List<Size> phones) {
-  _useRecordingShell();
+Iterable<(String, WidgetTesterCallback)> cutoffVerdictCases(List<Size> phones) sync* {
   for (final phone in phones) {
     for (final (limitS, states) in <(int, List<String>)>[
       (3600, ['waiting', 'ahead', 'lost']),
       (35, ['behind']),
       (1, ['expired']),
     ]) {
-      testWidgets(
+      yield (
           '${phone.width.toInt()} x ${phone.height.toInt()}: the cut-off '
           'verdict (${states.join(', ')}) is whole without scrolling at every '
           'text size, over both bars, in English and German', (tester) async {
@@ -445,7 +444,8 @@ void cutoffVerdictCases(List<Size> phones) {
           }
         }
         expect(faults, isEmpty);
-      });
+      },
+      );
     }
   }
 }
