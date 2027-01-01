@@ -1817,7 +1817,7 @@
 				{:else if tier === 'free'}
 					<span class="tier-badge tier-free">{t('coachChat.tierFree')}</span>
 				{/if}
-				{#if tierKnown && usageKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'} · {t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
+				{#if tierKnown && usageKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'}{' · '}{t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
 			</span>
 			{#if lastCache && (lastCache.read > 0 || lastCache.create > 0)}
 				<span class="cache-note">
@@ -2245,14 +2245,16 @@
 		font-size: 0.88rem;
 	}
 	.usage-bar {
-		display: flex; justify-content: space-between; align-items: center;
+		display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+		gap: var(--space-2xs) var(--space-sm);
 		padding: var(--space-xs) var(--space-sm);
 		font-size: 0.72rem; color: var(--color-text-tertiary);
 	}
-	.usage-count { font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem; }
+	.usage-count { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 	.tier-badge {
 		font-size: var(--font-size-section-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
 		padding: 0.1rem 0.4rem; border-radius: 9999px;
+		display: inline-block; margin-inline-end: 0.2rem;
 	}
 	.tier-pro { background: rgba(79, 70, 229, 0.12); color: var(--color-primary); }
 	.tier-free { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
