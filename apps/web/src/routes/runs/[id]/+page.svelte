@@ -62,7 +62,8 @@
 	import RunSegmentEfforts from '#lib/components/RunSegmentEfforts.svelte';
 	import RouteHistory from '#lib/components/RouteHistory.svelte';
 	import SplitPane from '#lib/components/SplitPane.svelte';
-	import { formatPace, formatSpeed, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
+	import { formatPace, formatSpeed, formatDistance } from '#lib/core/mock-data.ts';
+	import { sourceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { sourceColor } from '#lib/runs/source_badge.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
 	import { paceDeltaLabel as unitPaceDelta } from '#lib/format/pace_delta.ts';

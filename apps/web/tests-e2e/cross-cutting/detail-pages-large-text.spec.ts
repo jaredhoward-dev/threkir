@@ -101,4 +101,10 @@ test.describe('a route and a run at large text on a phone', () => {
 		}
 	}
 
+	test("where a run came from is named in the reader's language", async ({ page }) => {
+		await setStorageOnLoad(page, { local: { locale: 'de' } });
+		await page.goto(`/runs/${runId}`);
+		await expect(page.locator('#main-content')).toContainText('Aufgezeichnet', { timeout: 15_000 });
+		await expect(page.locator('#main-content')).not.toContainText('Recorded');
+	});
 });
