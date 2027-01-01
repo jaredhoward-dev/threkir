@@ -82,6 +82,7 @@ var privateTableDecisions = map[string]privateTableDecision{
 	"policy_notice_deliveries":      {users: byUser, out: "a policy notice was sent, and what became of the email; the notice ships in notifications"},
 	"reported_strava_deletions":     {users: byUser, out: "a deletion waiting for a worker, usually minutes; once taken up it ships in followed_strava_activities"},
 	"run_file_erasures":             {users: byUser, out: "files waiting to be erased at the subject's own request"},
+	"settings_change_times":         {users: byUser, out: "when each setting last changed, so a late change does not replace a newer one; the settings ship in user_settings and user_device_settings"},
 	"unsaved_gym_workout_deletes":   {users: byUser, out: "the id of a workout discarded before it was saved, for an hour; nothing was stored under it"},
 	"water_intake_requests":         {users: byUser, out: "taps already counted, by request id; the day's total ships in water_intake"},
 	"workout_reminder_claims":       {users: byUser, out: "a day's reminder was sent; the reminder ships in notifications"},

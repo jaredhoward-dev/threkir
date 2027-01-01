@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'api_client.dart';
+import 'settings_clock.dart';
 
 /// Registered key names for the `user_settings` / `user_device_settings` bags.
 ///
@@ -337,14 +338,17 @@ abstract class SettingsCache {
 /// [id] is what lets exactly this entry be removed once it lands, after the
 /// queue has been written to storage and read back as new objects. An entry
 /// stored before ids existed is given one when it is read, and
-/// [storedWithoutId] says that id is not in storage yet.
+/// [storedWithoutId] says that id is not in storage yet. An id also holds when
+/// the change was made ([madeAtUs]), which is what the server orders it by; one
+/// given to an entry that had none says 0, older than anything dated.
 class PendingSettingsChange {
   PendingSettingsChange({
     required this.isDevice,
     required this.changes,
     String? id,
+    int? madeAtUs,
     this.storedWithoutId = false,
-  }) : id = id ?? _newId();
+  }) : id = id ?? _newId(madeAtUs ?? _nextMade());
   final bool isDevice;
   final Map<String, dynamic> changes;
   final String id;
@@ -352,11 +356,28 @@ class PendingSettingsChange {
 
   static final Random _random = Random();
   static int _made = 0;
+  static int _lastMadeUs = 0;
 
-  static String _newId() =>
-      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+  /// This phone's time for a change made now, later than the one before it
+  /// even within one tick. A clock that was moved back is followed.
+  static int _nextMade() {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    return _lastMadeUs = now <= _lastMadeUs && _lastMadeUs - now < 1000000
+        ? _lastMadeUs + 1
+        : now;
+  }
+
+  static String _newId(int madeAtUs) =>
+      '${madeAtUs.toRadixString(36)}-'
       '${(_made++).toRadixString(36)}-'
       '${_random.nextInt(1 << 32).toRadixString(36)}';
+
+  static final RegExp _datedId = RegExp(r'^([0-9a-z]+)-[0-9a-z]+-[0-9a-z]+$');
+
+  /// When the change was made on this phone's clock, in microseconds, or 0 for
+  /// an id that does not say.
+  int get madeAtUs =>
+      int.tryParse(_datedId.firstMatch(id)?.group(1) ?? '', radix: 36) ?? 0;
 
   Map<String, dynamic> toJson() =>
       {'id': id, 'isDevice': isDevice, 'changes': changes};
@@ -367,6 +388,7 @@ class PendingSettingsChange {
       isDevice: json['isDevice'] as bool,
       changes: Map<String, dynamic>.from(json['changes'] as Map),
       id: stored ? id : null,
+      madeAtUs: 0,
       storedWithoutId: !stored,
     );
   }
@@ -479,12 +501,13 @@ Future<List<T>> drainSettingsQueue<T>(
 /// `new_weekly_goal` is kept because the server decides what it becomes. An
 /// older entry that clears the whole `run_goals` key cannot be trimmed to
 /// spare the newer goals, so it is kept and the stored goals are queued again
-/// behind it: the replay clears, then puts back what was written after the
-/// clear. Returns [queue] itself when nothing changed.
+/// behind it, dated [storedAtUs] as the change that stored them: the replay
+/// clears, then puts back what was written after the clear. Returns [queue] itself when nothing changed.
 List<PendingSettingsChange> withoutSupersededSettings(
   List<PendingSettingsChange> queue, {
   required bool isDevice,
   required Map<String, dynamic> stored,
+  int? storedAtUs,
 }) {
   var anyChanged = false;
   var clearedBefore = false;
@@ -541,7 +564,9 @@ List<PendingSettingsChange> withoutSupersededSettings(
       return [
         ...kept,
         PendingSettingsChange(
-            isDevice: isDevice, changes: {SettingsKeys.runGoals: again}),
+            isDevice: isDevice,
+            changes: {SettingsKeys.runGoals: again},
+            madeAtUs: storedAtUs),
       ];
     }
   }
@@ -823,9 +848,9 @@ class SettingsService {
     final unsent = await drainSettingsQueue(
       queue,
       (PendingSettingsChange change) => change.isDevice
-          ? _pushDevice(userId, change.changes)
+          ? _pushDevice(userId, change, change.changes)
           : pushWithoutRefusedHealthPrefs(
-              change.changes, (c) => _pushUniversal(userId, c)),
+              change.changes, (c) => _pushUniversal(userId, change, c)),
     );
     if (unsent.length != queue.length) {
       final left = {for (final c in unsent) c.id};
@@ -904,7 +929,7 @@ class SettingsService {
   /// rather than left to block the queue.
   ///
   /// **Concurrency note:** the server push merges the delta in one
-  /// statement (`merge_my_settings`), so a concurrent writer — another
+  /// statement (`merge_my_settings_in_order`), so a concurrent writer — another
   /// device, or this app's own time-zone sync — is never overwritten.
   /// Same RPC as `apps/web/src/lib/settings/settings.ts: updateUniversal`.
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
@@ -987,8 +1012,8 @@ class SettingsService {
     final bool stamped;
     try {
       stamped = isDevice
-          ? await _pushDevice(userId, change.changes)
-          : await _pushUniversal(userId, change.changes);
+          ? await _pushDevice(userId, change, change.changes)
+          : await _pushUniversal(userId, change, change.changes);
     } catch (e) {
       _sending.remove(change.id);
       if (!settingsWriteRejected(e)) {
@@ -1027,7 +1052,9 @@ class SettingsService {
           ]
         : queue.sublist(at + 1);
     final kept = withoutSupersededSettings(older,
-        isDevice: isDevice, stored: change.changes);
+        isDevice: isDevice,
+        stored: change.changes,
+        storedAtUs: change.madeAtUs);
     if (at != -1 || !identical(kept, older)) {
       await _cache.replacePending(userId, _deviceId, [...kept, ...newer]);
     }
@@ -1040,17 +1067,65 @@ class SettingsService {
     await _saveBag(userId, isDevice: isDevice);
   }
 
-  /// The merge runs server-side in one statement (`merge_my_settings`,
-  /// issue #1212). A read-merge-write here lost updates: two writers in
+  final SettingsClock _clock = SettingsClock();
+
+  /// How many times one send may be answered "your clock is wrong" before it
+  /// is left queued for a later [load].
+  static const int _clockTries = 3;
+
+  /// One merge, dated by the server's clock (decisions § NUM-SETTINGS). A
+  /// change the server already holds a newer value for is not applied there,
+  /// and the bag it answers with says so. An answer without a bag means our
+  /// idea of the clock was off and nothing was applied: the answer corrects it
+  /// and the send is made again. Mirrors web's `mergeInOrder`.
+  Future<Object?> _mergeInOrder(
+    String function,
+    PendingSettingsChange change,
+    Map<String, dynamic> params,
+  ) async {
+    int now() => DateTime.now().microsecondsSinceEpoch;
+    for (var tries = 1; tries <= _clockTries; tries++) {
+      if (_clock.at(0) == null) {
+        final asked = now();
+        try {
+          _clock.heard(
+              await _client.rpc<Object?>('settings_clock_us'), asked, now());
+        } on PostgrestException catch (e) {
+          // It says nothing about the change, so it is not a refusal of it.
+          throw StateError('settings clock: ${safeErrorLabel(e)}');
+        }
+      }
+      final sent = now();
+      final sentUs = _clock.at(sent);
+      if (sentUs == null) break;
+      final madeAt = change.madeAtUs;
+      final answer = await _client.rpc<Object?>(function, params: {
+        ...params,
+        'p_change_id': change.id,
+        'p_made_us': madeAt > 0 ? _clock.at(madeAt) : 0,
+        'p_sent_us': sentUs,
+      });
+      if (answer is! Map) continue;
+      _clock.heard(answer['clock_us'], sent, now());
+      if (answer.containsKey('prefs')) return answer['prefs'];
+    }
+    // Nothing was stored, and nothing is wrong with the change: it stays
+    // queued.
+    throw StateError("The server's clock could not be read");
+  }
+
+  /// The merge runs server-side in one statement
+  /// (`merge_my_settings_in_order`, issue #1212). A read-merge-write here lost updates: two writers in
   /// flight each read the bag before the other's write landed, and the
   /// later write put the earlier one's key back. The RPC is also an upsert,
   /// so a missing client-provisioned row is created rather than 0-row
   /// no-op'd (#234). A null value in [changes] removes the key.
-  Future<bool> _pushUniversal(
-      String userId, Map<String, dynamic> changes) async {
-    final merged = await _client.rpc(
-      'merge_my_settings',
-      params: <String, dynamic>{'p_changes': changes},
+  Future<bool> _pushUniversal(String userId, PendingSettingsChange change,
+      Map<String, dynamic> changes) async {
+    final merged = await _mergeInOrder(
+      'merge_my_settings_in_order',
+      change,
+      <String, dynamic>{'p_changes': changes},
     );
     // Stamp with the server's union so this device picks up the other
     // writers' keys, not just its own delta.
@@ -1063,11 +1138,12 @@ class SettingsService {
 
   /// Same atomic merge as [_pushUniversal]; the insert arm needs platform
   /// (NOT NULL) + label, matching the load() provision row.
-  Future<bool> _pushDevice(
-      String userId, Map<String, dynamic> changes) async {
-    final merged = await _client.rpc(
-      'merge_my_device_settings',
-      params: <String, dynamic>{
+  Future<bool> _pushDevice(String userId, PendingSettingsChange change,
+      Map<String, dynamic> changes) async {
+    final merged = await _mergeInOrder(
+      'merge_my_device_settings_in_order',
+      change,
+      <String, dynamic>{
         'p_device_id': _deviceId,
         'p_changes': changes,
         'p_platform': _platform,
