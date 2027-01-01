@@ -72,6 +72,39 @@ class _SwitchDevicesApi extends _DevicesApi {
       written.add(key);
 }
 
+class _PushDeviceApi extends _SwitchDevicesApi {
+  @override
+  Future<List<UserDeviceSettingRow>> fetchMyDevices() async => [
+        for (final (id, prefs) in [
+          ('browser', {'preferred_unit': 'mi'}),
+          ('second-browser', <String, dynamic>{}),
+        ])
+          UserDeviceSettingRow(
+            userId: 'u',
+            deviceId: id,
+            platform: 'web',
+            label: id,
+            prefs: {
+              ...prefs,
+              'push_subscription': const {
+                'endpoint': 'https://push.example/dummy',
+                'keys': {'p256dh': 'dummy', 'auth': 'dummy'},
+              },
+            },
+            lastSeenAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+      ];
+}
+
+class _FailingDevicesApi extends ApiClient {
+  bool fails = true;
+
+  @override
+  Future<List<UserDeviceSettingRow>> fetchMyDevices() async =>
+      fails ? throw Exception('offline') : const [];
+}
+
 class _NoDevicesApi extends ApiClient {
   @override
   Future<List<UserDeviceSettingRow>> fetchMyDevices() async => const [];
@@ -106,6 +139,51 @@ void main() {
     expect(find.text(l10n.devicesSaveFailed(l10n.accountChangedNotSaved)),
         findsOneWidget);
     await tester.pump(const Duration(seconds: 7));
+  });
+
+  testWidgets('a browser\'s push subscription is not counted, listed or '
+      'written as an override', (tester) async {
+    final api = _PushDeviceApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(find.textContaining(l10n.devicesOverrideCount(1)), findsOneWidget);
+    expect(find.textContaining('override'), findsOneWidget);
+
+    await tester.tap(find.byType(AppMenuButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.devicesEditOverrides));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('push'), findsNothing);
+    await tester.tap(find.byTooltip(l10n.settingsDevicesRemoveOverride));
+    await tester.pump();
+    await tester.tap(find.text(l10n.devicesSave));
+    await tester.pumpAndSettle();
+
+    expect(api.written, ['preferred_unit']);
+  });
+
+  testWidgets('a failed read is an error with Retry, never "no devices"',
+      (tester) async {
+    final api = _FailingDevicesApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(find.text(l10n.devicesLoadError), findsOneWidget);
+    expect(find.byType(EmptyState), findsNothing);
+
+    api.fails = false;
+    await tester.tap(find.text(l10n.errorStateRetry));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyState), findsOneWidget);
   });
 
   // Issue #1374: a device row is a ListCard.row; a long name, the "this
