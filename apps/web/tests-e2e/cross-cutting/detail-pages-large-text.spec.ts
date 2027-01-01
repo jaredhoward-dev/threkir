@@ -1,0 +1,104 @@
+import type { Page } from '@playwright/test';
+
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
+import { openAtTextSize } from '../fixtures/large-text';
+import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
+import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
+import { deleteRun, insertRun } from '../fixtures/simulate';
+import { expect, test } from '../fixtures/test';
+import { USER_A } from '../fixtures/users';
+
+/**
+ * The parts of a route and a run page that are boxes in a row, at large text
+ * on a phone: the stat tiles, the section headings with a button beside them,
+ * the splits and the map's whole-view button.
+ */
+
+const TRACK = Array.from({ length: 40 }, (_, i) => ({
+	lat: 51.46 + i * 0.0008,
+	lng: -0.3,
+	ele: 20 + 10 * Math.sin(i / 6),
+	ts: new Date(Date.UTC(2026, 4, 2, 9, 0, i * 27)).toISOString(),
+}));
+
+function faults(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const out: string[] = [];
+		const range = document.createRange();
+		for (const el of document.querySelectorAll<HTMLElement>('.key-stat-value, .key-stat-label')) {
+			const tile = el.closest('.key-stat')!.getBoundingClientRect();
+			for (const node of el.childNodes) {
+				if (node.nodeType !== Node.TEXT_NODE) continue;
+				for (const word of node.textContent!.matchAll(/[^\s-]+/g)) {
+					range.setStart(node, word.index);
+					range.setEnd(node, word.index + word[0].length);
+					const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+					if (lines.size > 1) out.push(`"${word[0]}" is broken over lines`);
+					if (range.getBoundingClientRect().right > tile.right) out.push(`"${word[0]}" leaves its tile`);
+				}
+			}
+		}
+		for (const button of document.querySelectorAll<HTMLElement>('.hd > .btn, .conditions-header > .btn')) {
+			const row = button.parentElement!.getBoundingClientRect();
+			if (button.getBoundingClientRect().right > row.right + 1) out.push(`"${button.innerText}" leaves its heading row`);
+		}
+		const heads = [...document.querySelectorAll('.splits-table th')].map((th) => {
+			range.selectNodeContents(th);
+			return { text: th.textContent!.trim(), box: range.getBoundingClientRect() };
+		});
+		heads.slice(1).forEach((head, i) => {
+			if (head.box.left - heads[i].box.right < 4) out.push(`"${heads[i].text}" touches "${head.text}"`);
+		});
+		const icon = document.querySelector('.map-icon-control .material-symbols');
+		if (!icon) out.push('no whole-view button');
+		else {
+			range.selectNodeContents(icon);
+			const [glyph, box] = [range.getBoundingClientRect(), icon.closest('button')!.getBoundingClientRect()];
+			if (glyph.left < box.left || glyph.right > box.right) out.push('the whole-view icon leaves its button');
+		}
+		return out;
+	});
+}
+
+test.describe('a route and a run at large text on a phone', () => {
+	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
+
+	let runId = '';
+
+	test.beforeEach(async ({ page, context }) => {
+		await acceptCookieConsent(context);
+		await page.route(
+			(url) => FALLBACK_TILE_ORIGINS.has(url.origin),
+			(r) => r.fulfill({ status: 200, contentType: 'image/png', body: BLANK_TILE })
+		);
+		runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: '2026-05-02T09:00:00Z',
+			duration_s: 1_060,
+			distance_m: 3_400,
+			track: TRACK,
+		});
+	});
+
+	test.afterEach(async () => {
+		await deleteRun(runId);
+	});
+
+	for (const locale of ['en', 'de'] as const) {
+		for (const px of [24, 32]) {
+			test(`words, buttons and the map icon are whole at ${px / 0.16} % text, ${locale}`, async ({ page }) => {
+				await setStorageOnLoad(page, { local: { locale } });
+				await openAtTextSize(page, `/routes/${RUNNER_PUBLIC_ROUTE_ID}`, px);
+				await expect(page.locator('.conditions-header .btn')).toBeVisible({ timeout: 15_000 });
+				await expect(page.locator('.map-icon-control')).toBeAttached({ timeout: 15_000 });
+				expect.soft(await faults(page), 'the route page').toEqual([]);
+
+				await openAtTextSize(page, `/runs/${runId}`, px);
+				await expect(page.locator('.splits-table th').first()).toBeVisible({ timeout: 15_000 });
+				await expect(page.locator('.map-icon-control')).toBeAttached({ timeout: 15_000 });
+				expect.soft(await faults(page), 'the run page').toEqual([]);
+			});
+		}
+	}
+
+});

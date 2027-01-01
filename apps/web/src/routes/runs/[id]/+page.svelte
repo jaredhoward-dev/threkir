@@ -4258,7 +4258,7 @@
 
 	/*
 	 * Key-stats grid. Polish pass:
-	 *   - `auto-fit` + `minmax(132px, 1fr)` so cells fluidly reflow
+	 *   - `auto-fit` + `minmax(8.25rem, 1fr)` so cells fluidly reflow
 	 *     by their CONTAINER's width — no explicit 4 → 3 → 2 → 1
 	 *     breakpoints needed (the container queries on the panel
 	 *     remain for typography sizing, not column count).
@@ -4279,7 +4279,7 @@
 	   and an empty slot is plain panel. */
 	.key-stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(8.25rem, 100%), 1fr));
 		margin-bottom: var(--space-xl);
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
@@ -4410,6 +4410,10 @@
 		padding: var(--space-sm) 0;
 		font-size: 0.85rem;
 		border-bottom: 1px solid var(--color-border);
+	}
+
+	.splits-table :is(th, td):not(:last-child) {
+		padding-inline-end: var(--space-xs);
 	}
 
 	.splits-table tr:last-child td {

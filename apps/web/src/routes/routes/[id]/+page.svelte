@@ -1731,7 +1731,7 @@
 	 * pushed the description / tags / scrubber way down). */
 	.key-stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
 		gap: 1px;
 		margin-bottom: var(--space-xl);
 		background: var(--color-border);
