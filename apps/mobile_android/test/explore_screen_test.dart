@@ -819,6 +819,28 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('Locate me after a pick is not undone by turning the phone',
+        (tester) async {
+      await _pump(tester, _Api(pins: [_pin('a', 'Alpha')]),
+          layers: const [MapLayerId.routes],
+          size: const Size(360, 800),
+          locateFn: () async => _fix(40, 50));
+      await _settle(tester, _count(1), 'a route in view');
+      await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+      await _settle(
+          tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+      await _raised(tester);
+      await tester.tap(find.byKey(const ValueKey('explore-locate')));
+      await pumpUntil(tester, () => _mapOf(tester).camera.zoom == 12,
+          describe: 'the map at the reader');
+      await _raised(tester);
+      final at = _mapOf(tester).camera.center;
+      tester.view.physicalSize = const Size(800, 360);
+      await _raised(tester);
+      expect(_mapOf(tester).camera.center, at);
+      await _unmount(tester);
+    });
+
     testWidgets('a map the reader has moved since the pick stays where they '
         'put it', (tester) async {
       await _pump(tester, _Api(pins: [_pin('a', 'Alpha')]),

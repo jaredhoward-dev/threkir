@@ -1139,6 +1139,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   /// Goes to the reader's place at a nearby zoom, and never zooms out: a
   /// closer view keeps its zoom (web's `focus` does the same).
   void _goToReader(Position pos) {
+    _movedSincePick = true;
     var zoom = _openZoom;
     try {
       zoom = math.max(_map.camera.zoom, _openZoom);
@@ -1228,6 +1229,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     }
     if (c.count > ExploreScreen.pickClusterMax) {
       _claim();
+      _movedSincePick = true;
       _map.move(LatLng(c.lat, c.lng), _map.camera.zoom + 2);
       return;
     }
