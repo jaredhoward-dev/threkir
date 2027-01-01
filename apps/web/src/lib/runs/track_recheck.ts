@@ -15,7 +15,8 @@ export interface RunTrackFigures {
 	track_url: string | null;
 }
 
-export type TrackCheck = 'unchanged' | 'replaced' | 'held_back';
+/// `unread`: the track has moved and the new one did not load.
+export type TrackCheck = 'unchanged' | 'replaced' | 'held_back' | 'unread';
 
 /// Whether the track read with [shown] may no longer be the run's: a crop
 /// stores the new track at the same path and moves the figures. The room is
@@ -30,12 +31,13 @@ export function trackMayHaveMoved(shown: RunTrackFigures, now: RunTrackFigures):
 }
 
 /// Check [shown]'s track against the account, and give the run the page should
-/// show from now on when it has moved. `held_back` is no track to act on.
+/// show from now on when it has moved. `held_back` and `unread` are no track to
+/// act on; an unread one leaves [shown] on the page, so the next tap asks again.
 export async function recheckTrack<R extends RunTrackFigures & { track: readonly unknown[] | null }>(
 	shown: R,
 	account: {
 		figures(): Promise<RunTrackFigures | null>;
-		run(): Promise<{ run: R | null }>;
+		run(): Promise<{ run: R | null; error: unknown; trackUnread?: boolean }>;
 	},
 ): Promise<{ check: TrackCheck; run: R }> {
 	let now: RunTrackFigures | null;
@@ -46,11 +48,15 @@ export async function recheckTrack<R extends RunTrackFigures & { track: readonly
 		return { check: 'unchanged', run: shown };
 	}
 	if (!now || !trackMayHaveMoved(shown, now)) return { check: 'unchanged', run: shown };
-	let fresh: R | null = null;
+	let fresh: R | null;
 	try {
-		fresh = (await account.run()).run;
+		const read = await account.run();
+		if (read.error) throw read.error;
+		if (read.trackUnread) throw new Error('the track did not load');
+		fresh = read.run;
 	} catch (e) {
 		console.warn('moved run not read', e);
+		return { check: 'unread', run: shown };
 	}
 	const run = fresh ?? { ...shown, ...now, track: null };
 	return { check: (run.track?.length ?? 0) >= 2 ? 'replaced' : 'held_back', run };

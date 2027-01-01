@@ -1095,7 +1095,7 @@ export async function fetchPublicRecap(
 /// indistinguishable from a deleted run and rendered "Run not found".
 export async function fetchRunById(
 	id: string
-): Promise<{ run: Run | null; error: Error | null }> {
+): Promise<{ run: Run | null; error: Error | null; trackUnread?: boolean }> {
 	const userId = auth.user?.id;
 	if (!userId) return { run: null, error: null };
 	const { data, error } = await supabase
@@ -1118,6 +1118,7 @@ export async function fetchRunById(
 			track = await fetchOwnerTrack(data.track_url, data.user_id, data.id, data.metadata);
 		} catch (e) {
 			console.warn('Failed to fetch track', e);
+			return { run: asRun(data, null), error: null, trackUnread: true };
 		}
 	}
 	return { run: asRun(data, track), error: null };
@@ -1138,6 +1139,12 @@ export async function fetchRunTrackFigures(id: string): Promise<RunTrackFigures 
 	return data;
 }
 
+/// A crop stores the new track at the old one's path, and Storage answers with
+/// an hour's `max-age`, so the browser's own copy can be the track from before
+/// it. Every read whose track can leave the app skips that copy
+/// (decisions § 3697); a list thumbnail may be an hour old.
+const STORED_NOW = { cache: 'no-store' } as const;
+
 /// The owner's run-detail track: the stored waypoints plus, for a track that
 /// carries no smoothed pair of its own (a watch run, an old run the server
 /// recomputed), the job_worker's smoothed-position sidecar merged on when the
@@ -1147,7 +1154,7 @@ export async function fetchRunTrackFigures(id: string): Promise<RunTrackFigures 
 /// over the track: any failure to fetch or read it leaves the raw line, and is
 /// not an error.
 async function fetchOwnerTrack(path: string, userId: string, runId: string, metadata: unknown) {
-	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path, {}, STORED_NOW);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
 	const decompressed = new Uint8Array(await (await gunzip(data)).arrayBuffer());
 	const points = JSON.parse(new TextDecoder().decode(decompressed));
@@ -1157,7 +1164,7 @@ async function fetchOwnerTrack(path: string, userId: string, runId: string, meta
 		if (!sidecarNamedFor(metadata, sha256)) return points;
 		const { data: sc, error: scErr } = await supabase.storage
 			.from(BUCKETS.runs)
-			.download(smoothedSidecarPath(userId, runId));
+			.download(smoothedSidecarPath(userId, runId), {}, STORED_NOW);
 		if (scErr || !sc) return points;
 		const sidecar = JSON.parse(await (await gunzip(sc)).text());
 		return mergeSmoothedSidecar(points, sidecar, { points: points.length, sha256 });
@@ -1201,8 +1208,8 @@ export async function fetchRunsOnRoute(
  * Download a gzipped GPS track from the `runs` Storage bucket.
  * Throws if the path is invalid or the user can't read it.
  */
-async function fetchTrack(path: string) {
-	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
+async function fetchTrack(path: string, parameters?: { cache: RequestCache }) {
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path, {}, parameters);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
 	return readTrackFile(data);
 }
@@ -1383,7 +1390,7 @@ export async function fetchRunMatchedTrack(
 	let track: import('#lib/types.ts').TrackPoint[] | null = null;
 	if (data.status === 'matched' && data.matched_track_url) {
 		try {
-			track = (await fetchTrack(data.matched_track_url)) as import('#lib/types.ts').TrackPoint[];
+			track = (await fetchTrack(data.matched_track_url, STORED_NOW)) as import('#lib/types.ts').TrackPoint[];
 		} catch (e) {
 			console.warn('Failed to fetch matched track', e);
 		}
@@ -2233,7 +2240,7 @@ async function readStoredMap(
 	named: () => Promise<boolean>,
 ): Promise<{ points: { bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
 	const own = url === `${userId}/${runId}.json.gz`;
-	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url);
+	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url, {}, STORED_NOW);
 	if (error || !stored) {
 		const gone = await storedTrackIsGone(error, {
 			own,

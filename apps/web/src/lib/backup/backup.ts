@@ -243,7 +243,7 @@ export async function fetchAllRunRows(): Promise<Record<string, unknown>[]> {
  * supabase-js.
  */
 async function defaultTrackFetcher(trackUrl: string): Promise<Uint8Array> {
-	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(trackUrl);
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(trackUrl, {}, { cache: 'no-store' });
 	if (error || !data) {
 		throw error ? dbError(error) : new Error('track download returned no body');
 	}
