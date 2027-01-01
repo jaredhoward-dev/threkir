@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { openRunActions, pickRunAction, runAction } from '../fixtures/run-actions';
 import { deleteRun, insertRun } from '../fixtures/simulate';
@@ -156,8 +157,11 @@ test.describe('/runs/[id] action descriptions', () => {
 		await expect(page.getByText('Updated who can see this.')).toBeVisible();
 		await expect(page.getByText('Run is now private')).toHaveCount(0);
 		await expect(page.getByTestId('run-visibility-chip')).toContainText('Shared');
-		const { data } = await admin.from('run_shares').select('recipient_id').eq('run_id', runId);
-		expect(data).toEqual([{ recipient_id: USER_B.id }]);
+		const shares = await readRows(
+			'the run shares kept',
+			admin.from('run_shares').select('recipient_id').eq('run_id', runId),
+		);
+		expect(shares).toEqual([{ recipient_id: USER_B.id }]);
 	});
 
 	test('a share list that could not be read is never described as private', async ({ page, mockRoute }) => {
