@@ -1656,14 +1656,39 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     return math.max(56, math.min(_mapHeight * 0.4, left));
   }
 
+  /// The height of one line of a notice's choices, its tap target included.
+  static double _choiceHeight(BuildContext context) => math.max(
+      kMinInteractiveDimension,
+      MediaQuery.textScalerOf(context).scale(20) + 2 * AppSpace.sm);
+
   /// Whether an upright map is too short for a line of a notice and one of its
-  /// choices, about 88 dp at ordinary text, over the mode selector. The selector then waits until the notice, which carries its own
-  /// close button, is answered or put away.
+  /// choices, about 88 dp at ordinary text, over the mode selector. The
+  /// selector then waits until the notice, which carries its own close button,
+  /// is answered or put away.
   bool _noticeTakesModes(BuildContext context) =>
       !_heldSideways(context) &&
       (_loopNotice?.offersOtherStart ?? false) &&
       _noticeRoom(context, withModes: true) <
           MediaQuery.textScalerOf(context).scale(88);
+
+  /// Whether a map held sideways is too short for a notice's first choice
+  /// under the search field and the mode selector. Both then wait until the
+  /// notice is answered or closed, and leave it all but the round buttons.
+  bool _noticeTakesTop(BuildContext context) {
+    final notice = _loopNotice;
+    if (notice == null || !notice.asks) return false;
+    if (!_heldSideways(context) || _searchFocused || _searchOpen) return false;
+    final above = math.max(_searchHeight, _modesHeight + MapControlSeat.gap);
+    return _mapHeight - above - _creditHeight - 2 * AppSpace.sm <
+        _choiceHeight(context) + 2 * AppSpace.xs;
+  }
+
+  /// The notice's height at most while [_noticeTakesTop].
+  double _noticeRoomAlone(BuildContext context) => math.max(
+      56,
+      math.min(
+          math.max(_mapHeight * 0.4, _choiceHeight(context) + 2 * AppSpace.xs),
+          _mapHeight - _stackStep - _creditHeight - AppSpace.sm - AppSpace.xs));
 
   /// Whether a phone held sideways has no height for the mode selector under
   /// the search field (large text on a short screen). The field then shuts to
@@ -1691,19 +1716,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// icon buttons, with enough left for the page's name to be drawn, and so
   /// read out, however short it is cut.
   bool _saveFits(String label, int icons) {
-    final theme = Theme.of(context);
-    final text = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: theme.textButtonTheme.style?.textStyle?.resolve(const {}) ??
-            theme.textTheme.labelLarge,
-      ),
-      maxLines: 1,
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final button = math.max(64.0, text.width.ceilToDouble() + 2 * _savePadding);
-    text.dispose();
+    final button =
+        math.max(64.0, _textButtonWidth(context, label) + 2 * _savePadding);
     final title = 2 * NavigationToolbar.kMiddleSpacing + AppSpace.lg;
     return kToolbarHeight + icons * kMinInteractiveDimension + button + title <=
         MediaQuery.sizeOf(context).width;
@@ -1754,8 +1768,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // The selector hides while the search field has focus: the keyboard
     // leaves the map little height, and the results need it.
     final tight = _searchMeetsModes(context);
+    final noticeAlone = _noticeTakesTop(context);
     final modes = _searchFocused ||
             (tight && _searchCtl.text.isNotEmpty) ||
+            noticeAlone ||
             _noticeTakesModes(context)
         ? null
         : ReportSize(
@@ -1769,7 +1785,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
             ),
           );
     final shutSearch = tight && modes != null;
-    final noticeRoom = _noticeRoom(context, withModes: modes != null);
+    final noticeRoom = noticeAlone
+        ? _noticeRoomAlone(context)
+        : _noticeRoom(context, withModes: modes != null);
     final searchHeight = _searchHeight - 2 * AppSpace.sm;
     final waypointLatLngs = [
       for (final w in _waypoints) LatLng(w.lat, w.lng),
@@ -2015,37 +2033,38 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ReportSize(
-                onSize: (size) {
-                  if (!mounted || size.height == _searchHeight) return;
-                  setState(() => _searchHeight = size.height);
-                  _refitLoop();
-                },
-                child: LayoutBuilder(
-                  builder: (context, room) => Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                        AppInsets.gutter,
-                        AppSpace.sm,
-                        // Clear of the control stack, so a short map never puts
-                        // a button under the field. Upright, a flat stack is
-                        // short enough to stay below it.
-                        shutSearch
-                            ? math.max(
-                                0,
-                                room.maxWidth -
-                                    AppInsets.gutter -
-                                    searchHeight)
-                            : AppInsets.gutter +
-                                _stackStep * (sideways ? 4 : flat ? 0 : 1),
-                        AppSpace.sm),
-                    child: _PlaceSearchBar(
-                      controller: _searchCtl,
-                      focusNode: _searchFocus,
-                      onChanged: _onSearchChanged,
+              if (!noticeAlone)
+                ReportSize(
+                  onSize: (size) {
+                    if (!mounted || size.height == _searchHeight) return;
+                    setState(() => _searchHeight = size.height);
+                    _refitLoop();
+                  },
+                  child: LayoutBuilder(
+                    builder: (context, room) => Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                          AppInsets.gutter,
+                          AppSpace.sm,
+                          // Clear of the control stack, so a short map never puts
+                          // a button under the field. Upright, a flat stack is
+                          // short enough to stay below it.
+                          shutSearch
+                              ? math.max(
+                                  0,
+                                  room.maxWidth -
+                                      AppInsets.gutter -
+                                      searchHeight)
+                              : AppInsets.gutter +
+                                  _stackStep * (sideways ? 4 : flat ? 0 : 1),
+                          AppSpace.sm),
+                      child: _PlaceSearchBar(
+                        controller: _searchCtl,
+                        focusNode: _searchFocus,
+                        onChanged: _onSearchChanged,
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (_searchOpen)
                 Flexible(
                   child: Material(
@@ -2082,7 +2101,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
               ),
             if (_loopNotice case final notice?)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: EdgeInsets.only(
+                    bottom: modes != null && !sideways ? 8 : 0),
                 child: ConstrainedBox(
                   // A long list or a large text size scrolls inside the card,
                   // so the map above always has room for the whole loop.
@@ -2090,7 +2110,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
                   child: _LoopNoticeCard(
                     notice: notice,
                     short: noticeRoom <
-                        MediaQuery.textScalerOf(context).scale(66),
+                        2 * _choiceHeight(context) +
+                            AppInsets.cardDense.vertical,
+                    closes: notice.offersOtherStart || noticeAlone,
                     onUseShorterLoop: _useShorterQuietLoop,
                     onTryLonger: _tryLongerLoop,
                     onKeep: _keepLoop,
@@ -2192,7 +2214,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
                 ],
               ),
             ),
-          if (!_generating || _dragIndex != null)
+          // The next-tap hint, shown until a line is drawn, waits for a
+          // notice's answer on a phone on its side, where its two lines at
+          // large text are height the notice's offer needs.
+          if (_dragIndex != null ||
+              !_generating &&
+                  !(sideways &&
+                      _waypoints.length < 2 &&
+                      (_loopNotice?.asks ?? false)))
             _StatusRow(
               distanceM: _distanceM,
               elevationGainM: _elevationGainM,
@@ -2987,6 +3016,9 @@ class _LoopNotice {
   /// The runner chose another start and has yet to generate from it.
   final bool movingStart;
 
+  /// The notice waits for the runner's answer.
+  bool get asks => offersOtherStart || movingStart;
+
   /// The server refused because the runner is not Pro, and the loop on the
   /// map is the phone's own.
   final bool proUpsell;
@@ -3101,6 +3133,7 @@ class _LoopNoticeCard extends StatelessWidget {
   const _LoopNoticeCard({
     required this.notice,
     required this.short,
+    required this.closes,
     required this.onUseShorterLoop,
     required this.onTryLonger,
     required this.onKeep,
@@ -3111,9 +3144,13 @@ class _LoopNoticeCard extends StatelessWidget {
 
   final _LoopNotice notice;
 
-  /// Too low for two halves that each show a line: the words and the choices
-  /// scroll as one, with the card's own padding given to them.
+  /// Too low for the words over the choices: the first choice then stands
+  /// whole beside the words, or above them where the card is too narrow, and
+  /// the rest scrolls.
   final bool short;
+
+  /// Whether the card carries its own close button.
+  final bool closes;
 
   final VoidCallback onUseShorterLoop;
   final VoidCallback onTryLonger;
@@ -3185,36 +3222,41 @@ class _LoopNoticeCard extends StatelessWidget {
     // Lined up under the sentence, with the width left to the words.
     final choiceStyle = TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm));
-    final choices = <Widget>[
+    final choices = <({Key key, String label, VoidCallback? onPressed})>[
       if (shorter != null)
-        TextButton(
+        (
           key: const Key('route-builder-use-shorter-loop'),
-          style: choiceStyle,
+          label: l10n.routeBuilderLoopUseShorter(
+              formatDistanceForPref(shorter.distanceM)),
           onPressed: onUseShorterLoop,
-          child: Text(l10n.routeBuilderLoopUseShorter(
-              formatDistanceForPref(shorter.distanceM))),
         ),
       if (longer != null)
-        TextButton(
+        (
           key: const Key('route-builder-try-longer-loop'),
-          style: choiceStyle,
+          label: l10n
+              .routeBuilderLoopTryLonger(formatDistanceForPref(longer.metres)),
           onPressed: onTryLonger,
-          child: Text(
-              l10n.routeBuilderLoopTryLonger(formatDistanceForPref(longer.metres))),
         ),
       if (notice.offersOtherStart)
-        TextButton(
+        (
           key: const Key('route-builder-try-other-start'),
-          style: choiceStyle,
+          label: l10n.routeBuilderLoopTryOtherStart,
           onPressed: onTryOtherStart,
-          child: Text(l10n.routeBuilderLoopTryOtherStart),
         ),
       if (notice.movingStart)
-        TextButton(
+        (
           key: const Key('route-builder-generate-here'),
-          style: choiceStyle,
+          label: l10n.routeBuilderGenerateLoop,
           onPressed: onGenerate,
-          child: Text(l10n.routeBuilderGenerateLoop),
+        ),
+    ];
+    final buttons = <Widget>[
+      for (final c in choices)
+        TextButton(
+          key: c.key,
+          style: choiceStyle,
+          onPressed: c.onPressed,
+          child: Text(c.label),
         ),
     ];
     final words = <Widget>[
@@ -3232,41 +3274,65 @@ class _LoopNoticeCard extends StatelessWidget {
           style: theme.textTheme.bodyMedium,
         ),
     ];
-    final choiceRow = Wrap(spacing: AppSpace.lg, children: choices);
-    final head = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _NoticeScroll(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ...words,
-                if (short && choices.isNotEmpty) choiceRow,
-              ],
-            ),
+    Widget scroll(List<Widget> children) => _NoticeScroll(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
           ),
-        ),
-        if (notice.offersOtherStart)
-          IconButton(
-            key: const Key('route-builder-keep-loop'),
-            icon: const Icon(Icons.close),
-            tooltip: notice.failed != null
-                ? l10n.commonDismiss
-                : l10n.routeBuilderLoopKeep,
-            onPressed: onKeep,
-          ),
-      ],
-    );
+        );
+    Widget wrap(Iterable<Widget> some) =>
+        Wrap(spacing: AppSpace.lg, children: [...some]);
+    Widget head(Widget body) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: body),
+            if (closes)
+              IconButton(
+                key: const Key('route-builder-keep-loop'),
+                icon: const Icon(Icons.close),
+                tooltip: notice.failed != null || notice.movingStart
+                    ? l10n.commonDismiss
+                    : l10n.routeBuilderLoopKeep,
+                onPressed: onKeep,
+              ),
+          ],
+        );
     const key = Key('route-builder-loop-notice');
     if (short) {
       return ListCard.flush(
         key: key,
         margin: EdgeInsets.zero,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-              horizontal: AppInsets.cardDense.left, vertical: AppSpace.xs),
-          child: head,
+          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.smPlus, AppSpace.xs,
+              closes ? 0 : AppSpace.smPlus, AppSpace.xs),
+          child: head(
+            buttons.isEmpty
+                ? scroll(words)
+                : LayoutBuilder(builder: (context, room) {
+                    final offer = _textButtonWidth(context, choices.first.label);
+                    final beside = room.maxWidth - offer - AppSpace.md >=
+                        MediaQuery.textScalerOf(context).scale(100);
+                    if (!beside) {
+                      return scroll([
+                        // One whole line, a little smaller where a long
+                        // language needs it: a second would not fit the card.
+                        FittedBox(
+                            fit: BoxFit.scaleDown, child: buttons.first),
+                        ...words,
+                        wrap(buttons.skip(1)),
+                      ]);
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpace.md,
+                      children: [
+                        Expanded(
+                            child: scroll([...words, wrap(buttons.skip(1))])),
+                        buttons.first,
+                      ],
+                    );
+                  }),
+          ),
         ),
       );
     }
@@ -3278,15 +3344,33 @@ class _LoopNoticeCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(child: head),
+          Flexible(child: head(scroll(words))),
           // Its own half, so the choices show without scrolling past the text
           // and neither can overflow the card on a short map.
-          if (choices.isNotEmpty)
-            Flexible(child: _NoticeScroll(child: choiceRow)),
+          if (buttons.isNotEmpty)
+            Flexible(child: _NoticeScroll(child: wrap(buttons))),
         ],
       ),
     );
   }
+}
+
+/// How wide [label] is on one line of a text button at the reader's text size.
+double _textButtonWidth(BuildContext context, String label) {
+  final theme = Theme.of(context);
+  final text = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: theme.textButtonTheme.style?.textStyle?.resolve(const {}) ??
+          theme.textTheme.labelLarge,
+    ),
+    maxLines: 1,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = text.width.ceilToDouble();
+  text.dispose();
+  return width;
 }
 
 /// Scrolls with its bar always showing, so a line or a button past the edge
