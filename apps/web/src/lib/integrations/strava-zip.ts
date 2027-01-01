@@ -35,16 +35,15 @@ import {
 	type FileHeartRate,
 	type HeartRateReading,
 } from '../core/run_heart_rate';
-import type { RunFigures } from '../core/run_track_attach';
+import type { RecordedFigures, RunFigures } from '../core/run_track_attach';
 import { haversineMetres } from '../runs/run_stats';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
-import { countFilledMap, recordMapNotStored } from './import_maps';
+import { countFilledMap, recordMapNotStored, recordUnfitMap } from './import_maps';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isStoredCopy } from './garmin_dedupe';
 import { isOtherUpload, storedDurationS, type StravaEffort } from './strava_other_upload';
-import { gunzipBlob } from '../util/gunzip';
 import { resolveStravaTrackMember } from './strava_track_member';
 import {
 	classifyStravaActivity,
@@ -103,6 +102,9 @@ export interface StravaZipProgress {
 	/// Runs that are here without a map because it is larger than the account
 	/// can hold. Running the archive again changes nothing.
 	tooLargeMaps: ImportFailureLog;
+	/// Runs that are here without a map because the archive's is not the one of a
+	/// run with this start, time and distance. Another go changes nothing.
+	unfitMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	/// Those of `filledMaps` that people other than the runner can see.
@@ -183,16 +185,16 @@ export interface StravaArchiveStore {
 		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | AlreadyHere | null
 	>;
 	/// False when the run has a map by now, or is gone. A map whose file is gone
-	/// or corrupt is none, for a track with the run's own figures. False too for a
-	/// run from Strava the track does not fit. 'shown' when it was given the map and people other than the runner can see the run.
+	/// or corrupt is none. 'unfit' when the run has none and may not have this
+	/// one (`mapFitsRun`). 'shown' when it was given the map and people other than the runner can see the run.
 	attachTrack(
 		runId: string,
 		input: {
 			track: TrackPoint[];
 			embedded_bests: Partial<Record<EmbeddedBestColumn, number>>;
-			recorded: RunFigures;
+			recorded: RecordedFigures;
 		},
-	): Promise<boolean | 'shown'>;
+	): Promise<boolean | 'shown' | 'unfit'>;
 	/// True when the run was given heart rate it did not have. [putBack] is
 	/// called when its own map is lost, and answers whether the one put there
 	/// has heart rate.
@@ -225,6 +227,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		missingPhotos: newImportFailureLog(),
 		unreadableMaps: newImportFailureLog(),
 		tooLargeMaps: newImportFailureLog(),
+		unfitMaps: newImportFailureLog(),
 		filledMaps: 0,
 		shownMaps: 0,
 		filledPhotos: 0,
@@ -456,14 +459,9 @@ async function readTrack(archive: Archive, row: StravaExportRow): Promise<Activi
 async function readTrackFile({ zip, root }: Archive, { filename }: StravaExportRow): Promise<ActivityTrack> {
 	const member = resolveStravaTrackMember(filename, (name) => zip.has(root + name));
 	if (member.kind === 'none') return NO_TRACK;
-	let blob = (await zip.blob(root + filename))!;
-	let innerName = filename.split('/').pop()!;
-	if (member.gzipped) {
-		const inflated = await gunzipBlob(blob);
-		if (inflated === null) return { ...NO_TRACK, unreadable: new Error('Corrupt gzip member') };
-		blob = inflated;
-		innerName = innerName.replace(/\.gz$/i, '');
-	}
+	const blob = member.gzipped ? await zip.gunzipped(root + filename) : await zip.blob(root + filename);
+	if (blob === null) return { ...NO_TRACK, unreadable: new Error('Corrupt gzip member') };
+	const innerName = filename.split('/').pop()!.replace(/\.gz$/i, '');
 	if (member.parser === 'fit') {
 		const { run: parsed, records, exportedRunId } = await parseFitActivity(await blob.arrayBuffer()).catch((err: unknown) => {
 			throw new Error(`Corrupt FIT file: ${thrownMessage(err)}`);
@@ -669,8 +667,12 @@ async function fillGaps(
 		const attached = await store.attachTrack(existing.id, {
 			track: file.track,
 			embedded_bests: computeEmbeddedBests(file.track, activityType, file.deviceDistance),
-			recorded: { ...storedFigures(row, row.startedAt, file), elapsedS: row.elapsedS },
+			recorded: { ...storedFigures(row, row.startedAt, file), elapsedS: row.elapsedS, source: 'strava' },
 		});
+		if (attached === 'unfit') {
+			if (!archive.mapless.has(existing.id)) archive.mapless.set(existing.id, recordUnfitMap(progress, entry));
+			return false;
+		}
 		if (!attached) return false;
 		countFilledMap(progress, attached);
 		withdrawReport();

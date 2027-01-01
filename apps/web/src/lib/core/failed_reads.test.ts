@@ -526,8 +526,8 @@ test('the bell, the run form and the club route picker say a read failed', () =>
 
 const CLUBS_READ = 'lib/components/MyClubsRead.svelte';
 
-test('no reader hands a failed list of clubs or gym routines back as an empty one', () => {
-	for (const name of ['fetchMyClubs', 'fetchGymRoutines']) {
+test('no reader hands a failed list of clubs, gym routines, saved meals or recipes back as an empty one', () => {
+	for (const name of ['fetchMyClubs', 'fetchGymRoutines', 'fetchMealTemplates', 'fetchRecipes']) {
 		assert.doesNotMatch(source, new RegExp(`export async function ${name}\\(`), name);
 	}
 });
@@ -831,7 +831,7 @@ test('a club page says what it could not read about its events, replies and invi
 
 test('Progress says the age grades are missing because the profile was not read', () => {
 	const page = read('routes/dashboard/DashboardView.svelte');
-	assert.match(page, /cardFailed\.profile && viewerProfile === null && visiblePrs\.some\(/);
+	assert.match(page, /cardFailed\.profile &&\s*viewerProfile === null &&\s*visiblePrs\.some\(/);
 	assert.match(page, /\{#if ageGradesUnread\}\s*\{@render readFailed\(m\('dash\.ageGradesLoadFailed'\), retryBody,/);
 });
 

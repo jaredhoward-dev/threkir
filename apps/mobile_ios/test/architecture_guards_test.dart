@@ -1959,7 +1959,7 @@ void main() {
       //
       // The new design uses `ZipFileEncoder` (writes incrementally
       // to disk as each track lands) on the write side, and
-      // `InputFileStream` + `ZipDecoder().decodeStream` on the
+      // `InputFileStream` + `openZipArchive` on the
       // read side (lazy per-file reads). Peak heap is now
       // O(concurrency × avg-track-size), regardless of total run
       // count. See [decisions.md § 66] for the rationale.
@@ -1980,8 +1980,14 @@ void main() {
       );
       expect(
         src,
-        contains('decodeStream'),
-        reason: 'backup.dart restore must use ZipDecoder.decodeStream — '
+        contains('openZipArchive(fileStream)'),
+        reason: 'backup.dart restore must list the zip with openZipArchive, '
+            'which unpacks nothing (decisions § 3686).',
+      );
+      expect(
+        src,
+        isNot(contains('ZipDecoder')),
+        reason: 'ZipDecoder inflates a symbolic link while it lists, and '
             'decodeBytes pulls all entries into RAM at once.',
       );
     });

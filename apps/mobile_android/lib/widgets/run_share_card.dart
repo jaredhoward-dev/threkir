@@ -119,6 +119,10 @@ Future<void> saveShareImageToGallery(Uint8List png, String name) async {
 /// [showMascot] puts Grisnir beside the map card's title while the mark is
 /// on; it defaults to the runner's `show_mascot` setting ([mascotShown]).
 ///
+/// [unchanged] is asked as an image or a file is about to go: false when the
+/// run's track is no longer the one drawn here, and the sheet then closes and
+/// sends nothing.
+///
 /// [pickPhotoOverride] and [saveImageOverride] replace the gallery picker and
 /// the photo-library write so a widget test can drive both without platform
 /// channels.
@@ -138,6 +142,7 @@ Future<void> showRunShareSheet(
   @visibleForTesting RunShareUrlOpener? openUrlOverride,
   ApiClient? api,
   Future<void> Function()? onShareLink,
+  Future<bool> Function()? unchanged,
   bool? showMascot,
   @visibleForTesting HeadToHeadLoader? headToHeadLoadOverride,
 }) {
@@ -161,6 +166,7 @@ Future<void> showRunShareSheet(
           : initialStyle,
       pickPhotoOverride: pickPhotoOverride,
       onShareLink: onShareLink,
+      unchanged: unchanged,
       showMascot: showMascot ?? mascotShown(),
       saveImage: saveImageOverride ?? saveShareImageToGallery,
       openUrl: openUrlOverride ?? _openExternally,
@@ -199,6 +205,7 @@ class _ShareRunSheet extends StatefulWidget {
   final RunShareUrlOpener openUrl;
   final HeadToHeadLoader? headToHeadLoad;
   final Future<void> Function()? onShareLink;
+  final Future<bool> Function()? unchanged;
   final bool showMascot;
 
   const _ShareRunSheet({
@@ -216,6 +223,7 @@ class _ShareRunSheet extends StatefulWidget {
     this.pickPhotoOverride,
     this.headToHeadLoad,
     this.onShareLink,
+    this.unchanged,
     this.showMascot = true,
   });
 
@@ -228,6 +236,7 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
   final MapTileReadiness _tiles = MapTileReadiness();
   final SharePlacementProbe _probe = SharePlacementProbe();
   bool _busy = false;
+  bool _exportMenuOpen = false;
   late RunShareStyle _style = widget.initialStyle;
   RunShareLook _look = const RunShareLook();
   int _prIndex = 0;
@@ -544,11 +553,31 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
 
   String get _imageName => 'threkir-run-${widget.run.id}-${_style.name}';
 
+  Future<bool> _mayGo() async {
+    final ask = widget.unchanged;
+    if (ask == null) return true;
+    final sheet = ModalRoute.of(context);
+    final ok = await ask();
+    if (!mounted) return false;
+    if (!ok && sheet != null && sheet.isActive) {
+      final navigator = Navigator.of(context);
+      if (_exportMenuOpen) navigator.pop();
+      // Anything else over the sheet is not its to close.
+      if (sheet.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(sheet);
+      }
+    }
+    return ok;
+  }
+
   Future<void> _shareImage() async {
     if (!_canExportImage) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
+      if (!await _mayGo()) return;
       final bytes = await _render();
       final tmp = await getTemporaryDirectory();
       final file = File('${tmp.path}/$_imageName.png');
@@ -574,6 +603,7 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
     if (!_canExportImage) return;
     setState(() => _busy = true);
     try {
+      if (!await _mayGo()) return;
       final bytes = await _render();
       await widget.saveImage(bytes, _imageName);
       if (!mounted) return;
@@ -635,6 +665,7 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
+      if (!await _mayGo()) return;
       final tmp = await getTemporaryDirectory();
       final run = widget.run;
       final title = widget.title;
@@ -1139,7 +1170,13 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
                     label: Text(l10n.shareCardShareLink),
                   ),
                 PopupMenuButton<String>(
-                  onSelected: _busy ? null : _shareFile,
+                  enabled: !_busy,
+                  onOpened: () => _exportMenuOpen = true,
+                  onCanceled: () => _exportMenuOpen = false,
+                  onSelected: (format) {
+                    _exportMenuOpen = false;
+                    if (!_busy) _shareFile(format);
+                  },
                   itemBuilder: (context) => [
                     PopupMenuItem(
                       value: 'gpx',

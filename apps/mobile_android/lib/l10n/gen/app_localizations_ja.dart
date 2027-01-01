@@ -590,6 +590,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランに地図がありません。ファイル内のGPSトラックが、ランのタイムまたは距離と一致しませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3653,6 +3663,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailEditInvalid => '有効な距離と時間を入力してください';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'このランにはGPSトラックが追加されたため、距離と時間は変更されませんでした。';
+
+  @override
   String get runDetailEditFailed => '変更を保存できませんでした。もう一度お試しください。';
 
   @override
@@ -3974,6 +3988,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'ルート名';
+
+  @override
+  String get runDetailNoGpsTrack => 'このランにGPSトラックがありません';
 
   @override
   String get runDetailNoTrackToSave => 'このランにはルートとして保存できる GPS トラックがありません';
@@ -11151,6 +11168,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String privacyZonesLatestChangeNotSaved(Object error) {
     return '最新の変更は保存されませんでした：$error';
   }
+
+  @override
+  String get settingsWaitingNotKept => '設定の変更の一部が適用されませんでした。設定が正しいか確認してください。';
 
   @override
   String get privacyZonesSavedOnPhone =>

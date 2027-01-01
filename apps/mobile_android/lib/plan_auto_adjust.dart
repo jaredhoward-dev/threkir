@@ -87,12 +87,18 @@ class AutoAdjustChange {
   /// targets, so it cannot ask for a harder one.
   final String? structureFrom;
 
+  /// The distance a key session was eased to, when its kept repeats add up to
+  /// less. The server is sent this one and shortens the stored session to it
+  /// again; cutting an already cut distance could lose one more repeat.
+  final double? easedToM;
+
   const AutoAdjustChange({
     required this.workoutId,
     required this.reason,
     required this.before,
     required this.after,
     this.structureFrom,
+    this.easedToM,
   });
 }
 
@@ -299,6 +305,7 @@ AutoAdjustChange _keep(
   String? kind,
   double? targetDistanceM,
   String? structureFrom,
+  double? easedToM,
 }) {
   final before = wo.targetDistanceM;
   return AutoAdjustChange(
@@ -317,6 +324,7 @@ AutoAdjustChange _keep(
           : _fromCents(_toCents(targetDistanceM)),
     ),
     structureFrom: structureFrom,
+    easedToM: easedToM,
   );
 }
 
@@ -391,9 +399,19 @@ AutoAdjustResult? _pauseReturn(_Frame f) {
     final target = wo.targetDistanceM ?? 0;
     if (target <= _floorM) continue;
     final eased = math.max(_floorM, ((target * factor) / 100).floor() * 100.0);
-    if (eased < target) {
+    if (eased >= target) continue;
+    if (!_qualityKinds.contains(wo.kind)) {
       changes.add(_keep(wo, AutoAdjustReason.rampAfterPause, targetDistanceM: eased));
+      continue;
     }
+    final session = shorterSession(f.structures[wo.id], target, eased);
+    changes.add(_keep(
+      wo,
+      AutoAdjustReason.rampAfterPause,
+      kind: session == null ? 'easy' : null,
+      targetDistanceM: session?.distanceM ?? eased,
+      easedToM: session != null && session.distanceM != eased ? eased : null,
+    ));
   }
   return _result(AutoAdjustTrigger.pauseReturn, week.weekIndex, key, changes);
 }
@@ -605,11 +623,11 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
   return _missedLongRun(f, cur) ?? _missedSession(f, cur);
 }
 
-Map<String, Object?> _stateJson(AutoAdjustWorkoutState state) {
+Map<String, Object?> _stateJson(AutoAdjustWorkoutState state, {double? distanceM}) {
   return {
     'scheduled_date': state.scheduledDate,
     'kind': state.kind,
-    'target_distance_m': state.targetDistanceM,
+    'target_distance_m': distanceM ?? state.targetDistanceM,
   };
 }
 
@@ -621,7 +639,7 @@ List<Map<String, Object?>> autoAdjustChangesJson(AutoAdjustResult result) {
         'workout_id': c.workoutId,
         'reason': c.reason.wire,
         'before': _stateJson(c.before),
-        'after': _stateJson(c.after),
+        'after': _stateJson(c.after, distanceM: c.easedToM),
         if (c.structureFrom != null) 'structure_from': c.structureFrom,
       },
   ];

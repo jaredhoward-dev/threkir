@@ -29,6 +29,8 @@ const PAGE = `
 		linked = { runId: 'run-1' };
 	};
 	globalThis.refresh = () => refresh++;
+	let hasTrack = $state(props.hasTrack ?? true);
+	globalThis.holdBack = () => (hasTrack = false);
 </script>
 <main id="main-content">
 	{#if show === 'panel'}
@@ -36,7 +38,7 @@ const PAGE = `
 	{:else if show === 'chips'}
 		<RunParkCourseChips {...props} />
 	{:else}
-		<RunSegmentEfforts runId="run-1" {routeId} {linked} {refresh} hasTrack={props.hasTrack ?? true} dueFromMs={props.dueFromMs ?? 0} />
+		<RunSegmentEfforts runId="run-1" {routeId} {linked} {refresh} {hasTrack} dueFromMs={props.dueFromMs ?? 0} />
 	{/if}
 </main>
 `;
@@ -88,6 +90,7 @@ const world = globalThis as unknown as {
 	answers: Record<string, Answer>;
 	link: () => void;
 	refresh: () => void;
+	holdBack: () => void;
 };
 let bundle: Bundle;
 let app: object | undefined;
@@ -354,6 +357,20 @@ for (const [what, props, change] of [
 		assert.equal(shown(NONE), null);
 	});
 }
+
+test('a wait ends when the page learns the run has no track any more', async () => {
+	const s = server();
+	s.pending = true;
+	await open('list', opened(), s.answers);
+	assert.equal(words(LINK_NOTE), 'segmentEfforts.checking');
+	world.holdBack();
+	await settle();
+	assert.equal(words(UNTIMED), 'segmentEfforts.untimed');
+	assert.equal(shown(LINK_NOTE), null);
+	const asked = s.asked;
+	await comeBack();
+	assert.equal(s.asked, asked);
+});
 
 test('a run linked elsewhere waits for the queued pass, however old it is and whatever its track pass said', async () => {
 	const s = server();

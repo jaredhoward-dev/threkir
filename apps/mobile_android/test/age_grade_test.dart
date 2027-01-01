@@ -151,6 +151,15 @@ void main() {
     expect(unread(dobIso: '2024-01-01'), false); // age 2, below the tables
   });
 
+  test('a record is graded only when it is known to have been run', () {
+    for (final activityType in ['run', 'stroller']) {
+      expect(recordTakesAgeGrade(activityType), true);
+    }
+    for (final activityType in ['walk', 'hike', 'cycle', null]) {
+      expect(recordTakesAgeGrade(activityType), false);
+    }
+  });
+
   test('an age grade is for a run: not a walk, a hike or a ride', () {
     AgeGradeResult? grade(String? activityType) => ageGradeForRun(
           activityType: activityType,

@@ -675,6 +675,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs are here without their maps, because the track in the file did not match the run\'s time or distance.',
+      one:
+          '1 run is here without its map, because the track in the file did not match the run\'s time or distance.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3875,6 +3888,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailEditInvalid => 'Enter a valid distance and duration';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'The distance and time were not changed, because this run has a GPS track now.';
+
+  @override
   String get runDetailEditFailed =>
       'Couldn\'t save your changes. Please try again.';
 
@@ -4204,6 +4221,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Route name';
+
+  @override
+  String get runDetailNoGpsTrack => 'No GPS track for this run';
 
   @override
   String get runDetailNoTrackToSave =>
@@ -11970,6 +11990,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String privacyZonesLatestChangeNotSaved(Object error) {
     return 'Your latest change was not saved: $error';
   }
+
+  @override
+  String get settingsWaitingNotKept =>
+      'Some changes to your settings were not applied. Check that your settings are right.';
 
   @override
   String get privacyZonesSavedOnPhone =>

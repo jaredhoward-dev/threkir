@@ -1069,6 +1069,10 @@ and install from there.
   Play Console verification page after the first Wear release.
 - No uncommitted secrets. `grep -r SUPABASE_SERVICE_ROLE_KEY apps/` and
   friends should return only `.env.example` hits.
+- **The `backend@*` release carrying `20280818100000` ships before the `web@*`
+  and phone builds that save settings in order** (decisions § 3695).
+  They call `settings_clock_us` and `merge_my_settings_in_order`, which an older
+  database does not have. Builds already out keep working against the new one.
 - **The one-off SPA-shell cutover gates the next `web@*` release, per
   environment.** Since [decisions § 1268](../architecture/decisions.md) the
   SPA shell is `build/200.html` and `build/index.html` is the prerendered

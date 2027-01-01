@@ -23,7 +23,9 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
-	import { effective, loadSettings, updateUniversal } from '#lib/settings/settings.ts';
+	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings } from '#lib/settings/settings.ts';
+	import { onSettingsReadAgain } from '#lib/settings/settings_refresh.ts';
+	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -82,11 +84,23 @@
 		await auth.ready();
 		if (!auth.user) return;
 		const [, settings] = await Promise.all([reload(), loadSettings(auth.user.id)]);
+		show(settings);
+		loading = false;
+	});
+
+	onMount(() => onSettingsReadAgain(show));
+
+	function show(settings: LoadedSettings) {
 		const v = effective<number>(settings, 'safety_overdue_minutes');
 		overdueMinutes = v && Number.isFinite(v) ? String(v) : 'off';
 		offRouteAlerts = effective<boolean>(settings, 'safety_off_route_alerts') === true;
-		loading = false;
-	});
+	}
+
+	/// The server kept another value: a control left on the refused one would
+	/// say the safety net is set when it is not.
+	function showKept(e: unknown) {
+		if (e instanceof SettingsNotAppliedError && auth.user) show(peekCachedSettings(auth.user.id));
+	}
 
 	async function saveOffRoute() {
 		if (!auth.user) return;
@@ -94,6 +108,7 @@
 			await updateUniversal(auth.user.id, { safety_off_route_alerts: offRouteAlerts });
 			showToast(m('safety.offRouteSaved'), 'success');
 		} catch (e) {
+			showKept(e);
 			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
 		}
 	}
@@ -106,6 +121,7 @@
 			});
 			showToast(m('safety.overdueSaved'), 'success');
 		} catch (e) {
+			showKept(e);
 			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
 		}
 	}

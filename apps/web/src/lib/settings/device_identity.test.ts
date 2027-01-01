@@ -212,7 +212,7 @@ test('peekCachedSettings cannot throw on storage: it reads through the chosen ca
 
 test('pushDevice sends nothing for an unsaved id, before the upserting RPC', () => {
 	const body = slice(read('src/lib/settings/settings.ts'), 'async function pushDevice(', '\nasync function ');
-	const guard = body.indexOf('if (!deviceIsSaved()) return false;');
+	const guard = body.indexOf('if (!deviceIsSaved()) return { stamped: false, lost: [] };');
 	assert.notEqual(guard, -1);
 	assert.ok(guard < body.indexOf('.rpc('), 'the guard must come before the RPC');
 });

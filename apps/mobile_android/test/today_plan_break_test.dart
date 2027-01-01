@@ -145,7 +145,7 @@ class _HasRunApi extends ApiClient {
       const [];
 
   @override
-  Future<List<PersonalRecordRow>> fetchPersonalRecords() async => const [];
+  Future<List<PersonalRecord>> fetchPersonalRecords() async => const [];
 
   @override
   Future<UserProfileRow?> fetchMyProfile() async => null;

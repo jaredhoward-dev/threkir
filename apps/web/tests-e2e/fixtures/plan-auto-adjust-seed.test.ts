@@ -16,7 +16,11 @@ import {
 	SEED_WEEK_VOLUME_M,
 	STALE_RETRY_EXPECTED,
 	missedIntervalsWeek,
-	missedLongRunWeek
+	missedLongRunWeek,
+	PAUSE_RETURN_DAYS,
+	PAUSE_RETURN_EXPECTED,
+	PAUSE_RETURN_START,
+	pauseReturnWeek
 } from './plan-auto-adjust-seed';
 
 const TODAY = '2026-03-20';
@@ -167,4 +171,42 @@ test('the seeded missed intervals land on today with the repeats that fit', () =
 			structureFrom: id(0, 1)
 		}
 	]);
+});
+
+test('the seeded week back from a pause is eased as the spec reads it', () => {
+	const start = shiftIsoDate(TODAY, PAUSE_RETURN_START);
+	const seeded = Array.from({ length: SEED_WEEKS }, (_, i) =>
+		pauseReturnWeek(i).map((w) => ({ ...w, id: id(i, w.day) }))
+	);
+	const weeks = buildReplanWeeks({
+		startDate: start,
+		today: TODAY,
+		runs: [],
+		weeks: seeded.map((week, i) => ({
+			weekIndex: i,
+			phase: 'build',
+			targetVolumeM: SEED_WEEK_VOLUME_M,
+			workouts: week.map((w) => ({
+				id: w.id,
+				scheduledDate: shiftIsoDate(start, 7 * i + w.day),
+				kind: w.kind,
+				targetDistanceM: w.metres,
+				completed: w.done ?? false,
+				skipped: false,
+				answered: false
+			}))
+		}))
+	});
+	const result = autoAdjustPlan({
+		planId: 'plan-1',
+		weeks,
+		todayIso: TODAY,
+		pause: { fromIso: shiftIsoDate(TODAY, -PAUSE_RETURN_DAYS), untilIso: TODAY },
+		structures: Object.fromEntries(seeded.flat().map((w) => [w.id, w.steps]))
+	});
+	assert.equal(result?.trigger, 'pause_return');
+	assert.deepEqual(
+		result?.changes.map((c) => [c.workoutId, c.after.kind, c.after.targetDistanceM]),
+		PAUSE_RETURN_EXPECTED.map((e) => [id(1, e.day), e.kind, e.metres])
+	);
 });

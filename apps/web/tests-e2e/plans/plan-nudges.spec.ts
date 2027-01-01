@@ -262,7 +262,7 @@ test.describe('Home plan card and the over-run status', () => {
 		const page = await openHome();
 		const card = page.getByTestId('plan-nudge');
 		await expect(card).toBeVisible({ timeout: 15_000 });
-		await page.route(/\/rest\/v1\/rpc\/merge_my_settings\b/, (route) =>
+		await page.route(/\/rest\/v1\/rpc\/merge_my_settings/, (route) =>
 			route.fulfill({
 				status: 403,
 				contentType: 'application/json',

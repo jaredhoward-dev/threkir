@@ -7,6 +7,7 @@ import {
 	computeAgeGrade,
 	ageGradeForRun,
 	ageGradeUnread,
+	recordTakesAgeGrade,
 	formatAgeGradePercent,
 } from './age_grade';
 
@@ -149,6 +150,13 @@ test('ageGradeUnread: nothing is missing on a run that takes no grade', () => {
 	assert.equal(unread({ distanceM: 7000, dobIso: null, dobUnread: true }), false);
 	assert.equal(unread({ durationSec: 0, dobIso: null, dobUnread: true }), false);
 	assert.equal(unread({ dobIso: '2024-01-01' }), false); // age 2, below the tables
+});
+
+test('a record is graded only when it is known to have been run', () => {
+	for (const activityType of ['run', 'stroller']) assert.equal(recordTakesAgeGrade(activityType), true);
+	for (const activityType of ['walk', 'hike', 'cycle', null, undefined]) {
+		assert.equal(recordTakesAgeGrade(activityType), false);
+	}
 });
 
 test('an age grade is for a run: not a walk, a hike or a ride', () => {

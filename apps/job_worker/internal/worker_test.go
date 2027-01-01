@@ -273,6 +273,7 @@ type fakeBackend struct {
 	insertStravaRunErr error
 	webhookEvents      map[string]bool
 	insertWebhookErr   error
+	beforeStravaInsert func()
 	// strava_event outputs
 	insertedStravaRuns []insertedStravaRun
 	trackSettles       []trackSettle
@@ -1250,6 +1251,9 @@ func (f *fakeBackend) InsertStravaRun(_ context.Context, userID string, act *Str
 		err := f.insertStravaRunErr
 		f.insertStravaRunErr = nil
 		return nil, err
+	}
+	if f.beforeStravaInsert != nil {
+		f.beforeStravaInsert()
 	}
 	runID := fmt.Sprintf("run-%d", act.ID)
 	f.insertedStravaRuns = append(f.insertedStravaRuns, insertedStravaRun{

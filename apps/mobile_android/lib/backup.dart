@@ -844,7 +844,7 @@ class BackupService {
     final fileStream = InputFileStream(zipFile.path);
     final Archive archive;
     try {
-      archive = ZipDecoder().decodeStream(fileStream);
+      archive = openZipArchive(fileStream);
     } catch (e) {
       await fileStream.close();
       rethrow;
@@ -1381,7 +1381,7 @@ class BackupService {
     final stream = InputFileStream(file.path);
     try {
       final manifest =
-          _member(ZipDecoder().decodeStream(stream), 'manifest.json');
+          _member(openZipArchive(stream), 'manifest.json');
       return manifest != null &&
           isFromAnotherAccount(
               jsonDecode(utf8.decode(_bytesOf(manifest))), uid);

@@ -66,6 +66,7 @@
 	import { paceDeltaLabel as unitPaceDelta } from '#lib/format/pace_delta.ts';
 	import {
 		fetchRunById,
+		fetchRunTrackFigures,
 		fetchRunPersonalRecords,
 		fetchRunAllTimeStats,
 		fetchRunEarnedBadge,
@@ -115,8 +116,10 @@
 	import { boardPromptTime, dismissBoardPrompt, readDismissedRuns } from '#lib/parks/board_prompt.ts';
 	import type { AchievementTier, ParkCourseAttempt } from '#lib/types.ts';
 	import { lineLat, lineLng, trackLine } from '#lib/runs/track_line.ts';
+	import { recheckTrack, TRACK_RECHECK_WAIT_MS } from '#lib/runs/track_recheck.ts';
 	import { computeElevationGain } from '#lib/routes/route_simplify.ts';
 	import { runAltitude } from '#lib/runs/run_altitude.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import {
 		cadenceSpm,
 		elevationSeries,
@@ -976,8 +979,56 @@
 		}
 	}
 
-	function handleSaveAsRoute() {
+	/// Ask the account before the track on this page is shared, exported or
+	/// made a route. One that has moved is replaced here by what the page would
+	/// open with now, and when that is no track the page says so.
+	async function recheckRunTrack(): Promise<'unchanged' | 'replaced' | 'stopped'> {
+		const shown = run;
+		if (!shown?.track || shown.track.length < 2) return 'unchanged';
+		const found = await recheckTrack(shown, {
+			figures: () => readWithin(fetchRunTrackFigures(shown.id), TRACK_RECHECK_WAIT_MS),
+			run: () => readWithin(fetchRunById(shown.id)),
+		});
+		if (run?.id !== shown.id) return 'stopped';
+		if (found.check === 'unchanged') return 'unchanged';
+		if (found.check === 'unread') {
+			showToast(m('runDetail.loadErrorBody'), 'error');
+			return 'stopped';
+		}
+		run = found.run;
+		selectedSegment = null;
+		suggestedRoute = null;
+		routeChoices = [];
+		matchInfo = null;
+		fetchRunMatchedTrack(shown.id)
+			.then((info) => { if (run?.id === shown.id) matchInfo = info; })
+			.catch((e) => { console.warn('matched-track fetch failed', e); });
+		if (found.check === 'held_back') {
+			showNameRoute = false;
+			showShareImage = false;
+			showToast(m('runDetail.noGpsTrack'), 'error');
+			return 'stopped';
+		}
+		return found.check;
+	}
+
+	/// Save as route or the GPX export is asking about the track; a second tap
+	/// meanwhile is dropped.
+	let askingForTrack = false;
+
+	async function trackToTake(): Promise<boolean> {
+		if (askingForTrack) return false;
+		askingForTrack = true;
+		try {
+			return (await recheckRunTrack()) !== 'stopped';
+		} finally {
+			askingForTrack = false;
+		}
+	}
+
+	async function handleSaveAsRoute() {
 		if (!run?.track || run.track.length < 2) return;
+		if (showNameRoute || !(await trackToTake())) return;
 		// The chosen name is persisted to the DB (routes.name), so the
 		// fallback is the run's ISO date rather than an English-prefixed,
 		// locale-formatted string — a non-English user shouldn't end up
@@ -996,6 +1047,7 @@
 		if (!name) return;
 		savingRoute = true;
 		try {
+			if ((await recheckRunTrack()) === 'stopped') return;
 			const alt = runAltitude(run.track, run.source);
 			const { id } = await saveRunAsRoute(
 				run.id,
@@ -1390,6 +1442,7 @@
 		if (!run || generatingImage) return;
 		generatingImage = true;
 		try {
+			if ((await recheckRunTrack()) === 'stopped') return;
 			if ((await loadOwnerZones()) === null) {
 				showToast(m('runDetail.shareZonesUnknown'), 'error');
 				return;
@@ -1484,8 +1537,9 @@
 		}
 	}
 
-	function handleDownloadGpx() {
+	async function handleDownloadGpx() {
 		if (!run?.track || run.track.length < 2) return;
+		if (!(await trackToTake())) return;
 		const title =
 			((run.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.title] as string) ||
 			`Run ${new Date(run.started_at).toISOString().slice(0, 10)}`;
@@ -1881,12 +1935,20 @@
 	let hasMapTrack = $derived(baseTrack.length >= 2);
 	const ownReplay = $derived(trackPreview(run?.track, run?.source));
 	const canReplay = $derived(hasPreviewableCourse(ownReplay.points));
+	/// The track the last video was made of.
+	let videoTrack: TrackPoint[] | null = null;
 	/// The owner's video records the share card's line (`shareCardTrack`): the
 	/// track trimmed to their privacy zones, and nothing until those are known.
-	async function ownVideoSource(): Promise<{ points: PathPoint[]; noiseBandM?: number } | null> {
+	async function ownVideoSource(): Promise<{ points: PathPoint[]; noiseBandM?: number } | 'stopped' | null> {
 		const zones = await loadOwnerZones();
-		if (zones === null || !run?.track) return null;
+		if (zones === null) return null;
+		if ((await recheckRunTrack()) === 'stopped' || !run?.track) return 'stopped';
+		videoTrack = run.track;
 		return trackPreview(shareCardTrack(run.track, zones), run.source);
+	}
+	async function ownVideoCheck(): Promise<'unchanged' | 'replaced' | 'stopped'> {
+		const check = await recheckRunTrack();
+		return check === 'unchanged' && run?.track !== videoTrack ? 'replaced' : check;
 	}
 	/// `?video=1` is the phone's Video share style handing the export to the
 	/// browser (decisions § 2259); it opens the 3D preview, where the export is.
@@ -2757,6 +2819,7 @@
 							title={runTitle || formatDate(run.started_at)}
 							replay
 							videoSource={ownVideoSource}
+							videoUnchanged={ownVideoCheck}
 							videoSummary={`${formatDistance(run.distance_m)} · ${formatDuration(run.duration_s)}`}
 							autoOpen={videoRequested}
 						/>
@@ -3419,6 +3482,7 @@
 		title={shareImageTitle}
 		line={shareCardLine}
 		captureCard={captureShareCard}
+		unchanged={async () => (await recheckRunTrack()) === 'unchanged'}
 		fileBase={shareImageFileBase}
 		headToHead={run.route_id ? { kind: 'route', targetId: run.route_id } : null}
 		records={runRecords}

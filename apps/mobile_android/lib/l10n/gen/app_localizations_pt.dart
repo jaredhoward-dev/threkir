@@ -688,6 +688,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão cá sem o mapa, porque o trajeto GPS do ficheiro não correspondia ao tempo ou à distância da corrida.',
+      one:
+          '$count corrida está cá sem o mapa, porque o trajeto GPS do ficheiro não correspondia ao tempo ou à distância da corrida.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3930,6 +3943,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailEditInvalid => 'Insira uma distância e duração válidas';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'A distância e a duração não foram alteradas, porque esta corrida tem agora um trajeto de GPS.';
+
+  @override
   String get runDetailEditFailed =>
       'Não foi possível guardar as suas alterações. Tente novamente.';
 
@@ -4263,6 +4280,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Nome da rota';
+
+  @override
+  String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
 
   @override
   String get runDetailNoTrackToSave =>
@@ -12114,6 +12134,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String privacyZonesLatestChangeNotSaved(Object error) {
     return 'A sua última alteração não foi guardada: $error';
   }
+
+  @override
+  String get settingsWaitingNotKept =>
+      'Algumas alterações às suas definições não foram aplicadas. Verifique se as suas definições estão corretas.';
 
   @override
   String get privacyZonesSavedOnPhone =>
@@ -30806,6 +30830,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão aqui sem o mapa, porque o trajeto GPS do arquivo não correspondia ao tempo ou à distância da corrida.',
+      one:
+          '$count corrida está aqui sem o mapa, porque o trajeto GPS do arquivo não correspondia ao tempo ou à distância da corrida.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -34049,6 +34086,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runDetailEditInvalid => 'Insira uma distância e duração válidas';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'A distância e a duração não foram alteradas, porque esta corrida agora tem um trajeto de GPS.';
+
+  @override
   String get runDetailEditFailed =>
       'Não foi possível salvar suas alterações. Tente novamente.';
 
@@ -34380,6 +34421,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailRouteNameLabel => 'Nome da rota';
+
+  @override
+  String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
 
   @override
   String get runDetailNoTrackToSave =>
@@ -42223,6 +42267,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String privacyZonesLatestChangeNotSaved(Object error) {
     return 'Sua última alteração não foi salva: $error';
   }
+
+  @override
+  String get settingsWaitingNotKept =>
+      'Algumas alterações nas suas configurações não foram aplicadas. Verifique se as suas configurações estão corretas.';
 
   @override
   String get privacyZonesSavedOnPhone =>

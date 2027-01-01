@@ -741,6 +741,15 @@
       }
     }
   },
+  "importResultUnfitMaps": "{count, plural, one{1 run is here without its map, because the track in the file did not match the run's time or distance.} other{{count} runs are here without their maps, because the track in the file did not match the run's time or distance.}}",
+  "@importResultUnfitMaps": {
+    "description": "Runs from a Strava archive that have no map because the GPS track in their file starts, ends or measures outside the run's own figures, so it may not be theirs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResultTooLargeMaps": "{count, plural, one{1 run is here, but its map is too large to save to your account. Choosing the file again will not change that.} other{{count} runs are here, but their maps are too large to save to your account. Choosing the file again will not change that.}}",
   "@importResultTooLargeMaps": {
     "description": "Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help",
@@ -4862,6 +4871,10 @@
   "@runDetailEditInvalid": {
     "description": "Banner shown when the edit-run dialog has invalid distance/duration"
   },
+  "runDetailEditFiguresHaveTrack": "The distance and time were not changed, because this run has a GPS track now.",
+  "@runDetailEditFiguresHaveTrack": {
+    "description": "Run detail banner after Save in the edit form: a typed distance or time was left out because the run gained a GPS track while the form was open. The other changes were saved"
+  },
   "runDetailEditFailed": "Couldn't save your changes. Please try again.",
   "@runDetailEditFailed": {
     "description": "Banner shown when saving the run edit to local storage fails"
@@ -5356,6 +5369,10 @@
   "runDetailRouteNameLabel": "Route name",
   "@runDetailRouteNameLabel": {
     "description": "Label for the name field in the save-as-route dialog"
+  },
+  "runDetailNoGpsTrack": "No GPS track for this run",
+  "@runDetailNoGpsTrack": {
+    "description": "Run detail banner when Share, Export or Save as route finds that the run no longer has a GPS track that can be used"
   },
   "runDetailNoTrackToSave": "This run has no GPS track to save as a route",
   "@runDetailNoTrackToSave": {
@@ -15533,6 +15550,10 @@
         "type": "Object"
       }
     }
+  },
+  "settingsWaitingNotKept": "Some changes to your settings were not applied. Check that your settings are right.",
+  "@settingsWaitingNotKept": {
+    "description": "Banner shown once after the phone sent settings changes that had waited on it, made offline for example, and the account kept another value for at least one of them"
   },
   "privacyZonesSavedOnPhone": "Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.",
   "@privacyZonesSavedOnPhone": {

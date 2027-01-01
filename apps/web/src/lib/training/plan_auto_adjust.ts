@@ -68,6 +68,10 @@ export interface AutoAdjustChange {
 	/// (`shorterSession`). The client names the session and never sends the
 	/// targets, so it cannot ask for a harder one.
 	structureFrom?: string;
+	/// The distance a key session was eased to, when its kept repeats add up to
+	/// less. The server is sent this one and shortens the stored session to it
+	/// again; cutting an already cut distance could lose one more repeat.
+	easedToM?: number;
 }
 
 export interface AutoAdjustResult {
@@ -289,7 +293,19 @@ function pauseReturn(f: Frame): AutoAdjustResult | null {
 		const target = wo.targetDistanceM ?? 0;
 		if (target <= FLOOR_M) continue;
 		const eased = Math.max(FLOOR_M, Math.floor((target * factor) / 100) * 100);
-		if (eased < target) changes.push(change(wo, 'ramp_after_pause', { targetDistanceM: eased }));
+		if (eased >= target) continue;
+		if (!QUALITY_KINDS.has(wo.kind)) {
+			changes.push(change(wo, 'ramp_after_pause', { targetDistanceM: eased }));
+			continue;
+		}
+		const session = shorterSession(f.structures[wo.id], target, eased);
+		const made = change(
+			wo,
+			'ramp_after_pause',
+			session ? { targetDistanceM: session.distanceM } : { kind: 'easy', targetDistanceM: eased },
+		);
+		if (session && session.distanceM !== eased) made.easedToM = eased;
+		changes.push(made);
 	}
 	return result('pause_return', week.weekIndex, key, changes);
 }
@@ -490,7 +506,7 @@ export function autoAdjustChangesJson(result: AutoAdjustResult): AutoAdjustChang
 		workout_id: c.workoutId,
 		reason: c.reason,
 		before: stateJson(c.before),
-		after: stateJson(c.after),
+		after: stateJson(c.easedToM != null ? { ...c.after, targetDistanceM: c.easedToM } : c.after),
 		...(c.structureFrom != null ? { structure_from: c.structureFrom } : {}),
 	}));
 }

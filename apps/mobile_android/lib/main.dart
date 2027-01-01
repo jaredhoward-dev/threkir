@@ -718,11 +718,15 @@ void main() async {
         wipes.add(TodayWidgetBridge().clear());
         // And the workout both watches hold for today.
         wipes.add(WatchWorkoutBridge().publish(null));
-        for (final s in <OfflineSyncStore>[gearStore, gymStore, foodStore]) {
+        for (final s in <OfflineSyncStore>[gearStore, foodStore]) {
           wipes.add(s.clear().catchError((Object e) {
             debugPrint('Offline store clear on signedOut failed: $e');
           }));
         }
+        wipes.add(
+            gymStore.clearForSignOut(departingUserId).catchError((Object e) {
+          debugPrint('Gym store clear on signedOut failed: $e');
+        }));
         // The screen-owned store types (routines, meal templates, recipes,
         // checkpoint crossings, session plans) have no app-singleton to
         // clear — wipe their shared on-disk directories via throwaway

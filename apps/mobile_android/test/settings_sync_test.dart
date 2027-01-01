@@ -99,6 +99,7 @@ class _BagService implements SettingsService {
   final Map<String, dynamic> deviceBag;
   Future<void> Function()? onLoad;
   bool refuseNext = false;
+  Map<String, dynamic>? heldInstead;
   late Map<String, dynamic> _bag = Map.of(server);
   Map<String, dynamic>? before;
   final List<Map<String, dynamic>> writes = [];
@@ -126,6 +127,11 @@ class _BagService implements SettingsService {
 
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
+    final held = heldInstead;
+    if (held != null) {
+      _bag = server = held;
+      throw SettingsNotAppliedException([...changes.keys]);
+    }
     if (refuseNext) {
       refuseNext = false;
       throw Exception('refused');
@@ -872,6 +878,28 @@ void main() {
               'goals, which would skip this id and lose the edit');
       await svc.refresh();
       expect(prefs.goals.single.runCount, 12);
+    });
+
+    test('a goal the server holds a newer one for is shown as the server has '
+        'it, and the save throws', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({
+        'run_goals': {
+          'g': {'period': 'month', 'run_count': 12}
+        }
+      });
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      service.heldInstead = {
+        'run_goals': {
+          'g': {'period': 'month', 'run_count': 30}
+        }
+      };
+      await expectLater(
+          svc.saveGoal(const RunGoal(
+              id: 'g', period: GoalPeriod.month, runCount: 20)),
+          throwsA(isA<SettingsNotAppliedException>()));
+      expect(prefs.goals.single.runCount, 30);
     });
 
     test('the weekly copy deleted before the first goal sync stays deleted, '

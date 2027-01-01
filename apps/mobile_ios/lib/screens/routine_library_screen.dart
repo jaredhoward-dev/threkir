@@ -87,15 +87,13 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
     try {
       await widget.store.refreshWith(
         () async => [
-          for (final r in await api.fetchGymRoutines(limit: 100))
+          for (final r in await api.fetchAllGymRoutines())
             (
-              routine: r.toJson(),
-              exercises: StoredRoutineExercise.fromDetail(
-                  (await api.fetchGymRoutineDetail(r.id))?.exercises ??
-                      const []),
+              routine: r.routine.toJson(),
+              exercises: StoredRoutineExercise.fromDetail(r.exercises),
             ),
         ],
-        (fresh) => widget.store.replaceFromServer(fresh, fetchLimit: 100),
+        widget.store.replaceFromServer,
       );
       if (widget.store.hasPending) {
         await widget.store.syncWithServer(api);

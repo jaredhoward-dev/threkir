@@ -6,14 +6,24 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
+import '../lib/deleted_items.dart' show DeletedItemKind, DeletePromise;
 import '../lib/gym_discards_owed.dart';
 import '../lib/gym_session_draft.dart' show saveGymDraftAsIs;
 import '../lib/local_gym_store.dart';
 import '../lib/offline_sync_store.dart' show OfflineSyncStore, SyncState;
 import 'gym_account_fake.dart';
+
+class _StuckWrites extends InMemorySharedPreferencesStore {
+  _StuckWrites() : super.empty();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) =>
+      Completer<bool>().future;
+}
 
 /// One workout edited on the phone and on another device (decisions § 3420).
 class _Account extends ApiClient {
@@ -50,6 +60,16 @@ class _Account extends ApiClient {
   }
   Completer<void>? hold;
   final sent = Completer<void>();
+
+  /// The workouts read on their own.
+  final asked = <String>[];
+
+  /// Those reads time out.
+  bool noAnswer = false;
+
+  /// Holds the answer to such a read.
+  Completer<void>? holdRead;
+  final readOut = Completer<void>();
 
   /// What another device writes between the phone's read and its save.
   void Function()? meanwhile;
@@ -101,6 +121,9 @@ class _Account extends ApiClient {
     if (seen != null) {
       _late?.call();
       _late = null;
+    } else {
+      asked.add(id);
+      if (noAnswer) throw TimeoutException('no answer');
     }
     final plain = answerGymEdit(rows[id], this.sets[id] ?? const [],
         seen: seen, patch: patch, newSets: sets);
@@ -113,6 +136,10 @@ class _Account extends ApiClient {
       final write = meanwhile;
       meanwhile = null;
       write?.call();
+    }
+    if (seen == null) {
+      if (!readOut.isCompleted) readOut.complete();
+      await holdRead?.future;
     }
     if (answer.status == GymWorkoutSaveStatus.saved) {
       if (drop) {
@@ -171,6 +198,7 @@ class _Account extends ApiClient {
       put(id!, LocalGymStore.gymSetMaps(sets),
           row: {
             'title': title,
+            'notes': notes,
             'is_public': isPublic,
             'metadata': metadata ?? <String, dynamic>{},
           });
@@ -231,14 +259,50 @@ class _Account extends ApiClient {
     stored.clear();
   }
 
+  /// The Recently deleted switch.
+  bool trashOn = false;
+
+  /// Holds the answer to a delete once it is carried out.
+  Completer<void>? holdDelete;
+
+  /// Holds the answer that there is no trash.
+  Completer<void>? holdOff;
+  final deleteOut = Completer<void>();
+
+  Future<void> _answerDelete() async {
+    if (!deleteOut.isCompleted) deleteOut.complete();
+    await holdDelete?.future;
+  }
+
   @override
-  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+  Future<TrashMove> moveToTrash(String kind, String id) async {
+    _reach();
+    if (!trashOn) {
+      if (holdOff case final off?) {
+        if (!deleteOut.isCompleted) deleteOut.complete();
+        await off.future;
+      }
+      return TrashMove.off;
+    }
+    final there = rows.containsKey(id);
+    if (there) bin(id);
+    await _answerDelete();
+    return there ? TrashMove.moved : TrashMove.notFound;
+  }
+
+  @override
+  Future<void> deleteFromTrash(String kind, String id) async {
+    _reach();
+    _binned.remove(id);
+    trash.remove(id);
+  }
 
   @override
   Future<void> deleteGymWorkout(String id) async {
     _reach();
     deleted.add(id);
     deleteForGood(id);
+    await _answerDelete();
   }
 
   /// Deleted with the id held against a first save still on its way.
@@ -872,6 +936,452 @@ void main() {
       expect(phone.rowsById, isEmpty);
     });
 
+    // decisions § 3684
+    group('a delete waiting to be sent when its account signs out', () {
+      Future<void> signOut() async {
+        signedIn = null;
+        await phone.clearForSignOut('a');
+        expect(phone.rowsById, isEmpty);
+      }
+
+      Future<void> back() async {
+        signedIn = 'a';
+        if (await phone.carryOutDiscards(account)) {
+          expect(phone.byId('w'), isNull, reason: 'it is not shown again');
+          await phone.syncWithServer(account);
+        }
+        await refresh();
+      }
+
+      test('goes once it is back, a finished workout too', () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        expect(await remembered(), isTrue);
+        await back();
+        expect(account.deleted, ['w']);
+        expect(account.discarded, isEmpty);
+        expect(phone.workouts, isEmpty);
+        expect(await remembered(), isFalse);
+      });
+
+      test('goes though the workout was changed elsewhere since, as it would '
+          'have without the sign-out', () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        account.put('w', [_s('Squat', 5, 100), _s('Dip', 6, 0)]);
+        await back();
+        expect(account.deleted, ['w']);
+      });
+
+      test('of a draft goes while it is open, and not once finished elsewhere',
+          () async {
+        for (final finished in [false, true]) {
+          account
+            ..rows.remove('w')
+            ..deleted.clear()
+            ..put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+          await refresh();
+          await phone.deleteLocal('w');
+          await signOut();
+          account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
+              row: {'metadata': finished ? _done : _open});
+          await back();
+          expect(account.deleted, finished ? isEmpty : ['w']);
+          expect(phone.workouts, hasLength(finished ? 1 : 0));
+          expect(await remembered(), isFalse);
+        }
+      });
+
+      test('of one finished here alone goes as a finished workout', () async {
+        account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+        await refresh();
+        await phone.updateLocal('w', metadata: {'gym_adherence': 'completed'});
+        final held = phone.byId('w')!;
+        await phone.persist(StoredGymWorkout(
+          row: {...held.row, 'metadata': _done},
+          sets: held.sets,
+          syncState: SyncState.pendingUpdate,
+          base: held.base,
+        ));
+        await phone.deleteLocal('w');
+        await signOut();
+        await back();
+        expect(account.deleted, ['w']);
+        expect(account.discarded, isEmpty);
+      });
+
+      test('keeps to what the runner was told', () async {
+        for (final on in [true, false]) {
+          for (final promise in DeletePromise.values) {
+            account
+              ..trashOn = on
+              ..trash.clear()
+              ..deleted.clear()
+              ..put('w', [_s('Squat', 5, 100)]);
+            await refresh();
+            await phone.deleteLocal('w', promise: promise);
+            await signOut();
+            await back();
+            final why = '${promise.name}, on: $on';
+            final trashed = on && promise != DeletePromise.forGood;
+            final kept = !on && promise == DeletePromise.restorable;
+            expect(account.trash, trashed ? {'w'} : isEmpty, reason: why);
+            expect(account.deleted, trashed || kept ? isEmpty : ['w'],
+                reason: why);
+            expect(phone.byId('w') != null, kept, reason: why);
+            expect(await remembered(), isFalse, reason: why);
+          }
+        }
+      });
+
+      test('for good takes the copy another device put in Recently deleted',
+          () async {
+        await phone.deleteLocal('w', promise: DeletePromise.forGood);
+        await signOut();
+        account
+          ..trashOn = true
+          ..bin('w');
+        await back();
+        expect(account.trash, isEmpty);
+        expect(phone.rowsById, isEmpty);
+      });
+
+      test('promised as restorable and gone already, brings nothing back',
+          () async {
+        await phone.deleteLocal('w', promise: DeletePromise.restorable);
+        await signOut();
+        account.deleteForGood('w');
+        await back();
+        expect(phone.rowsById, isEmpty);
+        expect(await remembered(), isFalse);
+      });
+
+      test('owes nothing for a workout never sent, and is owed for one that '
+          'may have been', () async {
+        for (final sent in [false, true]) {
+          await phone.createLocal(
+              mark: phone.accountMark(),
+              id: 'n',
+              startedAt: DateTime.utc(2026, 6, 2),
+              sets: [_in('Dip', 6, 0)]);
+          if (sent) {
+            account.loseAnswer = true;
+            await phone.syncWithServer(account);
+            account.loseAnswer = false;
+          }
+          await phone.deleteLocal('n');
+          await signOut();
+          signedIn = 'a';
+          expect((await GymDiscardsOwed.load('a')).keys, sent ? ['n'] : isEmpty);
+        }
+        await back();
+        expect(account.deleted, ['n']);
+      });
+
+      test('waits for its own account, and for a connection', () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        signedIn = 'b';
+        expect(await phone.carryOutDiscards(account), isFalse);
+        signedIn = 'a';
+        account.offline = true;
+        expect(await phone.carryOutDiscards(account), isFalse);
+        expect(await remembered(), isTrue);
+        account.offline = false;
+        await back();
+        expect(account.deleted, ['w']);
+      });
+
+      test('outlives a second sign-out before it was sent', () async {
+        await phone.deleteLocal('w', promise: DeletePromise.restorable);
+        await signOut();
+        signedIn = 'a';
+        expect(await phone.carryOutDiscards(account), isTrue);
+        await signOut();
+        account.trashOn = true;
+        await back();
+        expect(account.trash, {'w'});
+      });
+
+      test('a discard owed before is still only of the version thrown away',
+          () async {
+        await discardedUnder(null);
+        signedIn = 'a';
+        expect(await phone.carryOutDiscards(account), isTrue);
+        await signOut();
+        account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+        await back();
+        expect(account.deleted, isEmpty);
+        expect(phone.workouts, hasLength(1));
+      });
+
+      /// What every screen that shows gym workouts does.
+      Future<void> load() => phone.refreshFromServer(
+            () async => [
+              for (final e in account.rows.entries)
+                (workout: {...e.value}, sets: account.sets[e.key]!),
+            ],
+            api: account,
+            ask: (_) async => const [],
+          );
+
+      Future<void> sent() async {
+        for (var i = 0; i < 200 && phone.hasPending; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(phone.hasPending, isFalse);
+      }
+
+      test('no refresh shows it again, whichever screen asks', () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        signedIn = 'a';
+        await load();
+        expect(phone.workouts, isEmpty);
+        await sent();
+        expect(account.deleted, ['w']);
+        expect(await remembered(), isFalse);
+      });
+
+      test('back as the same account while the sign-out is still queued',
+          () async {
+        await phone.deleteLocal('w');
+        signedIn = null;
+        final out = phone.clearForSignOut('a');
+        signedIn = 'a';
+        await load();
+        await out;
+        expect(phone.workouts, isEmpty);
+        await sent();
+        expect(account.deleted, ['w']);
+        await load();
+        expect(phone.workouts, isEmpty);
+      });
+
+      for (final there in [true, false]) {
+        for (final when in ['before', 'during', 'after']) {
+          test('answered $when the sign-out it is not owed, and a restore '
+              'since stands (there: $there)', () async {
+            account.trashOn = true;
+            if (!there) account.bin('w');
+            await phone.deleteLocal('w', promise: DeletePromise.restorable);
+            account.holdDelete = Completer();
+            final drain = phone.syncWithServer(account);
+            await account.deleteOut.future;
+            if (when == 'before') {
+              account.holdDelete!.complete();
+              await Future<void>.delayed(Duration.zero);
+            }
+            signedIn = null;
+            final out = phone.clearForSignOut('a');
+            if (when == 'during') {
+              await Future<void>.delayed(Duration.zero);
+              account.holdDelete!.complete();
+            }
+            await out;
+            if (when == 'after') {
+              expect(await remembered(), isTrue);
+              account.holdDelete!.complete();
+            }
+            await drain;
+            expect(phone.rowsById, isEmpty);
+            expect(await remembered(), isFalse);
+            await account.restoreTrashedGymWorkout('w');
+            await back();
+            expect(account.rows, contains('w'));
+            expect(phone.workouts, hasLength(1));
+          });
+        }
+      }
+
+      test('not found, with another account signed in, is no answer to it',
+          () async {
+        account.trashOn = true;
+        account.bin('w');
+        await phone.deleteLocal('w');
+        account.holdDelete = Completer();
+        final drain = phone.syncWithServer(account);
+        await account.deleteOut.future;
+        await signOut();
+        signedIn = 'b';
+        account.holdDelete!.complete();
+        await drain;
+        expect(await remembered(), isTrue);
+      });
+
+      test('a permanent delete answered after the sign-out is asked again',
+          () async {
+        await phone.deleteLocal('w');
+        account.holdDelete = Completer();
+        final drain = phone.syncWithServer(account);
+        await account.deleteOut.future;
+        await signOut();
+        account.holdDelete!.complete();
+        await drain;
+        expect(await remembered(), isTrue);
+      });
+
+      for (final who in [null, 'b']) {
+        test('of a session being read for it is not sent for '
+            '${who ?? 'nobody'}, and stays owed', () async {
+          account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+          await refresh();
+          await phone.deleteLocal('w');
+          account.holdRead = Completer();
+          final drain = phone.syncWithServer(account);
+          await account.readOut.future;
+          await signOut();
+          signedIn = who;
+          account.holdRead!.complete();
+          await drain;
+          expect(account.deleted, isEmpty);
+          expect(await remembered(), isTrue);
+          await back();
+          expect(account.discarded, ['w']);
+          expect(await remembered(), isFalse);
+        });
+      }
+
+      for (final (state, outAs) in [
+        ('with its account here throughout', null),
+        ('after the sign-out', (now: null)),
+        ('with another account signed in', (now: 'b')),
+        ('with its account out and back', (now: 'a')),
+      ]) {
+        test('refused for want of a trash $state, it is '
+            '${outAs == null ? 'forgotten' : 'asked again'}', () async {
+          final told = <DeletedItemKind>[];
+          OfflineSyncStore.onDeleteNotKept = (kind, _) => told.add(kind);
+          addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
+          await phone.deleteLocal('w', promise: DeletePromise.restorable);
+          await signOut();
+          signedIn = 'a';
+          expect(await phone.carryOutDiscards(account), isTrue);
+          account.holdOff = Completer();
+          final drain = phone.syncWithServer(account);
+          await account.deleteOut.future;
+          if (outAs != null) {
+            await signOut();
+            signedIn = outAs.now;
+          }
+          account.holdOff!.complete();
+          await drain;
+          expect(await remembered(), outAs != null);
+          expect(told, hasLength(outAs == null ? 1 : 0));
+          await back();
+          expect(told, [DeletedItemKind.gymWorkout]);
+          expect(account.deleted, isEmpty);
+          expect(phone.workouts, hasLength(1));
+          expect(await remembered(), isFalse);
+        });
+      }
+
+      test('a read with no answer costs one wait, not one for each', () async {
+        account.put('v', [_s('Dip', 6, 0)]);
+        await refresh();
+        await phone.deleteLocal('w');
+        await phone.deleteLocal('v');
+        await signOut();
+        signedIn = 'a';
+        account
+          ..asked.clear()
+          ..noAnswer = true;
+        expect(await phone.carryOutDiscards(account), isFalse);
+        expect(account.asked, hasLength(1));
+        expect((await GymDiscardsOwed.load('a')).keys,
+            unorderedEquals(['v', 'w']));
+        account.noAnswer = false;
+        await back();
+        expect(account.deleted, unorderedEquals(['v', 'w']));
+      });
+
+      test('a note that is never written does not keep the store full',
+          () async {
+        await phone.deleteLocal('w');
+        SharedPreferencesStorePlatform.instance = _StuckWrites();
+        signedIn = null;
+        await phone
+            .clearForSignOut('a')
+            .timeout(kGymDeletesNotedWithin + const Duration(seconds: 5));
+        expect(phone.rowsById, isEmpty);
+        expect(dir.listSync(), isEmpty);
+      });
+
+      for (final promise in [
+        DeletePromise.restorable,
+        DeletePromise.forGood,
+      ]) {
+        test('a discard owed before keeps its version and takes what the '
+            'runner was told since: ${promise.name}', () async {
+          await discardedUnder(null);
+          final asOf = (await GymDiscardsOwed.load('a'))['w']!.asOf;
+          signedIn = 'a';
+          await refresh();
+          await phone.deleteLocal('w', promise: promise);
+          await signOut();
+          final owed = (await GymDiscardsOwed.load('a'))['w']!;
+          expect(owed.asOf, asOf);
+          expect(owed.promise, promise);
+          await back();
+          final kept = promise == DeletePromise.restorable;
+          expect(account.rows.containsKey('w'), kept);
+          expect(phone.workouts, hasLength(kept ? 1 : 0));
+        });
+      }
+
+      test('a workout restored from Recently deleted is not deleted again',
+          () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        signedIn = 'a';
+        await phone.forgetDelete('w');
+        await back();
+        expect(account.deleted, isEmpty);
+        expect(phone.workouts, hasLength(1));
+      });
+
+      test('a workout restored while the account is asked about it is not '
+          'deleted again', () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        signedIn = 'a';
+        account.holdRead = Completer();
+        final carried = phone.carryOutDiscards(account);
+        await account.readOut.future;
+        await phone.forgetDelete('w');
+        account.holdRead!.complete();
+        expect(await carried, isFalse);
+        expect(phone.rowsById, isEmpty);
+        await back();
+        expect(account.deleted, isEmpty);
+        expect(phone.workouts, hasLength(1));
+      });
+
+      test('a sign-out that cannot remember it still empties the store',
+          () async {
+        await phone.deleteLocal('w');
+        File('${dir.path}/w.json').writeAsStringSync('{"pending_delete');
+        await signOut();
+        expect(dir.listSync(), isEmpty);
+        expect(await remembered(), isFalse);
+      });
+    });
+
+    test('a discard keeps to what the runner was told', () async {
+      account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+      await refresh();
+      openIt();
+      signedIn = null;
+      await phone.clear();
+      await phone.discardSession('w',
+          from: from, promise: DeletePromise.restorable);
+      signedIn = 'a';
+      expect(await phone.carryOutDiscards(account), isTrue);
+      await phone.syncWithServer(account);
+      expect(account.deleted, isEmpty, reason: 'there is no trash to take it');
+      expect(await remembered(), isFalse);
+    });
+
     test('is laid over an edit made since the return', () async {
       account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
           row: {'is_public': true});
@@ -889,6 +1399,243 @@ void main() {
       settledOn(['Squat 5x110.0', 'Row 8x50.0']);
       expect(account.rows['w']!['title'], 'Since');
       expect(account.rows['w']!['is_public'], isFalse);
+    });
+
+    // decisions § 3685
+    group('saved over another edit that waits too', () {
+      final three = [
+        _in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0), //
+      ];
+
+      /// [sets] saved here and sent with no answer, then a form opened on them,
+      /// a sign-out and back, [web] written by another device, and another edit
+      /// waiting here by the time the form is saved.
+      Future<void> savedOverAnother(
+        List<GymSetInput> sets, {
+        required bool landed,
+        void Function()? web,
+        List<GymSetInput>? form,
+      }) async {
+        await phone.updateLocal('w', sets: sets);
+        landed ? account.loseAnswer = true : account.drop = true;
+        await phone.syncWithServer(account);
+        account
+          ..loseAnswer = false
+          ..drop = false;
+        openIt();
+        await outAndBack();
+        web?.call();
+        await refresh();
+        await phone.updateLocal('w', notes: 'Since');
+        await phone.updateLocal('w',
+            from: from, title: 'Mine', sets: form ?? sets);
+      }
+
+      void keptText() {
+        expect(account.rows['w']!['title'], 'Mine');
+        expect(account.rows['w']!['notes'], 'Since');
+      }
+
+      test('a set stored and then deleted on web stays deleted', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+        keptText();
+      });
+
+      test('a set stored and then changed on web is one set', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w',
+                [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Dip', 9, 0)]));
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 9x0.0']);
+        keptText();
+      });
+
+      test('a set never stored is sent, with nothing to check', () async {
+        await savedOverAnother(three, landed: false);
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0']);
+        keptText();
+      });
+
+      test('a set taken away in a save that never arrived goes, and is not one '
+          'another device logged', () async {
+        await savedOverAnother([_in('Squat', 5, 100)], landed: false);
+        expect(phone.byId('w')!.notice, isNull,
+            reason: 'nothing is said before the account is asked');
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0']);
+        keptText();
+      });
+
+      test('it waits for a connection, over a restart, and what is changed '
+          'meanwhile stays', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        account.offline = true;
+        await phone.syncWithServer(account);
+        phone = await open();
+        await phone.updateLocal('w', sets: [...three, _in('Curl', 10, 10)]);
+        account.offline = false;
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Curl 10x10.0']);
+        keptText();
+      });
+
+      test('an edit made while the account is asked waits for the next drain',
+          () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        late Future<void> edit;
+        account.meanwhile = () => edit = phone.updateLocal('w', durationS: 99);
+        await phone.syncWithServer(account);
+        await edit;
+        expect(phone.hasPending, isTrue);
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+        expect(account.rows['w']!['duration_s'], 99);
+        keptText();
+      });
+
+      test('a second sign-out before it was asked loses none of it', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        openIt();
+        await outAndBack();
+        await refresh();
+        await phone.updateLocal('w', isPublic: true);
+        await phone.updateLocal('w', from: from, durationS: 99);
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+        expect(account.rows['w']!['is_public'], isTrue);
+        expect(account.rows['w']!['duration_s'], 99);
+        keptText();
+      });
+
+      test('a database that cannot say leaves it judged from the sets',
+          () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        account.older = true;
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0']);
+        keptText();
+      });
+
+      test('deleted elsewhere for good meanwhile, it comes back whole',
+          () async {
+        await savedOverAnother(three, landed: false);
+        account.deleteForGood('w');
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0'],
+            notice: GymWorkoutNotice.broughtBack);
+        keptText();
+      });
+
+      test('a first save stored and then changed on web is one set', () async {
+        for (final landed in [true, false]) {
+          final id = 'n$landed';
+          await phone.createLocal(
+              mark: phone.accountMark(),
+              id: id,
+              startedAt: DateTime.utc(2026, 6, 2),
+              sets: [_in('Dip', 6, 0)]);
+          account.loseAnswer = landed;
+          account.drop = !landed;
+          await phone.syncWithServer(account);
+          account
+            ..loseAnswer = false
+            ..drop = false;
+          openIt(id);
+          await outAndBack();
+          if (landed) account.put(id, [_s('Dip', 9, 0)]);
+          await refresh();
+          if (landed) await phone.updateLocal(id, notes: 'Since');
+          final sets = [_in('Dip', 6, 0), _in('Curl', 10, 10)];
+          await phone.updateLocal(id, from: from, sets: sets);
+          await phone.updateLocal(id, from: from, title: 'Mine', sets: sets);
+          await phone.syncWithServer(account);
+          expect(_show(account.sets[id]!),
+              [landed ? 'Dip 9x0.0' : 'Dip 6x0.0', 'Curl 10x10.0']);
+          expect(account.rows[id]!['title'], 'Mine');
+          expect(phone.byId(id)!.notice, isNull);
+        }
+      });
+
+      test('a check-in withdrawn goes from what is kept to ask with', () async {
+        account.put('w', [_s('Squat', 5, 100)], row: {
+          'metadata': {'session_checkin': 3, 'routine_id': 'r'},
+        });
+        await refresh();
+        await savedOverAnother(three, landed: false);
+        String onDisk() => File('${dir.path}/w.json').readAsStringSync();
+        expect(onDisk(), contains('session_checkin'));
+        await phone.stripSessionCheckins();
+        expect(onDisk(), isNot(contains('session_checkin')));
+      });
+
+      for (final seed in [7, 8, 9, 10]) {
+        test('no set typed here is lost, whatever arrived and when ($seed)',
+            () async {
+          final random = Random(seed);
+          for (var round = 0; round < 15; round++) {
+            account
+              ..rows.remove('w')
+              ..put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+            await phone.clear();
+            await refresh();
+            final landed = random.nextBool();
+            account.delayed = !landed && random.nextBool();
+            final form = [...three, if (random.nextBool()) _in('Press', 4, 40)];
+            await savedOverAnother(three,
+                landed: landed,
+                form: form,
+                web: random.nextBool()
+                    ? null
+                    : () => account.put(
+                        'w', [...account.sets['w']!, _s('Web', 1, 1)]));
+            final web = account.sets['w']!.any((s) => s['exercise_name'] == 'Web');
+            if (random.nextBool()) {
+              account.loseAnswer = true;
+              await phone.syncWithServer(account);
+              account.loseAnswer = false;
+            }
+            if (random.nextBool()) {
+              phone.dispose();
+              phone = await open();
+            }
+            await phone.updateLocal('w', sets: [
+              for (final s in phone.byId('w')!.sets)
+                _in(s['exercise_name'] as String, s['reps'] as int,
+                    (s['weight_kg'] as num).toDouble()),
+              _in('Last', 2, 20),
+            ]);
+            await phone.syncWithServer(account);
+            await phone.syncWithServer(account);
+            account.delayed = false;
+            account.takeLate()?.call();
+            expect(
+              _show(account.sets['w']!),
+              unorderedEquals([
+                'Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Last 2x20.0', //
+                if (form.length > 3) 'Press 4x40.0',
+                if (web) 'Web 1x1.0',
+              ]),
+              reason: 'round $round',
+            );
+            expect(phone.hasPending, isFalse);
+            keptText();
+          }
+        });
+      }
     });
 
     test('one the account never had is saved, with no word of a delete',

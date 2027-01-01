@@ -767,6 +767,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}'**
   String importResultUnreadableMaps(int count);
 
+  /// Runs from a Strava archive that have no map because the GPS track in their file starts, ends or measures outside the run's own figures, so it may not be theirs
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here without its map, because the track in the file did not match the run\'s time or distance.} other{{count} runs are here without their maps, because the track in the file did not match the run\'s time or distance.}}'**
+  String importResultUnfitMaps(int count);
+
   /// Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help
   ///
   /// In en, this message translates to:
@@ -5915,6 +5921,12 @@ abstract class AppLocalizations {
   /// **'Enter a valid distance and duration'**
   String get runDetailEditInvalid;
 
+  /// Run detail banner after Save in the edit form: a typed distance or time was left out because the run gained a GPS track while the form was open. The other changes were saved
+  ///
+  /// In en, this message translates to:
+  /// **'The distance and time were not changed, because this run has a GPS track now.'**
+  String get runDetailEditFiguresHaveTrack;
+
   /// Banner shown when saving the run edit to local storage fails
   ///
   /// In en, this message translates to:
@@ -6464,6 +6476,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Route name'**
   String get runDetailRouteNameLabel;
+
+  /// Run detail banner when Share, Export or Save as route finds that the run no longer has a GPS track that can be used
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS track for this run'**
+  String get runDetailNoGpsTrack;
 
   /// Banner shown when trying to save a trackless run as a route
   ///
@@ -17933,6 +17951,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your latest change was not saved: {error}'**
   String privacyZonesLatestChangeNotSaved(Object error);
+
+  /// Banner shown once after the phone sent settings changes that had waited on it, made offline for example, and the account kept another value for at least one of them
+  ///
+  /// In en, this message translates to:
+  /// **'Some changes to your settings were not applied. Check that your settings are right.'**
+  String get settingsWaitingNotKept;
 
   /// Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync
   ///

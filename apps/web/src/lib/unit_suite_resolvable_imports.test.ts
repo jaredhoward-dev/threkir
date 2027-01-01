@@ -94,6 +94,7 @@ function resolveFrom(dir: string, specifier: string): string | null {
 /// before importing what reaches them. Not walked: one that misses a module
 /// fails on its own import.
 const REPLACES_VIRTUAL_MODULES: Record<string, string> = {
+	'src/lib/core/owner_track_fresh.test.ts': 'reads a run through data.ts',
 	'src/lib/core/capped_reads.test.ts': 'runs the shipped reads in data.ts against a capped PostgREST',
 	'src/lib/core/fill_run_heart_rate.test.ts': 'runs the shipped fillRunHeartRate over a database that refuses heart rate',
 	'src/lib/core/visible_people.test.ts': 'runs the shipped people reads in data.ts over a database that holds blocks',

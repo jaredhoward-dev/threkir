@@ -1,4 +1,4 @@
--- Pins migration 20271223011359: dm_threads()' group rows read the newest
+-- Pins migrations 20271223011359 and 20280817100200: dm_threads()' group rows read the newest
 -- readable message and the unread count through the conversation index, and
 -- answer exactly what the previous body (20271217000006) answered.
 --
@@ -11,10 +11,13 @@
 -- messages of their own.
 -- Second, the cost: the read rule is wrapped in a counter and a 300-message
 -- group the viewer has read through must cost a handful of calls, where the
--- previous body ran it once per message.
+-- previous body ran it once per message. Counted on the tables as they come and
+-- again under statistics that had the planner sort the whole group (decisions
+-- § 3691), and
+-- the rows the walk reads are counted too.
 
 begin;
-select plan(4);
+select plan(7);
 
 insert into private.feature_flags (name, enabled) values ('group_messages', true)
 on conflict (name) do update set enabled = true;
@@ -267,11 +270,52 @@ begin
 end;
 $$;
 
-select ok((select count(*) from dm_threads()) = 5, 'dm_threads() still answers through the wrapped rule');
-select diag('read-rule calls: ' || (select last_value from pg_temp.read_rule_calls));
-select cmp_ok(
-  (select last_value from pg_temp.read_rule_calls), '<', 40::bigint,
+create temporary table measured (stats text primary key, groups bigint, calls bigint);
+
+create function pg_temp.messages_read() returns bigint language sql volatile as $$
+  select pg_stat_get_xact_tuples_returned('public.direct_messages'::regclass)
+       + coalesce(sum(pg_stat_get_xact_tuples_returned(indexrelid)), 0)::bigint
+    from pg_index where indrelid = 'public.direct_messages'::regclass;
+$$;
+create function pg_temp.measure(p_stats text) returns void language plpgsql as $$
+declare v_calls bigint := nextval('pg_temp.read_rule_calls'); v_groups bigint;
+begin
+  select count(*) into v_groups from public.dm_threads() where kind = 'group';
+  insert into measured values (p_stats, v_groups, nextval('pg_temp.read_rule_calls') - v_calls - 1);
+end;
+$$;
+
+select pg_temp.measure('as they come');
+
+-- Direct messages and short groups between other people, analysed: a
+-- conversation is expected to hold one message or so.
+set local session_replication_role = replica;
+insert into conversations (id, kind, title, created_by)
+select ('f1359001-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, 'group', 'Filler', 'b1359000-0000-0000-0000-0000000000b0'
+  from generate_series(1, 3000) g;
+insert into direct_messages (sender_id, conversation_id, is_group, body, created_at)
+select 'b1359000-0000-0000-0000-0000000000b0', ('f1359001-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, true,
+       'filler ' || repeat('z', 200), now() - interval '90 days' - g * interval '1 minute'
+  from generate_series(1, 3000) g;
+set local session_replication_role = origin;
+analyze direct_messages;
+analyze conversations;
+analyze conversation_participants;
+analyze user_blocks;
+select pg_temp.measure('analysed');
+
+select is((select array_agg(groups order by stats) from measured), array[5, 5]::bigint[],
+  'dm_threads() still answers through the wrapped rule');
+select diag(string_agg(stats || ': ' || calls || ' read-rule calls', '; ')) from measured;
+select cmp_ok((select calls from measured where stats = 'as they come'), '<', 40::bigint,
   'six groups, one of 300 messages, cost a bounded number of read-rule calls, not one per message');
+select cmp_ok((select calls from measured where stats = 'analysed'), '<', 40::bigint,
+  'whatever the planner expects a group to hold');
+create temporary table walk as select pg_temp.messages_read() as before;
+select is((select body from private.newest_group_message('f1359000-0000-0000-0000-000000000016', now() - interval '2 days')),
+  'busy 300', 'the walk finds the newest');
+select cmp_ok(pg_temp.messages_read() - (select before from walk), '<', 40::bigint,
+  'without reading the group through');
 
 select * from finish();
 rollback;

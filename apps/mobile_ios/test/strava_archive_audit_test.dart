@@ -351,6 +351,7 @@ void main() {
             'activities.csv': utf8.encode(fullStravaCsv(rows)),
             'activities/gps.fit': gpsFit(),
             'activities/indoor.fit': treadmillFit(),
+            'activities/gps5k.fit': gpsFit(stream: false, sessionMetres: 5000),
             'activities/broken.fit.gz': utf8.encode('this is not gzip'),
             'activities/broken.fit': utf8.encode('this is not a FIT file'),
           }));
@@ -395,6 +396,39 @@ void main() {
         ]);
         expect(whole.runs.single.metadata!['avg_bpm'], 140);
         expect(whole.heartRate, isEmpty);
+      });
+
+      test('gives it them when neither row, or only one, states a distance',
+          () async {
+        for (final (first, second) in [
+          (0.0, 0.0),
+          (5000.0, 0.0),
+          (0.0, 5000.0),
+        ]) {
+          final r = await read([
+            upload(1, '6:30:00', file: 'activities/indoor.fit', metres: first),
+            upload(2, '6:30:20',
+                file: 'activities/gps5k.fit',
+                avgHr: 151,
+                metres: second,
+                gear: 'Pegasus'),
+          ]);
+          final run = r.runs.single;
+          expect(run.distanceMetres, 5000, reason: '$first, $second');
+          expect(run.track, hasLength(5), reason: '$first, $second');
+          expect(run.metadata!['avg_bpm'], 151, reason: '$first, $second');
+          expect(r.alreadyHere, 1);
+        }
+      });
+
+      test('with no distance and a file that measures another is its own run',
+          () async {
+        final r = await read([
+          upload(1, '6:30:00', file: 'activities/indoor.fit', metres: 0),
+          upload(2, '6:30:20', file: 'activities/gps.fit', metres: 0),
+        ]);
+        expect(r.runs.map((x) => x.track.length), [0, 5]);
+        expect(r.alreadyHere, 0);
       });
 
       test('that cannot be read leaves the run as it was', () async {

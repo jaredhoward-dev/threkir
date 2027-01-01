@@ -683,6 +683,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là sans leur carte, car la trace GPS du fichier ne correspondait pas au temps ou à la distance de la course.',
+      one:
+          '$count course est là sans sa carte, car la trace GPS du fichier ne correspondait pas au temps ou à la distance de la course.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3936,6 +3949,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Saisissez une distance et une durée valides';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'La distance et la durée n\'ont pas été modifiées, car cette course a maintenant une trace GPS.';
+
+  @override
   String get runDetailEditFailed =>
       'Impossible d\'enregistrer vos modifications. Veuillez réessayer.';
 
@@ -4266,6 +4283,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Nom de l\'itinéraire';
+
+  @override
+  String get runDetailNoGpsTrack => 'Aucune trace GPS pour cette course';
 
   @override
   String get runDetailNoTrackToSave =>
@@ -12148,6 +12168,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String privacyZonesLatestChangeNotSaved(Object error) {
     return 'Votre dernière modification n\'a pas été enregistrée : $error';
   }
+
+  @override
+  String get settingsWaitingNotKept =>
+      'Certaines modifications de vos réglages n\'ont pas été appliquées. Vérifiez que vos réglages sont corrects.';
 
   @override
   String get privacyZonesSavedOnPhone =>

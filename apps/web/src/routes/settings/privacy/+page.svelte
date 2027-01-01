@@ -3,7 +3,8 @@
 	import ListRow from '#lib/components/ListRow.svelte';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { effective, updateUniversal } from '#lib/settings/settings.ts';
+	import { effective, peekCachedSettings, updateUniversal } from '#lib/settings/settings.ts';
+	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -21,6 +22,7 @@
 	import { NEARBY_RUNNERS_ENABLED } from '#lib/social/nearby_flag.ts';
 	import { geocodePlace } from '#lib/routes/geocoding.ts';
 	import { MIN_PLACE_QUERY_LENGTH } from '#lib/routes/geocoding_math.ts';
+	import { ZONES_FROM_KEY } from '#lib/settings/zone_changes.ts';
 	import { PRIVACY_ZONES_KEY, effectiveZoneRadius, type PrivacyZone } from '#lib/routes/privacy.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -215,15 +217,17 @@
 			// what a zone persists as: § 33 makes that a privacy contract, so a
 			// field later added to `PrivacyZone` has to be admitted here rather
 			// than riding along.
+			const stored = (zones: PrivacyZone[]) =>
+				zones.map((z) => ({ lat: z.lat, lng: z.lng, radius_m: effectiveZoneRadius(z) }));
 			await updateUniversal(auth.user.id, {
-				[PRIVACY_ZONES_KEY]: next.map((z) => ({
-					lat: z.lat,
-					lng: z.lng,
-					radius_m: effectiveZoneRadius(z),
-				})),
+				[PRIVACY_ZONES_KEY]: stored(next),
+				[ZONES_FROM_KEY]: stored(privacyZones),
 			});
-			privacyZones = next;
+			privacyZones = effective<PrivacyZone[]>(peekCachedSettings(auth.user.id), PRIVACY_ZONES_KEY) ?? next;
 		} catch (e) {
+			if (e instanceof SettingsNotAppliedError && auth.user) {
+				privacyZones = effective<PrivacyZone[]>(peekCachedSettings(auth.user.id), PRIVACY_ZONES_KEY) ?? [];
+			}
 			showToast(m('prefs.zoneSaveFailed', { error: errorCopy(e, m, 'prefs.zoneSaveFailed') }), 'error');
 		} finally {
 			zonesSaving--;
