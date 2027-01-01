@@ -14,6 +14,8 @@ import 'package:ui_kit/ui_kit.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/entity_link.dart';
+import '../lib/help_destination.dart';
+import '../lib/help_guides.dart' show HelpDestination;
 import '../lib/main.dart'
     show
         pendingArmGuidedRun,
@@ -58,6 +60,7 @@ import '../lib/screens/settings_integrations_screen.dart';
 import '../lib/screens/settings_preferences_screen.dart';
 import '../lib/screens/settings_pro_screen.dart';
 import '../lib/screens/settings_safety_screen.dart';
+import '../lib/screens/sign_in_screen.dart';
 import '../lib/screens/setup_wizard_screen.dart';
 import 'pump_until.dart';
 import 'shell_harness.dart';
@@ -2623,7 +2626,10 @@ void main() {
     for (final entry in expectedScreen.entries) {
       testWidgets('${entry.key.name} opens ${entry.value}', (tester) async {
         final s = await makeShellStores();
-        await pumpShell(tester, s);
+        final accountOnly = entry.key == SettingsDestination.safety ||
+            entry.key == SettingsDestination.bodyMetrics;
+        await pumpShell(tester, s,
+            api: accountOnly ? (_OnboardedApi()..uid = 'u1') : null);
         expect(find.byType(entry.value), findsNothing,
             reason: 'negative control: the screen must not already be up, or '
                 'the assertion below proves nothing');
@@ -2651,6 +2657,52 @@ void main() {
           expect(find.byType(other), findsNothing,
               reason: '${entry.key.name} also opened $other');
         }
+        tester.takeException();
+      });
+    }
+
+    // The Settings rows for these two ask a guest to sign in; a help guide's
+    // link, a notification or a plan's prompt reached the page without it.
+    for (final (name, ask, screen) in [
+      (
+        'a help guide link to Safety',
+        () => pendingHelpDestination.value = HelpDestination.safety,
+        SettingsSafetyScreen,
+      ),
+      (
+        'a request for Body metrics',
+        () => openSettings(SettingsDestination.bodyMetrics),
+        SettingsBodyMetricsScreen,
+      ),
+    ]) {
+      testWidgets('$name asks a guest to sign in, then opens', (tester) async {
+        final api = _OnboardedApi();
+        final s = await makeShellStores();
+        await pumpShell(tester, s, api: api);
+        ask();
+        await openAndSettle(tester);
+        expect(find.byType(screen), findsNothing);
+        expect(find.byType(SignInScreen), findsOneWidget);
+
+        api.uid = 'u1';
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop(true);
+        await openAndSettle(tester);
+        await openAndSettle(tester);
+        expect(find.byType(screen), findsOneWidget);
+        tester.takeException();
+      });
+
+      testWidgets('$name stays closed when the guest turns back',
+          (tester) async {
+        final s = await makeShellStores();
+        await pumpShell(tester, s, api: _OnboardedApi());
+        ask();
+        await openAndSettle(tester);
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await openAndSettle(tester);
+        await openAndSettle(tester);
+        expect(find.byType(SignInScreen), findsNothing);
+        expect(find.byType(screen), findsNothing);
         tester.takeException();
       });
     }

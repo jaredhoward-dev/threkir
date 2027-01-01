@@ -130,9 +130,21 @@ const unsettled: Waiting[] = [];
 /// everything a closed tab left in the queue is drained.
 const sending = new Set<string>();
 
-/// Writes that have settled, per user, so `loadSettings` can tell that the
-/// rows it read may be older than what the runner just did.
-const settledWrites = new Map<string, number>();
+/// Pushes the server answered, per bag (`bagKey`), so `loadSettings` can tell
+/// that a bag it read may be older than the one a push handed back.
+const landings = new Map<string, number>();
+
+function countLanding(key: string): void {
+	landings.set(key, (landings.get(key) ?? 0) + 1);
+}
+
+/// Ids this tab put in the sent record; any other id there is another tab's.
+const markedHere = new Set<string>();
+
+function recordSent(cache: PrefsCache, userId: string, deviceId: string, ids: string[]): void {
+	for (const id of ids) markedHere.add(id);
+	cache.markSent(userId, deviceId, ids);
+}
 
 let made = 0;
 
@@ -156,7 +168,6 @@ function settle(waiting: Waiting): void {
 	const at = unsettled.indexOf(waiting);
 	if (at === -1) return;
 	unsettled.splice(at, 1);
-	settledWrites.set(waiting.userId, (settledWrites.get(waiting.userId) ?? 0) + 1);
 }
 
 /// When the change was made, from its id, or NaN for an id of another form.
@@ -195,6 +206,10 @@ function keepQueued(cache: PrefsCache, userId: string, deviceId: string, waiting
 /// a device's under `<user id>/<device id>`: what a refused change is undone to.
 const serverBags = new Map<string, PrefsBag>();
 
+function bagKey(userId: string, deviceId: string, isDevice: boolean): string {
+	return isDevice ? `${userId}/${deviceId}` : userId;
+}
+
 /// `bag` as the server returned it, with this browser's changes the server
 /// does not hold yet (queued, or waiting their turn) applied in order.
 function withUnsent(
@@ -215,6 +230,65 @@ function withUnsent(
 		if (change.isDevice === isDevice) out = applyPrefsChanges(out, change.changes);
 	}
 	return out;
+}
+
+function savedBag(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean): PrefsBag | null {
+	return isDevice ? cache.readDevice(userId, deviceId) : cache.readUniversal(userId);
+}
+
+function saveBag(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean, bag: PrefsBag): void {
+	if (isDevice) cache.writeDevice(userId, deviceId, bag);
+	else cache.writeUniversal(userId, bag);
+}
+
+/// The bag to show: the saved copy, or with none the server's last answer, or
+/// nothing at all, with this browser's unsent changes on top.
+function shownBag(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean): PrefsBag {
+	return (
+		savedBag(cache, userId, deviceId, isDevice) ??
+		withUnsent(cache, userId, deviceId, serverBags.get(bagKey(userId, deviceId, isDevice)) ?? {}, isDevice)
+	);
+}
+
+/// Saves a bag this browser changed. One built on nothing but its own changes
+/// is not saved, because read back it would pass for the account's: those
+/// changes come back from the queue. A browser with no device row has no other
+/// home for its device bag.
+function saveChanged(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean, bag: PrefsBag): void {
+	if (
+		savedBag(cache, userId, deviceId, isDevice) === null &&
+		!serverBags.has(bagKey(userId, deviceId, isDevice)) &&
+		!(isDevice && !deviceIsSaved())
+	) {
+		return;
+	}
+	saveBag(cache, userId, deviceId, isDevice, bag);
+}
+
+/// The saved copy came from the server: it holds a key that is not merely
+/// queued here, or nothing is queued for that bag. The phone's `_bagKnown`
+/// (`packages/api_client/lib/src/settings_service.dart`) is the same rule.
+function savedFromServer(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean): boolean {
+	const saved = savedBag(cache, userId, deviceId, isDevice);
+	if (saved === null) return false;
+	const queued = new Set(
+		cache
+			.readPending(userId, deviceId)
+			.filter((c) => c.isDevice === isDevice)
+			.flatMap((c) => Object.keys(c.changes)),
+	);
+	return queued.size === 0 || Object.keys(saved).some((k) => !queued.has(k));
+}
+
+/// Both bags as they stand, marked when the universal one is not the account's.
+function loadedBags(cache: PrefsCache, userId: string, deviceId: string): LoadedSettings {
+	return {
+		universal: shownBag(cache, userId, deviceId, false),
+		device: shownBag(cache, userId, deviceId, true),
+		...(serverBags.has(userId) || savedFromServer(cache, userId, deviceId, false)
+			? {}
+			: { universalUnknown: true as const }),
+	};
 }
 
 function isBag(value: unknown): value is PrefsBag {
@@ -309,7 +383,7 @@ function landed(
 	const queue = cache.readPending(userId, deviceId);
 	const kept = new Set(without(queue).map((c) => c.id));
 	const replaced = queue.flatMap((c) => (c.id === undefined || kept.has(c.id) ? [] : [c.id]));
-	cache.markSent(userId, deviceId, [...new Set([...replaced, id])]);
+	recordSent(cache, userId, deviceId, [...new Set([...replaced, id])]);
 	cache.updatePending(userId, deviceId, without);
 	if (!stamped) return;
 	if (isDevice) {
@@ -333,7 +407,7 @@ function undone(
 	settle(waiting);
 	dropQueued(cache, userId, deviceId, new Set([waiting.change.id]));
 	const isDevice = waiting.change.isDevice;
-	const server = serverBags.get(isDevice ? `${userId}/${deviceId}` : userId);
+	const server = serverBags.get(bagKey(userId, deviceId, isDevice));
 	// With no answer from the server yet, the bag from before this change
 	// stands in for it; changes made since are still waiting and go back on.
 	return withUnsent(cache, userId, deviceId, server ?? base, isDevice);
@@ -347,31 +421,26 @@ function cacheFor(userId: string): PrefsCache {
 	return fenceWrites(activeCache(), () => dropEpochs.current(userId) === taken);
 }
 
-/// Synchronous cache peek. Returns the cached bags (or empty bags if
-/// the cache is cold) without touching the network. Useful for surfaces
+/// Synchronous cache peek. Returns the cached bags (or, on a cold cache,
+/// only what is queued here) without touching the network. Useful for surfaces
 /// that want to render bag-backed widgets before the `loadSettings`
 /// promise resolves — e.g. the dashboard's Fitness / Intensity cards.
 ///
 /// The hot path on a returning user gives accurate values immediately;
-/// the cold path gives empty bags so `effective<T>` falls through to
-/// the caller's fallback. The trailing `loadSettings(...)` call
+/// the cold path sets `universalUnknown`, and `effective<T>` falls through
+/// to the caller's fallback. The trailing `loadSettings(...)` call
 /// reconciles with the server.
 export function peekCachedSettings(userId: string): LoadedSettings {
 	const cache = activeCache();
-	const cachedU = cache.readUniversal(userId);
-	const cachedD = cache.readDevice(userId, getDeviceId());
-	return {
-		universal: cachedU !== null ? { ...cachedU } : {},
-		device: cachedD !== null ? { ...cachedD } : {},
-	};
+	return loadedBags(cache, userId, getDeviceId());
 }
 
 export async function loadSettings(userId: string): Promise<LoadedSettings> {
 	const { id: deviceId, saved: deviceSaved } = deviceIdentity();
 	const cache = cacheFor(userId);
-	const writesBefore = settledWrites.get(userId) ?? 0;
-	const lastSent = (): string | undefined => cache.readSent(userId, deviceId).at(-1);
-	const sentBefore = lastSent();
+	const answered = (isDevice: boolean): number => landings.get(bagKey(userId, deviceId, isDevice)) ?? 0;
+	const answeredBefore = { universal: answered(false), device: answered(true) };
+	const sentBefore = new Set(cache.readSent(userId, deviceId));
 
 	// Always attempt the server fetch so external mutations (mobile
 	// edit, another tab, service-role write) are visible. The cache is
@@ -440,25 +509,22 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 		}
 
 		const universal: PrefsBag = (universalRes.data?.prefs as PrefsBag | null) ?? {};
-		const device: PrefsBag = deviceRes
-			? ((deviceRes.data?.prefs as PrefsBag | null) ?? {})
-			: (cache.readDevice(userId, deviceId) ?? {});
+		const device: PrefsBag = (deviceRes?.data?.prefs as PrefsBag | null) ?? {};
 
-		// A change the runner made while these reads were out, here or in
-		// another tab, is newer than what they returned, and its own push
-		// stamps the cache with the server's merged bag.
-		const overtaken =
-			(settledWrites.get(userId) ?? 0) !== writesBefore ||
-			lastSent() !== sentBefore ||
-			unsettled.some((w) => w.userId === userId);
-		if (!overtaken) {
-			cache.writeUniversal(userId, withUnsent(cache, userId, deviceId, universal, false));
-			serverBags.set(userId, universal);
-			if (deviceRes) {
-				cache.writeDevice(userId, deviceId, withUnsent(cache, userId, deviceId, device, true));
-				serverBags.set(`${userId}/${deviceId}`, device);
-			}
-		}
+		// A change made while these reads were out goes on top of what they
+		// returned. Only a push of the same bag answered meanwhile, here or in
+		// another tab, sets that bag's read aside: it handed back a newer one.
+		const sentElsewhere = cache
+			.readSent(userId, deviceId)
+			.some((id) => !sentBefore.has(id) && !markedHere.has(id));
+		const take = (isDevice: boolean, before: number, bag: PrefsBag): void => {
+			if (answered(isDevice) !== before) return;
+			if (sentElsewhere && savedFromServer(cache, userId, deviceId, isDevice)) return;
+			serverBags.set(bagKey(userId, deviceId, isDevice), bag);
+			saveBag(cache, userId, deviceId, isDevice, withUnsent(cache, userId, deviceId, bag, isDevice));
+		};
+		take(false, answeredBefore.universal, universal);
+		if (deviceRes) take(true, answeredBefore.device, device);
 		if (toDrain(cache, userId, deviceId).length > 0) {
 			await atMost(
 				DRAIN_WAIT_MS,
@@ -468,23 +534,13 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 
 		// Read back: a change made offline has just been sent, or is still
 		// queued, and the rows read above hold neither.
-		return {
-			universal: cache.readUniversal(userId) ?? universal,
-			device: cache.readDevice(userId, deviceId) ?? device,
-		};
+		return loadedBags(cache, userId, deviceId);
 	} catch {
 		// Network unreachable. Use cached bags so `effective<T>` lookups
 		// resolve to the user's actual settings instead of falling
 		// through to defaults that don't match reality. Cold-cache +
-		// offline returns empty bags as the conservative default.
-		const cachedU = cache.readUniversal(userId);
-		const cachedD = cache.readDevice(userId, deviceId);
-		return {
-			universal: cachedU !== null ? { ...cachedU } : {},
-			device: cachedD !== null ? { ...cachedD } : {},
-			fromCache: true,
-			...(cachedU === null ? { universalUnknown: true as const } : {}),
-		};
+		// offline returns what is queued here, marked `universalUnknown`.
+		return { ...loadedBags(cache, userId, deviceId), fromCache: true };
 	}
 }
 
@@ -496,12 +552,9 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 	const deviceId = getDeviceId();
 	const cache = cacheFor(userId);
 
-	// Read current cached bag; fall back to {} so an offline-first
-	// write before any successful load still produces the right merged
-	// shape locally.
-	const base = cache.readUniversal(userId) ?? {};
+	const base = shownBag(cache, userId, deviceId, false);
 	const merged = applyPrefsChanges(base, changes);
-	cache.writeUniversal(userId, merged);
+	saveChanged(cache, userId, deviceId, false, merged);
 
 	// The change shows at once; its push waits for every earlier one.
 	const waiting = wait(cache, userId, deviceId, false, changes);
@@ -519,7 +572,7 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 			// another device isn't clobbered on replay.
 			queue: () => keepQueued(cache, userId, deviceId, waiting, left),
 			rollback: () =>
-				cache.writeUniversal(userId, undone(cache, userId, deviceId, waiting, base)),
+				saveChanged(cache, userId, deviceId, false, undone(cache, userId, deviceId, waiting, base)),
 		});
 	});
 	settingsSaved();
@@ -532,9 +585,9 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 	const deviceId = getDeviceId();
 	const cache = cacheFor(userId);
 
-	const base = cache.readDevice(userId, deviceId) ?? {};
+	const base = shownBag(cache, userId, deviceId, true);
 	const merged = applyPrefsChanges(base, changes);
-	cache.writeDevice(userId, deviceId, merged);
+	saveChanged(cache, userId, deviceId, true, merged);
 
 	const waiting = wait(cache, userId, deviceId, true, changes);
 	await inOrder(userId, async () => {
@@ -554,7 +607,7 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 				),
 			queue: () => keepQueued(cache, userId, deviceId, waiting, left),
 			rollback: () =>
-				cache.writeDevice(userId, deviceId, undone(cache, userId, deviceId, waiting, base)),
+				saveChanged(cache, userId, deviceId, true, undone(cache, userId, deviceId, waiting, base)),
 		});
 	});
 	settingsSaved();
@@ -639,6 +692,7 @@ async function pushUniversal(cache: PrefsCache, userId: string, changes: PrefsBa
 			.abortSignal(signal),
 	);
 	if (res.error) throw new SettingsWriteError(res);
+	countLanding(userId);
 	// Stamp the cache with the server's union, so a device with a stale
 	// base picks up the other writers' keys, not just its own delta.
 	const merged = asBag(res.data);
@@ -670,6 +724,7 @@ async function pushDevice(
 			.abortSignal(signal),
 	);
 	if (res.error) throw new SettingsWriteError(res);
+	countLanding(bagKey(userId, deviceId, true));
 	const merged = asBag(res.data);
 	if (!merged) return false;
 	cache.writeDevice(userId, deviceId, merged);
@@ -708,7 +763,7 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 		}
 		// Only what was stored in full: a tab still waiting on a change that was
 		// refused sends it itself, and so can say it was refused.
-		if (whole) cache.markSent(userId, deviceId, [change.id ?? '']);
+		if (whole) recordSent(cache, userId, deviceId, [change.id ?? '']);
 		sent.add(change.id ?? '');
 	});
 	const left = new Set(unsent.map((c) => c.id));

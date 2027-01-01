@@ -28,7 +28,8 @@ export interface PrefsLoadContext {
 /// A failed read must NOT fall back to showing form defaults: the runner
 /// could then overwrite their real prefs (including the Art 9 consent-derived
 /// fields on the body page) with defaults. So a throw from `load` leaves the
-/// page in `failed`, where the shell renders an alert with Retry instead of the
+/// page in `failed`, as does a bag that is not the account's
+/// (`universalUnknown`), where the shell renders an alert with Retry instead of the
 /// form, and every persist path stays unreachable until a reload succeeds.
 ///
 /// `load` reads everything the page shows and assigns nothing; the function
@@ -72,13 +73,19 @@ export function createPrefsPage(
 		void queue.flush();
 	});
 
+	async function readSettings(userId: string): Promise<LoadedSettings> {
+		const settings = await loadSettings(userId);
+		if (settings.universalUnknown) throw new Error('settings not read from the server');
+		return settings;
+	}
+
 	async function reload() {
 		const user = auth.user;
 		if (!user) return;
 		state.phase = 'loading';
 		state.error = null;
 		try {
-			const settings = await loadSettings(user.id);
+			const settings = await readSettings(user.id);
 			const put = await load({
 				userId: user.id,
 				settings,
@@ -103,7 +110,7 @@ export function createPrefsPage(
 	async function read(heard: LoadedSettings | null): Promise<PutSettings | null> {
 		const user = auth.user;
 		if (!user || state.phase !== 'ready') return null;
-		const settings = heard ?? (await loadSettings(user.id));
+		const settings = heard ?? (await readSettings(user.id));
 		if (auth.user?.id !== user.id) return null;
 		const put = await load({
 			userId: user.id,

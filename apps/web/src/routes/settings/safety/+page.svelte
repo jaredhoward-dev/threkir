@@ -78,13 +78,26 @@
 	const offRouteEnabled = isOffRouteEscalationEnabled();
 	let offRouteAlerts = $state(false);
 
-	onMount(async () => {
-		await auth.ready();
+	// Neither control is drawn from a bag that is not the account's: "Off"
+	// would read as the saved choice, and a save would replace the real one.
+	let choices = $state<'loading' | 'ready' | 'failed'>('loading');
+	async function loadChoices() {
 		if (!auth.user) return;
-		const [, settings] = await Promise.all([reload(), loadSettings(auth.user.id)]);
+		const settings = await loadSettings(auth.user.id);
+		if (settings.universalUnknown) {
+			choices = 'failed';
+			return;
+		}
 		const v = effective<number>(settings, 'safety_overdue_minutes');
 		overdueMinutes = v && Number.isFinite(v) ? String(v) : 'off';
 		offRouteAlerts = effective<boolean>(settings, 'safety_off_route_alerts') === true;
+		choices = 'ready';
+	}
+
+	onMount(async () => {
+		await auth.ready();
+		if (!auth.user) return;
+		await Promise.all([reload(), loadChoices()]);
 		loading = false;
 	});
 
@@ -352,34 +365,50 @@
 			<h2 id={settingRowId('safety.overdueTitle')}>{m('safety.overdueTitle')}</h2>
 			<p class="tagline">{m('safety.overdueIntro')}</p>
 		</header>
-		<label class="field overdue-field">
-			<span class="label-text">{m('safety.overdueLabel')}</span>
-			<select bind:value={overdueMinutes} onchange={saveOverdue} data-testid="safety-overdue-select">
-				<option value="off">{m('safety.overdueOff')}</option>
-				{#each OVERDUE_CHOICES as minutes (minutes)}
-					<option value={minutes}>{m('safety.overdueMinutesOption', { minutes })}</option>
-				{/each}
-			</select>
-		</label>
+		{#if choices === 'loading'}
+			<SkeletonBlock height="3.25rem" radius="var(--radius-md)" />
+		{:else if choices === 'failed'}
+			<div class="error-banner" role="alert" data-testid="safety-choices-error">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div><strong>{m('profile.sectionLoadError')}</strong></div>
+				<button
+					class="btn btn-outline"
+					onclick={handsFocus(loadChoices, ['[data-testid="safety-choices-retry"]', '[data-testid="safety-overdue-select"]'])}
+					data-testid="safety-choices-retry">{m('safety.retry')}</button
+				>
+			</div>
+		{:else}
+			<label class="field overdue-field">
+				<span class="label-text">{m('safety.overdueLabel')}</span>
+				<select bind:value={overdueMinutes} onchange={saveOverdue} data-testid="safety-overdue-select">
+					<option value="off">{m('safety.overdueOff')}</option>
+					{#each OVERDUE_CHOICES as minutes (minutes)}
+						<option value={minutes}>{m('safety.overdueMinutesOption', { minutes })}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
 		<p class="overdue-note">{m('safety.overdueNote')}</p>
 	</section>
 
 	{#if offRouteEnabled}
-		<section class="card" data-testid="safety-off-route-card">
-			<header class="section-head">
-				<h2 id={settingRowId('safety.offRouteTitle')}>{m('safety.offRouteTitle')}</h2>
-				<p class="tagline" id="safety-off-route-intro">{m('safety.offRouteIntro')}</p>
-			</header>
-			<ListRow
-				kind="toggle"
-				title={m('safety.offRouteLabel')}
-				bind:checked={offRouteAlerts}
-				onchange={saveOffRoute}
-				describedby="safety-off-route-intro"
-				testid="safety-off-route-toggle"
-			/>
-			<p class="overdue-note">{m('safety.offRouteNote')}</p>
-		</section>
+		{#if choices === 'ready'}
+			<section class="card" data-testid="safety-off-route-card">
+				<header class="section-head">
+					<h2 id={settingRowId('safety.offRouteTitle')}>{m('safety.offRouteTitle')}</h2>
+					<p class="tagline" id="safety-off-route-intro">{m('safety.offRouteIntro')}</p>
+				</header>
+				<ListRow
+					kind="toggle"
+					title={m('safety.offRouteLabel')}
+					bind:checked={offRouteAlerts}
+					onchange={saveOffRoute}
+					describedby="safety-off-route-intro"
+					testid="safety-off-route-toggle"
+				/>
+				<p class="overdue-note">{m('safety.offRouteNote')}</p>
+			</section>
+		{/if}
 	{/if}
 
 	{#if pending.length > 0}
@@ -520,6 +549,7 @@
 
 	.error-banner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding: var(--space-md) var(--space-lg);
@@ -529,7 +559,7 @@
 		color: var(--color-text);
 	}
 	.error-banner > div {
-		flex: 1;
+		flex: 1 1 10rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;

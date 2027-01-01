@@ -474,9 +474,17 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   the next successful `loadSettings` replays what a closed tab left; a
   landed write supersedes only the entries ahead of it, goal by goal for
   `run_goals`, with goals stored after an older queued clear queued again
-  behind it. `loadSettings` does not stamp the cache with rows it read
-  before a write settled, here or in another tab, or while one is still out:
-  that write's own answer is the newer bag. **Only a transport
+  behind it. **What is known is the phone's rule** (above): a change made
+  while `loadSettings`'s reads are out goes on top of what they return, and
+  only a push of the same bag answered meanwhile, here or in another tab,
+  sets that bag's read aside. A bag built on nothing but this browser's own
+  changes is not persisted. `LoadedSettings.universalUnknown` is set, on a
+  load that reached the server as on one that did not, unless the server's
+  bag is held or the saved copy came from it; `knownEffective` answers null
+  for a key such a bag lacks. Every preferences page then shows its load
+  error with Retry, and Safety shows one in place of the overdue and
+  off-route controls, since saving over an unread value would replace it.
+  **Only a transport
   failure stays queued** ([`settings_write.ts`](../../apps/web/src/lib/settings/settings_write.ts),
   decisions §559): a write PostgREST *refused* — an RLS denial, a CHECK
   violation, an expired JWT — rolls the optimistic cache entry back,
