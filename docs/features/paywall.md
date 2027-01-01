@@ -557,10 +557,14 @@ thin env-reading shell over the pure `revenuecat_links.ts` URL builder:
   holds, yearly by default) and skips the hosted package picker, so the
   buyer checks out exactly the plan the page priced.
   The Supabase user id is the App User ID, so RevenueCat keys the purchase
-  to the identity the webhook sees. On success RevenueCat redirects back to
-  `/settings/upgrade`; the `revenuecat-webhook` Edge Function flips
-  `subscription_tier` server-side and the reloaded page picks up the new
-  tier from the auth store.
+  to the identity the webhook sees. After paying, the buyer goes to the
+  **Redirect URL saved on the purchase link** in the RevenueCat dashboard
+  (Success > Behavior). The sandbox purchase of 2026-12-31 went there and not
+  to our `redirect_url`, so set it on every new link: the live one to
+  `https://threkir.com/settings/upgrade`. The sandbox link holds that address
+  too, so after a local purchase go back to the local page by hand. The
+  `revenuecat-webhook` Edge Function flips `subscription_tier` server-side and
+  the reloaded page picks up the new tier from the auth store.
 - **Management**: "Manage subscription" opens the subscriber's own page.
   RevenueCat has no shared portal address: each web subscriber has a link of
   their own, in the emails RevenueCat sends and as `management_url` on their

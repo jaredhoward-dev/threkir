@@ -18,9 +18,10 @@
 ///   1. The buyer is redirected to the Web Paywall Link with their
 ///      Supabase user id appended, so RevenueCat keys the purchase to the
 ///      same identity the webhook sees (`app_user_id`).
-///   2. On success RevenueCat redirects back to `/settings/upgrade`; the
-///      `revenuecat-webhook` Edge Function flips `subscription_tier`
-///      server-side, and the page refetches the profile on load.
+///   2. On success RevenueCat sends the buyer to the Redirect URL saved on
+///      the purchase link (paywall.md); the `revenuecat-webhook` Edge
+///      Function flips `subscription_tier` server-side, and the page
+///      refetches the profile on load.
 ///   3. Management opens the subscriber's own hosted page, which the
 ///      `manage-subscription` Edge Function looks up for them.
 ///
