@@ -654,7 +654,7 @@ class _FakeSettingsService extends SettingsService {
 
   /// What a server re-read replaces the bags with; null keeps them.
   final Map<String, dynamic>? serverValues;
-  final bool serverReachable;
+  bool serverReachable;
   int loads = 0;
 
   @override
@@ -1042,7 +1042,7 @@ void main() {
             .isNotEmpty,
         describe: 'the zones-unknown banner',
       );
-      expect(service.loads, 1);
+      expect(service.loads, 2, reason: 'once as the page opens, once to share');
       expect(find.byKey(const ValueKey('share-run-link')), findsNothing);
       await tester.pump(const Duration(seconds: 4));
       await _dropTree(tester);
@@ -1055,6 +1055,7 @@ void main() {
       final service = _FakeSettingsService(
         <String, dynamic>{},
         known: false,
+        serverReachable: false,
         serverValues: {
           'privacy_zones': [
             {'lat': track.first.lat, 'lng': track.first.lng, 'radius_m': 200},
@@ -1065,9 +1066,10 @@ void main() {
           apiClient: _SlowShareApi(),
           settingsSync: _FakeSettingsSync(Preferences(), service));
 
+      service.serverReachable = true;
       await _openShareSheet(tester);
 
-      expect(service.loads, 1);
+      expect(service.loads, 2, reason: 'once as the page opens, once to share');
       expect(
         tester
             .widget<RunShareCard>(find.byType(RunShareCard).first)
