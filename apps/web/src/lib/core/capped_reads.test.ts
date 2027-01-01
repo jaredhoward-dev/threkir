@@ -736,31 +736,39 @@ test('fetchPastEvents: a count that could not be read is null, not 0', async () 
 	assert.equal((await data.fetchPastEvents('club-1'))[0].viewer_rsvp_known, false);
 });
 
-// The runner's own lists: newest first, and every one of them (decisions § NUM-PAGES).
+// A runner's and a club's lists: newest first, and every one of them (decisions § NUM-PAGES).
 
-const OWN_LISTS = [
-	['gym_routines', 'author_id', async () => {
+const WHOLE_LISTS = [
+	['gym_routines', 'author_id', 'user-1', async () => {
 		const { routines, error } = await data.fetchGymRoutinesWithError();
 		return { rows: routines, error };
 	}],
-	['meal_templates', 'user_id', async () => {
+	['meal_templates', 'user_id', 'user-1', async () => {
 		const { templates, error } = await data.fetchMealTemplatesWithError();
 		return { rows: templates, error };
 	}],
-	['recipes', 'user_id', async () => {
+	['recipes', 'user_id', 'user-1', async () => {
 		const { recipes, error } = await data.fetchRecipesWithError();
 		return { rows: recipes, error };
+	}],
+	['nutrition_plans', 'author_id', 'user-1', async () => {
+		const { plans, error } = await data.fetchNutritionPlansWithError();
+		return { rows: plans, error };
+	}],
+	['gym_routines', 'club_id', 'club-1', async () => {
+		const { routines, error } = await data.fetchClubGymRoutineTemplatesWithError('club-1');
+		return { rows: routines, error };
 	}],
 ] as const;
 
 /// `count` rows a microsecond apart, as Postgres spells them: trailing zeros of
 /// the fraction are left off. Ids in no relation to age, as uuids are.
-function ownList(owner: string, count: number): Row[] {
+function listOf(owner: string, ownerId: string, count: number): Row[] {
 	return Array.from({ length: count }, (_, i) => {
 		const fraction = `.${String(i).padStart(6, '0')}`.replace(/\.?0+$/, '');
 		return {
 			id: `row-${shuffled(i, count)}`,
-			[owner]: 'user-1',
+			[owner]: ownerId,
 			nth: i,
 			last_modified_at: `2026-07-04T12:00:00${fraction}+00:00`,
 		};
@@ -770,11 +778,11 @@ function ownList(owner: string, count: number): Row[] {
 const nths = (rows: readonly object[]) => rows.map((r) => (r as { nth: number }).nth);
 const newestFirst = (count: number) => Array.from({ length: count }, (_, i) => count - 1 - i);
 
-for (const [table, owner, read] of OWN_LISTS) {
-	test(`${table}: every row of the runner's own, newest-modified first, past a hundred and past the cap`, async () => {
+for (const [table, owner, ownerId, read] of WHOLE_LISTS) {
+	test(`${table} by ${owner}: every row of its owner's, newest-modified first, past a hundred and past the cap`, async () => {
 		for (const [count, pages] of [[0, 1], [101, 1], [2100, 3]] as const) {
 			requests = [];
-			tables[table] = [...ownList(owner, count), { ...ownList(owner, 1)[0], id: 'not-mine', [owner]: 'user-2' }];
+			tables[table] = [...listOf(owner, ownerId, count), { ...listOf(owner, ownerId, 1)[0], id: 'not-mine', [owner]: 'someone-else' }];
 			const { rows, error } = await read();
 			assert.equal(error, null);
 			assert.deepEqual(nths(rows), newestFirst(count));
@@ -782,24 +790,24 @@ for (const [table, owner, read] of OWN_LISTS) {
 		}
 	});
 
-	test(`${table}: an exact multiple of the page size ends on an empty page`, async () => {
-		tables[table] = ownList(owner, 2 * POSTGREST_MAX_ROWS);
+	test(`${table} by ${owner}: an exact multiple of the page size ends on an empty page`, async () => {
+		tables[table] = listOf(owner, ownerId, 2 * POSTGREST_MAX_ROWS);
 		const { rows, error } = await read();
 		assert.equal(error, null);
 		assert.deepEqual(nths(rows), newestFirst(2 * POSTGREST_MAX_ROWS));
 		assert.equal(requests.length, 3);
 	});
 
-	test(`${table}: a second page that fails is an error and no rows, not a shorter list`, async () => {
-		tables[table] = ownList(owner, 2100);
+	test(`${table} by ${owner}: a second page that fails is an error and no rows, not a shorter list`, async () => {
+		tables[table] = listOf(owner, ownerId, 2100);
 		failAt = 1;
 		const { rows, error } = await read();
 		assert.ok(error);
 		assert.deepEqual(rows, []);
 	});
 
-	test(`${table}: a row changed between two pages is read once, not missed or repeated`, async () => {
-		tables[table] = ownList(owner, 2100);
+	test(`${table} by ${owner}: a row changed between two pages is read once, not missed or repeated`, async () => {
+		tables[table] = listOf(owner, ownerId, 2100);
 		const byId = [...tables[table]].sort((a, b) => (a.id < b.id ? -1 : 1));
 		const [readAlready, notYetRead] = [byId[0], byId[2099]];
 		afterRequest = (at) => {
