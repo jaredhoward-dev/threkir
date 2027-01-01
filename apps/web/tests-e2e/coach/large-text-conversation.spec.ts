@@ -68,7 +68,17 @@ async function expectHalfIsConversation(page: Page, width: number, height: numbe
 	).toBeLessThanOrEqual(1);
 
 	await ask(page);
-	await expect(page.locator('.bubble').last().locator('p').last()).toBeInViewport({ ratio: 1 });
+	const last = page.locator('.bubble').last().locator('p').last();
+	await expect
+		.poll(
+			async () => {
+				const line = (await last.boundingBox())!;
+				const bottom = line.y + line.height;
+				return bottom > 0 && bottom <= (await page.locator('form.composer').boundingBox())!.y;
+			},
+			{ message: `${at}: the answer's last line ends above the composer` }
+		)
+		.toBe(true);
 	const end = await seen(page);
 	expect(end.log, `${at}: conversation shown at its end`).toBeGreaterThanOrEqual(height / 2);
 	expect(end.composerBottom, at).toBeLessThanOrEqual(height);
