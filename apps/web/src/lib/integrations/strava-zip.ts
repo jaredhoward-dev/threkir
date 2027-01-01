@@ -44,7 +44,6 @@ import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isStoredCopy } from './garmin_dedupe';
 import { isOtherUpload, storedDurationS, type StravaEffort } from './strava_other_upload';
-import { gunzipBlob } from '../util/gunzip';
 import { resolveStravaTrackMember } from './strava_track_member';
 import {
 	classifyStravaActivity,
@@ -456,14 +455,9 @@ async function readTrack(archive: Archive, row: StravaExportRow): Promise<Activi
 async function readTrackFile({ zip, root }: Archive, { filename }: StravaExportRow): Promise<ActivityTrack> {
 	const member = resolveStravaTrackMember(filename, (name) => zip.has(root + name));
 	if (member.kind === 'none') return NO_TRACK;
-	let blob = (await zip.blob(root + filename))!;
-	let innerName = filename.split('/').pop()!;
-	if (member.gzipped) {
-		const inflated = await gunzipBlob(blob);
-		if (inflated === null) return { ...NO_TRACK, unreadable: new Error('Corrupt gzip member') };
-		blob = inflated;
-		innerName = innerName.replace(/\.gz$/i, '');
-	}
+	const blob = member.gzipped ? await zip.gunzipped(root + filename) : await zip.blob(root + filename);
+	if (blob === null) return { ...NO_TRACK, unreadable: new Error('Corrupt gzip member') };
+	const innerName = filename.split('/').pop()!.replace(/\.gz$/i, '');
 	if (member.parser === 'fit') {
 		const { run: parsed, records, exportedRunId } = await parseFitActivity(await blob.arrayBuffer()).catch((err: unknown) => {
 			throw new Error(`Corrupt FIT file: ${thrownMessage(err)}`);
