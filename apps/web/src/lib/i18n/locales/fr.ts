@@ -7348,6 +7348,7 @@ export const messages = {
 	"safetyConfirm.working": "Confirmation…",
 	"safetyConfirm.success": "Vous êtes confirmé comme contact de sécurité. Vous recevrez un e-mail lorsque cette personne termine une course.",
 	"safetyConfirm.failure": "Ce lien de confirmation est invalide ou a déjà été utilisé.",
+	"safetyConfirm.unread": "Nous n'avons pas pu savoir si c'est enregistré. Vérifiez votre connexion et appuyez de nouveau sur « Confirmer ». Si le message indique alors que le lien a déjà été utilisé, demandez à cette personne de vérifier que vous êtes bien confirmé.",
 	"safetyConfirm.missingToken": "Il manque le jeton de confirmation à ce lien.",
 	"safetyConfirm.home": "Aller sur Threkir",
 	"settingsLayout.tabPayouts": "Paiements",

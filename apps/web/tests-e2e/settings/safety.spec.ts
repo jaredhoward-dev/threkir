@@ -255,6 +255,22 @@ test.describe('/settings/safety', () => {
 			expect((after as { confirmed_at: string | null }).confirmed_at).not.toBeNull();
 			expect((after as { sms_opt_in_at: string | null }).sms_opt_in_at).not.toBeNull();
 
+			// An answer that never arrives is not a dead link: the card says it
+			// could not tell and Confirm can be pressed again.
+			await anon.route('**/rest/v1/rpc/confirm_safety_contact_by_token**', (route) => route.abort());
+			await anon.goto(`/safety/confirm?token=${token}`);
+			await anon.getByTestId('safety-confirm-button').click();
+			await expect(card).toHaveAttribute('data-state', 'unread', { timeout: 15_000 });
+			await expect(card).toContainText("We couldn't tell if that was saved.");
+			await expect(anon.getByTestId('safety-confirm-button')).toBeEnabled();
+			await expect(anon.getByTestId('safety-confirm-sms')).toBeDisabled();
+			await anon.unroute('**/rest/v1/rpc/confirm_safety_contact_by_token**');
+
+			// A link cut short is a dead link, not a lost answer.
+			await anon.goto('/safety/confirm?token=abc123');
+			await anon.getByTestId('safety-confirm-button').click();
+			await expect(card).toHaveAttribute('data-state', 'failure', { timeout: 15_000 });
+
 			// A junk / already-used token fails closed.
 			await anon.goto('/safety/confirm?token=00000000-0000-0000-0000-000000000000');
 			await expect(card).toHaveAttribute('data-state', 'prompt', { timeout: 5_000 });
@@ -410,6 +426,37 @@ test.describe('/settings/safety — you are a safety contact for', () => {
 			await expect(page.getByTestId('safety-contact-of-sms')).not.toBeChecked({
 				timeout: 10_000,
 			});
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test('SMS consent that was saved but whose answer was lost reads as on; one never sent reads as off', async ({
+		browser,
+		mockRoute,
+	}) => {
+		await plantConfirmedLink('+447700900126');
+		const ctx = await browser.newContext({ storageState: USER_B.storageStatePath });
+		const page = await ctx.newPage();
+		try {
+			let sent = false;
+			await mockRoute(page, '**/rest/v1/rpc/set_safety_sms_opt_in**', async (route) => {
+				if (sent) await route.fetch();
+				await route.abort();
+			});
+			await page.goto('/settings/safety');
+			const sms = page.getByTestId('safety-contact-of-sms');
+			await expect(sms).not.toBeChecked({ timeout: 10_000 });
+			await sms.press('Space');
+			await expect(page.getByText(/^Could not update your SMS choice/).first()).toBeVisible({ timeout: 15_000 });
+			await expect(sms).not.toBeChecked();
+			expect(await smsOptInAt()).toBeNull();
+
+			sent = true;
+			await sms.press('Space');
+			await expect.poll(smsOptInAt, { timeout: 10_000 }).not.toBeNull();
+			await expect(sms).toBeEnabled();
+			await expect(sms).toBeChecked();
 		} finally {
 			await ctx.close();
 		}

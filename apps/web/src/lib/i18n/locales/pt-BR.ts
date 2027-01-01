@@ -7347,6 +7347,7 @@ export const messages = {
 	"safetyConfirm.working": "Confirmando…",
 	"safetyConfirm.success": "Você está confirmado como contato de segurança. Você receberá um e-mail quando essa pessoa concluir uma corrida.",
 	"safetyConfirm.failure": "Este link de confirmação é inválido ou já foi usado.",
+	"safetyConfirm.unread": "Não conseguimos saber se foi salvo. Verifique sua conexão e toque em “Confirmar” de novo. Se então aparecer que o link já foi usado, peça a essa pessoa para verificar se você está confirmado.",
 	"safetyConfirm.missingToken": "Falta o token de confirmação neste link.",
 	"safetyConfirm.home": "Ir para o Threkir",
 	"settingsLayout.tabPayouts": "Repasses",

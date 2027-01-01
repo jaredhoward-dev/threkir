@@ -7348,6 +7348,7 @@ export const messages = {
 	"safetyConfirm.working": "Wird bestätigt…",
 	"safetyConfirm.success": "Du bist als Sicherheitskontakt bestätigt. Du erhältst eine E-Mail, wenn diese Person einen Lauf beendet.",
 	"safetyConfirm.failure": "Dieser Bestätigungslink ist ungültig oder wurde bereits verwendet.",
+	"safetyConfirm.unread": "Wir konnten nicht feststellen, ob das gespeichert wurde. Prüfe deine Verbindung und drücke noch einmal auf „Bestätigen“. Heißt es dann, der Link wurde bereits verwendet, bitte diese Person, nachzusehen, ob du bestätigt bist.",
 	"safetyConfirm.missingToken": "Diesem Link fehlt sein Bestätigungstoken.",
 	"safetyConfirm.home": "Zu Threkir",
 	"settingsLayout.tabPayouts": "Auszahlungen",

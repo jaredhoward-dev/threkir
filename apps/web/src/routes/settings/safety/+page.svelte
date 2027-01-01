@@ -206,7 +206,12 @@
 	}
 
 	const sayFailed = (
-		key: 'safety.confirmFailed' | 'safety.declineFailed' | 'safety.answerUnread' | 'safety.contactOfWithdrawFailed',
+		key:
+			| 'safety.confirmFailed'
+			| 'safety.declineFailed'
+			| 'safety.answerUnread'
+			| 'safety.contactOfSmsFailed'
+			| 'safety.contactOfWithdrawFailed',
 		failure: unknown,
 	) => showToast(m(key, { error: errorCopy(failure, m, key) }), 'error', 8000);
 
@@ -258,27 +263,37 @@
 		if (contactOfBusyId) return;
 		contactOfBusyId = rel.id;
 		try {
-			const ok = await setSafetySmsOptIn(rel.id, next);
-			await reload();
+			let failure: unknown;
+			const ok = await setSafetySmsOptIn(rel.id, next).catch((e) => void (failure = e));
+			if (failure) {
+				// The server may have saved it before the answer was lost.
+				const standing = await readStanding(rel.id);
+				const held = contactOf.find((r) => r.id === rel.id);
+				if (standing === 'unread' || (held && (held.sms_opt_in_at !== null) !== next)) {
+					input.checked = !next;
+					sayFailed(standing === 'unread' ? 'safety.answerUnread' : 'safety.contactOfSmsFailed', failure);
+					return;
+				}
+				if (!held) {
+					showToast(m('safety.contactOfSmsNoChange'), 'error');
+					return;
+				}
+			} else {
+				await reload();
+			}
 			// A consent control must never read as a state the server didn't
 			// record. Svelte skips re-writing `checked` when the derived value
 			// is unchanged, so a refused write would leave the user's click
 			// standing in the DOM — re-assert it from the reloaded row.
 			const after = contactOf.find((r) => r.id === rel.id);
 			input.checked = after ? after.sms_opt_in_at !== null : next;
-			if (!ok) {
+			if (!ok && !failure) {
 				showToast(m('safety.contactOfSmsNoChange'), 'error');
 				return;
 			}
 			showToast(
 				m(next ? 'safety.contactOfSmsOnToast' : 'safety.contactOfSmsOffToast'),
 				'success',
-			);
-		} catch (e) {
-			input.checked = !next;
-			showToast(
-				m('safety.contactOfSmsFailed', { error: errorCopy(e, m, 'safety.contactOfSmsFailed') }),
-				'error',
 			);
 		} finally {
 			contactOfBusyId = null;

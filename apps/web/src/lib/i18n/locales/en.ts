@@ -7368,6 +7368,7 @@ export const en = {
 	"safetyConfirm.working": "Confirming…",
 	"safetyConfirm.success": "You're confirmed as a safety contact. You'll get an email when they finish a run.",
 	"safetyConfirm.failure": "This confirmation link is invalid or has already been used.",
+	"safetyConfirm.unread": "We couldn't tell if that was saved. Check your connection and press Confirm again. If it then says the link has already been used, ask the runner to check that you're confirmed.",
 	"safetyConfirm.missingToken": "This link is missing its confirmation token.",
 	"safetyConfirm.home": "Go to Threkir",
 	"settingsLayout.tabPayouts": "Payouts",

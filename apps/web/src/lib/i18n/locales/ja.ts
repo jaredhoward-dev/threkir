@@ -7343,6 +7343,7 @@ export const messages = {
 	"safetyConfirm.working": "確認中…",
 	"safetyConfirm.success": "緊急連絡先として確認されました。この方がランを終えるとメールが届きます。",
 	"safetyConfirm.failure": "この確認リンクは無効か、すでに使用されています。",
+	"safetyConfirm.unread": "保存されたかどうかわかりませんでした。接続を確認して、もう一度「承認する」を押してください。その後、リンクが使用済みと表示された場合は、緊急連絡先として登録されているか、ランナーに確かめてもらってください。",
 	"safetyConfirm.missingToken": "このリンクには確認トークンがありません。",
 	"safetyConfirm.home": "Threkir へ",
 	"settingsLayout.tabPayouts": "受け取り",
