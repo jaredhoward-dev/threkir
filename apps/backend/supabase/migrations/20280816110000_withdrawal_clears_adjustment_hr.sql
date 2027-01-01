@@ -13,7 +13,11 @@
 --     trigger both run, applies it to the runner's own rows. It locks their
 --     plans first, as apply_plan_adjustment and revert_plan_adjustment do, so
 --     an adjustment being recorded in another session is committed before the
---     clearing reads the table, and a revert cannot deadlock with it.
+--     clearing reads the table, and a revert cannot deadlock with it. A
+--     heart-rate edit holds its workout and then waits for the plan
+--     (private.check_plan_workout_hr_target), the other way round, so the two
+--     can deadlock. No order suits both, so the clearing releases its locks
+--     and goes again: a withdrawal is never the one that fails.
 --   * private.erase_values_held_without_consent applies it to every runner
 --     without consent.
 --   * The backfill clears what earlier withdrawals left.
@@ -52,6 +56,7 @@ set search_path = public, private
 as $$
 declare
   v_keys text[] := private.health_consent_pref_keys();
+  v_tries integer := 0;
 begin
   if p_user_id is null then
     return;
@@ -65,23 +70,33 @@ begin
 
   delete from public.body_metrics where user_id = p_user_id;
 
-  perform 1 from public.training_plans tp
-   where tp.user_id = p_user_id
-   order by tp.id
-   for no key update;
+  loop
+    begin
+      perform 1 from public.training_plans tp
+       where tp.user_id = p_user_id
+       order by tp.id
+       for no key update;
 
-  update public.plan_workouts pw
-     set target_hr_min_bpm = null, target_hr_max_bpm = null
-    from public.plan_weeks pwk
-    join public.training_plans tp on tp.id = pwk.plan_id
-   where pw.week_id = pwk.id
-     and tp.user_id = p_user_id
-     and (pw.target_hr_min_bpm is not null or pw.target_hr_max_bpm is not null);
+      update public.plan_workouts pw
+         set target_hr_min_bpm = null, target_hr_max_bpm = null
+        from public.plan_weeks pwk
+        join public.training_plans tp on tp.id = pwk.plan_id
+       where pw.week_id = pwk.id
+         and tp.user_id = p_user_id
+         and (pw.target_hr_min_bpm is not null or pw.target_hr_max_bpm is not null);
 
-  update public.plan_adjustments pa
-     set changes = private.without_adjustment_hr(pa.changes)
-   where pa.user_id = p_user_id
-     and pa.changes is distinct from private.without_adjustment_hr(pa.changes);
+      update public.plan_adjustments pa
+         set changes = private.without_adjustment_hr(pa.changes)
+       where pa.user_id = p_user_id
+         and pa.changes is distinct from private.without_adjustment_hr(pa.changes);
+      exit;
+    exception when deadlock_detected then
+      v_tries := v_tries + 1;
+      if v_tries >= 5 then
+        raise;
+      end if;
+    end;
+  end loop;
 
   update public.user_settings
      set prefs = prefs - v_keys

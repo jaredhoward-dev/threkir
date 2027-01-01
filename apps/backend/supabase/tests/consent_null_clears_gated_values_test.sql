@@ -15,7 +15,7 @@
 
 begin;
 
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -181,6 +181,19 @@ select is(
   '{"weight_unit": "kg"}'::jsonb,
   'the RPC stripped every consent-gated settings key and kept the rest'
 );
+
+-- 6. The clearing and a plan write in another session (20280816110000). It
+-- locks the runner's plans, as apply_plan_adjustment does, before it clears
+-- them, and a deadlock with a heart-rate edit is retried, not raised. Row
+-- locks between sessions cannot be seen from one, so the body is pinned.
+select ok(
+  pg_get_functiondef('private.erase_consent_gated_values(uuid)'::regprocedure)
+    ~* 'from public\.training_plans tp\s+where tp\.user_id = p_user_id\s+order by tp\.id\s+for no key update;\s+update public\.plan_workouts',
+  'the clearing locks the runner''s plans before it clears their workouts');
+select ok(
+  pg_get_functiondef('private.erase_consent_gated_values(uuid)'::regprocedure)
+    ~* 'update public\.plan_adjustments .*exit;\s+exception when deadlock_detected then',
+  'and goes again after a deadlock');
 
 select * from finish();
 rollback;
