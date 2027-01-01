@@ -246,7 +246,9 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   - **A device's own changes apply in the order it made them**, whatever its
     clock did. Each change carries a line (one per browser or install, shared
     by its tabs) and a number that only goes up; over a key last changed on the
-    same line the number decides, not the time.
+    same line the number decides, not the time. A change sent again (its answer
+    was lost) changes nothing and is answered with what is held: the server
+    remembers the last 50 answered change ids.
   - **A time the client cannot vouch for is sent as `p_certain: false`.** It
     vouches when its clock differs from the server's by what it did when the
     change was made, or when the same page or app run saw as much time pass on
@@ -254,13 +256,21 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     discoverability keys, `strava_auto_share`, `auto_live_share`, the two
     consent-gated emails and the health-gated keys, an uncertain change may only
     narrow what others see (zones of both sides are kept, a withdrawn value
-    stays withdrawn). Any other key goes by the best guess: the later of the
+    stays withdrawn). The narrowed value is recorded with the time of
+    the value it was narrowed against, so the device's next uncertain change is
+    narrowed again, and a certain one replaces it only if made after that time.
+    A device that slept still vouches: what it knew is compared when the change
+    is sent. Only a clock put back takes that away. Any other key goes by the best guess: the later of the
     converted time and the last server time heard before the change.
   - **A change that is not applied is never reported as saved.** The answer's
     `not_applied` names the keys; `updateUniversal` / `updateDevice` then throw
     `SettingsNotAppliedError` (Dart `SettingsNotAppliedException`) with the
     server's values already in the saved copy, and the screen shows those. A
-    drain in the background takes the server's values without an error.
+    drain in the background has nobody waiting on it, so the open pages are given
+    the server's values and the shell says once that some changes were not
+    applied (`settings_not_kept.ts`, `SettingsService.queuedChangeNotKept`).
+    When another tab sent the change, the tab that made it reads what was not
+    taken beside the record that it was sent.
   - **When a change was made is in its queue id**, whose first part is the
     device's time. An entry queued before ids existed counts as older than
     anything timed. On web, entries an older version's tab left in the old list
@@ -279,7 +289,10 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     change to it applies; between two devices, a key that is not about privacy
     can be ordered wrongly when one of their clocks was moved while it was
     offline; and a phone that loses its stored number starts a new line, so its
-    earlier changes are then ordered by time alone.
+    earlier changes are then ordered by time alone;
+    and an iPhone restored from another's backup shares its device id, line and
+    number with the old one, so if both go on being used their changes are
+    ordered by number (Android's are not backed up).
 - **On read**: merge `user_device_settings.prefs` on top of
   `user_settings.prefs`, fall back to the default in this doc.
 - **Web: tell the runner's other open tabs** (decisions § 3559).
