@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show ListCard;
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, ListCard;
 
 import '../auth_error.dart' show friendlyError;
 import '../l10n/date_format.dart';
@@ -462,12 +462,7 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                 child: Text(l10n.commonCancel),
               ),
               FilledButton(
-                style: trims
-                    ? FilledButton.styleFrom(
-                        backgroundColor: Theme.of(ctx).colorScheme.error,
-                        foregroundColor: Theme.of(ctx).colorScheme.onError,
-                      )
-                    : null,
+                style: trims ? AppButtonStyles.dangerFill(ctx) : null,
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(l10n.planDraftStart),
               ),

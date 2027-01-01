@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import 'destructive_alert_dialog.dart';
@@ -49,9 +50,7 @@ Future<bool> confirmDestructive(
               TextButton(
                 key: confirmKey,
                 onPressed: () => Navigator.pop(ctx, true),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(ctx).colorScheme.error,
-                ),
+                style: AppButtonStyles.danger(ctx),
                 child: Text(confirmLabel),
               ),
             ],

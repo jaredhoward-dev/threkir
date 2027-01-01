@@ -5833,8 +5833,7 @@ void main() {
           }
           // Four stacked choices scroll with the text, so they sit in the
           // content: there only a button's own colour counts.
-          if (RegExp(r'foregroundColor:[^,;]*colorScheme\.error')
-              .hasMatch(block)) {
+          if (block.contains('AppButtonStyles.danger')) {
             continue;
           }
           final tm =
@@ -6048,7 +6047,7 @@ void main() {
       // Cancel first, in plain text; the confirm second, carrying the error colour.
       expect(
         src.indexOf('cancelLabel ?? l10n.commonCancel'),
-        lessThan(src.indexOf('colorScheme.error')),
+        lessThan(src.indexOf('AppButtonStyles.danger(')),
         reason: 'cancel must stay the first action so a reflex tap is safe',
       );
       expect(

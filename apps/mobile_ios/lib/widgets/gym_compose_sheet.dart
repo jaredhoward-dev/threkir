@@ -6,7 +6,13 @@ import 'package:core_models/core_models.dart'
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSpace, FieldColumn, ListCard, SectionHeader, TextLane;
+    show
+        AppButtonStyles,
+        AppSpace,
+        FieldColumn,
+        ListCard,
+        SectionHeader,
+        TextLane;
 
 import '../auth_change_aware.dart';
 import '../gym_compose_draft.dart';
@@ -777,7 +783,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
       actions: [
         TextButton(
           onPressed: _discardRecoverable,
-          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+          style: AppButtonStyles.danger(context),
           child: Text(l10n.gymSessionDiscardConfirm),
         ),
         FilledButton(

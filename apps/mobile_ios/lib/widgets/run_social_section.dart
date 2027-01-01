@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppButtonStyles,
         AppInsets,
         AppSemanticColors,
         AppSpace,
@@ -844,10 +845,11 @@ class _CommentTile extends StatelessWidget {
                     if (canDelete)
                       TextButton(
                         onPressed: onDelete,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(48, 48),
-                          foregroundColor: theme.colorScheme.error,
+                        style: AppButtonStyles.danger(context).copyWith(
+                          padding: const WidgetStatePropertyAll(
+                              EdgeInsets.symmetric(horizontal: 8)),
+                          minimumSize:
+                              const WidgetStatePropertyAll(Size(48, 48)),
                         ),
                         child: Text(l10n.runSocialDelete),
                       ),

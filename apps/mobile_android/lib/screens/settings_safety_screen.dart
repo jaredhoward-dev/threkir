@@ -5,6 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppButtonStyles,
         AppSemanticColors,
         FieldColumn,
         ListRow,
@@ -643,8 +644,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                       ),
                       trailing: TextButton(
                         onPressed: () => _remove(c),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
+                        style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyRemove),
                       ),
                     ),
@@ -840,8 +840,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         onPressed: _contactOfBusyId != null
                             ? null
                             : () => _withdrawContactOf(rel),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
+                        style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyContactOfWithdraw),
                       ),
                     ),

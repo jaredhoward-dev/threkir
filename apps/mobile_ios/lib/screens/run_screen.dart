@@ -21,10 +21,7 @@ import 'package:flutter/foundation.dart'
         visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show
-        AppInsets,
-        AppMenuRow,
-        AppSpace;
+    show AppButtonStyles, AppInsets, AppMenuRow, AppSpace;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -3082,9 +3079,7 @@ class _RunScreenState extends State<RunScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: TextButton.styleFrom(
-                foregroundColor: AppSemanticColors.of(ctx).danger,
-              ),
+              style: AppButtonStyles.danger(ctx),
               child: Text(l10n.runDiscard),
             ),
             FilledButton(
@@ -9559,9 +9554,7 @@ class RunTopBanners extends StatelessWidget {
                   if (onTurnOnPreciseLocation != null)
                     TextButton(
                       onPressed: onTurnOnPreciseLocation,
-                      style: TextButton.styleFrom(
-                        foregroundColor: semantic.onWarning,
-                      ),
+                      style: AppButtonStyles.label(semantic.onWarning),
                       child: Text(l10n.runTurnOnPreciseLocation),
                     ),
                 ],

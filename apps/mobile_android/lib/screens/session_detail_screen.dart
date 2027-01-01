@@ -1756,8 +1756,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
           TextButton(
             key: const Key('session-summary-discard'),
             onPressed: _confirmDiscard,
-            style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error),
+            style: AppButtonStyles.danger(context),
             child: Text(l10n.sessionRunDiscardConfirm),
           ),
           const SizedBox(width: AppSpace.sm),
@@ -1786,9 +1785,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
           OutlinedButton(
             key: const Key('session-summary-discard'),
             onPressed: _confirmDiscard,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              foregroundColor: Theme.of(context).colorScheme.error,
+            style: AppButtonStyles.danger(context).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(52)),
             ),
             child: Text(l10n.sessionRunDiscardConfirm),
           ),
@@ -1873,9 +1871,8 @@ class _EndDialog extends StatelessWidget {
           ),
           OutlinedButton(
             onPressed: () => Navigator.pop(context, _EndChoice.discard),
-            style: OutlinedButton.styleFrom(
-              minimumSize: size,
-              foregroundColor: Theme.of(context).colorScheme.error,
+            style: AppButtonStyles.danger(context).copyWith(
+              minimumSize: WidgetStatePropertyAll(size),
             ),
             child:
                 Text(l10n.sessionRunDiscardConfirm, textAlign: TextAlign.center),
