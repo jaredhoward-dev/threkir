@@ -367,3 +367,21 @@ for (const { width, height, px } of MENU_SCREENS) {
 		}
 	});
 }
+
+for (const { width, px } of [
+	{ width: 320, px: 16 },
+	{ width: 360, px: 20 }
+]) {
+	test.describe(`a session movement at ${px / 0.16} % on ${width} px`, () => {
+		test.use({ viewport: { width, height: 844 } });
+
+		test('its last row of buttons is whole', async ({ page }) => {
+			await openAtTextSize(page, '/sessions', px);
+			await page.locator('#main-content').getByRole('button', { name: /new session/i }).first().click();
+			const dialog = page.getByRole('dialog');
+			const remove = dialog.getByRole('button', { name: 'Remove movement' });
+			expect.soft(await keptFrom(remove)).toBe('');
+			expect.soft(await cutInside(dialog), 'cut or too wide').toEqual([]);
+		});
+	});
+}

@@ -1127,6 +1127,7 @@
 	}
 	.panel-foot {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2xs);
 	}
@@ -1278,8 +1279,7 @@
 	}
 	@media (max-width: 17rem) {
 		.kinds,
-		.movement-toggle,
-		.panel-foot {
+		.movement-toggle {
 			flex-wrap: wrap;
 		}
 		.movement-name {
