@@ -3122,7 +3122,7 @@ export const messages = {
 	"clubHome.tabTemplates": "Modèles",
 	"clubHome.tabPhotos": "Photos",
 	"clubHome.nextEvent": "Prochain événement",
-	"clubHome.goingCount": "{n} participent",
+	"clubHome.goingCount": "{n, plural, one {# participant} other {# participants}}",
 	"clubHome.postPlaceholder": "Partagez une actu avec les membres — changement de parcours, décision météo, sortie d'après-course…",
 	"clubHome.posting": "Publication…",
 	"clubHome.post": "Publier",

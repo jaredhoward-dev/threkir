@@ -10612,7 +10612,7 @@ abstract class AppLocalizations {
   /// Attendee count line on event cards
   ///
   /// In en, this message translates to:
-  /// **'{count} going'**
+  /// **'{count, plural, one{{count} going} other{{count} going}}'**
   String clubDetailGoingCount(int count);
 
   /// Empty feed for members

@@ -7098,7 +7098,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clubDetailRequestPending => 'Pedido pendente';
 
   @override
-  String get clubDetailInviteOnly => 'Apenas com convite';
+  String get clubDetailInviteOnly => 'Apenas por convite';
 
   @override
   String get clubDetailRequest => 'Solicitar';
@@ -7114,7 +7114,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count confirmados';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vão',
+      one: '$count vai',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7291,7 +7297,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>
-      'Os membros podem adotar uma rotina de ginásio do clube nas próprias rotinas. As edições numa cópia não se propagam para o modelo.';
+      'Os membros podem adotar uma rotina de ginásio do clube nas suas próprias rotinas. Edições numa cópia não voltam para o modelo.';
 
   @override
   String get clubDetailGymRoutineAdopted =>
@@ -37239,7 +37245,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get clubDetailRequestPending => 'Solicitação pendente';
 
   @override
-  String get clubDetailInviteOnly => 'Apenas com convite';
+  String get clubDetailInviteOnly => 'Apenas por convite';
 
   @override
   String get clubDetailRequest => 'Solicitar';
@@ -37255,7 +37261,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count confirmados';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vão',
+      one: '$count vai',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -37432,7 +37444,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>
-      'Os membros podem adotar uma rotina de academia do clube nas próprias rotinas. As edições em uma cópia não se propagam para o modelo.';
+      'Os membros podem adotar uma rotina de academia do clube em suas próprias rotinas. Edições em uma cópia não voltam para o modelo.';
 
   @override
   String get clubDetailGymRoutineAdopted =>

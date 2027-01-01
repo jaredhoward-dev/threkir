@@ -6533,7 +6533,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count人参加';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count人が参加',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -17413,7 +17418,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String racesMatchPrompt(String name) {
-    return 'これは$nameでしたか？公式結果をインポートします。';
+    return 'これは$nameでしたか？公式結果をインポートしましょう。';
   }
 
   @override
@@ -17479,7 +17484,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '全体ではなくあなたの結果だけをインポートするため、ゼッケン番号を入力してください。';
 
   @override
-  String get racesPasteResultHint => 'レースの結果ページから完走の詳細を入力してください。';
+  String get racesPasteResultHint => 'レースの結果ページから完走情報を入力してください。';
 
   @override
   String get racesSave => '保存';

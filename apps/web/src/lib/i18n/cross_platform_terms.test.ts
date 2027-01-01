@@ -87,6 +87,8 @@ const PAIRS: [web: string, arb: string][] = [
 	// access was removed (decisions § 3374).
 	['courseClaim.notOnBoard', 'courseClaimNotOnBoard'],
 	['courseClaim.privateNote', 'courseClaimPrivateNote'],
+	['races.ageGroup', 'racesAgeGroup'],
+	['races.ageGroupPlace', 'racesAgeGroupPlace'],
 	['waiting.asksEditRemoved', 'waitingAsksEditRemoved'],
 	['waiting.asksDeleteRemoved', 'waitingAsksDeleteRemoved'],
 	['waiting.changedByRemoved', 'waitingChangedByRemoved'],
@@ -139,9 +141,39 @@ const PAIRS: [web: string, arb: string][] = [
 	['reportDialog.reasonHarassmentLabel', 'reportReasonHarassment'],
 	['reportDialog.reasonInappropriateLabel', 'reportReasonInappropriate'],
 	['reportDialog.reasonImpersonationLabel', 'reportReasonImpersonation'],
+	// The club page, a photo's caption, an event that does not repeat and an
+	// imported race result.
+	['discover.oneOff', 'discoverOneOff'],
+	['clubEvent.recurrenceOneOff', 'eventRecurrenceOneOff'],
+	['clubHome.inviteOnly', 'clubDetailInviteOnly'],
+	['clubHome.rejectRequestTitle', 'clubDetailDenyTitle'],
+	['clubHome.replyPlaceholder', 'clubDetailWriteReplyHint'],
+	['clubHome.sessionTemplatesTitle', 'clubDetailSessionTemplatesTitle'],
+	['clubHome.sessionAdopted', 'clubDetailSessionAdopted'],
+	['clubHome.gymRoutineTemplatesTitle', 'clubDetailGymRoutineTemplatesTitle'],
+	['clubHome.gymRoutineTemplatesHint', 'clubDetailGymRoutineTemplatesHint'],
+	['runPhotos.editCaption', 'runPhotosEditCaption'],
+	['routePhotos.editCaption', 'routePhotosEditCaption'],
+	['clubPhotos.editCaption', 'clubPhotosEditCaption'],
+	['runPhotos.captionUpdateFailed', 'runPhotosCaptionError'],
+	['routePhotos.captionUpdateFailed', 'routePhotosCaptionError'],
+	['clubPhotos.captionUpdateFailed', 'clubPhotosCaptionError'],
+	['races.importResult', 'racesImportResult'],
+	['races.matchPrompt', 'racesMatchPrompt'],
+	['races.matchConfirm', 'racesMatchConfirm'],
+	['races.imported', 'racesImported'],
+	['races.officialResult', 'racesOfficialResult'],
 	['clubEvent.occurrenceCancelled', 'eventOccurrenceCancelled'],
 	['clubEvent.cancelSeriesBody', 'eventCancelSeriesBody'],
 ];
+
+// The same words, where the two catalogues name the count differently.
+const SAME_BUT_FOR_THE_COUNT: [web: string, arb: string][] = [['clubHome.goingCount', 'clubDetailGoingCount']];
+const withoutCountName = (text: string) =>
+	text
+		.replace(/\{\w+, plural, */g, '{plural, ')
+		.replace(/#|\{\w+\}/g, '{}')
+		.replace(/ \{/g, '{');
 
 // The phone sets these headings in capitals; the words are the web's.
 const CAPITALS_ON_PHONE: [web: string, arb: string][] = [
@@ -179,6 +211,7 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	{ locale: 'es', keys: /./, words: /ocurrencias?/i, use: 'fecha' },
 	{ locale: 'de', keys: /^(run|route|club)Photos/, words: /beschriftung|fototitel/i, use: 'Bildunterschrift' },
 	{ locale: 'es', keys: /^(run|route|club)Photos/, words: /título de la foto/i, use: 'pie de foto' },
+	{ locale: 'ja', keys: /^races/, words: /公式記録|記録を(インポート|貼り付け)/, use: '結果' },
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -198,6 +231,11 @@ for (const loc of SUPPORTED_LOCALES) {
 		for (const [w, a] of PAIRS) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
 			assert.equal(arb[a], web[w], `${loc}: mobile ${a} differs from web ${w}`);
+		}
+		for (const [w, a] of SAME_BUT_FOR_THE_COUNT) {
+			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
+			assert.match(web[w], /, plural,/, `${loc}: ${w} reads a count of one as a plural`);
+			assert.equal(withoutCountName(arb[a]), withoutCountName(web[w]), `${loc}: mobile ${a} differs from web ${w}`);
 		}
 		for (const [w, a] of CAPITALS_ON_PHONE) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);

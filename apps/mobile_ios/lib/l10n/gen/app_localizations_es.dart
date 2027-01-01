@@ -6792,7 +6792,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discoverCadenceAny => 'Cualquier frecuencia';
 
   @override
-  String get discoverOneOff => 'Puntual';
+  String get discoverOneOff => 'Una vez';
 
   @override
   String get discoverWeekly => 'Semanal';
@@ -7103,7 +7103,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count asistirán';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count asisten',
+      one: '$count asiste',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -7124,7 +7124,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count Zusagen';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dabei',
+      one: '$count dabei',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7186,7 +7192,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get clubDetailWriteReplyHint => 'Antwort schreiben …';
+  String get clubDetailWriteReplyHint => 'Antwort schreiben…';
 
   @override
   String get clubDetailSend => 'Senden';
@@ -7291,14 +7297,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get clubDetailAdopt => 'Übernehmen';
 
   @override
-  String get clubDetailSessionTemplatesTitle => 'Sitzungsvorlagen';
+  String get clubDetailSessionTemplatesTitle => 'Session-Vorlagen';
 
   @override
   String get clubDetailSessionAdopted =>
-      'Sitzung zu deinen Plänen hinzugefügt.';
+      'Session zu deinen Plänen hinzugefügt.';
 
   @override
-  String get clubDetailGymRoutineTemplatesTitle => 'Gym-Routinevorlagen';
+  String get clubDetailGymRoutineTemplatesTitle => 'Gym-Routine-Vorlagen';
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>

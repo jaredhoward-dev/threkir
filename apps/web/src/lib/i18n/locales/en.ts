@@ -3138,7 +3138,7 @@ export const en = {
 	"clubHome.tabTemplates": "Templates",
 	"clubHome.tabPhotos": "Photos",
 	"clubHome.nextEvent": "Next event",
-	"clubHome.goingCount": "{n} going",
+	"clubHome.goingCount": "{n, plural, one {# going} other {# going}}",
 	"clubHome.postPlaceholder": "Share an update with members — course change, weather call, post-run social…",
 	"clubHome.posting": "Posting…",
 	"clubHome.post": "Post",

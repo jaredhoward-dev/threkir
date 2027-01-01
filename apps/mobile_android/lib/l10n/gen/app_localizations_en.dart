@@ -7038,7 +7038,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count going';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count going',
+      one: '$count going',
+    );
+    return '$_temp0';
   }
 
   @override
