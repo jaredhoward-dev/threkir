@@ -536,6 +536,27 @@ cd /path/to/threkir
 melos exec --scope="run_recorder" --scope="mobile_android" --scope="api_client" --scope="gpx_parser" --scope="ui_kit" --scope="core_models" -- flutter test
 ```
 
+### A browser test that fails only in CI
+
+Run it against a Linux browser before calling it a flake. A Mac set to reduce motion skips every smooth scroll, and its fonts wrap text at other widths, so a real fault can pass there every time. On #1760 (2026-12-31) three layout tests failed only in CI: the park page's scroll to its map stopped 48 px short when the heading rewrapped mid-scroll (a real bug), a plan change line was too wide, and a map credit wrapped differently.
+
+Serve the browser from a container, at the Playwright version `apps/web/package.json` resolves to (1.66.1 here). The image tag only supplies the system libraries:
+
+```bash
+docker run -d --rm --init --ipc=host --name threkir-pw-linux -p 127.0.0.1:26399:3000 \
+  mcr.microsoft.com/playwright:v1.63.0-noble /bin/sh -c \
+  "npx -y playwright@1.66.1 install chromium chromium-headless-shell; npx -y playwright@1.66.1 run-server --port 3000 --host 0.0.0.0"
+```
+
+Then run the spec as usual with two variables set. The second lets the container's browser reach the dev server and Supabase on this machine's `localhost`:
+
+```bash
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:26399/ PW_TEST_CONNECT_EXPOSE_NETWORK='*' \
+  npm run test:e2e --workspace=apps/web -- <spec>
+```
+
+Prove the new test fails there without the fix, and stop the container after: `docker stop threkir-pw-linux`.
+
 ---
 
 ## Schema codegen — how to test the drift detector
