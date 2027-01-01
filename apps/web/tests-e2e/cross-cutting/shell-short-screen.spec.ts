@@ -97,6 +97,17 @@ test.describe('the side menu on a phone on its side', () => {
 			await nav.hover({ position: { x: 20, y: 100 } });
 			await page.mouse.wheel(0, 2000);
 			await expect(controls.last()).toBeInViewport({ ratio: 1 });
+			await expect
+				.poll(
+					() =>
+						controls.last().evaluate((el) => {
+							const nav = el.closest('nav')!;
+							const room = nav.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+							return Math.round(room - parseFloat(getComputedStyle(nav).paddingBottom));
+						}),
+					{ message: 'empty space under the last control' }
+				)
+				.toBeLessThanOrEqual(1);
 			expect(
 				await nav.evaluate((el) => el.scrollWidth - el.clientWidth),
 				'the menu scrolls sideways'

@@ -1265,15 +1265,16 @@
 		.sidebar .nav-label,
 		.sidebar .user-details,
 		.sidebar .profile-chevron,
-		.sidebar .collapse-toggle-label,
 		.sidebar .logo-text,
-		.sidebar-head-actions,
-		.collapse-toggle {
+		.sidebar-head-actions {
 			opacity: 0;
 			visibility: hidden;
 			width: 0;
 			overflow: hidden;
 			pointer-events: none;
+		}
+		.collapse-toggle {
+			display: none;
 		}
 		.sidebar .nav-label {
 			visibility: visible;
@@ -1325,7 +1326,6 @@
 			margin: 0;
 		}
 		.sidebar .sidebar-head-actions,
-		.sidebar .collapse-toggle,
 		.sidebar .user-details,
 		.sidebar .profile-chevron,
 		.sidebar .logo-text {
