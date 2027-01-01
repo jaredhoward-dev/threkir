@@ -15,7 +15,9 @@
 		getCurrentSubscription,
 	} from '#lib/util/push.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { m } from '#lib/i18n/store.svelte.ts';
+	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { distanceInPreferred, getUnit } from '#lib/format/units.svelte.ts';
+	import { METRES_PER_MILE } from '#lib/format/pace_format.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -232,7 +234,10 @@
 			return off === 0 ? m('settingsDevices.valueOn') : m('settingsDevices.cuesOff', { count: off });
 		}
 		if (shape?.kind === 'enum') return shape.options.find((o) => o.value === v)?.label ?? String(v);
-		if (shape?.kind === 'number' && shape.unit) return `${v} ${shape.unit}`;
+		if (shape?.kind === 'distance' && typeof v === 'number') {
+			const { value, unit } = distanceInPreferred(v * 1000);
+			return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: 2 })} ${unit}`;
+		}
 		return String(v);
 	}
 
@@ -287,7 +292,9 @@
 		offered?: false;
 		shape:
 			| { kind: 'bool' }
-			| { kind: 'number'; min?: number; max?: number; step?: number; unit?: string }
+			/// Stored in km, shown and typed in the runner's unit. The limits are in
+			/// that unit.
+			| { kind: 'distance'; min: number; max: Record<'km' | 'mi', number>; step: number }
 			| { kind: 'enum'; options: Array<{ value: string; label: string }> };
 	}
 
@@ -296,7 +303,7 @@
 		{ key: 'voice_feedback_enabled', shape: { kind: 'bool' } },
 		{
 			key: 'voice_feedback_interval_km',
-			shape: { kind: 'number', min: 0.1, max: 10, step: 0.1, unit: 'km' },
+			shape: { kind: 'distance', min: 0.1, max: { km: 10, mi: 6.2 }, step: 0.05 },
 		},
 		{ key: 'haptic_feedback_enabled', shape: { kind: 'bool' } },
 		{ key: 'keep_screen_on', shape: { kind: 'bool' } },
@@ -351,7 +358,8 @@
 	let addBusy = $state(false);
 	let addKey = $state<DevicePref>('voice_feedback_enabled');
 	let addValueBool = $state<boolean>(false);
-	let addValueNumber = $state<string>('');
+	let addValueDistance = $state<number | null>(null);
+	let distanceInput = $state<HTMLInputElement>();
 	let addValueEnum = $state<string>('');
 
 	function currentEditor(): KeyEditor {
@@ -375,7 +383,7 @@
 	function resetAddValues() {
 		const ed = currentEditor();
 		if (ed.shape.kind === 'bool') addValueBool = true;
-		else if (ed.shape.kind === 'number') addValueNumber = '';
+		else if (ed.shape.kind === 'distance') addValueDistance = null;
 		else if (ed.shape.kind === 'enum') addValueEnum = ed.shape.options[0].value;
 	}
 
@@ -398,10 +406,9 @@
 		// into the bag instead of refusing.
 		let value: Json;
 		if (ed.shape.kind === 'bool') value = addValueBool;
-		else if (ed.shape.kind === 'number') {
-			const n = parseFloat(addValueNumber);
-			if (!Number.isFinite(n)) return;
-			value = n;
+		else if (ed.shape.kind === 'distance') {
+			if (!distanceInput?.reportValidity() || addValueDistance === null) return;
+			value = getUnit() === 'mi' ? (addValueDistance * METRES_PER_MILE) / 1000 : addValueDistance;
 		} else value = addValueEnum;
 
 		if (addBusy) return;
@@ -636,18 +643,20 @@
 						]}
 							onclick={() => (addValueBool = false)}>{m('settingsDevices.toggleOff')}</button>
 					</div>
-				{:else if ed.shape.kind === 'number'}
+				{:else if ed.shape.kind === 'distance'}
 					<div class="unit-row">
 						<input
 							type="number"
 							class="input"
-							bind:value={addValueNumber}
+							bind:this={distanceInput}
+							bind:value={addValueDistance}
+							required
 							min={ed.shape.min}
-							max={ed.shape.max}
-							step={ed.shape.step ?? 0.1}
+							max={ed.shape.max[getUnit()]}
+							step={ed.shape.step}
 							aria-label={m('settingsDevices.overrideValueLabel')}
 						/>
-						{#if ed.shape.unit}<span class="unit">{ed.shape.unit}</span>{/if}
+						<span class="unit">{getUnit()}</span>
 					</div>
 				{:else}
 					<select bind:value={addValueEnum} class="input" aria-label={m('settingsDevices.overrideValueLabel')}>

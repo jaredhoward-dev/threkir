@@ -12284,7 +12284,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Idioma, tema, unidades de distancia y peso, formato de ritmo, mapas y el tiempo para deshacer.';
+      'Idioma, tema, unidades de distancia y peso, mapas y el tiempo para deshacer.';
 
   @override
   String get prefsPageRecording => 'Registro y voz';

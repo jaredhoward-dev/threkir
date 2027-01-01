@@ -3179,7 +3179,7 @@
   "discardChangesBusy": "Todavía se está guardando. Podrás salir cuando termine.",
   "prefsTitle": "Preferencias",
   "prefsPageDisplay": "Unidades y visualización",
-  "prefsPageDisplaySummary": "Idioma, tema, unidades de distancia y peso, formato de ritmo, mapas y el tiempo para deshacer.",
+  "prefsPageDisplaySummary": "Idioma, tema, unidades de distancia y peso, mapas y el tiempo para deshacer.",
   "prefsPageRecording": "Registro y voz",
   "prefsPageRecordingSummary": "La actividad con la que empieza un registro nuevo y lo que tu teléfono o reloj dice en voz alta mientras corres.",
   "prefsPageTraining": "Entrenamiento",

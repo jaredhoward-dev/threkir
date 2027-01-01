@@ -99,7 +99,10 @@ const HOMES: Record<string, Home> = {
 	dim_screen_while_recording: { none: 'phone-only recording preference, edited on mobile' },
 	push_subscription: { page: 'devices' },
 	map_style: { page: 'display', also: { devices: PER_DEVICE_OVERRIDE } },
-	units_pace_format: { page: 'display', also: { devices: PER_DEVICE_OVERRIDE } },
+	units_pace_format: {
+		page: 'devices',
+		also: { display: 'moves it with the distance unit; it has no control for it (decisions § 2999)' },
+	},
 	undo_window_s: { page: 'display' },
 	weight_unit: {
 		page: 'display',

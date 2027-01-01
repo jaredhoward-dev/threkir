@@ -606,6 +606,17 @@ void main() {
       expect(prefs.splitIntervalMetres, 2000);
     });
 
+    test('a stored interval no runner could follow is the activity default',
+        () async {
+      for (final km in [0, -5, 0.001]) {
+        final prefs = await freshPrefs();
+        await prefs.setSplitIntervalMetres(2000);
+        SettingsSyncService(preferences: prefs)
+            .debugApplyDevice({SettingsKeys.voiceFeedbackIntervalKm: km});
+        expect(prefs.splitIntervalMetres, 0, reason: '$km km');
+      }
+    });
+
     test('non-bool voice_feedback_enabled is ignored', () async {
       final prefs = await freshPrefs();
       await prefs.setAudioCues(true);

@@ -169,9 +169,9 @@ void main() {
     expect(api.written, ['preferred_unit']);
   });
 
-  for (final (miles, unit, typed, stored, shown) in [
-    (false, 'km', '0.5', 0.5, '0.50 km'),
-    (true, 'mi', '1', 1.609344, '1.00 mi'),
+  for (final (miles, unit, typed, stored, shown, max) in [
+    (false, 'km', '0.5', 0.5, '0.50 km', '10'),
+    (true, 'mi', '1', 1.609344, '1.00 mi', '6.2'),
   ]) {
     testWidgets('the voice interval is typed and read in $unit, stored in km',
         (tester) async {
@@ -209,6 +209,13 @@ void main() {
           matching: find.byType(AnimatedOpacity));
       expect(tester.widget<AnimatedOpacity>(shownUnit.first).opacity, 1,
           reason: 'the unit is hidden until the field is tapped');
+      for (final refused in ['0', '-1', '0.05', miles ? '6.3' : '10.1']) {
+        await tester.enterText(find.byType(TextField), refused);
+        await tester.tap(find.text(l10n.devicesAdd));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.prefsValueOutOfRange('0.1', max)), findsOneWidget,
+            reason: '$refused $unit');
+      }
       await tester.enterText(find.byType(TextField), typed);
       await tester.tap(find.text(l10n.devicesAdd));
       await tester.pumpAndSettle();

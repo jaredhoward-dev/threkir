@@ -3179,7 +3179,7 @@
   "discardChangesBusy": "Wird noch gespeichert. Du kannst die Seite verlassen, sobald der Vorgang abgeschlossen ist.",
   "prefsTitle": "Voreinstellungen",
   "prefsPageDisplay": "Einheiten & Anzeige",
-  "prefsPageDisplaySummary": "Sprache, Design, Distanz- und Gewichtseinheiten, Tempoformat, Karten und das Zeitfenster für Rückgängig.",
+  "prefsPageDisplaySummary": "Sprache, Design, Distanz- und Gewichtseinheiten, Karten und das Zeitfenster für Rückgängig.",
   "prefsPageRecording": "Aufzeichnung & Ansagen",
   "prefsPageRecordingSummary": "Die Aktivität, mit der eine neue Aufzeichnung startet, und was dein Handy oder deine Uhr beim Laufen ansagt.",
   "prefsPageTraining": "Training",

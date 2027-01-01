@@ -3179,7 +3179,7 @@
   "discardChangesBusy": "保存中です。保存が完了すると移動できます。",
   "prefsTitle": "環境設定",
   "prefsPageDisplay": "単位と表示",
-  "prefsPageDisplaySummary": "言語、テーマ、距離と体重の単位、ペースの表示形式、地図、元に戻せる時間。",
+  "prefsPageDisplaySummary": "言語、テーマ、距離と体重の単位、地図、元に戻せる時間。",
   "prefsPageRecording": "記録と音声",
   "prefsPageRecordingSummary": "新しい記録の既定のアクティビティと、ラン中にスマートフォンやウォッチが読み上げる内容。",
   "prefsPageTraining": "トレーニング",

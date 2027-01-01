@@ -12156,7 +12156,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Language, theme, distance and weight units, pace format, maps and the undo timer.';
+      'Language, theme, distance and weight units, maps and the undo timer.';
 
   @override
   String get prefsPageRecording => 'Recording & voice';
