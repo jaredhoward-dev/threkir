@@ -80,22 +80,24 @@
 		window.location.href = url;
 	}
 
-	/// Opens the billing portal where the Pro subscription was started.
-	/// Mobile purchases route through the App Store / Play Store — those
-	/// users need to cancel on-device. For web purchases RevenueCat's
-	/// no-code customer portal authenticates the user by email, so we open
-	/// the hosted portal link directly (no per-user SDK call).
-	function handleManageSubscription() {
-		if (!webCheckoutAvailable()) {
-			showToast(m('upgrade.manageWhereStarted'), 'info');
-			return;
-		}
-		const url = managementUrl();
-		if (url) {
-			window.open(url, '_blank', 'noopener,noreferrer');
-		} else {
+	let openingManagement = $state(false);
+
+	/// Same tab: a window opened after the lookup is a pop-up to the browser.
+	async function handleManageSubscription() {
+		if (openingManagement) return;
+		openingManagement = true;
+		try {
+			const url = await managementUrl();
+			if (url) {
+				window.location.href = url;
+				return;
+			}
 			showToast(m('upgrade.noActiveWebSub'), 'info');
+		} catch (e) {
+			console.error('manage subscription failed', e);
+			showToast(m('upgrade.manageFailed'), 'error');
 		}
+		openingManagement = false;
 	}
 </script>
 
@@ -219,7 +221,11 @@
 				<p class="pro-note">
 					{m('upgrade.proThanks')}
 				</p>
-				<button class="btn btn-outline" onclick={handleManageSubscription}>
+				<button
+					class="btn btn-outline"
+					onclick={handleManageSubscription}
+					aria-disabled={openingManagement}
+				>
 					{m('upgrade.manageSubscription')}
 				</button>
 			{:else if storefront === 'checkout'}

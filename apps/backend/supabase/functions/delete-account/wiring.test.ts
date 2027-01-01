@@ -367,7 +367,7 @@ Deno.test('handler uses the shared lib.ts helpers (no duplicated URL constants)'
 	for (
 		const helper of [
 			'STRAVA_DEAUTHORIZE_URL',
-			'revenueCatSubscriberUrl(',
+			'revenueCatCustomerUrl(',
 			'stripeAccountUrl(',
 			'FCM_BATCH_REMOVE_URL',
 		]
@@ -379,8 +379,8 @@ Deno.test('handler uses the shared lib.ts helpers (no duplicated URL constants)'
 		'handler must use STRAVA_DEAUTHORIZE_URL from ./lib.ts, not an inline string',
 	);
 	assert(
-		!/['"]https:\/\/api\.revenuecat\.com\/v1\/subscribers/.test(SRC),
-		'handler must use revenueCatSubscriberUrl() from ./lib.ts',
+		!/['"]https:\/\/api\.revenuecat\.com/.test(SRC),
+		'handler must use revenueCatCustomerUrl() from ./lib.ts',
 	);
 	assert(
 		!/['"]https:\/\/iid\.googleapis\.com/.test(SRC),

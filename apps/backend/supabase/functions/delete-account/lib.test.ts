@@ -13,7 +13,7 @@ import {
 	normalizeReceiptLocale,
 	RECEIPT_LOCALES,
 	refundsDeleteAttempt,
-	revenueCatSubscriberUrl,
+	revenueCatCustomerUrl,
 	stravaRevokeLookup,
 	stripeAccountUrl,
 } from './lib.ts';
@@ -22,13 +22,13 @@ Deno.test('STRAVA_DEAUTHORIZE_URL is the canonical Strava endpoint', () => {
 	assertEquals(STRAVA_DEAUTHORIZE_URL, 'https://www.strava.com/oauth/deauthorize');
 });
 
-Deno.test('revenueCatSubscriberUrl interpolates the user id', () => {
-	const url = revenueCatSubscriberUrl('abc123');
-	assertEquals(url, 'https://api.revenuecat.com/v1/subscribers/abc123');
+Deno.test('revenueCatCustomerUrl interpolates the user id', () => {
+	const url = revenueCatCustomerUrl('abc123');
+	assertEquals(url, 'https://api.revenuecat.com/v2/projects/proj437d415d/customers/abc123');
 });
 
-Deno.test('revenueCatSubscriberUrl percent-encodes non-URL-safe chars', () => {
-	const url = revenueCatSubscriberUrl('user/with spaces?and=ampersands');
+Deno.test('revenueCatCustomerUrl percent-encodes non-URL-safe chars', () => {
+	const url = revenueCatCustomerUrl('user/with spaces?and=ampersands');
 	// encodeURIComponent escapes /, space, ?, =, &
 	assertMatch(url, /user%2Fwith%20spaces%3Fand%3Dampersands$/);
 });

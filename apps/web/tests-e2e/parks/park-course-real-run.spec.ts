@@ -105,7 +105,8 @@ test.describe('a run over a real park course', () => {
 		});
 		if (courseErr) throw courseErr;
 
-		// The fixture's run, an hour ago, so it is this season's.
+		// The fixture's run, an hour ago: in the first hour of a year that is last
+		// season's, so the board is opened on the run's own month below.
 		const startMs = Math.floor((Date.now() - 3_600_000) / 1000) * 1000;
 		const track = decodeTrack(clean.track, startMs);
 		runId = await insertRun({
@@ -144,7 +145,10 @@ test.describe('a run over a real park course', () => {
 
 		const total = Math.round(Number(effort.time_seconds));
 		const shown = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-		await page.goto(`/parks/us-va/${parkSlug}/beaver-lake-trail`);
+		const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' })
+			.formatToParts(new Date(effort.started_at));
+		const part = (type: string) => parts.find((p) => p.type === type)?.value;
+		await page.goto(`/parks/us-va/${parkSlug}/beaver-lake-trail?period=${part('year')}-${part('month')}`);
 		await expect(page.getByRole('heading', { level: 1, name: courseName })).toBeVisible();
 		const rows = page.getByTestId('park-board').locator('li');
 		await expect(rows).toHaveCount(1);
