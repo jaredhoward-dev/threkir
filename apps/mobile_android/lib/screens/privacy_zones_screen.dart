@@ -194,7 +194,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final s = widget.settingsSync.service;
-    if (s == null) return;
+    if (s == null) {
+      setState(() => _saveFailure =
+          l10n.privacyZonesSaveFailed(l10n.authErrorNotSignedIn));
+      return;
+    }
     setState(() {
       _saving = true;
       _saveFailure = null;

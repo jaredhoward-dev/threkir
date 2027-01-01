@@ -1114,6 +1114,23 @@ void main() {
     });
   });
 
+  testWidgets('Save says the zones were not saved when the account went away '
+      'while editing', (tester) async {
+    final sync = _ZonesSync(_ZonesService([]));
+    await _pump(tester, sync: sync);
+    await tester.tap(find.byType(FlutterMap));
+    await tester.pump(const Duration(seconds: 1));
+    sync.signedOut = true;
+    await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+    await tester.pump();
+    expect(
+        find.text('Save failed: You need to be signed in to do that. '
+            'Sign in and try again.'),
+        findsOneWidget);
+    expect(find.byType(CircleLayer), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   // Locate me is MapFirstPage's map control, above the zone footer: as a
   // Scaffold FAB it sat on Clear all (issue #1374 IK-3).
   group('PrivacyZonesScreen — insets', () {
@@ -1237,12 +1254,13 @@ class _ZonesService extends SettingsService {
 class _ZonesSync extends SettingsSyncService {
   _ZonesSync(this._service) : super(preferences: Preferences());
   final SettingsService _service;
+  bool signedOut = false;
 
   @override
   bool get synced => true;
 
   @override
-  SettingsService? get service => _service;
+  SettingsService? get service => signedOut ? null : _service;
 
   @override
   Future<SettingsService> reloadedService() => _service.load();
