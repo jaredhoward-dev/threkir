@@ -3635,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Las carreras de una exportación de Strava o Garmin, de Salud conectada o de Salud de Apple llegan como privadas, y puedes cambiarlo en cada carrera. Las de una cuenta de Strava conectada siguen tu privacidad predeterminada de las carreras, pero aquí nunca las ve más gente que en Strava. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]]."
+            "text": "Las carreras de una exportación de Strava o Garmin, de Salud conectada o de Salud de Apple llegan como privadas, y puedes cambiarlo en cada carrera. Las de una cuenta de Strava conectada siguen tu privacidad predeterminada de las carreras, pero nunca se importan con una visibilidad más amplia que la que tienen en Strava. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]]."
           }
         ]
       }

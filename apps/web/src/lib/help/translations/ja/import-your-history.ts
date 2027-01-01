@@ -93,7 +93,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'StravaやGarminのエクスポート、ヘルスコネクト、ヘルスケアから取り込んだランは非公開になり、公開範囲はランごとに変更できます。連携したStravaアカウントのランには、ランのデフォルトプライバシー設定が適用されますが、Stravaより広い範囲に公開されることはありません。[[guide:your-data-and-privacy|あなたのデータとプライバシー]]を参照してください。',
+					text: 'StravaやGarminのエクスポート、ヘルスコネクト、ヘルスケアから取り込んだランは非公開になり、公開範囲はランごとに変更できます。連携したStravaアカウントのランには、ランのデフォルトプライバシー設定が適用されますが、Stravaより広い公開範囲で取り込まれることはありません。[[guide:your-data-and-privacy|あなたのデータとプライバシー]]を参照してください。',
 				},
 			],
 		},
@@ -123,7 +123,7 @@ export const translation: GuideTranslation = {
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',
-		's4.b2': 'b6ede791ac1b4276',
+		's4.b2': '72e2173f92bfc198',
 		's0.b2': '38746dc95049a57f',
 	},
 };

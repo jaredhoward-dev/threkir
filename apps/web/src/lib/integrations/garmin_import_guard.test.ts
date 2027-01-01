@@ -24,6 +24,7 @@ test('the import guide says which imports arrive private', () => {
 	const said = new Map(translatableStrings(guide)).get('s4.b2') ?? '';
 	assert.match(said, /Strava or Garmin export, Health Connect or Apple Health arrive private/);
 	assert.match(said, /connected Strava account follow your default run privacy/);
+	assert.match(said, /never come in more visible than they are on Strava/);
 });
 
 test('an import that cannot read the runs already here refuses', () => {

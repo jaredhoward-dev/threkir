@@ -3635,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Les courses d'un export Strava ou Garmin, de Santé Connect ou d'Apple Santé arrivent privées, et vous pouvez changer cela sur chaque course. Celles d'un compte Strava connecté suivent la confidentialité par défaut de vos courses, mais ne sont jamais visibles ici par plus de monde que sur Strava. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]]."
+            "text": "Les courses d'un export Strava ou Garmin, de Santé Connect ou d'Apple Santé arrivent privées, et vous pouvez changer cela sur chaque course. Celles d'un compte Strava connecté suivent la confidentialité par défaut de vos courses, mais ne sont jamais importées avec une visibilité plus large que celle qu'elles ont sur Strava. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]]."
           }
         ]
       }

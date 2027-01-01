@@ -93,7 +93,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'As corridas de uma exportação do Strava ou da Garmin, da Conexão Saúde ou do app Saúde da Apple chegam privadas, e você pode mudar isso em cada corrida. As de uma conta do Strava conectada seguem a privacidade padrão das suas corridas, mas nunca ficam visíveis aqui para mais pessoas do que no Strava. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]].',
+					text: 'As corridas de uma exportação do Strava ou da Garmin, da Conexão Saúde ou do app Saúde da Apple chegam privadas, e você pode mudar isso em cada corrida. As de uma conta do Strava conectada seguem a privacidade padrão das suas corridas, mas nunca são importadas com uma visibilidade mais ampla do que a que têm no Strava. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]].',
 				},
 			],
 		},
@@ -123,7 +123,7 @@ export const translation: GuideTranslation = {
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',
-		's4.b2': 'b6ede791ac1b4276',
+		's4.b2': '72e2173f92bfc198',
 		's0.b2': '38746dc95049a57f',
 	},
 };

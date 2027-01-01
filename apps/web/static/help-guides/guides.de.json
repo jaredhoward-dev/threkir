@@ -3635,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Läufe aus einem Strava- oder Garmin-Export, aus Health Connect oder aus Apple Health sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Läufe aus einem verbundenen Strava-Konto folgen deinem Standard-Datenschutz für Läufe, sind hier aber nie für mehr Personen sichtbar als auf Strava. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
+            "text": "Läufe aus einem Strava- oder Garmin-Export, aus Health Connect oder aus Apple Health sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Läufe aus einem verbundenen Strava-Konto folgen deinem Standard-Datenschutz für Läufe, werden aber nie mit einer größeren Sichtbarkeit importiert, als sie auf Strava haben. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
           }
         ]
       }

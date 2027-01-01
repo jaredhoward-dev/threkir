@@ -93,7 +93,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Las carreras de una exportación de Strava o Garmin, de Salud conectada o de Salud de Apple llegan como privadas, y puedes cambiarlo en cada carrera. Las de una cuenta de Strava conectada siguen tu privacidad predeterminada de las carreras, pero aquí nunca las ve más gente que en Strava. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].',
+					text: 'Las carreras de una exportación de Strava o Garmin, de Salud conectada o de Salud de Apple llegan como privadas, y puedes cambiarlo en cada carrera. Las de una cuenta de Strava conectada siguen tu privacidad predeterminada de las carreras, pero nunca se importan con una visibilidad más amplia que la que tienen en Strava. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].',
 				},
 			],
 		},
@@ -123,7 +123,7 @@ export const translation: GuideTranslation = {
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',
-		's4.b2': 'b6ede791ac1b4276',
+		's4.b2': '72e2173f92bfc198',
 		's0.b2': '38746dc95049a57f',
 	},
 };
