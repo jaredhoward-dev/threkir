@@ -463,7 +463,8 @@ void main() {
     api.fail = true;
     await show(tester,
         GymExerciseScreen(api: api, store: store, exerciseName: 'Deadlift'));
-    expect(find.text(_failed), findsOneWidget);
+    expect(find.text("Couldn't load this exercise's history."), findsOneWidget);
+    expect(find.text(_failed), findsNothing);
     expect(find.text('No history for this exercise yet.'), findsNothing);
   });
 

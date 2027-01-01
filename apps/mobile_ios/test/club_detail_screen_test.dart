@@ -1436,7 +1436,7 @@ void main() {
       await tap(tester, find.widgetWithText(FilledButton, 'Send'));
     }
 
-    final unread = find.text("Couldn't load this conversation.");
+    final unread = find.text("Couldn't load the replies.");
     final typed = find.widgetWithText(TextField, 'On for 7am');
 
     realtimeWidgetTest(
