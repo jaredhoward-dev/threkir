@@ -156,6 +156,7 @@ void main() {
       ({
     String owner,
     String childTable,
+    String select,
     Map<String, dynamic> Function(int) row,
     Future<List<_Read>> Function(ApiClient) read,
     List<Object> whole,
@@ -163,6 +164,7 @@ void main() {
     'saved meals': (
       owner: 'user_id',
       childTable: 'meal_template_items',
+      select: '*,meal_template_items(*)',
       row: _meal,
       read: (api) async => [
             for (final t in await api.fetchAllMealTemplates())
@@ -176,6 +178,7 @@ void main() {
     'recipes': (
       owner: 'user_id',
       childTable: 'recipe_ingredients',
+      select: '*,recipe_ingredients(*)',
       row: _recipe,
       read: (api) async => [
             for (final r in await api.fetchAllRecipes())
@@ -189,6 +192,7 @@ void main() {
     'routines': (
       owner: 'author_id',
       childTable: 'gym_routine_exercises',
+      select: '*,gym_routine_exercises(*,gym_routine_sets(*))',
       row: _routine,
       read: (api) async => [
             for (final r in await api.fetchAllGymRoutines())
@@ -222,7 +226,7 @@ void main() {
         expect(fake.requests, hasLength(3));
         for (final r in fake.requests) {
           expect(r.url.queryParameters[kind.owner], 'eq.user-1');
-          expect(r.url.queryParameters['select'], contains(kind.childTable));
+          expect(r.url.queryParameters['select'], kind.select);
         }
       });
 
