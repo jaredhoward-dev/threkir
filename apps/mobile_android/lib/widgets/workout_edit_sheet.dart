@@ -1,10 +1,9 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show FieldColumn;
+import 'package:ui_kit/ui_kit.dart' show FieldColumn, FieldPair, NamedField;
 
 import '../backend_timeout.dart';
 import '../auth_error.dart';
@@ -258,19 +257,22 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-            TextField(
-              key: const Key('workoutEditPace'),
-              controller: _paceCtl,
-              enabled: _kind != WorkoutKind.rest,
-              keyboardType: TextInputType.text,
+            NamedField(
+              label: l10n.workoutEditPaceLabel(_unitLabel),
               decoration: InputDecoration(
-                labelText: l10n.workoutEditPaceLabel(_unitLabel),
                 hintText: l10n.workoutEditPaceHint,
                 errorText: _paceError,
                 errorMaxLines: 3,
                 floatingLabelBehavior: _labelBehavior,
               ),
-              onChanged: (_) => setState(() => _paceError = null),
+              builder: (decoration) => TextField(
+                key: const Key('workoutEditPace'),
+                controller: _paceCtl,
+                enabled: _kind != WorkoutKind.rest,
+                keyboardType: TextInputType.text,
+                decoration: decoration,
+                onChanged: (_) => setState(() => _paceError = null),
+              ),
             ),
             if (_kind != WorkoutKind.rest) ..._targetRangeFields(l10n),
             if (_kind == WorkoutKind.race) ..._raceFields(l10n),
@@ -309,21 +311,6 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
           ? FloatingLabelBehavior.always
           : FloatingLabelBehavior.auto;
 
-  /// The width of [label] above its field, which Material draws at three
-  /// quarters of the field's own text size.
-  double _floatingWidth(String label) {
-    final painter = TextPainter(
-      text: TextSpan(
-          text: label, style: Theme.of(context).textTheme.bodyLarge),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width * 0.75;
-    painter.dispose();
-    return width;
-  }
-
   Widget _rangeRow({
     required Key fromKey,
     required Key toKey,
@@ -334,34 +321,40 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
     required String? error,
     required VoidCallback onEdit,
   }) {
-    final from = TextField(
-      key: fromKey,
-      controller: fromCtl,
-      keyboardType: TextInputType.number,
+    final from = NamedField(
+      label: fromLabel,
       decoration: InputDecoration(
-        labelText: fromLabel,
         errorText: error,
         errorMaxLines: 4,
         floatingLabelBehavior: FloatingLabelBehavior.always,
       ),
-      onChanged: (_) => onEdit(),
+      builder: (decoration) => TextField(
+        key: fromKey,
+        controller: fromCtl,
+        keyboardType: TextInputType.number,
+        decoration: decoration,
+        onChanged: (_) => onEdit(),
+      ),
     );
-    final to = TextField(
-      key: toKey,
-      controller: toCtl,
-      keyboardType: TextInputType.number,
+    final to = NamedField(
+      label: toLabel,
       decoration: InputDecoration(
-        labelText: toLabel,
         errorText: error == null ? null : '',
         floatingLabelBehavior: FloatingLabelBehavior.always,
       ),
-      onChanged: (_) => onEdit(),
+      builder: (decoration) => TextField(
+        key: toKey,
+        controller: toCtl,
+        keyboardType: TextInputType.number,
+        decoration: decoration,
+        onChanged: (_) => onEdit(),
+      ),
     );
     const gap = 12.0;
     return LayoutBuilder(builder: (context, constraints) {
-      final labelRoom = (constraints.maxWidth - gap) / 2 - 2 * 16;
-      if (math.max(_floatingWidth(fromLabel), _floatingWidth(toLabel)) >
-          labelRoom) {
+      final half = (constraints.maxWidth - gap) / 2;
+      if (!FieldPair.labelFits(context, fromLabel, half, floating: true) ||
+          !FieldPair.labelFits(context, toLabel, half, floating: true)) {
         return FieldColumn(children: [from, to]);
       }
       return Row(

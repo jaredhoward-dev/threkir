@@ -70,6 +70,47 @@ class PromptedField extends StatelessWidget {
       );
 }
 
+/// A field whose label is a name ("Phone for SMS (optional)"), kept whole at
+/// every width and text size.
+///
+/// An outlined field draws its label on one line: at the field's own text size
+/// while it is empty, at three quarters of it above the border. The label rests
+/// in the field where it fits there, stays above the border where only the
+/// smaller one fits, and where neither does it sits over the field and wraps,
+/// as a [PromptedField]. [builder] gets [decoration] with the label in place.
+class NamedField extends StatelessWidget {
+  const NamedField({
+    super.key,
+    required this.label,
+    this.decoration = const InputDecoration(),
+    required this.builder,
+  });
+
+  final String label;
+
+  /// The rest of the field's decoration, without a `labelText`.
+  final InputDecoration decoration;
+
+  final Widget Function(InputDecoration decoration) builder;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          if (FieldPair.labelFits(context, label, width)) {
+            return builder(decoration.copyWith(labelText: label));
+          }
+          if (FieldPair.labelFits(context, label, width, floating: true)) {
+            return builder(decoration.copyWith(
+              labelText: label,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+            ));
+          }
+          return PromptedField(prompt: label, field: builder(decoration));
+        },
+      );
+}
+
 /// Two [TextField]s side by side when both labels fit at half the width, one
 /// above the other when either does not.
 ///
@@ -88,12 +129,17 @@ class FieldPair extends StatelessWidget {
   /// The gap between the two fields when they share a row.
   static const double rowGap = AppSpace.sm;
 
-  /// An outlined field's start and end content padding, which a resting
-  /// label sits inside.
-  static const double _labelInset = 24;
+  /// What an outlined field keeps clear of its label: 12 of content padding
+  /// and the border's gap of 4, at each end.
+  static const double _labelInset = 32;
 
-  /// Whether a field [width] wide shows [label] uncut.
-  static bool labelFits(BuildContext context, String? label, double width) {
+  /// Material draws a label above the border at this share of its own size.
+  static const double _floatingScale = 0.75;
+
+  /// Whether a field [width] wide shows [label] uncut, resting in the field or,
+  /// when [floating], above its border.
+  static bool labelFits(BuildContext context, String? label, double width,
+      {bool floating = false}) {
     if (label == null || label.isEmpty) return true;
     final theme = Theme.of(context);
     final style = (theme.textTheme.bodyLarge ?? const TextStyle())
@@ -104,7 +150,8 @@ class FieldPair extends StatelessWidget {
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    final fits = painter.width <= width - _labelInset;
+    final fits = painter.width * (floating ? _floatingScale : 1) <=
+        width - _labelInset;
     painter.dispose();
     return fits;
   }
