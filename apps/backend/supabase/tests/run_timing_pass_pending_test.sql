@@ -1,9 +1,10 @@
--- Pins 20280726500000_run_timing_pass_pending.sql (decisions § 3541): when a
+-- Pins 20280726500000_run_timing_pass_pending.sql and 20280817100000
+-- (decisions § 3541, § NUM-SRV1): when a
 -- timing pass counts as on its way, when a lost one stops counting, and that
 -- nobody but the run's owner is told anything.
 
 begin;
-select plan(26);
+select plan(40);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -122,6 +123,75 @@ delete from jobs;
 insert into jobs (kind, payload) values
   ('segment_match', '{"coverage_route_id":"d4100000-0000-0000-0000-000000000002"}');
 select is(pg_temp.pending(), false, 'a re-score of someone else''s route is not told to a runner on it');
+
+-- ── a walk over the runs for a catalogue segment ──────────────────────────
+
+delete from jobs;
+insert into global_segments (id, name, waypoints, distance_m) values
+  ('d4500000-0000-0000-0000-000000000001', 'Pass Near',
+   '[{"lat":37.500,"lng":-77.500},{"lat":37.515,"lng":-77.500}]', 1668),
+  ('d4500000-0000-0000-0000-000000000002', 'Pass Far',
+   '[{"lat":40.500,"lng":-70.500},{"lat":40.515,"lng":-70.500}]', 1668),
+  ('d4500000-0000-0000-0000-000000000003', 'Pass Long',
+   '[{"lat":37.500,"lng":-77.500},{"lat":37.560,"lng":-77.500}]', 6672);
+delete from jobs;
+create function pg_temp.walk(p_segment int, p_after int) returns void language sql as $$
+  delete from public.jobs;
+  insert into public.jobs (kind, payload)
+  values ('segment_match', jsonb_strip_nulls(jsonb_build_object(
+    'segment_id', 'd4500000-0000-0000-0000-00000000000' || p_segment,
+    'after_run_id', 'd4300000-0000-0000-0000-00000000000' || p_after)));
+$$;
+
+select pg_temp.walk(1, 4);
+select is(pg_temp.pending(), true, 'a new segment''s walk will reach a run never scored');
+select pg_temp.walk(1, 5);
+select is(pg_temp.pending(), false, 'a walk past the run will not');
+select pg_temp.walk(1, null);
+select is(pg_temp.pending(), true, 'the walk''s first batch has no cursor');
+update jobs set status = 'running', locked_at = now(), attempts = 1;
+select is(pg_temp.pending(), true, 'nor does it stop counting while it runs');
+update jobs set locked_at = now() - interval '21 minutes';
+select is(pg_temp.pending(), false, 'unless its worker is lost');
+update jobs set status = 'queued', locked_at = null, attempts = max_attempts;
+select is(pg_temp.pending(), false, 'or it has no attempt left');
+select pg_temp.walk(1, 4);
+select is(
+  pg_temp.seen_by('d4000000-0000-0000-0000-0000000000b2', 'd4300000-0000-0000-0000-000000000005'),
+  null::boolean, 'someone else still reads unknown');
+update global_segments set is_active = false where id = 'd4500000-0000-0000-0000-000000000001';
+select pg_temp.walk(1, 4);
+select is(pg_temp.pending(), false, 'a pulled segment''s walk reaches nobody');
+update global_segments set is_active = true where id = 'd4500000-0000-0000-0000-000000000001';
+
+create function pg_temp.same_as_walk() returns boolean language plpgsql as $$
+declare s int; v_same boolean := true;
+begin
+  for s in 1 .. 3 loop
+    perform pg_temp.walk(s, 4);
+    v_same := v_same and pg_temp.pending() = exists (
+      select 1 from public.segment_backfill_runs(
+        ('d4500000-0000-0000-0000-00000000000' || s)::uuid,
+        'd4300000-0000-0000-0000-000000000004', 100) b
+       where b.run_id = 'd4300000-0000-0000-0000-000000000005');
+  end loop;
+  return v_same;
+end;
+$$;
+select ok(pg_temp.same_as_walk(), 'the walk''s own list agrees for a run never scored');
+insert into run_track_extents (run_id, track_version, min_lat, min_lng, max_lat, max_lng)
+values ('d4300000-0000-0000-0000-000000000005', 'v1', 37.5, -77.5, 37.52, -77.5);
+select ok(pg_temp.same_as_walk(), 'and for one whose extent is known');
+select pg_temp.walk(1, 4);
+select is(pg_temp.pending(), true, 'a segment the track passes counts');
+select pg_temp.walk(2, 4);
+select is(pg_temp.pending(), false, 'one far from it does not');
+insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
+values ('d4500000-0000-0000-0000-000000000002', 'd4300000-0000-0000-0000-000000000005',
+        'd4000000-0000-0000-0000-0000000000a1', 400, '2026-09-01 09:00:00+00');
+select pg_temp.walk(2, 4);
+select is(pg_temp.pending(), true, 'unless the run holds a time on it');
+select ok(pg_temp.same_as_walk(), 'and the walk''s own list still agrees');
 
 -- ── nothing known ─────────────────────────────────────────────────────────
 
