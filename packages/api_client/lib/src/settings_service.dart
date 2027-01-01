@@ -857,14 +857,32 @@ class SettingsService {
   Map<String, dynamic> get universal => Map.unmodifiable(_universal);
 
   /// Whether a universal [key] missing here is known to be unset: the server
-  /// has answered, or the saved copy came from it. A copy with changes still
-  /// queued may hold only those changes, so it cannot say what else is set.
-  bool isUniversalKnown(String key) {
-    if (_serverHydrated || _universal[key] != null) return true;
+  /// has answered, or the saved copy came from it. A copy that holds nothing
+  /// but the changes still queued never came from the server, so it cannot say
+  /// what else is set.
+  bool isUniversalKnown(String key) =>
+      _universal[key] != null || _bagKnown(isDevice: false);
+
+  /// [isUniversalKnown] for a key this device keeps its own value of.
+  bool isDeviceKnown(String key) =>
+      _device[key] != null || _bagKnown(isDevice: true);
+
+  bool _bagKnown({required bool isDevice}) {
+    if (_serverHydrated ||
+        (isDevice ? _serverDevice : _serverUniversal) != null) {
+      return true;
+    }
     final userId = _client.auth.currentUser?.id;
-    return userId != null &&
-        _cachedBeforeLoad != null &&
-        _cache.readPending(userId, _deviceId).isEmpty;
+    if (userId == null) return false;
+    final saved = isDevice
+        ? _cache.readDevice(userId, _deviceId)
+        : _cache.readUniversal(userId);
+    if (saved == null) return false;
+    final queued = {
+      for (final c in _cache.readPending(userId, _deviceId))
+        if (c.isDevice == isDevice) ...c.changes.keys,
+    };
+    return queued.isEmpty || saved.keys.any((k) => !queued.contains(k));
   }
 
   /// Whether a change to universal [key] is saved on this device only: its

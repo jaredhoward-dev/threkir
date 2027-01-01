@@ -283,8 +283,57 @@ class _FlakyReadApi extends ApiClient {
 }
 
 /// Records bag writes and reports `synced` so the pref controls enable —
-/// same shape as settings_email_notifications_test's fake. `service`
-/// returns null, so the screen renders the defaults (Off / switch off).
+/// same shape as settings_email_notifications_test's fake. `service` has been
+/// read and holds nothing, so the screen renders the defaults (Off / switch
+/// off).
+class _ReadSettings extends SettingsService {
+  _ReadSettings() : super(deviceId: 'd', platform: 'android');
+
+  @override
+  bool isUniversalKnown(String key) => true;
+
+  @override
+  bool isDeviceKnown(String key) => true;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) => fallback;
+}
+
+/// Settings the phone has not read until [online].
+class _UnreadSettings extends _ReadSettings {
+  bool online = false;
+  bool _read = false;
+
+  @override
+  Future<SettingsService> load() async {
+    _read = online;
+    return this;
+  }
+
+  @override
+  bool isUniversalKnown(String key) => _read;
+
+  @override
+  bool isDeviceKnown(String key) => _read;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      _read && key == SettingsKeys.safetyOverdueMinutes ? 30 as T : fallback;
+}
+
+class _UnreadSync extends _FakeSettingsSync {
+  _UnreadSync(super.prefs, this.settings);
+  final _UnreadSettings settings;
+
+  @override
+  SettingsService? get service => settings;
+
+  @override
+  Future<SettingsService> reloadedService() => settings.load();
+
+  void changed() => notifyListeners();
+}
+
 class _FakeSettingsSync extends SettingsSyncService {
   _FakeSettingsSync(Preferences prefs) : super(preferences: prefs);
 
@@ -295,7 +344,8 @@ class _FakeSettingsSync extends SettingsSyncService {
   bool get synced => true;
 
   @override
-  SettingsService? get service => null;
+  SettingsService? get service => _service;
+  final _service = _ReadSettings();
 
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
@@ -322,7 +372,8 @@ class _ThrowingSettingsSync extends SettingsSyncService {
   bool get synced => true;
 
   @override
-  SettingsService? get service => null;
+  SettingsService? get service => _service;
+  final _service = _ReadSettings();
 
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
@@ -376,6 +427,60 @@ void main() {
       expect(find.byType(ListSkeleton), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('settings that were not read are never drawn as off, and '
+        'offer nothing to change', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _UnreadSync(prefs, _UnreadSettings());
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(api: null, settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      final l10n =
+          AppLocalizations.of(tester.element(find.byType(SettingsSafetyScreen)));
+      await _scrollTo(
+          tester, find.byKey(const ValueKey('safety-settings-unread')));
+      expect(find.text(l10n.safetyOverdueOff), findsNothing);
+      expect(find.byType(DropdownButton<int?>), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+
+      sync.settings.online = true;
+      await tester.tap(find.text(l10n.errorStateRetry));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('safety-settings-unread')), findsNothing);
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      expect(
+          tester
+              .widget<DropdownButton<int?>>(find.byType(DropdownButton<int?>))
+              .value,
+          30);
+      expect(sync.universalWrites, isEmpty);
+      expect(sync.deviceWrites, isEmpty);
+    });
+
+    testWidgets('settings read while the page is open replace the error',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _UnreadSync(prefs, _UnreadSettings());
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(api: null, settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      sync.settings.online = true;
+      await sync.settings.load();
+      sync.changed();
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      expect(find.byType(DropdownButton<int?>), findsOneWidget);
     });
 
     testWidgets('a failed read says it could not load, never "no contacts"',
