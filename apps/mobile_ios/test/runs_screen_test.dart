@@ -144,12 +144,12 @@ Future<({LocalRunStore runStore, LocalRouteStore routeStore, Preferences prefs})
 /// rolls over at Monday 00:00 local, and CI at 00:24 on a Monday saw an empty
 /// list. Keep the 30-minute spacing when the week is old enough to hold it
 /// and tighten it when it isn't, so the seeded count is what every caller
-/// gets on every weekday.
-List<Run> _makeRuns(int count) {
-  final now = DateTime.now();
+/// gets on every weekday. [newest] seeds back from that moment instead.
+List<Run> _makeRuns(int count, {DateTime? newest}) {
+  final now = newest ?? DateTime.now();
   final weekStart = weekStartLocal(now);
-  final newest = now.subtract(const Duration(minutes: 5));
-  final base = newest.isBefore(weekStart) ? weekStart : newest;
+  final recent = now.subtract(const Duration(minutes: 5));
+  final base = recent.isBefore(weekStart) ? weekStart : recent;
   const gap = Duration(minutes: 30);
   final room = base.difference(weekStart);
   final step = count > 1 && room < gap * (count - 1)
@@ -1062,8 +1062,12 @@ void main() {
         'runs_filters_v1': jsonEncode({'range': 'all', 'sort': 'newest'}),
       });
       _runsDir = Directory.systemTemp.createTempSync('runs_screen_grid_');
-      // ignore: invalid_use_of_visible_for_testing_member
-      return LocalRunStore()..debugSeed(_makeRuns(30), dir: _runsDir!);
+      // Each month is a grid of its own, so runs seeded back from now split
+      // on the 1st. The middle of a past month holds all thirty.
+      final newest = DateTime(DateTime.now().year - 1, 6, 15, 18);
+      return LocalRunStore()
+        // ignore: invalid_use_of_visible_for_testing_member
+        ..debugSeed(_makeRuns(30, newest: newest), dir: _runsDir!);
     }
 
     Future<void> pumpSized(WidgetTester tester, LocalRunStore runStore) async {
