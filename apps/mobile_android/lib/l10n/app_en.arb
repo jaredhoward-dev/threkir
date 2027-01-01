@@ -2403,6 +2403,41 @@
   "@safetyDeclinedToast": {
     "description": "Toast after declining an incoming request"
   },
+  "safetyConfirmFailed": "Could not confirm the request. You are not this runner's safety contact yet. {error}",
+  "@safetyConfirmFailed": {
+    "description": "Banner when confirming an incoming request fails; the reader is not the safety contact yet. {error} is a full sentence",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "safetyDeclineFailed": "Could not decline the request. It is still open. {error}",
+  "@safetyDeclineFailed": {
+    "description": "Banner when declining an incoming request fails; the request is still open. {error} is a full sentence",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "safetyConfirmGone": "Nothing was confirmed. This request is no longer open. It was already answered, or the runner removed it.",
+  "@safetyConfirmGone": {
+    "description": "Banner after Confirm on an incoming request that is no longer pending and did not make the reader a contact"
+  },
+  "safetyRequestGone": "This request is no longer open. It was already answered, or the runner removed it.",
+  "@safetyRequestGone": {
+    "description": "Banner after Decline on an incoming request that is no longer pending"
+  },
+  "safetyAnswerUnread": "We couldn't tell whether that was saved. Check here again before you rely on it. {error}",
+  "@safetyAnswerUnread": {
+    "description": "Banner when an answer or a withdrawal failed and the page could not read back what the server holds. {error} is a full sentence",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "safetyUnknownRunner": "A Threkir runner",
   "@safetyUnknownRunner": {
     "description": "Fallback name when an incoming request's owner has no display name"

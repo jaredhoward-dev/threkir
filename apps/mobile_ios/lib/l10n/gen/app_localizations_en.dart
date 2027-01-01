@@ -1962,6 +1962,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get safetyDeclinedToast => 'Request declined.';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return 'Could not confirm the request. You are not this runner\'s safety contact yet. $error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return 'Could not decline the request. It is still open. $error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      'Nothing was confirmed. This request is no longer open. It was already answered, or the runner removed it.';
+
+  @override
+  String get safetyRequestGone =>
+      'This request is no longer open. It was already answered, or the runner removed it.';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return 'We couldn\'t tell whether that was saved. Check here again before you rely on it. $error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'A Threkir runner';
 
   @override

@@ -142,6 +142,74 @@ class _AddFailApi extends ApiClient {
   Future<List<SafetyContactOf>> fetchSafetyContactOf() async => const [];
 }
 
+/// Jordan's row as the server holds it: pending, confirmed, or gone. An answer
+/// lands on it, is refused before it lands, or lands with its reply lost.
+class _ServerRowApi extends ApiClient {
+  _ServerRowApi({this.pending = true});
+
+  bool pending;
+  bool confirmed = false;
+  bool refuse = false;
+  bool loseReply = false;
+  bool readsFail = false;
+  int answers = 0;
+
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<List<SafetyContact>> fetchMySafetyContacts() async => const [];
+
+  @override
+  Future<List<PendingSafetyRequest>> fetchPendingSafetyRequests() async {
+    if (readsFail) throw Exception('network down');
+    return [
+      if (pending)
+        PendingSafetyRequest(
+          id: 'row-1',
+          ownerName: 'Jordan',
+          hasPhone: false,
+          createdAt: DateTime.utc(2026, 5, 1),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<SafetyContactOf>> fetchSafetyContactOf() async {
+    if (readsFail) throw Exception('network down');
+    return [
+      if (confirmed)
+        SafetyContactOf(
+          id: 'row-1',
+          ownerId: 'owner-1',
+          ownerName: 'Jordan',
+          hasPhone: false,
+          smsOptInAt: null,
+          createdAt: DateTime.utc(2026, 5, 1),
+        ),
+    ];
+  }
+
+  Future<bool> _answer(bool matched, void Function() save) async {
+    answers++;
+    if (refuse) throw Exception('network down');
+    if (matched) save();
+    if (loseReply) throw Exception('network down');
+    return matched;
+  }
+
+  @override
+  Future<bool> confirmSafetyRequest(String id, {bool smsOptIn = false}) =>
+      _answer(pending, () {
+        pending = false;
+        confirmed = true;
+      });
+
+  @override
+  Future<bool> declineSafetyRequest(String id) =>
+      _answer(pending || confirmed, () => pending = confirmed = false);
+}
+
 /// One confirmed relationship the signed-in user is the CONTACT of. The
 /// opt-in state lives on the fake, not on the widget, so the switch is only
 /// ever driven by what a reload reports.
@@ -663,6 +731,162 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(api.addCalls, 2);
+    });
+
+    Future<void> pumpRow(
+        WidgetTester tester, _ServerRowApi api, String button) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: api),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(button),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> press(WidgetTester tester, Finder button) async {
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    const nowContact = "You're now a safety contact.";
+
+    for (final (button, says) in const [
+      (
+        'Confirm',
+        'Could not confirm the request. '
+            "You are not this runner's safety contact yet."
+      ),
+      ('Decline', 'Could not decline the request. It is still open.'),
+    ]) {
+      testWidgets('$button that did not land says so, and keeps the request',
+          (tester) async {
+        final api = _ServerRowApi()..refuse = true;
+        await pumpRow(tester, api, button);
+        await press(tester, find.text(button));
+
+        expect(find.textContaining(says), findsOneWidget);
+        expect(find.textContaining('add contact:'), findsNothing);
+        expect(find.text(button), findsOneWidget);
+
+        await press(tester, find.widgetWithText(TextButton, 'Retry'));
+        expect(api.answers, 2);
+      });
+
+      testWidgets('$button that cannot be read back claims neither outcome',
+          (tester) async {
+        final api = _ServerRowApi();
+        await pumpRow(tester, api, button);
+        api
+          ..loseReply = true
+          ..readsFail = true;
+        await press(tester, find.text(button));
+
+        expect(find.textContaining("We couldn't tell whether that was saved."),
+            findsOneWidget);
+        expect(find.textContaining('Could not'), findsNothing);
+        expect(find.text(nowContact), findsNothing);
+        expect(find.text('Request declined.'), findsNothing);
+      });
+    }
+
+    testWidgets('Confirm saved with its reply lost says the reader is a contact',
+        (tester) async {
+      final api = _ServerRowApi()..loseReply = true;
+      await pumpRow(tester, api, 'Confirm');
+      await press(tester, find.text('Confirm'));
+
+      expect(find.text(nowContact), findsOneWidget);
+      expect(find.textContaining('Could not'), findsNothing);
+      expect(find.text('Confirm'), findsNothing);
+    });
+
+    testWidgets('Decline saved with its reply lost says the request is closed',
+        (tester) async {
+      final api = _ServerRowApi()..loseReply = true;
+      await pumpRow(tester, api, 'Decline');
+      await press(tester, find.text('Decline'));
+
+      expect(find.textContaining('This request is no longer open.'),
+          findsOneWidget);
+      expect(find.textContaining('Could not'), findsNothing);
+      expect(find.text('Decline'), findsNothing);
+    });
+
+    testWidgets('Confirm on a withdrawn request never says contact',
+        (tester) async {
+      final api = _ServerRowApi();
+      await pumpRow(tester, api, 'Confirm');
+      api.pending = false;
+      await press(tester, find.text('Confirm'));
+
+      expect(
+          find.textContaining(
+              'Nothing was confirmed. This request is no longer open.'),
+          findsOneWidget);
+      expect(find.text(nowContact), findsNothing);
+    });
+
+    testWidgets('Decline on a withdrawn request does not claim the decline',
+        (tester) async {
+      final api = _ServerRowApi();
+      await pumpRow(tester, api, 'Decline');
+      api.pending = false;
+      await press(tester, find.text('Decline'));
+
+      expect(find.textContaining('This request is no longer open.'),
+          findsOneWidget);
+      expect(find.text('Request declined.'), findsNothing);
+    });
+
+    testWidgets('Confirm on a request answered elsewhere says what holds',
+        (tester) async {
+      final api = _ServerRowApi();
+      await pumpRow(tester, api, 'Confirm');
+      api
+        ..pending = false
+        ..confirmed = true;
+      await press(tester, find.text('Confirm'));
+      expect(find.text(nowContact), findsOneWidget);
+    });
+
+    for (final (button, says) in const [
+      ('Confirm', nowContact),
+      ('Decline', 'Request declined.'),
+    ]) {
+      testWidgets('$button that saved is said even when the reload fails',
+          (tester) async {
+        final api = _ServerRowApi();
+        await pumpRow(tester, api, button);
+        api.readsFail = true;
+        await press(tester, find.text(button));
+
+        expect(find.text(says), findsOneWidget);
+        expect(find.text(button), findsNothing);
+      });
+    }
+
+    testWidgets('a withdrawal saved with its reply lost is not denied',
+        (tester) async {
+      final api = _ServerRowApi(pending: false)
+        ..confirmed = true
+        ..loseReply = true;
+      await pumpRow(tester, api, 'Withdraw');
+      await tester.tap(find.text('Withdraw'));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Withdraw').last);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text("You're no longer a safety contact."), findsOneWidget);
+      expect(find.textContaining('Could not'), findsNothing);
     });
   });
 

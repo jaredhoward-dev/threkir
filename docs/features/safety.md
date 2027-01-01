@@ -340,6 +340,15 @@ channel-agnostic scan rather than forking it.
   SELECT policy already permitted, so there is no migration. Withdrawing is
   **decline, never `removeSafetyContact`**: that one is owner-scoped since
   §720 and would match nothing from this side while reporting success.
+- **An answer to a request says only what the server holds.** Confirm,
+  Decline and Withdraw each return a boolean. A clear yes is said at once,
+  and a reload that fails after it never takes it back. An error or `false`
+  proves nothing (the reply may be lost after the save; the runner may have
+  removed the request), so both platforms read the pending requests and the
+  contact-of list again and report that: still open, now a contact, or no
+  longer open. If that read fails too, the line says it could not tell.
+  Pinned in `tests-e2e/settings/safety.spec.ts` and
+  `settings_safety_screen_test.dart`.
 - **Still deferred.** The native-push leg still waits on FCM/APNs.
 
 ## Open decisions (chosen; revisit deliberately)

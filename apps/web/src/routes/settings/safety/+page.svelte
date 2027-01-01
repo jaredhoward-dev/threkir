@@ -59,9 +59,10 @@
 			fetchPendingSafetyRequests(),
 			fetchSafetyContactOf(),
 		]);
-		contacts = c.contacts;
-		pending = p.requests;
-		contactOf = co.relationships;
+		// A failed read is not an empty list: keep the last good one.
+		if (!c.error) contacts = c.contacts;
+		if (!p.error) pending = p.requests;
+		if (!co.error) contactOf = co.relationships;
 		const failure = c.error ?? p.error ?? co.error;
 		loadError = failure ? errorCopy(failure, m, 'settings/safety: loadError') : null;
 	}
@@ -70,6 +71,10 @@
 	// the silence window in minutes; null/'off' = escalation disabled
 	// (fail-closed — the backend scan requires the pref).
 	let overdueMinutes = $state('off');
+	// The last choice that saved, put back when a save is refused: a page showing
+	// an alert the server does not have tells its reader they are covered.
+	let savedOverdue = 'off';
+	let savedOffRoute = false;
 	const OVERDUE_CHOICES = ['15', '30', '60', '120'];
 
 	// Off-route → auto-notify escalation (docs/features/safety.md): an opt-in
@@ -85,6 +90,8 @@
 		const v = effective<number>(settings, 'safety_overdue_minutes');
 		overdueMinutes = v && Number.isFinite(v) ? String(v) : 'off';
 		offRouteAlerts = effective<boolean>(settings, 'safety_off_route_alerts') === true;
+		savedOverdue = overdueMinutes;
+		savedOffRoute = offRouteAlerts;
 		loading = false;
 	});
 
@@ -92,9 +99,11 @@
 		if (!auth.user) return;
 		try {
 			await updateUniversal(auth.user.id, { safety_off_route_alerts: offRouteAlerts });
+			savedOffRoute = offRouteAlerts;
 			showToast(m('safety.offRouteSaved'), 'success');
 		} catch (e) {
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			offRouteAlerts = savedOffRoute;
+			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
 
@@ -104,9 +113,11 @@
 			await updateUniversal(auth.user.id, {
 				safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes),
 			});
+			savedOverdue = overdueMinutes;
 			showToast(m('safety.overdueSaved'), 'success');
 		} catch (e) {
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			overdueMinutes = savedOverdue;
+			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
 
@@ -151,16 +162,48 @@
 		}
 	}
 
+	type Standing = 'open' | 'contact' | 'gone' | 'unread';
+
+	/// An answer that is not a clear yes proves nothing: the server may have
+	/// saved it and lost the reply, or matched no row. Only a fresh read says
+	/// what holds now, so the page reports that and never guesses.
+	async function readStanding(id: string): Promise<Standing> {
+		try {
+			const [p, co] = await Promise.all([fetchPendingSafetyRequests(), fetchSafetyContactOf()]);
+			if (p.error || co.error) return 'unread';
+			pending = p.requests;
+			contactOf = co.relationships;
+		} catch {
+			return 'unread';
+		}
+		if (pending.some((r) => r.id === id)) return 'open';
+		return contactOf.some((r) => r.id === id) ? 'contact' : 'gone';
+	}
+
+	const sayFailed = (
+		key: 'safety.confirmFailed' | 'safety.declineFailed' | 'safety.answerUnread' | 'safety.contactOfWithdrawFailed',
+		failure: unknown,
+	) => showToast(m(key, { error: errorCopy(failure, m, key) }), 'error', 8000);
+
 	async function handleConfirm(req: PendingSafetyRequest) {
 		if (respondingId) return;
 		respondingId = req.id;
 		try {
-			await confirmSafetyRequest(req.id, req.has_phone && smsOptIn.has(req.id));
-			smsOptIn.delete(req.id);
-			await reload();
-			showToast(m('safety.confirmedToast'), 'success');
-		} catch (e) {
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			let failure: unknown;
+			const yes = await confirmSafetyRequest(req.id, req.has_phone && smsOptIn.has(req.id)).catch(
+				(e) => void (failure = e),
+			);
+			const standing = yes ? 'contact' : await readStanding(req.id);
+			if (standing === 'contact') {
+				smsOptIn.delete(req.id);
+				pending = pending.filter((r) => r.id !== req.id);
+				showToast(m('safety.confirmedToast'), 'success');
+				if (yes) await reload();
+			} else if (standing === 'gone') {
+				showToast(m('safety.confirmGone'), 'error', 8000);
+			} else {
+				sayFailed(standing === 'open' ? 'safety.confirmFailed' : 'safety.answerUnread', failure);
+			}
 		} finally {
 			respondingId = null;
 		}
@@ -170,11 +213,17 @@
 		if (respondingId) return;
 		respondingId = req.id;
 		try {
-			await declineSafetyRequest(req.id);
-			await reload();
-			showToast(m('safety.declinedToast'), 'info');
-		} catch (e) {
-			showToast(m('safety.addFailed', { error: errorCopy(e, m, 'safety.addFailed') }), 'error');
+			let failure: unknown;
+			if (await declineSafetyRequest(req.id).catch((e) => void (failure = e))) {
+				pending = pending.filter((r) => r.id !== req.id);
+				showToast(m('safety.declinedToast'), 'info');
+				await reload();
+				return;
+			}
+			const standing = await readStanding(req.id);
+			if (standing === 'open') sayFailed('safety.declineFailed', failure);
+			else if (standing === 'unread') sayFailed('safety.answerUnread', failure);
+			else showToast(m('safety.requestGone'), 'info', 8000);
 		} finally {
 			respondingId = null;
 		}
@@ -218,19 +267,19 @@
 		if (contactOfBusyId) return;
 		contactOfBusyId = rel.id;
 		try {
-			const ok = await declineSafetyRequest(rel.id);
-			await reload();
-			showToast(
-				ok ? m('safety.contactOfWithdrawnToast') : m('safety.contactOfSmsNoChange'),
-				ok ? 'info' : 'error',
-			);
-		} catch (e) {
-			showToast(
-				m('safety.contactOfWithdrawFailed', {
-					error: errorCopy(e, m, 'safety.contactOfWithdrawFailed'),
-				}),
-				'error',
-			);
+			let failure: unknown;
+			const yes = await declineSafetyRequest(rel.id).catch((e) => void (failure = e));
+			const standing = yes ? 'gone' : await readStanding(rel.id);
+			if (standing === 'gone') {
+				contactOf = contactOf.filter((r) => r.id !== rel.id);
+				showToast(m('safety.contactOfWithdrawnToast'), 'info');
+				if (yes) await reload();
+			} else {
+				sayFailed(
+					standing === 'unread' ? 'safety.answerUnread' : 'safety.contactOfWithdrawFailed',
+					failure,
+				);
+			}
 		} finally {
 			contactOfBusyId = null;
 			confirmingWithdraw = null;

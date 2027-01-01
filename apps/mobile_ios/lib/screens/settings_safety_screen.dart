@@ -46,6 +46,9 @@ class SettingsSafetyScreen extends StatefulWidget {
   State<SettingsSafetyScreen> createState() => _SettingsSafetyScreenState();
 }
 
+/// What the server holds on one relationship with somebody else's list.
+enum _Standing { open, contact, gone, unread }
+
 class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   // Mirror the server-side CHECK so the user gets an inline message before a
   // round trip that would 23514.
@@ -282,7 +285,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   /// True when every list on screen is fresh. Each section is read on its
   /// own, so one failed read leaves the other two standing. A failure shows
   /// the stale banner (or, for a section that never loaded, its inline
-  /// error), so a caller only confirms its own write over current lists.
+  /// error), so a caller whose write changes only these lists confirms it only
+  /// over current ones. An answer the server said yes to is confirmed anyway.
   Future<bool> _reload() async {
     final api = widget.api;
     if (api == null || api.userId == null) return true;
@@ -334,10 +338,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   }
 
 
-  void _banner(String message, {VoidCallback? onRetry}) {
+  void _banner(String message, {VoidCallback? onRetry, bool long = false}) {
     if (!mounted) return;
     if (onRetry == null) {
-      showTopBanner(context, message);
+      showTopBanner(context, message,
+          duration: Duration(seconds: long ? 6 : 3));
       return;
     }
     showTopBanner(
@@ -401,23 +406,65 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     }
   }
 
+  /// An answer that is not a clear yes proves nothing: the server may have
+  /// saved it and lost the reply, or matched no row. Only a fresh read says
+  /// what holds now, so the screen reports that and never guesses.
+  Future<_Standing> _readStanding(ApiClient api, String id) async {
+    final (pending, contactOf) = await (
+      _settle(api.fetchPendingSafetyRequests()),
+      _settle(api.fetchSafetyContactOf()),
+    ).wait;
+    if (!mounted || pending == null || contactOf == null) {
+      return _Standing.unread;
+    }
+    setState(() {
+      _pending = pending;
+      _pendingLoaded = true;
+      _pendingFailed = false;
+      _contactOf = contactOf;
+      _contactOfLoaded = true;
+      _contactOfFailed = false;
+    });
+    if (pending.any((r) => r.id == id)) return _Standing.open;
+    return contactOf.any((r) => r.id == id)
+        ? _Standing.contact
+        : _Standing.gone;
+  }
+
   Future<void> _confirm(PendingSafetyRequest req) async {
     final l10n = AppLocalizations.of(context);
     final api = widget.api;
     if (api == null || _respondingId != null) return;
     setState(() => _respondingId = req.id);
+    var yes = false;
+    Object failure = '';
     try {
-      await api.confirmSafetyRequest(req.id,
+      yes = await api.confirmSafetyRequest(req.id,
           smsOptIn: req.hasPhone && _smsOptIn.contains(req.id));
-      _smsOptIn.remove(req.id);
-      if (await _reload()) _banner(l10n.safetyConfirmedToast);
     } catch (e) {
-      debugPrint('safety add failed: $e');
-      _banner(l10n.safetyAddFailed(friendlyError(l10n, e)),
-          onRetry: () => _confirm(req));
-    } finally {
-      if (mounted) setState(() => _respondingId = null);
+      debugPrint('safety confirm failed: $e');
+      failure = e;
     }
+    final standing =
+        yes ? _Standing.contact : await _readStanding(api, req.id);
+    if (!mounted) return;
+    switch (standing) {
+      case _Standing.contact:
+        _smsOptIn.remove(req.id);
+        setState(() =>
+            _pending = [..._pending.where((r) => r.id != req.id)]);
+        if (yes) await _reload();
+        _banner(l10n.safetyConfirmedToast);
+      case _Standing.gone:
+        _banner(l10n.safetyConfirmGone, long: true);
+      case _Standing.open:
+        _banner(l10n.safetyConfirmFailed(friendlyError(l10n, failure)),
+            onRetry: () => _confirm(req));
+      case _Standing.unread:
+        _banner(l10n.safetyAnswerUnread(friendlyError(l10n, failure)),
+            onRetry: () => _confirm(req));
+    }
+    if (mounted) setState(() => _respondingId = null);
   }
 
   Future<void> _decline(PendingSafetyRequest req) async {
@@ -425,16 +472,33 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     final api = widget.api;
     if (api == null || _respondingId != null) return;
     setState(() => _respondingId = req.id);
+    var yes = false;
+    Object failure = '';
     try {
-      await api.declineSafetyRequest(req.id);
-      if (await _reload()) _banner(l10n.safetyDeclinedToast);
+      yes = await api.declineSafetyRequest(req.id);
     } catch (e) {
-      debugPrint('safety add failed: $e');
-      _banner(l10n.safetyAddFailed(friendlyError(l10n, e)),
-          onRetry: () => _decline(req));
-    } finally {
-      if (mounted) setState(() => _respondingId = null);
+      debugPrint('safety decline failed: $e');
+      failure = e;
     }
+    if (yes) {
+      if (!mounted) return;
+      setState(
+          () => _pending = [..._pending.where((r) => r.id != req.id)]);
+      await _reload();
+      _banner(l10n.safetyDeclinedToast);
+    } else {
+      switch (await _readStanding(api, req.id)) {
+        case _Standing.open:
+          _banner(l10n.safetyDeclineFailed(friendlyError(l10n, failure)),
+              onRetry: () => _decline(req));
+        case _Standing.unread:
+          _banner(l10n.safetyAnswerUnread(friendlyError(l10n, failure)),
+              onRetry: () => _decline(req));
+        case _Standing.contact || _Standing.gone:
+          _banner(l10n.safetyRequestGone, long: true);
+      }
+    }
+    if (mounted) setState(() => _respondingId = null);
   }
 
   // The switch reads straight off the reloaded row rather than off an
@@ -483,19 +547,30 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     );
     if (!confirmed || !mounted) return;
     setState(() => _contactOfBusyId = rel.id);
+    var yes = false;
+    Object failure = '';
     try {
-      final ok = await api.declineSafetyRequest(rel.id);
-      if (!await _reload()) return;
-      _banner(ok
-          ? l10n.safetyContactOfWithdrawnToast
-          : l10n.safetyContactOfSmsNoChange);
+      yes = await api.declineSafetyRequest(rel.id);
     } catch (e) {
       debugPrint('safety withdraw failed: $e');
-      _banner(l10n.safetyContactOfWithdrawFailed(friendlyError(l10n, e)),
-          onRetry: () => _withdrawContactOf(rel));
-    } finally {
-      if (mounted) setState(() => _contactOfBusyId = null);
+      failure = e;
     }
+    final standing = yes ? _Standing.gone : await _readStanding(api, rel.id);
+    if (!mounted) return;
+    if (standing == _Standing.gone) {
+      setState(() =>
+          _contactOf = [..._contactOf.where((r) => r.id != rel.id)]);
+      if (yes) await _reload();
+      _banner(l10n.safetyContactOfWithdrawnToast);
+    } else {
+      final error = friendlyError(l10n, failure);
+      _banner(
+          standing == _Standing.unread
+              ? l10n.safetyAnswerUnread(error)
+              : l10n.safetyContactOfWithdrawFailed(error),
+          onRetry: () => _withdrawContactOf(rel));
+    }
+    if (mounted) setState(() => _contactOfBusyId = null);
   }
 
   @override

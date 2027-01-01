@@ -1996,6 +1996,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get safetyDeclinedToast => 'Demande refusée.';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return 'Impossible de confirmer la demande. Vous n\'êtes pas encore le contact de sécurité de cette personne. $error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return 'Impossible de refuser la demande. Elle est toujours en attente. $error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      'Rien n\'a été confirmé. Cette demande n\'est plus en attente. Elle a déjà reçu une réponse, ou la personne l\'a supprimée.';
+
+  @override
+  String get safetyRequestGone =>
+      'Cette demande n\'est plus en attente. Elle a déjà reçu une réponse, ou la personne l\'a supprimée.';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return 'Impossible de savoir si cela a été enregistré. Vérifiez à nouveau ici avant de vous y fier. $error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'Un coureur Threkir';
 
   @override
@@ -2617,10 +2640,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runLiveShareStop => 'Arrêter le partage';
 
   @override
-  String get runLiveShareExpectedReturn => 'Pas rentré à…';
+  String get runLiveShareExpectedReturn => 'Pas de retour à…';
 
   @override
-  String get runExpectedReturnTitle => 'Pas rentré à…';
+  String get runExpectedReturnTitle => 'Pas de retour à…';
 
   @override
   String get runExpectedReturnIntro =>

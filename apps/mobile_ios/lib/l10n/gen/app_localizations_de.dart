@@ -1995,6 +1995,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get safetyDeclinedToast => 'Anfrage abgelehnt.';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return 'Die Anfrage konnte nicht bestätigt werden. Du bist noch kein Sicherheitskontakt dieser Person. $error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return 'Die Anfrage konnte nicht abgelehnt werden. Sie ist noch offen. $error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      'Es wurde nichts bestätigt. Diese Anfrage ist nicht mehr offen. Sie wurde bereits beantwortet oder die Person hat sie entfernt.';
+
+  @override
+  String get safetyRequestGone =>
+      'Diese Anfrage ist nicht mehr offen. Sie wurde bereits beantwortet oder die Person hat sie entfernt.';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return 'Wir konnten nicht feststellen, ob das gespeichert wurde. Sieh hier noch einmal nach, bevor du dich darauf verlässt. $error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'Ein Threkir-Läufer';
 
   @override

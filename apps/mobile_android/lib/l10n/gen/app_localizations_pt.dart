@@ -2000,6 +2000,29 @@ class AppLocalizationsPt extends AppLocalizations {
   String get safetyDeclinedToast => 'Pedido recusado.';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return 'Não foi possível confirmar o pedido. Ainda não é o contacto de segurança desta pessoa. $error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return 'Não foi possível recusar o pedido. Continua pendente. $error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      'Nada foi confirmado. Este pedido já não está pendente. Já teve resposta ou a pessoa removeu-o.';
+
+  @override
+  String get safetyRequestGone =>
+      'Este pedido já não está pendente. Já teve resposta ou a pessoa removeu-o.';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return 'Não foi possível saber se isso ficou guardado. Volte a verificar aqui antes de contar com isso. $error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'Um corredor do Threkir';
 
   @override
@@ -2654,26 +2677,26 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String runExpectedReturnActive(String time) {
-    return 'Aviso definido para as $time.';
+    return 'Alerta definido para as $time.';
   }
 
   @override
-  String get runExpectedReturnClear => 'Limpar o aviso';
+  String get runExpectedReturnClear => 'Limpar o alerta';
 
   @override
-  String get runExpectedReturnSetToast => 'Aviso de hora de regresso definido.';
+  String get runExpectedReturnSetToast => 'Alerta de hora de regresso ativado.';
 
   @override
   String get runExpectedReturnClearedToast =>
-      'Aviso de hora de regresso limpo.';
+      'Alerta de hora de regresso removido.';
 
   @override
   String get runExpectedReturnFailed =>
-      'Não foi possível atualizar o aviso de hora de regresso.';
+      'Não foi possível atualizar o alerta de hora de regresso.';
 
   @override
   String get runExpectedReturnUnavailable =>
-      'Servidor inacessível — não é possível definir o aviso de hora de regresso.';
+      'Servidor inacessível — não é possível definir o alerta de hora de regresso.';
 
   @override
   String get runLiveShareStopped => 'Partilha em direto terminada';
@@ -32139,6 +32162,29 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get safetyDeclinedToast => 'Pedido recusado.';
+
+  @override
+  String safetyConfirmFailed(String error) {
+    return 'Não foi possível confirmar o pedido. Você ainda não é o contato de segurança desta pessoa. $error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return 'Não foi possível recusar o pedido. Ele continua pendente. $error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      'Nada foi confirmado. Este pedido não está mais pendente. Ele já teve resposta ou a pessoa o removeu.';
+
+  @override
+  String get safetyRequestGone =>
+      'Este pedido não está mais pendente. Ele já teve resposta ou a pessoa o removeu.';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return 'Não foi possível saber se isso foi salvo. Confira aqui de novo antes de contar com isso. $error';
+  }
 
   @override
   String get safetyUnknownRunner => 'Um corredor do Threkir';

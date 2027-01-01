@@ -2819,6 +2819,36 @@ abstract class AppLocalizations {
   /// **'Request declined.'**
   String get safetyDeclinedToast;
 
+  /// Banner when confirming an incoming request fails; the reader is not the safety contact yet. {error} is a full sentence
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm the request. You are not this runner\'s safety contact yet. {error}'**
+  String safetyConfirmFailed(String error);
+
+  /// Banner when declining an incoming request fails; the request is still open. {error} is a full sentence
+  ///
+  /// In en, this message translates to:
+  /// **'Could not decline the request. It is still open. {error}'**
+  String safetyDeclineFailed(String error);
+
+  /// Banner after Confirm on an incoming request that is no longer pending and did not make the reader a contact
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was confirmed. This request is no longer open. It was already answered, or the runner removed it.'**
+  String get safetyConfirmGone;
+
+  /// Banner after Decline on an incoming request that is no longer pending
+  ///
+  /// In en, this message translates to:
+  /// **'This request is no longer open. It was already answered, or the runner removed it.'**
+  String get safetyRequestGone;
+
+  /// Banner when an answer or a withdrawal failed and the page could not read back what the server holds. {error} is a full sentence
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t tell whether that was saved. Check here again before you rely on it. {error}'**
+  String safetyAnswerUnread(String error);
+
   /// Fallback name when an incoming request's owner has no display name
   ///
   /// In en, this message translates to:

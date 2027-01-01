@@ -64,6 +64,17 @@ const PAIRS: [web: string, arb: string][] = [
 	['guidedRuns.tempo25.cue5', 'guidedTempo25Cue5'],
 	['safety.contactOfIntro', 'safetyContactOfIntro'],
 	['safety.contactOfWithdrawConfirm', 'safetyContactOfWithdrawConfirm'],
+	// A failed answer to a safety contact request, and the return-time alert's
+	// name on the live page, in the phone's Live sheet and on its dialog.
+	['safety.confirmFailed', 'safetyConfirmFailed'],
+	['safety.declineFailed', 'safetyDeclineFailed'],
+	['safety.confirmGone', 'safetyConfirmGone'],
+	['safety.requestGone', 'safetyRequestGone'],
+	['safety.answerUnread', 'safetyAnswerUnread'],
+	['safety.settingSaveFailed', 'safetySettingSaveFailed'],
+	['safety.expectedReturnTitle', 'runLiveShareExpectedReturn'],
+	['safety.expectedReturnTitle', 'runExpectedReturnTitle'],
+	['safety.expectedReturnFailed', 'runExpectedReturnFailed'],
 	['runDetail.parkCourseRank', 'runDetailParkCourseRank'],
 	['runDetail.parkCourseMonthRank', 'runDetailParkCourseMonthRank'],
 	['runDetail.parkCourseRanks', 'runDetailParkCourseRanks'],
@@ -169,6 +180,9 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	},
 	{ locale: 'ja', keys: /./, words: /連携(した|している|済みの|中の)?アプリ/, use: '接続済みのアプリ' },
 	{ locale: 'ja', keys: /^(waiting|planAppChange|planDraft|connectedApps)/, words: /連携/, use: '接続' },
+	// The return-time alert. What a contact receives stays « um aviso ».
+	{ locale: 'ja', keys: /expectedReturn/i, words: /帰宅|帰還|クリア/, use: '戻り時刻アラート' },
+	{ locale: 'pt-PT', keys: /expectedReturn(?!Intro)/i, words: /\baviso\b|retorno/i, use: 'alerta de hora de regresso' },
 	{ locale: 'en', keys: /^nutrition/, words: /\btemplates?\b/i, use: 'saved meal' },
 	{ locale: 'de', keys: /^nutrition/, words: /vorlage/i, use: 'gespeicherte Mahlzeit' },
 	{ locale: 'fr', keys: /^nutrition/, words: /mod[èe]les?(?!\p{L})/iu, use: 'repas enregistré' },
