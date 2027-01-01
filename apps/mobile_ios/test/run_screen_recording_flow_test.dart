@@ -47,6 +47,7 @@ import 'screen_rules.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart';
+import 'tight_recording_page.dart';
 
 /// Drives the full RunScreen UI flow: tap START → countdown → recording.
 ///
@@ -650,44 +651,8 @@ void _tightPhone(WidgetTester tester, Size screen, double scale) {
 
 /// The clock, the distance and the panel's controls are seen whole, and the
 /// map's controls stand clear of [cards] and the credit, or are not drawn.
-void _expectTightPage(WidgetTester tester, Rect cards, String where) {
-  final panel = tester.getRect(find.byType(CollapsiblePanel));
-  final pause = find.descendant(
-      of: find.byType(LiveStatsOverlay),
-      matching: find.byWidgetPredicate((w) =>
-          w is Icon && (w.icon == Icons.pause || w.icon == Icons.play_arrow)));
-  expect(pause.hitTestable(), findsOneWidget, reason: where);
-  final controls = tester.getRect(pause).top - 16;
-  final line = find.byKey(const Key('liveStatsDistanceLine'));
-  for (final (name, stat) in [
-    ('clock', find.byKey(const Key('liveStatsClock'))),
-    (
-      'distance',
-      tester.any(line) ? line : find.byKey(const Key('liveStatsPager'))
-    ),
-  ]) {
-    final rect = tester.getRect(stat);
-    expect(rect.top, greaterThanOrEqualTo(panel.top), reason: '$name $where');
-    expect(rect.bottom, lessThanOrEqualTo(controls),
-        reason: 'the $name $rect runs under the controls $where');
-    final scroll = find.byKey(const Key('liveStatsScroll'));
-    if (tester.any(scroll)) {
-      expect(rect.bottom, lessThanOrEqualTo(tester.getRect(scroll).bottom + 0.5),
-          reason: 'the $name is cut by the panel $where');
-    }
-  }
-  final stack = find.byKey(const ValueKey('live-run-map-control-stack'));
-  if (!tester.any(stack)) return;
-  final rect = tester.getRect(stack);
-  expect(rect.overlaps(cards), isFalse,
-      reason: 'the map controls $rect lie on the cards $cards $where');
-  final credit = tester.getRect(find
-      .descendant(
-          of: find.byType(MapAttribution), matching: find.byType(DecoratedBox))
-      .first);
-  expect(rect.overlaps(credit), isFalse,
-      reason: 'the map controls $rect lie on the credit $credit $where');
-}
+void _expectTightPage(WidgetTester tester, Rect cards, String where) =>
+    expect(tightPageFaults(tester, cards), isEmpty, reason: where);
 
 cm.Route _testRoute(String id) => cm.Route(
       id: id,
@@ -4572,7 +4537,8 @@ void main() {
           final mapEnd = beside ? panel.left : screen.width;
           final foot = beside ? screen.height - bar : panel.top;
           final base = LiveRunMap.controlStackBase(
-              tester.element(find.byType(LiveRunMap)), mapEnd);
+              tester.element(find.byType(LiveRunMap)), mapEnd,
+              creditMaxTextScale: beside ? 1.3 : double.infinity);
 
           final drawn =
               find.byKey(const ValueKey('live-run-map-control-stack'));
@@ -5056,7 +5022,7 @@ void main() {
       expect(resume.left, greaterThanOrEqualTo(undo.left));
       expect(resume.right, lessThanOrEqualTo(undo.right),
           reason: 'the Resume button stays inside its card');
-      expect(tester.getSize(find.text('Race finish recorded')).width,
+      expect(tester.getSize(find.textContaining('Finished! Gun time')).width,
           greaterThan(0),
           reason: 'the button does not squeeze the sentence out');
       await unmount(tester);

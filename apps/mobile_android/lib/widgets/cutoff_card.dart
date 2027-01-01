@@ -126,8 +126,12 @@ class CutoffCard extends StatelessWidget {
                 style: theme.textTheme.bodySmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
-              if (eta.limitPassed) expired,
-              verdict,
+              if (eta.limitPassed)
+                FittedBox(fit: BoxFit.scaleDown, child: expired),
+              if (unknown)
+                verdict
+              else
+                FittedBox(fit: BoxFit.scaleDown, child: verdict),
             ],
           ),
         ),
