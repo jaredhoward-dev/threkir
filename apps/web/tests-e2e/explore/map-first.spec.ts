@@ -114,15 +114,15 @@ test.describe('Explore routes — map first at phone width', () => {
 		await expect(card).toBeVisible();
 
 		await page.getByTestId('explore-filters-toggle').click();
-		await page.getByTestId('explore-filter-distance').selectOption('medium');
-		await expect(page).toHaveURL(/distance=medium/);
+		await page.getByTestId('explore-filter-distance').selectOption('long');
+		await expect(page).toHaveURL(/distance=long/);
 		await page.getByTestId('explore-filters-done').click();
 
 		await page.getByTestId('explore-card-close').click();
 		await expect(card).toHaveCount(0);
-		await expect(page).toHaveURL(/distance=medium/);
+		await expect(page).toHaveURL(/distance=long/);
 		await page.getByTestId('explore-filters-toggle').click();
-		await expect(page.getByTestId('explore-filter-distance')).toHaveValue('medium');
+		await expect(page.getByTestId('explore-filter-distance')).toHaveValue('long');
 	});
 
 	test("My routes' view menu opens Explore with Routes on", async ({ page }) => {
@@ -144,7 +144,9 @@ test.describe('Explore routes — map first at phone width', () => {
 		await mockRoute(page, '**/rest/v1/rpc/explore_nearest', (route) =>
 			route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
 		);
+		const nearest = page.waitForResponse('**/rest/v1/rpc/explore_nearest');
 		await openExploreAt(page, '/explore?show=routes', START, 13);
+		await nearest;
 		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
 		await expect(page.getByTestId('explore-count')).toHaveText('0 in view');
 		await expect(page.getByTestId('explore-build-here')).toBeVisible();

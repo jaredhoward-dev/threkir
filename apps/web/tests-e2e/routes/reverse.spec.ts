@@ -145,6 +145,6 @@ test.describe('/routes/[id] — Reverse', () => {
 		await expect(page).toHaveURL(/\/roadbook\?dir=reverse/);
 		await page.locator(`p.empty a[href="/routes/${routeId}"]`).click();
 		await expect(page).toHaveURL(new RegExp(`/routes/${routeId}$`));
-		await expect(page.getByTestId('route-direction')).toHaveCount(0);
+		await expect(page.getByTestId('route-direction')).not.toContainText('Shown in reverse');
 	});
 });

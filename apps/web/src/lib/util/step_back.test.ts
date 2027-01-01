@@ -4,11 +4,13 @@ import { registerHooks } from 'node:module';
 
 let entries: string[];
 let at: number;
+let rewrites = 0;
 /** The page on screen, which trails the address until the next one has loaded. */
 const shown = { url: { pathname: '' }, state: {} };
 const goto = async (href: string, options: object) => {
 	assert.deepEqual(options, { replace: true, reset: false, state: shown.state });
 	entries[at] = href;
+	rewrites++;
 };
 Object.assign(globalThis, { __stepBackPage: shown, __stepBackGoto: goto });
 registerHooks({
@@ -120,8 +122,9 @@ test('closing what the page opened keeps the address as it was changed meanwhile
 test('closing goes nowhere else when the address was not changed, or the walk left the page', async () => {
 	const list = ['/runs', '/explore?show=routes', '/explore?show=routes'];
 	open([...list], 2);
+	rewrites = 0;
 	await closeEntry(() => at === 1);
-	assert.deepEqual([at, entries], [1, list]);
+	assert.deepEqual([at, entries, rewrites], [1, list, 0]);
 	open([...list], 2);
 	await closeEntry(() => at === 0);
 	assert.deepEqual([at, entries], [0, list]);
