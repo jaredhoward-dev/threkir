@@ -62,12 +62,12 @@ test.describe('a change made before the settings were ever read', () => {
 				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
 				: route.fallback(),
 		);
-		await mockRoute(page, '**/rest/v1/rpc/merge_my_settings', async (route) => {
+		await mockRoute(page, '**/rest/v1/rpc/merge_my_settings*', async (route) => {
 			await held;
 			await route.fallback();
 		});
 		await page.goto('/dashboard/progress');
-		const sent = page.waitForRequest('**/rest/v1/rpc/merge_my_settings');
+		const sent = page.waitForRequest('**/rest/v1/rpc/merge_my_settings*');
 		await page.getByRole('button', { name: 'Hide Volume from Progress' }).click({ timeout: 15_000 });
 		await sent;
 	});

@@ -81,9 +81,8 @@ test.describe('signed in', () => {
 
 	test('an age grade whose inputs could not be read', async ({ page, mockRoute }) => {
 		const runId = await insertRun({ user_id: USER_A.id, distance_m: 5_000, duration_s: 1_500 });
-		let fail = false;
 		await mockRoute(page, '**/rest/v1/user_settings*', (route) =>
-			fail && route.request().method() === 'GET' ? route.fulfill(down) : route.fallback()
+			route.request().method() === 'GET' ? route.fulfill(down) : route.fallback()
 		);
 		await mockRoute(page, '**/rest/v1/rpc/get_my_profile*', async (route) => {
 			const response = await route.fetch();
@@ -93,7 +92,6 @@ test.describe('signed in', () => {
 		});
 		try {
 			await openAtTextSize(page, '/runs', 32);
-			fail = true;
 			await followLink(page, `/runs/${runId}`);
 			await expectFits(page, page.getByTestId('run-age-grade-error'));
 		} finally {
