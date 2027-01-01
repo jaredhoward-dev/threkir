@@ -19,15 +19,24 @@ class BagServer extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     final ofDevice = path.contains('device');
+    final now = DateTime.now().microsecondsSinceEpoch;
     Object body = {'prefs': ofDevice ? device : universal};
-    if (path.contains('/rpc/merge_')) {
-      if (offline) throw http.ClientException('Failed host lookup');
+    if (offline && path.contains('/rpc/')) {
+      throw http.ClientException('Failed host lookup');
+    }
+    if (path.endsWith('/rpc/settings_clock_us')) {
+      body = now;
+    } else if (path.contains('/rpc/merge_')) {
       final changes = Map<String, dynamic>.from(
           (jsonDecode((request as http.Request).body) as Map)['p_changes']
               as Map);
-      body = ofDevice
-          ? device = SettingsService.applyPrefsChanges(device, changes)
-          : universal = SettingsService.applyPrefsChanges(universal, changes);
+      body = {
+        'clock_us': now,
+        'prefs': ofDevice
+            ? device = SettingsService.applyPrefsChanges(device, changes)
+            : universal = SettingsService.applyPrefsChanges(universal, changes),
+        'not_applied': const <String>[],
+      };
     }
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body))),

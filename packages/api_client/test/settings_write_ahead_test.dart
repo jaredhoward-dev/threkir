@@ -134,12 +134,17 @@ class _UnreadableServer extends _Server {
 
 /// Takes writes without handing back the merged bag.
 class _SilentServer extends _Server {
+  /// Holds the answer to every read until it completes.
+  Future<void>? reads;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final answer = await super.send(request);
-    if (!request.url.path.contains('/rpc/')) return answer;
+    if (!request.url.path.contains('/rpc/')) await reads;
+    if (!request.url.path.contains('/rpc/merge_')) return answer;
     return http.StreamedResponse(
-      Stream.value(utf8.encode('null')),
+      Stream.value(
+          utf8.encode(jsonEncode({'clock_us': clockUs, 'prefs': null}))),
       200,
       headers: {'content-type': 'application/json'},
       request: request,
@@ -536,8 +541,11 @@ void main() {
         ],
       };
     final service = await _open(server, _StoredCache());
+    final held = Completer<void>();
+    server.reads = held.future;
     final read = service.load();
     await service.updateUniversal({'preferred_unit': 'mi'});
+    held.complete();
     await read;
     expect(service.isServerHydrated, isTrue);
     expect(service.universal['privacy_zones'], isNull);
