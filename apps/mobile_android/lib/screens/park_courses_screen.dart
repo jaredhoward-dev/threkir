@@ -237,9 +237,9 @@ class ParkNameLink extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
                 decoration: TextDecoration.underline,
-                decorationColor: theme.colorScheme.primary,
+                decorationColor: AppSemanticColors.ofTheme(theme).primaryText,
               ),
             ),
           ),

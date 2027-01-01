@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../l10n/gen/app_localizations.dart';
 
@@ -70,7 +71,7 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
               Text(
                 l10n.runExpectedReturnActive(label(armed)),
                 style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.primary),
+                    ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
               ),
             ],
             const SizedBox(height: 8),

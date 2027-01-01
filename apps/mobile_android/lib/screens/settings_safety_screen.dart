@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppSemanticColors,
         FieldColumn,
         ListRow,
         ListSkeleton,
@@ -569,7 +570,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                                 : l10n.safetyStatusPending,
                             style: TextStyle(
                               color: c.isConfirmed
-                                  ? theme.colorScheme.primary
+                                  ? AppSemanticColors.ofTheme(theme).primaryText
                                   : theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -582,7 +583,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                             Text(
                               l10n.safetySmsBadge,
                               style: TextStyle(
-                                  color: theme.colorScheme.primary),
+                                  color: AppSemanticColors.ofTheme(theme).primaryText),
                             )
                           else if (c.isSmsAwaitingOptIn)
                             Text(

@@ -2,7 +2,12 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSearchField, IdentityAvatar, ListSkeleton, SheetScaffold;
+    show
+        AppSearchField,
+        AppSemanticColors,
+        IdentityAvatar,
+        ListSkeleton,
+        SheetScaffold;
 
 import '../dm_recipients.dart';
 import '../dm_send_error.dart';
@@ -311,7 +316,7 @@ class _SendRouteSheetState extends State<SendRouteSheet> {
       subtitle: Text(_relation(l10n, r)),
       trailing: Text(
         sending ? l10n.routeDetailSendDmSending : l10n.routeDetailSendDmSend,
-        style: TextStyle(color: Theme.of(context).colorScheme.primary),
+        style: TextStyle(color: AppSemanticColors.of(context).primaryText),
       ),
       onTap: _sendingTo == null ? () => _send(r) : null,
     );

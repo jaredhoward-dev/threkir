@@ -4,6 +4,7 @@ import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppSemanticColors,
         AppSpace,
         FieldColumn,
         IdentityAvatar,
@@ -517,7 +518,7 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
     final theme = Theme.of(context);
     final status = _workoutStatus(w);
     final (label, color) = switch (status) {
-      'done' => (l10n.coachingAthleteStatusDone, theme.colorScheme.primary),
+      'done' => (l10n.coachingAthleteStatusDone, AppSemanticColors.ofTheme(theme).primaryText),
       'missed' => (l10n.coachingAthleteStatusMissed, theme.colorScheme.error),
       'skipped' => (
           l10n.coachingAthleteStatusSkipped,

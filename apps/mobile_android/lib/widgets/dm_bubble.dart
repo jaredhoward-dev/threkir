@@ -97,7 +97,7 @@ class DmBubble extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
                 fontWeight: FontWeight.w600,
               ),
             ),

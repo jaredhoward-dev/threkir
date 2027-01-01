@@ -187,7 +187,7 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
         value: value,
         valueStyle: primary
             ? theme.textTheme.titleMedium
-                ?.copyWith(color: theme.colorScheme.primary)
+                ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText)
             : theme.textTheme.bodyMedium
                 ?.copyWith(fontWeight: FontWeight.w600),
       ),

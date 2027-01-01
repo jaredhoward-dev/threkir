@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../closure_note.dart';
@@ -56,9 +57,9 @@ class ClosureNoteView extends StatelessWidget {
                     child: Text(
                       label,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: AppSemanticColors.ofTheme(theme).primaryText,
                         decoration: TextDecoration.underline,
-                        decorationColor: theme.colorScheme.primary,
+                        decorationColor: AppSemanticColors.ofTheme(theme).primaryText,
                       ),
                     ),
                   ),

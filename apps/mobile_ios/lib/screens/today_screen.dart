@@ -1981,7 +1981,7 @@ class _TodayGoalsStrip extends StatelessWidget {
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: g.progress.complete
                                   ? complete
-                                  : theme.colorScheme.primary,
+                                  : AppSemanticColors.ofTheme(theme).primaryText,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

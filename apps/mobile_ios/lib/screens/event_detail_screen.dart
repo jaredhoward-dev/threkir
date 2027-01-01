@@ -884,7 +884,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               child: Text(
                 _sessionPlanTitle ?? '',
                 style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: AppSemanticColors.ofTheme(theme).primaryText,
                 ),
               ),
             ),
@@ -4450,7 +4450,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     };
     final bannerColour = switch (status) {
       'armed' => theme.colorScheme.tertiary,
-      'running' => theme.colorScheme.primary,
+      'running' => AppSemanticColors.ofTheme(theme).primaryText,
       'finished' => theme.colorScheme.onSurfaceVariant,
       'cancelled' => theme.colorScheme.error,
       _ => theme.colorScheme.onSurfaceVariant,
@@ -4654,7 +4654,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                   : l10n.eventRaceRunning,
               key: const ValueKey('race-mode-live'),
               style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.primary),
+                  ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
             ),
             if (!selfTimed)
               Text(l10n.eventRaceAutoEnds(_clock(race.windowClosesAt)),
@@ -5355,7 +5355,7 @@ class _ResultRow extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: row.finisherStatus == 'finished'
-                    ? theme.colorScheme.primary
+                    ? AppSemanticColors.ofTheme(theme).primaryText
                     : theme.colorScheme.onSurfaceVariant,
               ),
             ),

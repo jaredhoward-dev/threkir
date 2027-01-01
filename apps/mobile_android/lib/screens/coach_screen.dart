@@ -2377,7 +2377,7 @@ class _CoachScreenState extends State<CoachScreen> {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(l10n.coachSeasonHintAction,
                           style: theme.textTheme.labelLarge
-                              ?.copyWith(color: cs.primary)),
+                              ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText)),
                     ),
                     onTap: () => Navigator.pop(sheet, kCoachFindRaceOption),
                   ),

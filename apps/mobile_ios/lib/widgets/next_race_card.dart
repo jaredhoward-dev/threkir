@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show ListCard;
+import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, ListCard;
 
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -127,7 +127,7 @@ class NextRaceCard extends StatelessWidget {
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: raceDay
-                    ? theme.colorScheme.primary
+                    ? AppSemanticColors.ofTheme(theme).primaryText
                     : theme.colorScheme.onSurface,
               ),
             ),

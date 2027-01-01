@@ -635,7 +635,7 @@ class _HelpRichTextState extends State<HelpRichText> {
   @override
   Widget build(BuildContext context) {
     _disposeRecognizers();
-    final linkColor = widget.linkColor ?? Theme.of(context).colorScheme.primary;
+    final linkColor = widget.linkColor ?? AppSemanticColors.of(context).primaryText;
     final spans = <InlineSpan>[];
     for (final s in tokenizeHelpMarkup(widget.source)) {
       var style = TextStyle(

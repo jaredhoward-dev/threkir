@@ -1053,7 +1053,7 @@ class _RelinkPickerDialogState extends State<_RelinkPickerDialog> {
                   ? Text(
                       l10n.workoutRelinkCurrent,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
+                            color: AppSemanticColors.of(context).primaryText,
                             fontWeight: FontWeight.w700,
                           ),
                     )

@@ -3511,7 +3511,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             ? l10n.runDetailVisibilityPublicSemantics
             : l10n.runDetailVisibilityPrivateSemantics;
     final fg = isPublic
-        ? theme.colorScheme.primary
+        ? AppSemanticColors.ofTheme(theme).primaryText
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),

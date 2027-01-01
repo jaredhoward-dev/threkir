@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -65,6 +66,10 @@ double _contrast(Color a, Color b) {
   expect(bg, isNotNull, reason: 'badge "$label" has no pill background');
   return (fg: fg!, bg: bg!);
 }
+
+/// The colour [label] is actually painted in, after every theme and default.
+Color _ink(WidgetTester tester, String label) =>
+    tester.renderObject<RenderParagraph>(find.text(label)).text.style!.color!;
 
 Future<({Preferences prefs, LocalGearStore store, Directory dir})>
     _gearFixtures() async {
@@ -296,6 +301,145 @@ void main() {
         _contrast(violet, AppTheme.dark.colorScheme.surfaceContainerHighest),
         lessThan(3.0),
       );
+    });
+  });
+
+  // Light `primary` is 4.77:1 on white and 4.54:1 on the page, and under 4.5:1
+  // on everything else coral type lands on. Type takes `primaryText`.
+  group('coral type meets WCAG AA', () {
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
+      test('primaryText clears every surface it lands on in $name', () {
+        final s = theme.colorScheme;
+        final text = AppSemanticColors.ofTheme(theme).primaryText;
+        final bar = theme.appBarTheme.backgroundColor!;
+        final grounds = <String, Color>{
+          'card': s.surface,
+          'page': theme.scaffoldBackgroundColor,
+          'scrolled-under app bar': WidgetStateProperty.resolveAs(
+              bar, {WidgetState.scrolledUnder}),
+          'surfaceContainerLow': s.surfaceContainerLow,
+          'surfaceContainer': s.surfaceContainer,
+          'dialog': s.surfaceContainerHigh,
+          'surfaceContainerHighest': s.surfaceContainerHighest,
+          // `primaryContainer` type is `onPrimaryContainer` in both themes
+          // (primary_container_foreground_test.dart).
+          for (final a in [0.06, 0.08, 0.12, 0.16])
+            for (final (on, ground) in [
+              ('card', s.surface),
+              ('page', theme.scaffoldBackgroundColor),
+            ]) ...{
+              'primary@$a on the $on':
+                  Color.alphaBlend(s.primary.withValues(alpha: a), ground),
+              'its own @$a tint on the $on':
+                  Color.alphaBlend(text.withValues(alpha: a), ground),
+            },
+        };
+        for (final MapEntry(:key, :value) in grounds.entries) {
+          final ratio = _contrast(text, value);
+          expect(ratio, greaterThanOrEqualTo(4.5),
+              reason: '$key: $ratio:1 in $name');
+        }
+      });
+
+      // What Material paints when no call site names a colour, read off the
+      // rendered paragraphs so a component theme that stops applying fails.
+      testWidgets('Material draws its own coral type in it in $name',
+          (tester) async {
+        final tabs = TabController(length: 2, vsync: tester);
+        addTearDown(tabs.dispose);
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: AlertDialog(
+              content: SizedBox(
+                width: 400,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TabBar(controller: tabs, tabs: const [
+                    Tab(text: 'tab on'),
+                    Tab(text: 'tab off'),
+                  ]),
+                  TextField(
+                    focusNode: focus,
+                    decoration: const InputDecoration(labelText: 'field'),
+                  ),
+                  const ListTile(selected: true, title: Text('row')),
+                  OutlinedButton(onPressed: () {}, child: const Text('outlined')),
+                  ElevatedButton(onPressed: () {}, child: const Text('elevated')),
+                ]),
+              ),
+              actions: [
+                TextButton(onPressed: () {}, child: const Text('text')),
+                TextButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.add),
+                  label: const Text('text icon'),
+                ),
+              ],
+            ),
+          ),
+        ));
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+        final text = AppSemanticColors.ofTheme(theme).primaryText;
+        final dialog = tester
+            .widget<Material>(find
+                .descendant(
+                    of: find.byType(AlertDialog),
+                    matching: find.byType(Material))
+                .first)
+            .color!;
+        expect(dialog, theme.colorScheme.surfaceContainerHigh);
+        for (final label in [
+          'tab on', 'field', 'row', 'outlined', 'elevated', 'text', //
+          'text icon',
+        ]) {
+          final ink = _ink(tester, label);
+          expect(ink, text, reason: '"$label" in $name');
+          expect(_contrast(ink, dialog), greaterThanOrEqualTo(4.5),
+              reason: '"$label" on a dialog in $name');
+        }
+      });
+
+      testWidgets("the date picker's today is readable in $name",
+          (tester) async {
+        final now = DateTime(2026, 4, 15);
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: DatePickerDialog(
+            initialDate: now.add(const Duration(days: 3)),
+            firstDate: DateTime(2026),
+            lastDate: DateTime(2027),
+            currentDate: now,
+          ),
+        ));
+        final ground = theme.colorScheme.surfaceContainerHigh;
+        expect(_contrast(_ink(tester, '15'), ground),
+            greaterThanOrEqualTo(4.5));
+        expect(_ink(tester, '18'), theme.colorScheme.onPrimary);
+      });
+    }
+
+    test('a field label is coral only while focused and valid', () {
+      final style = AppTheme.light.inputDecorationTheme.floatingLabelStyle!;
+      Color? at(Set<WidgetState> states) =>
+          WidgetStateProperty.resolveAs(style, states).color;
+      expect(at({WidgetState.focused}), AppTheme.coralText);
+      expect(at({}), isNull);
+      expect(at({WidgetState.focused, WidgetState.error}), isNull);
+      expect(at({WidgetState.disabled}), isNull);
+    });
+
+    test('fills keep the brand coral', () {
+      final theme = AppTheme.light;
+      expect(theme.colorScheme.primary, AppTheme.coralDeep);
+      expect(theme.floatingActionButtonTheme.backgroundColor,
+          AppTheme.coralDeep);
+      expect(theme.chipTheme.selectedColor, AppTheme.coralDeep);
     });
   });
 }

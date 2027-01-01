@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppBarAction,
         AppMenuButton,
+        AppSemanticColors,
         ListRow,
         PageHeader,
         PushedPage,
@@ -576,7 +577,7 @@ class _SettingsIntegrationsScreenState
         Text(
           action,
           style: theme.textTheme.labelMedium
-              ?.copyWith(color: theme.colorScheme.primary),
+              ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
         ),
       ],
     );

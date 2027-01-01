@@ -47,6 +47,14 @@ class AppTheme {
   /// (4.77:1) and a mark on the light surfaces (4.54:1 on [snow]).
   static const Color coralDeep = Color(0xFFC24E24);
 
+  /// The accent as type on light, same hue one step deeper. [coralDeep] clears
+  /// 4.5:1 only on white and [snow]; on a dialog it is 3.88:1, on the
+  /// scrolled-under app bar 3.97:1 and on its own 12% tint 4.06:1. This is
+  /// 5.01, 5.12 and 5.24:1 there, and 4.76:1 on its worst container. Read it
+  /// as [AppSemanticColors.primaryText]; fills, borders and standalone glyphs
+  /// keep the accent.
+  static const Color coralText = Color(0xFFA8401B);
+
   /// The coral container pair, one tonal step each side of the accent: light
   /// paints [coralTint] under [coralInk], dark the same two swapped. Seeding
   /// from [dusk] left `primaryContainer` violet under a coral `primary`, so the
@@ -160,6 +168,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
+          foregroundColor: coralText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -168,6 +177,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          foregroundColor: coralText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -176,6 +186,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          foregroundColor: coralText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -198,6 +209,26 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationThemeData(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        // Only the focused label is coral. Every other state returns an empty
+        // style, which the decorator merges over Material's own.
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => states.contains(WidgetState.focused) &&
+                  !states.contains(WidgetState.error) &&
+                  !states.contains(WidgetState.disabled)
+              ? const TextStyle(color: coralText)
+              : const TextStyle(),
+        ),
+      ),
+      tabBarTheme: const TabBarThemeData(labelColor: coralText),
+      listTileTheme: const ListTileThemeData(selectedColor: coralText),
+      datePickerTheme: DatePickerThemeData(
+        // Null hands a selected or disabled day back to Material.
+        todayForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ||
+                  states.contains(WidgetState.disabled)
+              ? null
+              : coralText,
+        ),
       ),
       // A menu opens below the button that opened it, never over it: the
       // Material 2 default drew it on top of the three dots, hiding what was
@@ -483,15 +514,17 @@ class AppTheme {
   }
 }
 
-/// Semantic status colours outside the Material scheme: success, warning,
-/// danger, and the segment-crown gold. Every on*/base pair is tuned to
-/// >= 4.5:1 WCAG AA contrast and every base to >= 3:1 against its
-/// brightness's scaffold background. The scheme's `error` / `onError` are
-/// [danger] / [onDanger], so `colorScheme.error` as text (every
-/// `InputDecoration.errorText`) clears AA on every surface it lands on.
+/// Semantic colours outside the Material scheme: the accent as type
+/// ([primaryText]), and the status set of success, warning, danger and the
+/// segment-crown gold. Every on*/base pair is tuned to >= 4.5:1 WCAG AA
+/// contrast and every base to >= 3:1 against its brightness's scaffold
+/// background. The scheme's `error` / `onError` are [danger] / [onDanger], so
+/// `colorScheme.error` as text (every `InputDecoration.errorText`) clears AA on
+/// every surface it lands on.
 @immutable
 class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   const AppSemanticColors({
+    required this.primaryText,
     required this.success,
     required this.onSuccess,
     required this.warning,
@@ -502,6 +535,9 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.onCrown,
   });
 
+  /// The accent when it is type: links, button labels, a highlighted figure.
+  /// In dark it is the scheme's `primary`, which already clears 4.5:1.
+  final Color primaryText;
   final Color success;
   final Color onSuccess;
   final Color warning;
@@ -512,6 +548,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color onCrown;
 
   static const AppSemanticColors light = AppSemanticColors(
+    primaryText: AppTheme.coralText,
     success: Color(0xFF2E6B3C),
     onSuccess: AppTheme.snow,
     warning: Color(0xFF8A5712),
@@ -523,6 +560,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   );
 
   static const AppSemanticColors dark = AppSemanticColors(
+    primaryText: AppTheme.coral,
     success: Color(0xFF8CC49B),
     onSuccess: AppTheme.night,
     warning: Color(0xFFE6A23C),
@@ -544,6 +582,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
 
   @override
   AppSemanticColors copyWith({
+    Color? primaryText,
     Color? success,
     Color? onSuccess,
     Color? warning,
@@ -554,6 +593,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? onCrown,
   }) {
     return AppSemanticColors(
+      primaryText: primaryText ?? this.primaryText,
       success: success ?? this.success,
       onSuccess: onSuccess ?? this.onSuccess,
       warning: warning ?? this.warning,
@@ -569,6 +609,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   AppSemanticColors lerp(ThemeExtension<AppSemanticColors>? other, double t) {
     if (other is! AppSemanticColors) return this;
     return AppSemanticColors(
+      primaryText: Color.lerp(primaryText, other.primaryText, t)!,
       success: Color.lerp(success, other.success, t)!,
       onSuccess: Color.lerp(onSuccess, other.onSuccess, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
