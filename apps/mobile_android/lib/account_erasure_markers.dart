@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'gym_discards_owed.dart';
 import 'local_food_store.dart';
 import 'local_gear_store.dart';
 import 'local_gym_store.dart';
@@ -54,6 +55,11 @@ class AccountErasureMarkers {
         markers.sweepDeviceWide(markers.confirmedAt(userId));
       }
       if (markers.signOutUnfinished case final cut?) {
+        await GymDiscardsOwed.rememberDeletes(
+          Directory('${markers.documents.path}/${LocalGymStore().storeSubdir}'),
+          owner: cut.userId,
+          writtenBy: cut.at,
+        ).timeout(kGymDeletesNotedWithin, onTimeout: () {});
         markers.sweepDeviceWide(cut.at, importsToo: false);
       }
       return markers;

@@ -226,6 +226,12 @@ void main() {
     );
     expect(branch, contains('FullBackupJob.instance.clear()'));
     expect(
+      branch,
+      contains('gymStore.clearForSignOut(departingUserId)'),
+      reason: 'a plain clear loses the deletes waiting to be sent '
+          '(decisions § NUM-GYMDEL)',
+    );
+    expect(
       code,
       contains('GymComposeDraftStore.shared.currentUserIdProvider ='),
       reason: 'without it a form left open cannot tell its account has gone',

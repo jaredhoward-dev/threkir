@@ -619,7 +619,8 @@ class _GymScreenState extends State<GymScreen>
       if (widget.store.byId(draft.id) != null) {
         await widget.store.deleteLocal(draft.id, promise: choice.promise);
       } else {
-        await widget.store.discardSession(draft.id, from: from);
+        await widget.store
+            .discardSession(draft.id, from: from, promise: choice.promise);
       }
       await _maybeSync();
     } catch (e) {
