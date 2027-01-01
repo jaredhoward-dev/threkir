@@ -20,6 +20,7 @@ import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'pump_until.dart';
+import 'raced_settings.dart';
 import 'worst_case_layout.dart';
 
 Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
@@ -998,6 +999,35 @@ void main() {
         expect(find.text('Privacy zones saved.'), findsNothing);
         await tester.pump(const Duration(seconds: 10));
       });
+    });
+
+    testWidgets('zones the account holds are kept by a save after a setting '
+        'changed during the first read', (tester) async {
+      final home = {'lat': 51.5, 'lng': -0.12, 'radius_m': 250};
+      final server = BagServer(
+        universal: {
+          'privacy_zones': [home],
+        },
+        device: {},
+      );
+      late SettingsService service;
+      await tester.runAsync(() async {
+        service = await settingsChangedDuringFirstRead(server);
+      });
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      expect(drawn(tester), hasLength(1));
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      await pumpUntil(
+          tester, () => find.text('Privacy zones saved.').evaluate().isNotEmpty,
+          describe: 'the save');
+      final stored = server.universal['privacy_zones'] as List;
+      expect(stored, hasLength(2));
+      expect((stored.first as Map)['lat'], 51.5);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('zones still queued from an earlier visit are said on open',

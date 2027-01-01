@@ -9,6 +9,7 @@ import 'package:purchases_flutter/purchases_flutter.dart'
     show IntroductoryPrice, PeriodUnit;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/backend_timeout.dart';
 import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/legal_links.dart';
@@ -632,6 +633,40 @@ void main() {
       await tester.tap(find.text('Retry'));
       await waitForText(tester, "You're on Pro");
       expect(find.byKey(const Key('pro-tier-unread')), findsNothing);
+    });
+
+    testWidgets('nothing is sold while the server tier is being read, and a '
+        'read with no answer counts as failed', (tester) async {
+      var reads = 0;
+      final never = Completer<bool>();
+      final store = _FakeProStore(() async => bothPlans);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsProScreen(
+            loadPerks: () async => livePerks,
+            store: store,
+            loadServerPro: () => reads++ == 0 ? never.future : Future.value(false),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.byKey(const Key('pro-subscribe')), findsNothing);
+      expect(find.byKey(const Key('pro-tier-unread')), findsNothing);
+      expectNoStorefront();
+
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump();
+      expect(find.byKey(const Key('pro-tier-unread')), findsOneWidget);
+      expect(find.text('Loading…'), findsNothing);
+      expectNoStorefront();
+
+      await tester.tap(find.text('Retry'));
+      await waitForText(tester, r'Subscribe to Pro — $79.99/year');
+      expect(find.byKey(const Key('pro-subscribe')), findsOneWidget);
     });
 
     testWidgets('a free user still gets the storefront', (tester) async {

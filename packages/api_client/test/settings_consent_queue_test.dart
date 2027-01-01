@@ -160,7 +160,7 @@ void main() {
             .having((e) => e.code, 'code', '42501')),
       );
       expect(service.universal.containsKey('body_weight_kg'), isFalse);
-      expect(cache.universal?.containsKey('body_weight_kg'), isFalse);
+      expect(cache.universal, isNull);
       expect(cache.pending, isEmpty);
       expect(fake.calls, 1, reason: 'the online write is not retried stripped');
     });

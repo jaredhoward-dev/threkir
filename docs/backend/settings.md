@@ -332,6 +332,18 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   cache hydrates `SettingsService` before the network fetch, so the
   Preferences pages render every bag-backed tile with the correct
   value instantly.
+  A bag built on nothing but this phone's own changes is not persisted,
+  because read back it would pass for the account's: those changes come
+  back from the queue.
+
+  **What is known** (`isUniversalKnown` / `isDeviceKnown`): a key the bag
+  lacks is known to be unset only when the server's bag is held, or the
+  saved copy came from it. A change made while a load's reads are out goes
+  on top of what they return; only a push of the same bag answered
+  meanwhile sets that answer aside, and then the bag is known only from
+  what that push handed back. The privacy zones editor and the Safety
+  settings draw nothing until their keys are known, since saving over an
+  unread list would replace it.
 
   **The pending queue** (decisions § 3637; the same rules on web, below):
 
