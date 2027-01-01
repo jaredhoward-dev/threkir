@@ -16,7 +16,7 @@ const (
 )
 
 // searchViaPointFirst answers a strict ask with the via-point search on
-// (decisions § 3633). That search goes first, and when it has a loop within
+// (decisions § 3664). That search goes first, and when it has a loop within
 // strictNearBand its best is the answer. Otherwise the far-point search, the
 // searches for a shorter loop and the padding follow, and strictOrder picks
 // between everything found.

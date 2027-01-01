@@ -35,7 +35,7 @@ test('nothing here, or the whole, is one run', () => {
 });
 
 test('any track here alone brings the others beside it, however little they add', () => {
-	assert.equal(split(tail, run(0, 9985, 4490)), true, 'as the import before § 3625 stored it');
+	assert.equal(split(tail, run(0, 9985, 4490)), true, 'as the import before § 3656 stored it');
 	assert.equal(split(tail, run(0, 9985)), true, 'with no duration');
 	assert.equal(split(tail, run(0, 9985, 4490), run(4560, 423, 190)), true, 'both, already apart');
 	assert.equal(split(tail, run(4562, 425, 188)), true, 'the tail, from another device');

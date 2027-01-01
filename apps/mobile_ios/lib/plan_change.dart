@@ -235,7 +235,7 @@ PlanAppChangeLines? planChangeRaceLines(Object? race) {
       : read;
 }
 
-/// One warning the coach is shown before approving (decisions § 3631). [kind]
+/// One warning the coach is shown before approving (decisions § 3662). [kind]
 /// is `week_high`, `week_elevated`, `race_week`, `near_race` (each with [date]),
 /// `hard_days` ([date] and [second]), `history_short` or `other`. Dates are plan
 /// days, `YYYY-MM-DD`.

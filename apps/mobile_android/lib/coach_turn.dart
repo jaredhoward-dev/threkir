@@ -138,7 +138,7 @@ CutAnswer? overdueQuestion(TurnMessage? last, DateTime? askedAt, DateTime now) {
 }
 
 /// The `code` of a 409 from `/api/coach` for a question it already has: another
-/// request is answering it, or has answered it (decisions § 3622).
+/// request is answering it, or has answered it (decisions § 3653).
 const coachTurnAnswering = 'coach_turn_answering';
 const coachTurnAnswered = 'coach_turn_answered';
 

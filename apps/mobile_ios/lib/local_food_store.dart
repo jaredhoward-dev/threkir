@@ -443,7 +443,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
 
   /// Refresh from a [read] of the entries dated in its window. One held here
   /// that the window no longer has may only have moved to another day, so it is
-  /// asked about by id before it goes (decisions § 3628). Nothing is asked or
+  /// asked about by id before it goes (decisions § 3659). Nothing is asked or
   /// taken once [stale] says the answer is no longer wanted. Answers the window
   /// read, or null when a sign-out emptied the store meanwhile.
   Future<DiaryWindow?> refreshDays(
@@ -519,7 +519,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   ///
   /// [asked] is what the server said of the rows a full page or a window left
   /// out: only one it was asked about and no longer has goes (decisions § 3545,
-  /// § 3628).
+  /// § 3659).
   Future<void> replaceFromServer(
     List<Map<String, dynamic>> serverRows, {
     DateTime? windowStart,

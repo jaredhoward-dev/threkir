@@ -1,6 +1,6 @@
 -- A layoff of 28 days or more eases the first week however the plan was
--- started again (issue #1753, decisions § 3636). Before, a plan started over
--- forgot any pause (20280806100000, decisions § 3629).
+-- started again (issue #1753, decisions § 3667). Before, a plan started over
+-- forgot any pause (20280806100000, decisions § 3660).
 --
 -- A plan is started over when its start moves to the day the pause ended or
 -- later (Shift dates), when an ended plan is made active again, and when

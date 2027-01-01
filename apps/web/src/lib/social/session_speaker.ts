@@ -1,6 +1,6 @@
 /// Says one line at a time through the browser's own speech. No timer waits
 /// for it and nothing here throws: what goes wrong is reported as a
-/// `SpeechProblem` for the control to show (decisions § 3644).
+/// `SpeechProblem` for the control to show (decisions § 3670).
 
 export type SpeechProblem =
 	| 'unsupported'

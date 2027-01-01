@@ -6,7 +6,7 @@ import { USER_A, USER_B } from '../fixtures/users';
 /**
  * The Followers and Following lists on /u/[id] read who the viewer follows on
  * their own. Until that has answered, a row has no Follow button: "Follow" on
- * someone already followed is a guess (decisions § 3646).
+ * someone already followed is a guess (decisions § 3672).
  */
 
 const FOLLOWS_READ = '**/rest/v1/user_follows*followee_id=in.*';

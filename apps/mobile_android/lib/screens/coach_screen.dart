@@ -232,7 +232,7 @@ const kCoachFindRaceOption = 'find-race';
 /// `plan` (the plan [planId], else the current one), `season` ([planId] and
 /// the plans queued after it) or `none` (no plan); `plan_id` is the plan the
 /// thread is kept under (issue #1213). `turn_id` names the question and is the
-/// same on a retry, so the server answers it once (decisions § 3622).
+/// same on a retry, so the server answers it once (decisions § 3653).
 Map<String, dynamic> coachRequestBody({
   required List<Map<String, String>> messages,
   required String? planId,
@@ -437,7 +437,7 @@ class _CoachScreenState extends State<CoachScreen> {
   _Unsure? _unsure;
 
   /// The last ask that got no clear end. The same ask again is a retry and
-  /// goes under the same id, so the server answers it once (decisions § 3622).
+  /// goes under the same id, so the server answers it once (decisions § 3653).
   AskedTurn? _unsettled;
   bool _threadLoaded = false;
   bool _threadFailed = false;

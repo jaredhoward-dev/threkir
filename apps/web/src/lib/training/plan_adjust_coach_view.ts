@@ -58,7 +58,7 @@ function coachRevert(row: AdjustmentRow, lineCount: number): CoachRevert | null 
 }
 
 /// The server keeps a row whose every workout reads the same before and after
-/// when a pause had nothing left to ease (decisions § 3636).
+/// when a pause had nothing left to ease (decisions § 3667).
 function changedSomething({ before, after }: AdjustmentLine): boolean {
 	return JSON.stringify(before) !== JSON.stringify(after);
 }

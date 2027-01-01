@@ -9,7 +9,7 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * Explore's map buttons stay clear of the search card and the sheet at the
- * browser's large text sizes (issue #1631, decisions § 3647). Both cards grow
+ * browser's large text sizes (issue #1631, decisions § 3673). Both cards grow
  * with the text and the buttons do not: the buttons stand side by side, the
  * search card drops its layer line, and then the page grows taller than the
  * screen rather than let them meet.

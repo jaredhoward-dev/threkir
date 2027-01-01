@@ -17,7 +17,7 @@ import '../lib/viewer_gender.dart';
 import 'pump_until.dart';
 
 /// A run without its age grade says why when the sex or the date of birth the
-/// grade needs could not be read (decisions § 3646).
+/// grade needs could not be read (decisions § 3672).
 class _Api extends ApiClient {
   _Api({this.uid = 'u1', this.gender = 'male', this.fail = false});
 

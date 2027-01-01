@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String kFeedCacheKey = 'social_feed_v1';
 
 /// The first page of the Social feed as it last loaded, so the tab opens on
-/// posts rather than a skeleton while the refresh runs (decisions § 3645).
+/// posts rather than a skeleton while the refresh runs (decisions § 3671).
 ///
 /// Other people's posts, so only what a card draws is kept: who, when, the
 /// kind of activity, distance and time, whether there was a map, or a lift's

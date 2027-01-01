@@ -190,7 +190,7 @@ const lostMap = (id: string): Row => ({
 	fastest_5k_s: null,
 });
 
-test('a map that is gone or corrupt is put back from the archive, and any other is left (decisions § 3626)', async () => {
+test('a map that is gone or corrupt is put back from the archive, and any other is left (decisions § 3657)', async () => {
 	account.consent = true;
 	forgetHealthDataConsent();
 	const track = [

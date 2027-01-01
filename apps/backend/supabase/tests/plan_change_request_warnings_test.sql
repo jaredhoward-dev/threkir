@@ -1,5 +1,5 @@
 -- The load warnings a coach is shown on a change sent for approval (migration
--- 20280806300000, decisions § 3631): the ones the runner agreed to, worked out
+-- 20280806300000, decisions § 3662): the ones the runner agreed to, worked out
 -- on the plan as it is, for the request's coach alone, and never a gate.
 begin;
 select plan(35);

@@ -441,7 +441,7 @@
 
 	/// The runner's settings and profile, for the zone breakdown, the calorie
 	/// estimate and the age grade. Every reading of the run stands without
-	/// them; only a missing age grade says why (decisions § 3646).
+	/// them; only a missing age grade says why (decisions § 3672).
 	async function loadViewerInputs() {
 		const uid = auth.user?.id;
 		if (!uid) return;

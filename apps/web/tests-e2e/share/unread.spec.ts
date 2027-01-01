@@ -5,7 +5,7 @@ import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 
 /**
  * A share page whose read failed says it could not load, never that the thing
- * is gone, and Retry asks again (decisions § 3646). The ids belong to nothing,
+ * is gone, and Retry asks again (decisions § 3672). The ids belong to nothing,
  * so once the read answers, the page's own not-found card is the right one.
  */
 

@@ -570,7 +570,7 @@ bool takesFromGymSets(
 ///
 /// [landed] are the ids the account named as stored: the save with one of them
 /// is certain, and one with an id it does not name was not stored (decisions
-/// § 3627). The base is null when that leaves none.
+/// § 3658). The base is null when that leaves none.
 ///
 /// Among those sent without an id, or with no [landed] to go by, the one whose
 /// stamp [held] still has is certain, and so is an only one. Otherwise another device wrote on top of one of them: the last one's sets

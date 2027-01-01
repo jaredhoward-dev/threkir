@@ -10,7 +10,7 @@ import { deleteRun, insertRun, setUserSetting } from '../fixtures/simulate';
 /**
  * A run's age grade needs the owner's sex and date of birth. When either read
  * fails the page says so and offers Retry; a runner who never gave them, and
- * anyone who is not the owner, sees nothing (decisions § 3646).
+ * anyone who is not the owner, sees nothing (decisions § 3672).
  */
 test.describe('/runs/[id] age grade, when its inputs could not be read', () => {
 	test.describe.configure({ mode: 'serial' });

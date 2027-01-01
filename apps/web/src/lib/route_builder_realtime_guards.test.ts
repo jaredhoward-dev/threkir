@@ -505,7 +505,7 @@ test('routes/new/+page.svelte: every generation waits for a position still on it
 
 test('routes/new/+page.svelte: a generation is stopped once the choices it was asked for change', () => {
 	// A start chosen while a loop was being generated was shown as the start of
-	// the loop drawn from the old one (decisions § 3634).
+	// the loop drawn from the old one (decisions § 3665).
 	const src = read('src/routes/routes/new/+page.svelte');
 	const key = src.match(/const generateInputs = \$derived\([\s\S]*?\n\t\);/)?.[0] ?? '';
 	for (const input of ['start: startPoint', 'end: endPoint', 'targetKm', 'preference', 'allowedStreets']) {

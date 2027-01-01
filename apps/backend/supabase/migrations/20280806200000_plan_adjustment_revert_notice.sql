@@ -1,5 +1,5 @@
 -- The coach is told when the runner puts the original week back, if they had
--- already seen the notice that it changed (issue #1753, decisions § 3630).
+-- already seen the notice that it changed (issue #1753, decisions § 3661).
 -- Until now a revert only withdrew an unread 'plan_adjusted' notice
 -- (20280731100300), so a coach who had read it was left with a change that no
 -- longer existed.

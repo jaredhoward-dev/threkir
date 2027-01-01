@@ -8,7 +8,7 @@ import { deleteRun, insertLivePings, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
 /**
- * Reads a page or component makes itself, when they fail (decisions § 3646):
+ * Reads a page or component makes itself, when they fail (decisions § 3672):
  * the page says it could not check, and Retry brings the ordinary state back.
  * The reads that go through data.ts are in failed-reads.spec.ts.
  */

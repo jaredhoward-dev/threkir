@@ -5,7 +5,7 @@
 /// outage into a 404 with a noindex that the edge keeps for five minutes. A
 /// lookup's result extends `SharedLookupState`, which makes it say which one
 /// it means, and `share_lookup_unread.test.ts` runs every lookup against a
-/// backend that is down (decisions § 3646).
+/// backend that is down (decisions § 3672).
 
 export interface SharedLookupState {
 	/// The row could not be asked for, which says nothing about whether it

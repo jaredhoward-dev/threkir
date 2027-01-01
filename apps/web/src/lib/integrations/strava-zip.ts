@@ -397,7 +397,7 @@ function storedFigures(
 }
 
 /// A row with no distance is compared by its file's: the start alone does not
-/// say (decisions § 3626). One whose file cannot be read matches nothing.
+/// say (decisions § 3657). One whose file cannot be read matches nothing.
 async function effortOfFile(archive: Archive, row: StravaExportRow, startedAt: string): Promise<StravaEffort> {
 	const file = await readTrack(archive, row).catch(() => null);
 	if (file === null) return effortOf(row, startedAt);

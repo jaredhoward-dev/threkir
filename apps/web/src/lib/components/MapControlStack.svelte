@@ -15,7 +15,7 @@
 	// floats on the map's top edge (`--bar-clear`, set by the bar's owner).
 	// Where it is shorter than the column the buttons stand side by side, and
 	// where it is too narrow for that Whole course goes first, then locate
-	// (decisions § 3635, § 3647). Where it is shorter than the zoom pair, the
+	// (decisions § 3666, § 3673). Where it is shorter than the zoom pair, the
 	// last to go, nothing is drawn: a raised sheet has the map.
 	let {
 		idPrefix,

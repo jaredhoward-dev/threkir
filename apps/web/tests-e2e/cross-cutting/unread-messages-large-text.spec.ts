@@ -6,7 +6,7 @@ import { deleteRun, insertLivePings, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
 /**
- * The "could not be read" messages of decisions § 3646 on a 320 px screen with
+ * The "could not be read" messages of decisions § 3672 on a 320 px screen with
  * the browser's text at 200%: nothing in one is drawn past the screen's edge.
  * The share pages' and the follow lists' own are in share/unread.spec.ts and
  * u/follow-check-failed.spec.ts.

@@ -7,7 +7,7 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * The route builder's map buttons stay clear of its place search on a short
- * map and at the browser's large text sizes (decisions § 3647): the map grows
+ * map and at the browser's large text sizes (decisions § 3673): the map grows
  * rather than let them meet or lose the zoom pair.
  */
 

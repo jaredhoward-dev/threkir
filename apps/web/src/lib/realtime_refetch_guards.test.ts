@@ -199,7 +199,7 @@ test('every read behind realtime on the event page takes a turn, and so does wha
 });
 
 // The effects clear nothing by restarting: a poll that begins again has read
-// nothing (decisions § 3623).
+// nothing (decisions § 3654).
 test('a message over the race or the results goes only for another date, a Retry or an answer', () => {
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	const script = eventPage.slice(0, eventPage.indexOf('</script>'));

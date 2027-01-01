@@ -122,7 +122,7 @@ void main() {
     expect(await heartRateIn(api), isEmpty);
   });
 
-  test('a track held back is not archived, and its run is (decisions § 3626)',
+  test('a track held back is not archived, and its run is (decisions § 3657)',
       () async {
     profiles = [profile()];
     for (final heldBack in [false, true]) {

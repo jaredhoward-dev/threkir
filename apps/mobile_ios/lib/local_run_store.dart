@@ -1275,7 +1275,7 @@ class LocalRunStore extends ChangeNotifier {
   /// Whether the track [local] holds may be the one from before a crop on
   /// Strava. The crop rewrites the stored track and the run's figures
   /// (decisions § 3412), and a pulled row brings only the figures, so the copy
-  /// here would go on holding what the runner took off (decisions § 3626). A
+  /// here would go on holding what the runner took off (decisions § 3657). A
   /// figure in [edited] was changed here and does not say. Neither does a track
   /// that starts before its run: some files do, crop or not.
   static bool _trackWasReplaced(Run local, Run pulled, Set<String> edited) {

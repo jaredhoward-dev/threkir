@@ -1,5 +1,5 @@
 // ignore_for_file: avoid_relative_lib_imports
-// The Social feed's saved copy (decisions § 3645): what is kept, for whom,
+// The Social feed's saved copy (decisions § 3671): what is kept, for whom,
 // and what takes it off the phone.
 import 'dart:convert';
 import 'dart:io';

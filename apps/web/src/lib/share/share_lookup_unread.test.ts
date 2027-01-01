@@ -9,7 +9,7 @@ import type { SharedLookupState } from './share_lookup_result';
 // row, and that holds the row back. The set is read from the directory and the
 // share-page routes, so a new lookup is asked the same questions the day it is
 // added: one that answers "not found" for an outage fails here before a
-// crawler keeps the 404 (decisions § 3646).
+// crawler keeps the 404 (decisions § 3672).
 
 (globalThis as Record<string, unknown>).__SPA_SHELL_HTML__ =
 	'<!DOCTYPE html><html><head><title>Threkir</title></head><body><div id="svelte"></div></body></html>';

@@ -204,7 +204,7 @@ export async function handleCoach(
 			})
 		: null;
 
-	// The turn functions run as the service role only (decisions § 3622).
+	// The turn functions run as the service role only (decisions § 3653).
 	if (turnId && !service) {
 		console.error('[coach] SUPABASE_SECRET_KEY not set — refusing: the question cannot be kept to one answer');
 		return jsonError(503, 'Coach is not configured.');

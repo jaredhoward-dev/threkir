@@ -1935,7 +1935,7 @@ because a course is something you go and do, not a stretch you happen to run.
   that course (`fetchParkCourseForSegment` on both platforms, one read that
   also carries the course credit; no migration).
 - **The idle Run page's course row** (mobile, issues #1661 and #1662,
-  decisions § 3131, above the map since § 3637): with nothing chosen and a current fix in a course's
+  decisions § 3131, above the map since § 3668): with nothing chosen and a current fix in a course's
   start box or within 100 m of its start line, the map preview draws that
   course's start box and a row above the map offers it by its short name,
   how far its start is and **Run it**; two or
@@ -2174,7 +2174,7 @@ platforms:
   and no higher while a course is picked, a longer card scrolling inside it,
   and holds the card alone, its buttons before the facts above 1.3x text;
   on a phone on its side, web and phone, the start half of the screen beside
-  the map, decisions § 3635) gives the full name, distance, climb, laps,
+  the map, decisions § 3666) gives the full name, distance, climb, laps,
   shape, this season's fastest time, the start sentence on web, and its actions
   (decisions § 2889): **Run this course** on mobile (the course page's
   loader, `loadParkCourseIntoRecorder`, decisions § 2604; only where the
@@ -2264,13 +2264,13 @@ platforms:
     walk; decisions § 2937) and **Course details** (decisions § 2889; See the route is on the course
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
-    of the screen beside the nav rail (decisions § 3647), the list staying where it was, and the page keeps its
+    of the screen beside the nav rail (decisions § 3673), the list staying where it was, and the page keeps its
     height clear at the end. The floating panel never covers the map it
     describes (decisions § 2934): the drawn map is two fifths of the screen
     with a floor of 224 px, in px because a map does not grow with the
     reader's text size, the panel is at most the screen less the map; past
     that its words scroll and its Directions button stays under them
-    (decisions § 3635). A phone on its side (at least 480 px wide, at most
+    (decisions § 3666). A phone on its side (at least 480 px wide, at most
     448 px tall) gives the panel the start half of what the nav rail leaves (`--main-offset`
     is what the rail takes) and the page the other half, so neither the map
     nor the rail's links are under it. Turning the phone with a course picked
@@ -2666,7 +2666,7 @@ request:
   reader's larger text, takes the size it needs and stands beside the line,
   9 to 20 dp off its point on a side where it covers neither the line nor another
   pill, and the gap between marks grows with it; one with no free side is
-  left out until the reader zooms in (decisions § 3647). The marks cover one pass of the
+  left out until the reader zooms in (decisions § 3673). The marks cover one pass of the
   course as the web course page's badges do: one lap of a lapped course, the
   way out of an out-and-back. The maths lives in
   `lib/course_line_geometry.dart` with no Flutter; the web draws its line

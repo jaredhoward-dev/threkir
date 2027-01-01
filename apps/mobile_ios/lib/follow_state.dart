@@ -57,7 +57,7 @@ class FollowState extends ChangeNotifier {
   /// Records a follow or unfollow that has landed (a request to a private
   /// profile is not a follow until it is accepted). A block is an unfollow
   /// too: the server drops the follow with it. Either way the person's posts
-  /// leave the feed copy saved on the phone (decisions § 3645).
+  /// leave the feed copy saved on the phone (decisions § 3671).
   void put(String? viewerId, String userId, {required bool following}) {
     _changes[(viewerId, userId)] = ++_change;
     if (_follows[(viewerId, userId)] == following) return;

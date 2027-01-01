@@ -681,7 +681,7 @@ void main() {
       }));
 
   test('a FIT with no session and fewer than two positions keeps its run and '
-      'is a map the archive cannot give, as on web (decisions § 3626)',
+      'is a map the archive cannot give, as on web (decisions § 3657)',
       () async {
     for (final points in [0, 1]) {
       final r = await single(gpsFit(session: false, points: points),
@@ -698,7 +698,7 @@ void main() {
   });
 
   test('a row with no distance takes the session total, else the length of '
-      'the line, as on web (decisions § 3626)', () async {
+      'the line, as on web (decisions § 3657)', () async {
     for (final (fit, metres) in [
       (gpsFit(stream: false, sessionMetres: 47), 47),
       (gpsFit(stream: false, sessionMetres: 0), 44),
@@ -709,7 +709,7 @@ void main() {
   });
 
   test('a row with no distance is compared by its file\'s '
-      '(decisions § 3626)', () async {
+      '(decisions § 3657)', () async {
     final zip = writeStravaZip('${dir.path}/held.zip', {
       'activities.csv': utf8.encode(fullStravaCsv([
         const FullStravaRow(

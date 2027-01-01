@@ -1,4 +1,4 @@
--- Pins migration 20280806200000 (issue #1753, decisions § 3630): a coach who
+-- Pins migration 20280806200000 (issue #1753, decisions § 3661): a coach who
 -- had seen that a plan adjusted itself is told, once, when the runner puts the
 -- week back; a coach who had not seen it has the notice withdrawn and hears
 -- nothing; and the adjustment keeps how many workouts went back.

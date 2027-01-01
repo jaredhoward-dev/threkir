@@ -12,7 +12,7 @@ const kRaceResultsPollCap = Duration(minutes: 10);
 const kRaceResultsPollFor = Duration(hours: 2);
 
 /// How many more times the last ask of that time is made while it fails, as on
-/// web (decisions § 3623).
+/// web (decisions § 3654).
 const kRaceResultsLastTries = 3;
 
 /// The race row alone, while the race could be armed or started (decisions

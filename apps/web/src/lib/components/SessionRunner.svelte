@@ -231,7 +231,7 @@
 	// countdown itself is a silent role="timer" (decisions § 736).
 	// A movement with repeats also says each hold and rest with its repeat.
 	// Empty while the voice is heard: it says the same, and the two would talk
-	// over each other (decisions § 3644).
+	// over each other (decisions § 3670).
 	const phaseStatus = $derived(
 		voice.audible
 			? ''

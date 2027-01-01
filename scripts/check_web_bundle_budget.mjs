@@ -674,7 +674,7 @@ export const MAX_CODE_KB = 3085;
 // group. ~10% over 17 KB measured, the per-catalogue convention (decisions
 // § 2109, § 2410, § 2950, § 3310).
 // MAX_CORE_CATALOGUE_KB is 20 since `notificationBell.planAdjustmentReverted`
-// (decisions § 3630): the bell renders on every signed-in page, so its sentence
+// (decisions § 3661): the bell renders on every signed-in page, so its sentence
 // is core's, and it took the ja core from just under 19 KB to 19,460 bytes, 4
 // over. The coach load warnings of the same round are not in core: the plan and
 // conversation pages share them as a group.

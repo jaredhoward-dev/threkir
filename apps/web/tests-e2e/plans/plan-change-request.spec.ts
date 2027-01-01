@@ -25,7 +25,7 @@ import { USER_B, USER_C_PRO } from '../fixtures/users';
  * The last group sends its requests as a connected app does, through
  * mcp_draft_* and mcp_save_plan_change with that app's own token, so the
  * fingerprint an approval compares is the database's (decisions § 3543), and
- * the coach reads the load warnings the draft answered (§ 3631).
+ * the coach reads the load warnings the draft answered (§ 3662).
  */
 
 const admin = getAdminClient();

@@ -1,6 +1,6 @@
 {
 	"spec": "session_voice v1",
-	"reference": "decisions § 3644",
+	"reference": "decisions § 3670",
 	"readers": [
 		"apps/web/src/lib/social/session_voice.test.ts",
 		"apps/mobile_android/test/session_voice_test.dart"

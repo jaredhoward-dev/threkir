@@ -5,7 +5,7 @@
  * changes, with what the last call returned, and gets back the lines due now.
  * They come from the steps' own fields; a cue is read out and never parsed. A
  * line is parts, not words: `session_voice_words` words them in the reader's
- * language, and each player owns its voice (decisions § 3644).
+ * language, and each player owns its voice (decisions § 3670).
  *
  * Rules:
  *  - a step that becomes current is said at once: its name and side, round,

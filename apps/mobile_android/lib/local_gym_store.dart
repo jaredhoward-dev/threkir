@@ -1849,7 +1849,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// elsewhere before this reached the account.
   ///
   /// One still open goes for good through [ApiClient.discardGymSession], so a
-  /// first save of it still on its way is refused (decisions § 3627).
+  /// first save of it still on its way is refused (decisions § 3658).
   @override
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
     final owner = OfflineSyncStore.currentUserIdProvider?.call();

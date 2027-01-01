@@ -110,7 +110,7 @@
 	/// no word on it. Looked up before the same text is sent again.
 	let unsure: { text: string; known: ReadonlySet<string> } | null = null;
 	/// The last ask that got no clear end. The same ask again is a retry and
-	/// goes under the same id, so the server answers it once (decisions § 3622).
+	/// goes under the same id, so the server answers it once (decisions § 3653).
 	let unsettled: AskedTurn | null = null;
 	/// Questions that did not go while the composer held something newer.
 	let unsent = $state<string[]>([]);
@@ -384,7 +384,7 @@
 	let dailyLimit = $state<number>(TIER_LIMITS.free.dailyLimit);
 	let usedToday = $state(0);
 	/// False until the day's count has been read or the server has given it:
-	/// an unread count is not a full allowance (decisions § 3646).
+	/// an unread count is not a full allowance (decisions § 3672).
 	let usageKnown = $state(false);
 	/// True once something authoritative has answered which tier this is —
 	/// the `is_pro` RPC, or the server on a send. Until then `dailyLimit` is

@@ -62,7 +62,7 @@ What the Pro tier changes:
   A question carries an id its client repeats on a retry (`turn_id`), and
   `start_coach_turn` spends its message in the same transaction that takes
   the question, so a retry while the first request is still answering costs
-  nothing (decisions § 3622).
+  nothing (decisions § 3653).
 - **Priority processing.** Pro users get a wider processing budget on
   every coach request: a 2048 max-token response (vs 768 for free) for
   longer / more thorough answers, and up to 75 runs of context per

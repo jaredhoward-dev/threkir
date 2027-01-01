@@ -117,7 +117,7 @@ preference and the allowed streets. If the runner changes one of them before the
 answer lands, the page stops the generation, says so under the button and offers
 Generate again. The surface only says what is saved, so changing it stops
 nothing
-([decisions § 3634](../architecture/decisions.md)). It never asks again by
+([decisions § 3665](../architecture/decisions.md)). It never asks again by
 itself. `generateInputsKey` (`generate_inputs.ts`) says whether two sets of
 choices are the same request; the page draws every loop through `generateWith`,
 and a new input needs a place in that key. `RouteBuilder`'s `stopGeneration`
@@ -641,7 +641,7 @@ measured on a real extract.**
 node the start snaps to. `crossing_cap`: a second strict search with crossings
 free finds a clean loop within 15% of the length. `distance`: it does not, which
 includes a start with no quiet loop at all. `undetermined`: there was no time to
-finish every strict search, or to tell those two apart (§ 3633). The second search runs only when the cap turned the first
+finish every strict search, or to tell those two apart (§ 3664). The second search runs only when the cap turned the first
 one back, after the plain loop is in hand, and stops 5 s into the request: the
 server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
 0.8 times as long as the plain search before it (0.4 s against 0.5 s at
@@ -838,7 +838,7 @@ already show.
 
 ### Via-point search, first when switched on — BUILT, off by default (2026-12-31, sidecar)
 
-[Decisions § 3633](../architecture/decisions.md), issue #1646. With
+[Decisions § 3664](../architecture/decisions.md), issue #1646. With
 `GRAPH_CYCLE_VIA_POINT=on`, a `quiet_strict` ask runs the via-point search
 (`internal/graph/viapoint.go`) first. When that has a loop within 5% of the
 length asked for, padding included, its best is served and nothing else runs.

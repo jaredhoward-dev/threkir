@@ -1634,7 +1634,7 @@ void main() {
 
     });
 
-    testWidgets('a track held back is not made a route (decisions § 3626)',
+    testWidgets('a track held back is not made a route (decisions § 3657)',
         (tester) async {
       final store = _MadeRouteStore();
       await _pump(

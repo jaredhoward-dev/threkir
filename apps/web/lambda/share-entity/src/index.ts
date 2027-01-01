@@ -25,7 +25,7 @@
 // Fail-open posture: a private / missing entity yields the SPA shell at 404
 // with a noindex robots tag (a clean crawler signal), never a 5xx -- the same
 // designed, localized not-found card a reader reaches by any other route. An
-// entity that could not be read is a 503 nothing keeps (decisions § 3646).
+// entity that could not be read is a 503 nothing keeps (decisions § 3672).
 
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda';
 

@@ -73,7 +73,7 @@ export interface GymTrail {
 		keptBoth: boolean;
 	} | null;
 	/// Every first save sent, oldest first: any one of them may be the one the
-	/// account made the workout from, and its id says which (decisions § 3627).
+	/// account made the workout from, and its id says which (decisions § 3658).
 	created: GymCreateSent[];
 }
 
@@ -196,7 +196,7 @@ export async function sendGymCreate(
 /// Whether a session kept for a reload is to be shown: not once it was finished
 /// in another tab or on another device. It only reads. With no such workout
 /// there it may have been deleted, or its first save never arrived; the account
-/// cannot say which, so it is shown and the runner decides (decisions § 3627).
+/// cannot say which, so it is shown and the runner decides (decisions § 3658).
 export async function keptSessionOpen(server: Pick<GymEditServer, 'save'>, kept: PendingFirstSave): Promise<boolean> {
 	const read = await server.save(kept.id, null, {}, null);
 	// A Finish sent from this tab with its answer lost is not someone else's.

@@ -112,7 +112,7 @@ const PAIRS: [web: string, arb: string][] = [
 	['clubEvent.editEvent', 'eventEditTitle'],
 	['clubEvent.waitlistOfferHeld', 'eventWaitlistOfferHeld'],
 	// The rest of the event page, its editor and the report reasons
-	// (decisions § 3624).
+	// (decisions § 3655).
 	['clubEvent.membersOnly', 'clubEventMembersOnly'],
 	['clubEvent.postUpdateButton', 'eventPostUpdate'],
 	['clubEvent.getDirections', 'eventGetDirections'],

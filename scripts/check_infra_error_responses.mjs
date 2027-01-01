@@ -80,7 +80,7 @@ export const FORBIDDEN_ERROR_CODES = new Map([
   ],
   [
     '503',
-    'the share Lambdas answer it, uncached, when a row could not be read (§ 3646), with the SPA ' +
+    'the share Lambdas answer it, uncached, when a row could not be read (§ 3672), with the SPA ' +
       'shell that asks again from the reader\'s own browser. A mapping would replace that answer on ' +
       'every origin at once, /api/coach* included',
   ],

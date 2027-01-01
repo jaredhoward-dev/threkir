@@ -3,7 +3,7 @@ import { localStore } from '../core/browser_storage';
 /// Whether this runner turned the player's voice on in this browser. Kept
 /// here and never synced: `voice_feedback_enabled` is on for everybody who
 /// has not turned it off, and it is about runs, so following it would make a
-/// browser speak to people who never asked (decisions § 3644).
+/// browser speak to people who never asked (decisions § 3670).
 
 const KEY_PREFIX = 'run_app.session_voice_v1';
 

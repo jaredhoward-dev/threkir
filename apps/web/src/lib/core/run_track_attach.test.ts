@@ -149,7 +149,7 @@ test('a map counts as gone only when nothing says it may still be there (decisio
 	await assert.rejects(unlisted, /Failed to fetch/);
 });
 
-test('a lost map is put back, and nothing else is written over (decisions § 3626)', async () => {
+test('a lost map is put back, and nothing else is written over (decisions § 3657)', async () => {
 	const repair = async (
 		map: 'good' | 'gone' | 'corrupt' | Error,
 		over: { unchanged?: boolean; taken?: boolean; named?: boolean } = {},

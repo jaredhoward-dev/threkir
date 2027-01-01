@@ -1,5 +1,5 @@
 -- A coach is shown the load warnings on a change sent for approval (decisions
--- § 3631, the gap § 3543 left).
+-- § 3662, the gap § 3543 left).
 --
 --   * plan_change_request_warnings(p_request_id, p_today) works the request out on the
 --     plan as it is now and grades it with private.grade_plan_change, the check

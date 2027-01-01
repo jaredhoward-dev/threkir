@@ -153,7 +153,7 @@ test('a post that was saved is not reported as failed when the re-read fails', (
 });
 
 // One try over both told a posted reply as failed, and it was sent again
-// (decisions § 3623).
+// (decisions § 3654).
 test('a reply that was posted is not reported as failed when the re-read fails', () => {
 	const page = read('routes/clubs/[slug]/+page.svelte');
 	const send = fnOf(page, 'sendReply');

@@ -451,7 +451,7 @@ void main() {
     expect(storedIds(), isEmpty);
   });
 
-  // Decisions § 3628.
+  // Decisions § 3659.
   group('an entry the days read no longer hold', () {
     final tuesday = DateTime(2026, 8, 11, 8);
     final july = DateTime(2026, 7, 2, 8);

@@ -16,7 +16,7 @@ void main() {
       );
 
   test('a run leaves the phone without a track held back, and with everything '
-      'else (decisions § 3626)', () {
+      'else (decisions § 3657)', () {
     final held = run({'title': 'Morning', MetadataKeys.trackHeldBack: true});
     final leaving = runLeavingPhone(held);
     expect(leaving.track, isEmpty);

@@ -1456,7 +1456,7 @@ test('an account in a language read by position, in miles, with day-first dates'
 	);
 });
 
-test('a row with no distance takes the session total, else the length of the line, as on the phone (decisions § 3626)', async () => {
+test('a row with no distance takes the session total, else the length of the line, as on the phone (decisions § 3657)', async () => {
 	for (const [fit, metres] of [
 		[gpsFit({ stream: false, sessionM: 47 }), 47],
 		[gpsFit({ stream: false, sessionM: 0 }), 44],
@@ -1474,7 +1474,7 @@ test('a row with no distance takes the session total, else the length of the lin
 	}
 });
 
-test('a row with no distance is compared by its file\'s (decisions § 3626)', async () => {
+test('a row with no distance is compared by its file\'s (decisions § 3657)', async () => {
 	const held = (over: Partial<ExistingRun>): ExistingRun => ({
 		id: 'held', source: 'garmin', started_at: '2019-03-10T01:15:02+00:00', distance_m: 5000, duration_s: 1800,
 		stravaId: null, hasTrack: true, hasAverageHeartRate: true, hasHeartRateSeries: true, pendingPhotos: [], ...over,
@@ -1509,7 +1509,7 @@ test('a row with no distance is compared by its file\'s (decisions § 3626)', as
 	assert.deepEqual([out.imported, out.skipped], [1, 1]);
 });
 
-test('a run whose map looks lost is offered the archive\'s, with the figures it goes with (decisions § 3626)', async () => {
+test('a run whose map looks lost is offered the archive\'s, with the figures it goes with (decisions § 3657)', async () => {
 	const run: ExistingRun = {
 		id: 'held', source: 'strava', started_at: '2019-03-10T01:15:00+00:00', distance_m: 5000, duration_s: 1800,
 		stravaId: '1', hasTrack: true, hasAverageHeartRate: true, pendingPhotos: [],

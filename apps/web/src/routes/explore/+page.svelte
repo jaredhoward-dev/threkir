@@ -338,7 +338,7 @@
 
 	let savedIds = $state<Set<string>>(new Set());
 	/// Unread saves are neither saved nor not: the bookmark claims no state and
-	/// a press only ever saves (decisions § 3646).
+	/// a press only ever saves (decisions § 3672).
 	let savesUnread = $state(false);
 	let saveBusy = $state<Set<string>>(new Set());
 

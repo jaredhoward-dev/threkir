@@ -600,7 +600,7 @@ class StravaImportService extends ChangeNotifier {
   /// phone holds a track is left alone: sync is what sends that, unless the
   /// track is held back, which nothing sends. The phone's own track is never
   /// sent from here: it may be from before a crop on Strava, under the figures
-  /// of after (decisions § 3626). Returns how many it gave, and how many of
+  /// of after (decisions § 3657). Returns how many it gave, and how many of
   /// those runs other people can see.
   Future<({int maps, int shown})> _fillMaps(
       ApiClient? api,

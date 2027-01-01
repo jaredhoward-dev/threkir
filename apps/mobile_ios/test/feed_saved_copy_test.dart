@@ -1,5 +1,5 @@
 // ignore_for_file: avoid_relative_lib_imports
-// The Social feed opening on the phone's saved copy (decisions § 3645): it
+// The Social feed opening on the phone's saved copy (decisions § 3671): it
 // shows at once, is never taken for current, gives way to the first good
 // answer without moving under the reader, and never outlives the account or
 // the follow it came from.

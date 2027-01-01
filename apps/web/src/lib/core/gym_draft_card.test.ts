@@ -1,5 +1,5 @@
 /// The unfinished-session card and a workout's own page end a session that this
-/// tab may still keep for a reload (decisions § 3627). `data.ts` cannot be
+/// tab may still keep for a reload (decisions § 3658). `data.ts` cannot be
 /// imported under tsx, so it is bundled here, with what these calls do not use
 /// left empty.
 import { before, beforeEach, test } from 'node:test';

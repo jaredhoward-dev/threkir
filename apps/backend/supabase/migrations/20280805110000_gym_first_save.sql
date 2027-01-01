@@ -1,5 +1,5 @@
 -- The first save of a gym workout is noted like every later one, and a session
--- discarded while that save is out stays discarded (decisions § 3627).
+-- discarded while that save is out stays discarded (decisions § 3658).
 --
 -- create_gym_workout stores a workout under the id its client chose, with its
 -- sets, in one transaction, and notes the id of the save that made it. When the
@@ -72,7 +72,7 @@ revoke execute on function public.create_gym_workout(jsonb, jsonb, uuid) from pu
 grant execute on function public.create_gym_workout(jsonb, jsonb, uuid) to authenticated;
 
 comment on function public.create_gym_workout(jsonb, jsonb, uuid) is
-  'Stores the caller''s new gym workout with its sets under the id it names: saved, changed (the id is already theirs, nothing written) or gone (it was deleted, or the id is not theirs). The first two carry the workout as it stands (decisions § 3627).';
+  'Stores the caller''s new gym workout with its sets under the id it names: saved, changed (the id is already theirs, nothing written) or gone (it was deleted, or the id is not theirs). The first two carry the workout as it stands (decisions § 3658).';
 
 create function public.discard_gym_session(p_id uuid)
 returns text
@@ -103,7 +103,7 @@ revoke execute on function public.discard_gym_session(uuid) from public, anon;
 grant execute on function public.discard_gym_session(uuid) to authenticated;
 
 comment on function public.discard_gym_session(uuid) is
-  'Deletes the caller''s gym session with no way back and refuses its first save for an hour, should it still be on its way: deleted, or not_found (decisions § 3627).';
+  'Deletes the caller''s gym session with no way back and refuses its first save for an hour, should it still be on its way: deleted, or not_found (decisions § 3658).';
 
 -- From 20280629110000_save_gym_workout_edit.sql; only the switch moved.
 create or replace function private.gym_workouts_skip_trashed()

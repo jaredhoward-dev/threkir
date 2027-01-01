@@ -165,7 +165,7 @@ export function planChangeRaceLines(race: unknown): PlanAppChangeLines | null {
 	return read.unreadable === 0 && (goalUnread || nothing) ? { ...read, unreadable: 1 } : read;
 }
 
-/// One warning the coach is shown before approving (decisions § 3631). Dates
+/// One warning the coach is shown before approving (decisions § 3662). Dates
 /// are plan days, `YYYY-MM-DD`.
 export type PlanChangeWarning =
 	| { kind: 'week_high' | 'week_elevated' | 'race_week' | 'near_race'; date: string }

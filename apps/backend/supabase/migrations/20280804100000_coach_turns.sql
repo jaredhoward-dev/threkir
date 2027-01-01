@@ -1,5 +1,5 @@
 -- One question to the Coach gets one stored question, one stored answer and one
--- daily message, however many times its client sends it (decisions § 3622).
+-- daily message, however many times its client sends it (decisions § 3653).
 --
 -- A client names each question with a uuid it makes up and repeats on a retry.
 -- `start_coach_turn` hands that turn to one request at a time and spends the

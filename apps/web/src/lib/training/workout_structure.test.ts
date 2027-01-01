@@ -211,7 +211,7 @@ test('the database suite for shorter sessions is this fixture', () => {
 -- apps/web/src/lib/training/workout_structure.test.ts — never hand-edit.
 -- Regenerate: cd apps/web && WORKOUT_STRUCTURE_WRITE=1 npx tsx --test src/lib/training/workout_structure.test.ts
 --
--- private.shorter_session (migration 20280806100000, decisions § 3629) gives
+-- private.shorter_session (migration 20280806100000, decisions § 3660) gives
 -- every case the answer the web and phone engines give.
 
 begin;

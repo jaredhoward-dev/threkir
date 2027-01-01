@@ -1191,7 +1191,7 @@ test("a posted group run fills one button: I'm going until it is answered, else 
 	assert.deepEqual(inPageFills(source, markup, 3), []);
 });
 
-test('the park page keeps a picked course and its map in sight on a small or turned phone (decisions § 3635)', () => {
+test('the park page keeps a picked course and its map in sight on a small or turned phone (decisions § 3666)', () => {
 	const source = byPath.get('routes/parks/[region]/[park]/+page.svelte');
 	assert.ok(source);
 	const words = source.indexOf('<div class="preview-body">');
@@ -1224,10 +1224,10 @@ test('the park page keeps a picked course and its map in sight on a small or tur
 	assert.match(stack, /fits = box\.clientHeight >= pair\.offsetHeight;/, 'by the pair as drawn, never a number that can fall behind it');
 	assert.match(stack, /\.controls\.crowded \{\s*visibility: hidden;/);
 	const upright = source.slice(source.indexOf('@media (max-width: 63.99rem) {'), at);
-	assert.match(upright, /\.preview \{[^}]*inset-inline: var\(--main-offset\) 0;/, 'upright too the card stands beside the rail (decisions § 3647)');
+	assert.match(upright, /\.preview \{[^}]*inset-inline: var\(--main-offset\) 0;/, 'upright too the card stands beside the rail (decisions § 3673)');
 });
 
-test('the stack is laid out in the map a reader can see, on every map (decisions § 3647)', () => {
+test('the stack is laid out in the map a reader can see, on every map (decisions § 3673)', () => {
 	const stack = byPath.get(STACK) ?? '';
 	const foot = /--seat-foot: calc\(var\(--sheet-cover, 0px\) \+ var\(--credit-clear, 2\.25rem\) \+/;
 	assert.match(stack, foot, 'above the sheet and the credit');

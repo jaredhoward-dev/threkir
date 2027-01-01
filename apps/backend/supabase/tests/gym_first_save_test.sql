@@ -1,4 +1,4 @@
--- Pins migration 20280805110000 (decisions § 3627).
+-- Pins migration 20280805110000 (decisions § 3658).
 --
 --   1. A first save stores the workout and its sets once, whatever is sent
 --      again under its id, and says which of the saves sent made it.

@@ -365,7 +365,7 @@ void main() {
   });
 
   test('a track the phone holds back is not sent with its run '
-      '(decisions § 3626)', () async {
+      '(decisions § 3657)', () async {
     final run = _run('phone-1', 'strava:1');
     final held = Run(
       id: run.id,
@@ -494,7 +494,7 @@ void main() {
           ...over,
         };
 
-    test('puts back a map that is gone or corrupt (decisions § 3626)',
+    test('puts back a map that is gone or corrupt (decisions § 3657)',
         () async {
       final broken = List.filled(30, 7);
       final notTrack = gzip.encode(utf8.encode('{"not":"a track"}'));
@@ -961,7 +961,7 @@ void main() {
     });
 
     test('a corrupt map holds nothing back, and one that did not load whole '
-        'does (decisions § 3626)', () async {
+        'does (decisions § 3657)', () async {
       fake
         ..seriesRow = {
           'hr_series_url': null,

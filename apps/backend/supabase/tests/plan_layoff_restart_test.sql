@@ -1,4 +1,4 @@
--- Pins migration 20280807100000 (issue #1753, decisions § 3636): a layoff of
+-- Pins migration 20280807100000 (issue #1753, decisions § 3667): a layoff of
 -- 28 local days or more still eases the first week however the plan was
 -- started again, a shorter pause is forgotten, a layoff trained through since is
 -- spent, and an ease already applied is put back when the plan is started over,

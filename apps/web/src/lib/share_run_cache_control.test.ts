@@ -29,7 +29,7 @@ const FIVE_MINUTES = 'public, max-age=300, s-maxage=300, stale-while-revalidate=
 test('every share answer about a row caps the public→private flip window at ~5 min', () => {
 	// The 404 too: on a longer TTL a run just made public could not un-404
 	// until it was up, the inverse of the privacy hole. A read that failed is
-	// kept by nothing (decisions § 3646).
+	// kept by nothing (decisions § 3672).
 	const page = (unread: boolean, body: string | null) =>
 		sharePageResponse('<head></head>', { unread }, 'gone', () => body) as {
 			headers: Record<string, string>;

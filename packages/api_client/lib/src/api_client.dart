@@ -3825,7 +3825,7 @@ class ApiClient {
   /// heart rate along its map, or that is not the caller's, is left alone, so a
   /// repeat writes nothing. A map that does not load throws: not knowing is
   /// not "none" (decisions § 3507). One whose file is gone (§ 3523) or corrupt
-  /// (§ 3626) has none.
+  /// (§ 3657) has none.
   /// Nothing is sent without health-data consent, and an answer that cannot
   /// be read throws, as a change of account part-way does (decisions § 2514,
   /// § 3174).
@@ -4003,7 +4003,7 @@ class ApiClient {
   /// and a run that has a map, or is not the caller's, is left alone. A map
   /// whose file is gone or corrupt is none. A run from Strava is given only a
   /// track that fits it, and is otherwise left alone too ([mapFitsRun],
-  /// decisions § 3626); [elapsed] is how long [from] took with its stops, when
+  /// decisions § 3657); [elapsed] is how long [from] took with its stops, when
   /// the archive says. Heart rate goes up only with consent, as in [saveRun].
   ///
   /// Every client stores a run's track at the same path, so the file goes up
@@ -11752,7 +11752,7 @@ class ApiClient {
   /// [GymWorkoutNotSavedException] when it was refused for another reason.
   ///
   /// [saveId] names this save, for [saveGymWorkoutEdit] to say later whether it
-  /// made the workout, and stores the sets with it (decisions § 3627). A
+  /// made the workout, and stores the sets with it (decisions § 3658). A
   /// workout already there is then never written to: none of its sets being
   /// there means they were taken away. An older
   /// database fails it as `PGRST202` with nothing stored, for the caller to send
@@ -11944,7 +11944,7 @@ class ApiClient {
   }
 
   /// Delete a session with no way back and refuse its first save for an hour,
-  /// should one still be on its way (decisions § 3627). An older database only
+  /// should one still be on its way (decisions § 3658). An older database only
   /// deletes it.
   Future<void> discardGymSession(String id) async {
     try {
@@ -13362,7 +13362,7 @@ class ApiClient {
   /// [run] as it may be uploaded: without its heart rate when the runner has
   /// no health-data consent. The database strips the row's heart-rate keys
   /// itself, but it cannot see the per-point bpm inside the track blob. A
-  /// track the phone holds back goes nowhere (decisions § 3626).
+  /// track the phone holds back goes nowhere (decisions § 3657).
   Future<Run> _runAsConsented(Run run) async {
     run = runLeavingPhone(run);
     if (!runHasHeartRate(run)) return run;
@@ -13582,7 +13582,7 @@ class ApiClient {
   }
 
   /// The load check on a pending request, worked out by the server on the plan
-  /// as it is now (decisions § 3631), as it answers it. Only the request's coach
+  /// as it is now (decisions § 3662), as it answers it. Only the request's coach
   /// may ask.
   Future<Object?> fetchPlanChangeWarnings(String requestId, String todayIso) async =>
       await _client.rpc('plan_change_request_warnings',

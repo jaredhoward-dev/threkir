@@ -50,7 +50,7 @@ export interface CoachRequestBody {
 	// thread before running.
 	anchor_message_id?: string;
 	// A uuid the client makes up for each question and repeats on a retry, so
-	// the question is stored, answered and charged once (decisions § 3622).
+	// the question is stored, answered and charged once (decisions § 3653).
 	// Absent from clients built before it.
 	turn_id?: string;
 	// The runner's local date (YYYY-MM-DD). The server has no viewer

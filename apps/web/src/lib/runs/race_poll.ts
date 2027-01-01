@@ -37,7 +37,7 @@ export const RACE_REARM_POLL_CAP_MS = 120_000;
 /// the whole list, and the field's spectators are still there. Two hours of
 /// watching is at most sixty asks a tab, and a last ask that fails is asked up
 /// to three times more; then the page says it has stopped (decisions §§ 3459,
-/// 3623).
+/// 3654).
 export const RACE_RESULTS_POLL_MS = 120_000;
 export const RACE_RESULTS_POLL_CAP_MS = 600_000;
 export const RACE_RESULTS_POLL_FOR_MS = 2 * 3_600_000;

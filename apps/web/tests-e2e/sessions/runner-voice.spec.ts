@@ -8,7 +8,7 @@ import { spokenLines, stubSpeech } from '../fixtures/speech';
 import { USER_A } from '../fixtures/users';
 
 /**
- * The player's voice (issue #1690, decisions § 3644): off until the runner
+ * The player's voice (issue #1690, decisions § 3670): off until the runner
  * turns it on in the player, remembered in this browser, and silent once the
  * player is left. The page's clock is stopped and moved by hand, so a slow
  * machine drops no count.

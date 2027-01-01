@@ -8,7 +8,7 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * The spectator map's buttons stay on the map at the browser's large text
- * sizes (issue #1631, decisions § 3647). The stats sheet and the header grow
+ * sizes (issue #1631, decisions § 3673). The stats sheet and the header grow
  * with the text and the buttons do not: on a phone on its side whose screen is
  * short for its text the stats stand beside the map, and a map shorter than
  * its stack stands the buttons side by side.

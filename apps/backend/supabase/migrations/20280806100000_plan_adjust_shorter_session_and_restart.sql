@@ -1,5 +1,5 @@
 -- A missed key session keeps its intervals on a shorter day, and a plan that
--- is started over forgets its last pause (issue #1753, decisions § 3629).
+-- is started over forgets its last pause (issue #1753, decisions § 3660).
 --
 -- 1. apply_plan_adjustment copied a missed session's paces onto the day that
 --    takes it, but its steps only when the day ran the full distance, so a

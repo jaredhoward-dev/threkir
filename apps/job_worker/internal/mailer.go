@@ -624,7 +624,7 @@ var inAppOnlyKinds = map[string]bool{
 	// the same reason; a plan can adjust in several weeks running.
 	"plan_adjusted": true,
 	// The runner put that week back after the coach had read of it (decisions
-	// § 3630): the end of the same note, in the same place.
+	// § 3661): the end of the same note, in the same place.
 	"plan_adjustment_reverted": true,
 	// An admin took one of the runner's park course times off the board, or
 	// put it back (decisions § 2630). The notice is bell-only by that

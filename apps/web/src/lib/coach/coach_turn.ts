@@ -134,7 +134,7 @@ export function overdueQuestion(
 }
 
 /// The `code` of a 409 from `/api/coach` for a question it already has: another
-/// request is answering it, or has answered it (decisions § 3622).
+/// request is answering it, or has answered it (decisions § 3653).
 export const COACH_TURN_ANSWERING = 'coach_turn_answering';
 export const COACH_TURN_ANSWERED = 'coach_turn_answered';
 

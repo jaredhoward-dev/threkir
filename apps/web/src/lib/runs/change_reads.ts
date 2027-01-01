@@ -113,7 +113,7 @@ export class ChangeReads {
 /// One read's place among a page's others. An answer and a told failure are
 /// kept apart: rows are held back only by newer rows, a failure is told only
 /// while no read begun after it has answered, and only a read begun after the
-/// one that failed takes the message back (decisions § 3623).
+/// one that failed takes the message back (decisions § 3654).
 export interface ReadTurn {
 	/// Whether the answer is drawn over what is there.
 	lands(what: string): boolean;

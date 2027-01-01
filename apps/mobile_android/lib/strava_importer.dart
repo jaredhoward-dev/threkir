@@ -507,7 +507,7 @@ class StravaArchiveReader {
         final own =
             _runFrom(row, file, startedAt, externalId, kind.activityType!, kept);
         // A row with no distance is compared by its file's: the start alone
-        // does not say (decisions § 3626; web's `effortOfFile`).
+        // does not say (decisions § 3657; web's `effortOfFile`).
         if ((row.distanceM ?? 0) <= 0 &&
             _efforts.contains(startedAt, own.distanceMetres,
                 duration: own.duration)) {

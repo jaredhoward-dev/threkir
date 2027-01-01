@@ -50,7 +50,7 @@ import '../screen_names.dart';
 /// chip only, and the author filter narrows them as it narrows the activity.
 ///
 /// It opens on the posts saved on the phone ([FeedCache]) while the first read
-/// runs, and any good answer replaces them (decisions § 3645).
+/// runs, and any good answer replaces them (decisions § 3671).
 class FeedScreen extends StatefulWidget {
   final ApiClient api;
 

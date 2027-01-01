@@ -54,7 +54,7 @@ world-record-grade efforts exceed it.
 - **An input that could not be read is said, not hidden.** When the profile or
   the settings read fails and the run could still have had a grade, run detail on
   web and phone shows "Couldn't load your age grades." with Retry
-  (`ageGradeUnread`, decisions § 3646). A runner whose date of birth or sex was
+  (`ageGradeUnread`, decisions § 3672). A runner whose date of birth or sex was
   read as unset sees nothing, and neither does anyone but the runner.
 
 Standard distances covered (22, ascending): 1 mile, 5 km, 6 km, 4 mile, 8 km,

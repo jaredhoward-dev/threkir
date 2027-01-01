@@ -497,7 +497,7 @@ void main() {
   });
 
   test('a run whose stored map is lost is offered the archive\'s '
-      '(decisions § 3626)', () async {
+      '(decisions § 3657)', () async {
     server.hasMap.addAll({'strava:1': true, 'strava:2': true});
     server.doubtful['strava:1'] =
         (id: _Server.idOf('strava:1'), missing: true);

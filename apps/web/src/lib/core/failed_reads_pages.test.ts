@@ -8,7 +8,7 @@ import { stripComments } from './strip_comments.ts';
 // The other half of failed_reads.test.ts, which reads core/data.ts: pages and
 // components ask Supabase directly too, and supabase-js answers a failed read
 // with `{ data: null, error }` rather than a throw, so an error nobody reads is
-// drawn as "there is nothing" (decisions § 3534, § 3646).
+// drawn as "there is nothing" (decisions § 3534, § 3672).
 
 const SRC = resolve(import.meta.dirname, '../..');
 const FILES = globSync('{routes,lib/components}/**/*.{svelte,ts}', { cwd: SRC })

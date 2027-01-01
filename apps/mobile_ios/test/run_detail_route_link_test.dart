@@ -415,7 +415,7 @@ void main() {
 
   testWidgets(
       'a track held back is sent neither to the route match nor to the race '
-      'match (decisions § 3626)', (tester) async {
+      'match (decisions § 3657)', (tester) async {
     for (final heldBack in [false, true]) {
       final api = _RouteApi(candidates: [elsewhere, whole]);
       await _pump(

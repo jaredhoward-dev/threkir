@@ -1,6 +1,6 @@
 /// A guided session whose first save has no answer yet, kept in this tab until
 /// it has one, so a reload takes up that session instead of starting another
-/// beside it (decisions § 3627). The tab's own storage, not the browser's: it
+/// beside it (decisions § 3658). The tab's own storage, not the browser's: it
 /// goes with the tab. Duplicating a tab copies it, so two tabs can hold the
 /// same session: both go on as the one workout, and each lays only what was
 /// logged in it over what the account has.

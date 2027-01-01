@@ -35,7 +35,7 @@ void main() {
   }
 
   test('a pulled Strava run whose figures moved drops the track held here '
-      '(decisions § 3626)', () async {
+      '(decisions § 3657)', () async {
     final at = DateTime.utc(2026, 4, 10, 8);
     Run strava({
       RunSource source = RunSource.strava,
@@ -128,7 +128,7 @@ void main() {
   });
 
   test('a track the account has none of is never dropped, and is held back '
-      'until it has one (decisions § 3626)', () async {
+      'until it has one (decisions § 3657)', () async {
     final at = DateTime.utc(2026, 4, 10, 8);
     const line = [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1.01, lng: 1)];
     Run strava(double metres,

@@ -353,7 +353,7 @@ void main() {
   });
 
   test('a Strava run only the account holds is told from a repeat by Strava\'s '
-      'own rule, and any other by start and distance (decisions § 3626)',
+      'own rule, and any other by start and distance (decisions § 3657)',
       () async {
     for (final (source, added) in [
       (RunSource.strava, 1),

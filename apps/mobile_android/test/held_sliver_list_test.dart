@@ -1,5 +1,5 @@
 // ignore_for_file: avoid_relative_lib_imports
-// HeldSliverList (decisions § 3645): the row being read stays put when rows
+// HeldSliverList (decisions § 3671): the row being read stays put when rows
 // above it change, without building the whole list above it to do so.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -952,7 +952,7 @@ test('a stream its reader abandons keeps what was written, or refunds when nothi
 	assert.deepEqual(never.refunds, ['stream_abandoned']);
 });
 
-// ───────────── a truncate that fails (decisions § 3622) ─────────────
+// ───────────── a truncate that fails (decisions § 3653) ─────────────
 
 const ANCHOR = 'a4c40000-0000-0000-0000-000000000001';
 
@@ -1033,7 +1033,7 @@ test('a missing anchor gives the message back too', async () => {
 	assert.equal(rpcs.filter((c) => c.name === 'refund_coach_usage_slot').length, 1);
 });
 
-// ───────────── one answer per question (decisions § 3622) ─────────────
+// ───────────── one answer per question (decisions § 3653) ─────────────
 
 const TURN = '7a7a0000-0000-4000-8000-000000000001';
 

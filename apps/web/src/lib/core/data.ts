@@ -2271,7 +2271,7 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// later, and the bests read from it where it has none. With `recorded`, the
 /// figures the track goes with, a run whose stored map is gone or corrupt is
 /// given it too. A run from Strava is given only a track that fits it
-/// (`mapFitsRun`, decisions § 3626). Heart rate is kept only
+/// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone, and 'shown' when it was given the map and
 /// people other than the runner can see the run. Throws when the track did not land, so the
@@ -8828,7 +8828,7 @@ export async function fetchPlanChangeTargets(
 }
 
 /// The load check on a pending request, worked out by the server on the plan as
-/// it is now (decisions § 3631), as it answers it; `planChangeWarnings` reads it.
+/// it is now (decisions § 3662), as it answers it; `planChangeWarnings` reads it.
 /// Only the request's coach may ask.
 export async function fetchPlanChangeWarnings(requestId: string, todayIso: string): Promise<unknown> {
 	const { data, error } = await supabase.rpc('plan_change_request_warnings', { p_request_id: requestId, p_today: todayIso });
@@ -15638,7 +15638,7 @@ export async function createGymWorkout(input: {
 	/** its version, for a caller that may have to tell which of its saves landed. */
 	last_modified_at?: string;
 	/** this save's own id, for `id`'s row to be known by later (decisions
-	 * § 3627). A database without them fails with PGRST202, nothing stored. */
+	 * § 3658). A database without them fails with PGRST202, nothing stored. */
 	save_id?: string | null;
 }): Promise<GymWorkout> {
 	const userId = auth.user?.id;
@@ -15790,7 +15790,7 @@ export async function discardGymDraft(id: string, choice: DeleteChoice): Promise
 }
 
 /// This tab may still keep the session for a reload, and starting its routine
-/// would take it up again (decisions § 3627).
+/// would take it up again (decisions § 3658).
 function forgetFirstSave(id: string): void {
 	if (auth.user) dropFirstSaves(auth.user.id, id);
 }
@@ -15842,7 +15842,7 @@ export async function deleteGymWorkout(
 }
 
 /// Discards a session whose first save may still be on its way: that save is
-/// refused, with Recently deleted off too (decisions § 3627).
+/// refused, with Recently deleted off too (decisions § 3658).
 export async function discardGymSession(
 	id: string,
 	choice: DeleteChoice = 'unasked',
