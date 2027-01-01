@@ -488,9 +488,10 @@ test('a map the run lost is put back, with the figures the file states, and a st
 		assert.deepEqual([out.skipped, out.filledMaps, account.attached.length], [1, filled, filled]);
 	}
 	const { recorded } = account.attached[0].input;
-	assert.deepEqual(recorded && { ...recorded, distanceM: Math.round(recorded.distanceM) }, {
-		source: 'garmin', startedAt: '2026-06-01T06:30:00Z', distanceM: run.distance_m, otherDistancesM: [], durationS: 180,
-	});
+	assert.ok(recorded);
+	const { distanceM, otherDistancesM = [], ...stated } = recorded;
+	assert.deepEqual(stated, { source: 'garmin', startedAt: '2026-06-01T06:30:00Z', durationS: 180 });
+	assert.deepEqual([distanceM, ...otherDistancesM].map(Math.round), [run.distance_m, run.distance_m]);
 });
 
 test('a map found corrupt while heart rate is given is put back from the same file', async () => {

@@ -23,6 +23,7 @@ import { decodeTrack, type CourseRunFixture } from '../../src/lib/parks/course_r
  */
 
 const ROOT = resolve(import.meta.dirname, '../../../..');
+const PARK_ZONE = 'America/New_York';
 const PARK_DIR = 'scripts/parks/catalogue/us-va/pocahontas';
 const fixture = JSON.parse(readFileSync(resolve(ROOT, 'fixtures/park_course_runs.json'), 'utf8')) as CourseRunFixture;
 const manifest = JSON.parse(readFileSync(resolve(ROOT, PARK_DIR, 'manifest.json'), 'utf8')) as {
@@ -87,7 +88,7 @@ test.describe('a run over a real park course', () => {
 				agency: 'state',
 				region_code: 'US-VA',
 				country_code: 'US',
-				timezone: 'America/New_York',
+				timezone: PARK_ZONE,
 			})
 			.select('id')
 			.single();
@@ -105,7 +106,6 @@ test.describe('a run over a real park course', () => {
 		});
 		if (courseErr) throw courseErr;
 
-		// The fixture's run, an hour ago, so it is this season's.
 		const startMs = Math.floor((Date.now() - 3_600_000) / 1000) * 1000;
 		const track = decodeTrack(clean.track, startMs);
 		runId = await insertRun({
@@ -144,7 +144,11 @@ test.describe('a run over a real park course', () => {
 
 		const total = Math.round(Number(effort.time_seconds));
 		const shown = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-		await page.goto(`/parks/us-va/${parkSlug}/beaver-lake-trail`);
+		// The board of the run's own month: an hour ago is last year's season just
+		// after New Year at the park.
+		const ranOn = new Intl.DateTimeFormat('en-CA', { timeZone: PARK_ZONE, year: 'numeric', month: '2-digit' }).formatToParts(startMs);
+		const part = (type: string) => ranOn.find((p) => p.type === type)?.value;
+		await page.goto(`/parks/us-va/${parkSlug}/beaver-lake-trail?period=${part('year')}-${part('month')}`);
 		await expect(page.getByRole('heading', { level: 1, name: courseName })).toBeVisible();
 		const rows = page.getByTestId('park-board').locator('li');
 		await expect(rows).toHaveCount(1);
