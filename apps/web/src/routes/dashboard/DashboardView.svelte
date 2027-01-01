@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
-	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
+	import { formatPace, formatDistance } from '#lib/core/mock-data.ts';
+	import { sourceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
 	import { formatDate, formatDateShort, formatDuration, activeFormatLocale } from '#lib/format/time.ts';
 	import {

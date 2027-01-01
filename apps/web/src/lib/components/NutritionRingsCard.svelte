@@ -98,6 +98,7 @@
 	}
 	.nutrition-rings-head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
 	}
@@ -105,7 +106,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-xs);
-		flex: 1;
+		flex: 1 1 auto;
 		min-width: 0;
 	}
 	.nutrition-rings-icon { font-size: 1.15rem; color: var(--color-warning-text); flex-shrink: 0; }

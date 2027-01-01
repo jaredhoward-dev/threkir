@@ -586,7 +586,7 @@
 		border-radius: 2px;
 	}
 	.page {
-		padding: var(--space-lg) var(--space-2xl);
+		padding: var(--space-lg) var(--page-padding-x);
 		height: 100vh;
 		display: flex;
 		flex-direction: column;
@@ -845,11 +845,6 @@
 		}
 		.conversation:not(.has-active) {
 			display: none;
-		}
-	}
-	@media (max-width: 17rem) {
-		.page {
-			padding-inline: var(--page-padding-x);
 		}
 	}
 </style>

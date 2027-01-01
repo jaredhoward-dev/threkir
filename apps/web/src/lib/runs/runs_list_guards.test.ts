@@ -46,7 +46,12 @@ test('the source filter offers every source the column allows', () => {
 	);
 	// The map that names them is a `Record<RunSource, string>`, so tsc refuses
 	// an incomplete one; this pins that every source actually has a name there.
-	const labels = block('const sourceFilterLabels = $derived', '\n\tconst sources');
+	assert.match(sources, /sourceLabel\(v\)/, 'the filter names a source as its badge does');
+	const enumLabels = stripComments(readFileSync(resolve('src/lib/i18n/enum_labels.svelte.ts'), 'utf-8'));
+	const labels = enumLabels.slice(enumLabels.indexOf('export function sourceLabel('));
+	for (const key of ['Recorded', 'Watch', 'Race']) {
+		assert.match(labels, new RegExp(`m\\('runs\\.source${key}'\\)`), `'${key}' is not read from the catalogue`);
+	}
 	for (const s of RUN_SOURCES) {
 		assert.match(labels, new RegExp(`\\b${s}:`), `no filter label for the '${s}' source`);
 	}
@@ -74,7 +79,7 @@ test('the back-nav snapshot restores every field it captures', () => {
 test('a restore does not trip the render-window reset', () => {
 	// The reset has to compare the filter set rather than fire on any write to
 	// it: a restore ASSIGNS the filters, which is a write like any other.
-	const effect = block('let renderWindowKey', 'const sourceFilterLabels');
+	const effect = block('let renderWindowKey', '\n\tconst sources = $derived');
 	assert.match(
 		effect,
 		/if \(key === renderWindowKey\) return;/,

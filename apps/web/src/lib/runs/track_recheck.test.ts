@@ -86,7 +86,7 @@ const ON_THE_PAGE = new Set([
 	'onMount',
 	// The words of a dialog that sends no track.
 	'requestMakePublic',
-	// Whether each row of the menu can be picked, and why not.
+	// Whether there is a line to offer an action on. Each action asks for itself.
 	'runActions',
 	'courseTime',
 	// Figures and charts.

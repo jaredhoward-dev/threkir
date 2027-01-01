@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { formatDistance, formatPace, sourceLabel } from '#lib/core/mock-data.ts';
+	import { formatDistance, formatPace } from '#lib/core/mock-data.ts';
+	import { sourceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
 	import { formatDate, formatDateRange, formatDuration, activeFormatLocale, DATE_RANGE_MEDIUM } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';

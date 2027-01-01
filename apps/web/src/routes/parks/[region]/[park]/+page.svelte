@@ -770,12 +770,13 @@
 	}
 	.detail-header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-md);
 	}
 	.detail-header h1 {
-		flex: 1;
+		flex: 1 1 min(12rem, 100%);
 		min-width: 0;
 		margin: 0;
 		overflow-wrap: anywhere;

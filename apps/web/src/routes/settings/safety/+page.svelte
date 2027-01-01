@@ -641,6 +641,7 @@
 
 	.add-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: var(--space-md);
 		padding-bottom: var(--space-lg);
@@ -653,6 +654,9 @@
 		gap: var(--space-2xs);
 		flex: 1;
 		min-width: 0;
+	}
+	.add-row .field {
+		flex: 1 1 min(12rem, 100%);
 	}
 	.label-text {
 		font-size: 0.82rem;
@@ -678,6 +682,7 @@
 	}
 	.contact {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-md);
@@ -687,6 +692,7 @@
 		background: var(--color-bg-tertiary);
 	}
 	.who {
+		flex: 1 1 min(10rem, 100%);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2xs);
