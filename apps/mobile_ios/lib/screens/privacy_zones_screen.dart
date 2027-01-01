@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:api_client/api_client.dart'
+    show SettingsNotAppliedException;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -175,6 +177,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
+      if (e is SettingsNotAppliedException) {
+        _loadZones();
+        _dirty = false;
+        _onPhoneOnly = _zonesQueued();
+      }
       final why = friendlyError(l10n, e);
       _saveFailure = earlierListStored
           ? l10n.privacyZonesLatestChangeNotSaved(why)

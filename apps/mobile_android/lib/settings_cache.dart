@@ -10,13 +10,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// data. Pending writes are JSON-encoded so the persistence layer stays
 /// schema-flexible — when a new key joins the registry it round-trips
 /// without any cache migration.
-class SharedPrefsSettingsCache implements SettingsCache {
+class SharedPrefsSettingsCache
+    implements SettingsCache, SettingsOrderStore {
   SharedPrefsSettingsCache(this._prefs);
   final SharedPreferences _prefs;
 
   static const _kUniversal = 'settings_cache_universal_';
   static const _kDevice = 'settings_cache_device_';
   static const _kPending = 'settings_cache_pending_';
+  static const _kLine = 'settings_cache_line_';
+  static const _kClock = 'settings_cache_clock_';
+
+  @override
+  ({String line, int n})? readLine(String userId, String deviceId) {
+    final kept = _decodeMap(_prefs.getString('$_kLine${userId}_$deviceId'));
+    final (line, n) = (kept?['line'], kept?['n']);
+    return line is String && n is int ? (line: line, n: n) : null;
+  }
+
+  @override
+  Future<void> writeLine(
+      String userId, String deviceId, ({String line, int n}) line) async {
+    await _prefs.setString('$_kLine${userId}_$deviceId',
+        jsonEncode({'line': line.line, 'n': line.n}));
+  }
+
+  @override
+  Map<String, dynamic>? readClock(String userId) =>
+      _decodeMap(_prefs.getString('$_kClock$userId'));
+
+  @override
+  Future<void> writeClock(String userId, Map<String, int> state) async {
+    await _prefs.setString('$_kClock$userId', jsonEncode(state));
+  }
 
   @override
   Map<String, dynamic>? readUniversal(String userId) =>
@@ -78,14 +104,16 @@ class SharedPrefsSettingsCache implements SettingsCache {
 
   @override
   Future<void> dropUser(String userId) async {
-    // The universal key is unanchored (`..._<userId>`), so it must match
-    // EXACTLY — a `startsWith` would sweep a sibling user whose id is a
+    // The universal and clock keys are unanchored (`..._<userId>`), so they
+    // must match EXACTLY — a `startsWith` would sweep a sibling user whose id is a
     // prefix (e.g. dropping `u1` would also clear `u12`). Device + pending
     // keys carry a trailing `_<deviceId>`, so anchoring on the trailing
     // underscore is enough. Mirrors web's LocalStoragePrefsCache (§79).
     final universalKey = '$_kUniversal$userId';
     final keys = _prefs.getKeys().where((k) =>
         k == universalKey ||
+        k == '$_kClock$userId' ||
+        k.startsWith('$_kLine${userId}_') ||
         k.startsWith('$_kDevice${userId}_') ||
         k.startsWith('$_kPending${userId}_'));
     for (final k in keys) {

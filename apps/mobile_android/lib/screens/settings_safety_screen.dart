@@ -169,6 +169,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _overdueMinutes = previous;
+          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
         });
       }
@@ -192,6 +193,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _autoLiveShareExplicit = previous;
+          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
         });
       }
@@ -215,6 +217,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _offRouteAlerts = previous;
+          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
         });
       }
