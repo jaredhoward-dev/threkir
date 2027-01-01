@@ -140,3 +140,35 @@ test.describe('a change made before the settings were ever read', () => {
 		await expect(page.getByTestId('safety-overdue-select')).toBeFocused();
 	});
 });
+
+test('daily targets say the settings could not be read, not "moderate" and "maintain"', async ({ browser, mockRoute }) => {
+	const seed = await getAdminClient()
+		.from('user_settings')
+		.upsert(
+			{ user_id: runner.id, prefs: { nutrition_activity_level: 'active', nutrition_goal: 'lose' } },
+			{ onConflict: 'user_id' },
+		);
+	expect(seed.error).toBeNull();
+	const context = await browser.newContext({ storageState: runner.storageStatePath });
+	try {
+		await acceptCookieConsent(context);
+		const page = await context.newPage();
+		await setStorageOnLoad(page, { removeLocalPrefixes: ['settings_cache_'] });
+		let readsFail = true;
+		await mockRoute(page, '**/rest/v1/user_settings?*', (route) =>
+			readsFail && route.request().method() === 'GET'
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback(),
+		);
+		await page.goto('/nutrition/targets');
+		await expect(page.getByTestId('targets-load-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('targets-activity-level')).toHaveCount(0);
+
+		readsFail = false;
+		await page.getByTestId('targets-load-error').getByRole('button').click();
+		await expect(page.getByTestId('targets-activity-level')).toHaveValue('active', { timeout: 15_000 });
+		await expect(page.getByTestId('targets-weight-goal')).toHaveValue('lose');
+	} finally {
+		await context.close();
+	}
+});
