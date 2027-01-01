@@ -27,6 +27,16 @@
 --     still holds what another device chose, so it is recorded with the time of
 --     that choice: the device's next uncertain change is narrowed again, and a
 --     certain one replaces it only when made after that time.
+--   * An uncertain change is recorded at the latest time it can have been made,
+--     with the earliest beside it. A change another device made in between may
+--     be the newer one, so its narrower value is taken too.
+--   * Privacy zones travel as the new list and, in `privacy_zones_from`, the
+--     list it was edited from. Only the zones the person added and removed are
+--     applied, to whatever the server holds, so a list edited from an old copy
+--     erases nobody's zone and no time is needed. An edited zone is its old
+--     value removed and its new one added, so it outlives a removal elsewhere.
+--     Without `privacy_zones_from` (released clients) the list replaces the
+--     whole setting, as before. `privacy_zones_from` is never stored.
 --   * An answer names the keys that do not hold what was asked (`not_applied`).
 --   * merge_my_settings(jsonb) and merge_my_device_settings(text, jsonb, text,
 --     text) stay for released clients and for mcp_set_goals. They send no time,
@@ -60,7 +70,7 @@ create table private.settings_change_times (
 );
 
 comment on table private.settings_change_times is
-  'When each settings key last changed: [microseconds since 1970 on this database''s clock, the line of the device that changed it, its number there, and, when that change was narrowed because its time was uncertain, the time of the value it was narrowed against], the middle two null when a trigger recorded it. bag is ''universal'' or ''device:<device id>''; a goal''s key is ''run_goals/<goal id>'', an answered change''s is ''answered/<change id>''.';
+  'When each settings key last changed: [microseconds since 1970 on this database''s clock, the line of the device that changed it, its number there, the time of the value it was narrowed against, and the earliest it can have been made when its time is uncertain], the last four null when a trigger recorded it. bag is ''universal'' or ''device:<device id>''; a goal''s key is ''run_goals/<goal id>'', an answered change''s is ''answered/<change id>''.';
 
 alter table private.settings_change_times enable row level security;
 revoke all on table private.settings_change_times from public, anon, authenticated;
@@ -111,8 +121,9 @@ $$;
 
 -- `p_times` with every key in `p_keys` at `p_at`, never moved back. Keys are the
 -- caller's, so only the newest 1000 are kept, and the
--- newest 50 answered changes beside them. `p_over` has, for each narrowed
--- key, the time of the value it was narrowed against.
+-- newest 50 answered changes beside them. `p_over` has, for a key whose change
+-- was narrowed or is uncertain, [the time of the value it was narrowed
+-- against, the earliest it can have been made].
 create or replace function private.settings_times_with(
   p_times jsonb, p_keys text[], p_at bigint, p_line text default null, p_n bigint default null,
   p_over jsonb default '{}'::jsonb)
@@ -121,7 +132,7 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(jsonb_object_agg(t.key, jsonb_build_array(t.at, t.line, t.n, t.over)), '{}'::jsonb) from (
+  select coalesce(jsonb_object_agg(t.key, jsonb_build_array(t.at, t.line, t.n, t.over, t.since)), '{}'::jsonb) from (
     select m.*, row_number() over (partition by m.key like 'answered/%' order by m.at desc, m.key) as place from (
       select coalesce(k.key, e.key) as key,
              case when k.key is null then (e.value ->> 0)::bigint
@@ -129,7 +140,9 @@ as $$
              case when k.key is null then e.value ->> 1 else p_line end as line,
              case when k.key is null then (e.value ->> 2)::bigint else p_n end as n,
              case when k.key is null then (e.value ->> 3)::bigint
-                  else (p_over ->> k.key)::bigint end as over
+                  else (p_over -> k.key ->> 0)::bigint end as over,
+             case when k.key is null then (e.value ->> 4)::bigint
+                  else (p_over -> k.key ->> 1)::bigint end as since
         from jsonb_each(p_times) e
         full join (select distinct unnest(p_keys) as key) k on k.key = e.key
     ) m
@@ -197,6 +210,46 @@ as $$
     when p_key = any (private.health_consent_pref_keys()) and jsonb_typeof(p_held) = 'null'
       then p_held
   end;
+$$;
+
+-- What makes two zones the same one: the place and the radius it covers, where
+-- a radius under 100 m, or none, covers 100 (20271226001374).
+create or replace function private.privacy_zone_key(p_zone jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when jsonb_typeof(p_zone -> 'lat') = 'number' and jsonb_typeof(p_zone -> 'lng') = 'number'
+    then jsonb_build_array(p_zone -> 'lat', p_zone -> 'lng',
+      case when jsonb_typeof(p_zone -> 'radius_m') = 'number'
+           then greatest((p_zone ->> 'radius_m')::numeric, 100) else 100 end)
+    else p_zone end;
+$$;
+
+-- `p_held` with what was done to get from `p_from` to `p_next`: the zones only
+-- `p_from` has go, and the ones only `p_next` has are added.
+create or replace function private.privacy_zones_changed(p_held jsonb, p_from jsonb, p_next jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  with
+  zones as (
+    select l.part, z.value as zone, z.ordinality as place, private.privacy_zone_key(z.value) as key
+      from (values (1, p_held), (2, p_next), (3, p_from)) l(part, list),
+           jsonb_array_elements(case when jsonb_typeof(l.list) = 'array' then l.list else '[]'::jsonb end)
+             with ordinality z
+  ), kept as (
+    select distinct on (z.key) z.zone, z.part, z.place
+      from zones z
+     where (z.part = 1 and (not exists (select 1 from zones f where f.part = 3 and f.key = z.key)
+                            or exists (select 1 from zones n where n.part = 2 and n.key = z.key)))
+        or (z.part = 2 and not exists (select 1 from zones f where f.part = 3 and f.key = z.key))
+     order by z.key, z.part, z.place
+  )
+  select coalesce(jsonb_agg(zone order by part, place), '[]'::jsonb) from kept;
 $$;
 
 create or replace function private.stamp_settings_times()
@@ -306,6 +359,9 @@ declare
   v_answered boolean;
   v_own integer;
   v_over jsonb := '{}';
+  v_from jsonb := p_changes -> 'privacy_zones_from';
+  v_since bigint;
+  v_wins boolean;
 begin
   -- The row first, then its lock: every writer of the bag queues on it, and the
   -- times are read only once it is held.
@@ -331,13 +387,30 @@ begin
   v_answered := coalesce(v_times ? ('answered/' || p_change_id), false);
 
   for v_key, v_value in select e.key, e.value from jsonb_each(p_changes) e loop
-    continue when v_key = 'new_weekly_goal' and p_device_id is null;
+    continue when (v_key = 'new_weekly_goal' and p_device_id is null) or v_key = 'privacy_zones_from';
     v_last := v_times -> v_key;
     v_held := coalesce(v_new -> v_key, 'null'::jsonb);
 
     -- 1 when the key's last change was an earlier one of this device, 0 when it
     -- was this one, -1 a later one, null when it was not this device's.
     v_own := case when v_last ->> 1 = p_line then sign(p_n - (v_last ->> 2)::bigint) end;
+    v_since := coalesce((v_last ->> 4)::bigint, (v_last ->> 0)::bigint, 0);
+
+    if v_key = 'privacy_zones' and p_device_id is null and jsonb_typeof(v_from) = 'array'
+       and jsonb_typeof(v_value) in ('array', 'null') then
+      v_narrower := private.privacy_zones_changed(v_held, v_from, v_value);
+      if v_narrower is distinct from private.privacy_zones_changed(v_held, null, null) then
+        if v_answered then
+          v_not := v_not || v_key;
+        else
+          v_keys := v_keys || v_key;
+          v_over := v_over || jsonb_build_object(v_key, jsonb_build_array(v_last -> 0,
+            case when not v_certain or v_last ->> 4 is not null then v_since end));
+          v_new := v_new || jsonb_build_object(v_key, v_narrower);
+        end if;
+      end if;
+      continue;
+    end if;
 
     -- The same change again: whatever the key holds by now stands.
     if v_answered or (v_own = 0 and v_last ->> 3 is not null) then
@@ -353,16 +426,26 @@ begin
       continue;
     end if;
 
-    if not v_certain and (v_last is not null or v_new ? v_key)
-       and (v_own is null or (v_own > 0 and v_last ->> 3 is not null)) then
+    -- Which of two is newer is not known when this change's own time is a guess,
+    -- or when it falls inside the time the last one can have been made in.
+    v_wins := private.settings_change_wins(v_last, v_at, p_line, p_n);
+    if (not v_certain and (v_last is not null or v_new ? v_key)
+        and (v_own is null or (v_own > 0 and v_last ->> 3 is not null)))
+       or (v_certain and not v_wins and coalesce(v_own > 0, true)
+           and v_last ->> 4 is not null and v_at >= v_since) then
       v_narrower := private.settings_narrower(v_key, v_held, v_value);
+      if v_certain and v_narrower is null and jsonb_typeof(v_value) = 'null'
+         and v_key = any (private.health_consent_pref_keys()) then
+        v_narrower := v_value;
+      end if;
       if v_narrower is not null then
         if v_narrower is distinct from v_value then
           v_not := v_not || v_key;
         end if;
         if v_narrower is distinct from v_held then
           v_keys := v_keys || v_key;
-          v_over := v_over || jsonb_build_object(v_key, coalesce(v_last -> case when v_own is null then 0 else 3 end, '0'::jsonb));
+          v_over := v_over || jsonb_build_object(v_key, jsonb_build_array(
+            coalesce(case when v_own is not null then v_last -> 3 end, v_last -> 0, '0'::jsonb), v_since));
           v_new := case when jsonb_typeof(v_narrower) = 'null' then v_new - v_key
                         else v_new || jsonb_build_object(v_key, v_narrower) end;
         end if;
@@ -370,7 +453,7 @@ begin
       end if;
     end if;
 
-    if not private.settings_change_wins(v_last, v_at, p_line, p_n) then
+    if not v_wins then
       if v_held is distinct from v_value then
         v_not := v_not || v_key;
       end if;
@@ -400,6 +483,9 @@ begin
     end if;
 
     v_keys := v_keys || v_key;
+    if not v_certain then
+      v_over := v_over || jsonb_build_object(v_key, jsonb_build_array(null, v_since));
+    end if;
     if jsonb_typeof(v_value) <> 'null' then
       v_new := v_new || jsonb_build_object(v_key, v_value);
     elsif v_key = 'run_goals' and p_device_id is null then
@@ -612,6 +698,8 @@ revoke execute on function private.settings_times_with(jsonb, text[], bigint, te
 revoke execute on function private.settings_change_wins(jsonb, bigint, text, bigint) from public, anon, authenticated;
 revoke execute on function private.settings_reach(text, jsonb) from public, anon, authenticated;
 revoke execute on function private.settings_narrower(text, jsonb, jsonb) from public, anon, authenticated;
+revoke execute on function private.privacy_zone_key(jsonb) from public, anon, authenticated;
+revoke execute on function private.privacy_zones_changed(jsonb, jsonb, jsonb) from public, anon, authenticated;
 revoke execute on function private.stamp_settings_times() from public, anon, authenticated;
 revoke execute on function private.settings_times_on_consent_withdrawal() from public, anon, authenticated;
 revoke execute on function private.settings_clock_agrees(bigint, bigint) from public, anon, authenticated;
