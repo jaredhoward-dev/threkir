@@ -1001,6 +1001,53 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('an edit made while the save was out stays when the server '
+        'kept other zones, beside the ones it holds', (tester) async {
+      final held = <Map<String, dynamic>>[];
+      final service = _ZonesService(held);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      int drawn() => tester
+          .widgetList<CircleLayer>(find.byType(CircleLayer))
+          .fold(0, (n, l) => n + l.circles.length);
+      final map = find.byType(FlutterMap);
+      await tester.tap(map);
+      await tester.pump(const Duration(seconds: 1));
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      await tester.tap(save);
+      await tester.pump();
+      await tester.tapAt(tester.getCenter(map) + const Offset(40, 40));
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(), 2);
+      held.add({'lat': 1.0, 'lng': 1.0, 'radius_m': 200.0});
+      service.pending.completeError(
+          const SettingsNotAppliedException(['privacy_zones']));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(), 3);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tester.pump(const Duration(seconds: 10));
+      await back(tester);
+      expect(find.text('Discard changes?'), findsOneWidget,
+          reason: 'the edit is still unsaved');
+    });
+
+    testWidgets('zones that waited show what the server kept once sent',
+        (tester) async {
+      final held = <Map<String, dynamic>>[];
+      final service = _ZonesService(held)..queued = true;
+      final sync = _ZonesSync(service);
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      held.add({'lat': 1.0, 'lng': 1.0, 'radius_m': 200.0});
+      service.queued = false;
+      sync.synced_();
+      await tester.pump();
+      expect(
+          tester
+              .widgetList<CircleLayer>(find.byType(CircleLayer))
+              .fold(0, (n, l) => n + l.circles.length),
+          1);
+    });
+
     testWidgets('a failed save says so and back still asks', (tester) async {
       final service = _ZonesService([]);
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);

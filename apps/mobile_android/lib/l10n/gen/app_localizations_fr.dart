@@ -12166,6 +12166,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get settingsWaitingNotKept =>
+      'Certaines modifications de vos réglages n\'ont pas été appliquées. Vérifiez que vos réglages sont corrects.';
+
+  @override
   String get privacyZonesSavedOnPhone =>
       'Enregistré sur ce téléphone uniquement. La synchronisation se fera dès que vous serez de nouveau en ligne ; d\'ici là, vos zones précédentes restent appliquées.';
 

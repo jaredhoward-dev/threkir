@@ -102,8 +102,14 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   void initState() {
     super.initState();
     _loadPrefs();
+    widget.settingsSync?.addListener(_onSync);
     _load();
     _probeSafetyAudience();
+  }
+
+  /// A change that waited offline may have been sent, and not taken.
+  void _onSync() {
+    if (mounted) setState(_loadPrefs);
   }
 
   Future<void> _probeSafetyAudience() async {
@@ -228,6 +234,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
 
   @override
   void dispose() {
+    widget.settingsSync?.removeListener(_onSync);
     _emailCtl.dispose();
     _phoneCtl.dispose();
     super.dispose();

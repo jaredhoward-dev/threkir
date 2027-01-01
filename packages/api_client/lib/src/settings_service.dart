@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core_models/core_models.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -939,12 +939,19 @@ class SettingsService {
       for (final c in stored)
         if (!_sending.contains(c.id)) c,
     ];
+    final lost = <String>{};
     final unsent = await drainSettingsQueue(
       queue,
-      (PendingSettingsChange change) => change.isDevice
-          ? _pushDevice(userId, change, change.changes)
-          : pushWithoutRefusedHealthPrefs(
-              change.changes, (c) => _pushUniversal(userId, change, c)),
+      (PendingSettingsChange change) async {
+        if (change.isDevice) {
+          lost.addAll(
+              (await _pushDevice(userId, change, change.changes)).lost);
+          return;
+        }
+        await pushWithoutRefusedHealthPrefs(change.changes, (c) async {
+          lost.addAll((await _pushUniversal(userId, change, c)).lost);
+        });
+      },
     );
     if (unsent.length != queue.length) {
       final left = {for (final c in unsent) c.id};
@@ -952,6 +959,10 @@ class SettingsService {
         for (final c in queue)
           if (!left.contains(c.id)) c.id,
       });
+    }
+    if (lost.difference(_ownKeys).isNotEmpty &&
+        _client.auth.currentUser?.id == userId) {
+      queuedChangeNotKept.value = true;
     }
     if (unsent.isEmpty && _unsettled.isEmpty) return;
     // The bags were just replaced by the server's, which lacks these.
@@ -1054,6 +1065,14 @@ class SettingsService {
     }
   }
 
+  /// True when a change that waited in the queue was sent and the server kept
+  /// something else for a key of it. Nobody is waiting on that send, so the
+  /// shell says it once and puts this back to false.
+  static final ValueNotifier<bool> queuedChangeNotKept = ValueNotifier(false);
+
+  /// Written without the runner choosing it, so there is nothing to tell.
+  static const Set<String> _ownKeys = {SettingsKeys.timeZone};
+
   /// The line every instance in this run of the app numbers its changes on.
   static ({String line, int n})? _line;
 
@@ -1099,19 +1118,21 @@ class SettingsService {
             '${safeErrorLabel(e)}');
       }));
     }
-    // A clock that moved since the server was heard no longer differs from it
-    // by what is known.
+    // A clock put back since the server was heard no longer differs from it by
+    // what is known. One that gained is most often a phone that slept: what is
+    // known is kept, and counts only if it still holds when the change is sent
+    // ([_dated]; the server answers a send whose clock is off with its own).
     final heardAt = _heardAt;
-    final unmoved = heardAt == null ||
-        _gained(heardAt.wall, heardAt.steady).abs() <= SettingsClock.sameUs;
+    final putBack = heardAt != null &&
+        _gained(heardAt.wall, heardAt.steady) < -SettingsClock.sameUs;
     final change = PendingSettingsChange(
       isDevice: isDevice,
       changes: changes,
       stamp: SettingsChangeStamp(
         line: next.line,
         n: next.n,
-        ahead: unmoved ? _clock.ahead : null,
-        heard: unmoved ? _clock.heard : null,
+        ahead: putBack ? null : _clock.ahead,
+        heard: putBack ? null : _clock.heard,
       ),
     );
     _madeSteady[change.id] = _steady.elapsedMicroseconds;

@@ -83,6 +83,7 @@ class SettingsSyncService extends ChangeNotifier {
     _settings = null;
     _applied = null;
     _synced = false;
+    SettingsService.queuedChangeNotKept.value = false;
     await preferences.resetAccountScopedPrefs();
     if (priorUserId != null && priorUserId.isNotEmpty) {
       try {

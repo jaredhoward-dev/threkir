@@ -11988,6 +11988,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsWaitingNotKept =>
+      'Some changes to your settings were not applied. Check that your settings are right.';
+
+  @override
   String get privacyZonesSavedOnPhone =>
       'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.';
 

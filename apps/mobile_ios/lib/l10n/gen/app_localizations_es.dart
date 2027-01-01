@@ -12109,6 +12109,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get settingsWaitingNotKept =>
+      'Algunos cambios en tus ajustes no se aplicaron. Comprueba que tus ajustes sean correctos.';
+
+  @override
   String get privacyZonesSavedOnPhone =>
       'Guardado solo en este teléfono. Se sincronizará cuando vuelvas a tener conexión; hasta entonces se aplican tus zonas anteriores.';
 

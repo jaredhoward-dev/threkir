@@ -15547,6 +15547,10 @@
       }
     }
   },
+  "settingsWaitingNotKept": "Some changes to your settings were not applied. Check that your settings are right.",
+  "@settingsWaitingNotKept": {
+    "description": "Banner shown once after the phone sent settings changes that had waited on it, made offline for example, and the account kept another value for at least one of them"
+  },
   "privacyZonesSavedOnPhone": "Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.",
   "@privacyZonesSavedOnPhone": {
     "description": "Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync"

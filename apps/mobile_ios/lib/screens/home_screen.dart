@@ -322,6 +322,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (widget.socialUnread == null) _socialUnread.bind(widget.apiClient);
     unawaited(_socialUnread.refresh());
     socialSurfaceRequests.addListener(_onSocialSurfaceRequest);
+    SettingsService.queuedChangeNotKept.addListener(_onSettingNotKept);
     _rebuildPages();
     pendingStartWorkout.addListener(_onPendingStartWorkout);
     pendingArmGuidedRun.addListener(_onPendingArmGuidedRun);
@@ -342,6 +343,7 @@ class _HomeScreenState extends State<HomeScreen>
     // A notification tap that cold-started the app lands the same way — the
     // push bridge reads the launch message with no Navigator yet in the tree.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onSettingNotKept();
       _refreshPlanOverview();
       _onIncomingRouteImport();
       _onPendingPushTarget();
@@ -418,6 +420,12 @@ class _HomeScreenState extends State<HomeScreen>
   /// The dot is re-read whenever the runner changes page, which is when a
   /// conversation they just read in Social stops counting. Resume and an
   /// account switch are [UnreadMessages]'s own to answer.
+  void _onSettingNotKept() {
+    if (!mounted || !SettingsService.queuedChangeNotKept.value) return;
+    SettingsService.queuedChangeNotKept.value = false;
+    showTopBanner(context, AppLocalizations.of(context).settingsWaitingNotKept);
+  }
+
   void _refreshSocialUnread() => unawaited(_socialUnread.refresh());
 
   Future<void> _runSignInGates() async {
@@ -1222,6 +1230,7 @@ class _HomeScreenState extends State<HomeScreen>
     pendingHelpDestination.removeListener(_onPendingHelpDestination);
     fitnessSurfaceRequests.removeListener(_onFitnessSurfaceRequest);
     socialSurfaceRequests.removeListener(_onSocialSurfaceRequest);
+    SettingsService.queuedChangeNotKept.removeListener(_onSettingNotKept);
     pendingClubInviteToken.removeListener(_onPendingClubInvite);
     pendingChallengeLink.removeListener(_onPendingChallengeLink);
     pendingEntityLink.removeListener(_onPendingEntityLink);

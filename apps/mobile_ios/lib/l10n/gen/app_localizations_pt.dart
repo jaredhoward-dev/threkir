@@ -12132,6 +12132,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get settingsWaitingNotKept =>
+      'Algumas alterações às suas definições não foram aplicadas. Verifique se as suas definições estão corretas.';
+
+  @override
   String get privacyZonesSavedOnPhone =>
       'Guardado apenas neste telemóvel. É sincronizado quando voltar a estar online; até lá, aplicam-se as suas zonas anteriores.';
 
@@ -42255,6 +42259,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String privacyZonesLatestChangeNotSaved(Object error) {
     return 'Sua última alteração não foi salva: $error';
   }
+
+  @override
+  String get settingsWaitingNotKept =>
+      'Algumas alterações nas suas configurações não foram aplicadas. Verifique se as suas configurações estão corretas.';
 
   @override
   String get privacyZonesSavedOnPhone =>

@@ -17946,6 +17946,12 @@ abstract class AppLocalizations {
   /// **'Your latest change was not saved: {error}'**
   String privacyZonesLatestChangeNotSaved(Object error);
 
+  /// Banner shown once after the phone sent settings changes that had waited on it, made offline for example, and the account kept another value for at least one of them
+  ///
+  /// In en, this message translates to:
+  /// **'Some changes to your settings were not applied. Check that your settings are right.'**
+  String get settingsWaitingNotKept;
+
   /// Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync
   ///
   /// In en, this message translates to:

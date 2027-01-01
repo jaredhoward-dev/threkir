@@ -3132,6 +3132,7 @@
   "privacyZonesSaved": "Zonas de privacidade salvas.",
   "privacyZonesSaveFailed": "Falha ao salvar: {error}",
   "privacyZonesLatestChangeNotSaved": "Sua última alteração não foi salva: {error}",
+  "settingsWaitingNotKept": "Algumas alterações nas suas configurações não foram aplicadas. Verifique se as suas configurações estão corretas.",
   "privacyZonesSavedOnPhone": "Salvo apenas neste celular. A sincronização acontece quando você voltar a ficar online; até lá, valem suas zonas anteriores.",
   "privacyZonesUnsaved": "Você tem alterações não salvas.",
   "privacyZonesSaving": "Salvando zonas de privacidade…",

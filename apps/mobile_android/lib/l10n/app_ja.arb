@@ -3132,6 +3132,7 @@
   "privacyZonesSaved": "プライバシーゾーンを保存しました。",
   "privacyZonesSaveFailed": "保存に失敗しました：{error}",
   "privacyZonesLatestChangeNotSaved": "最新の変更は保存されませんでした：{error}",
+  "settingsWaitingNotKept": "設定の変更の一部が適用されませんでした。設定が正しいか確認してください。",
   "privacyZonesSavedOnPhone": "このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。",
   "privacyZonesUnsaved": "保存されていない変更があります。",
   "privacyZonesSaving": "プライバシーゾーンを保存中…",

@@ -119,7 +119,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
 
   void _onSync() {
     if (!mounted || !_onPhoneOnly || _saving || _zonesQueued()) return;
-    setState(() => _onPhoneOnly = false);
+    setState(() {
+      _onPhoneOnly = false;
+      // What waited has been sent, and the server may have kept more zones.
+      if (!_dirty) _loadZones();
+    });
   }
 
   @override
@@ -159,10 +163,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       _saveFailure = null;
     });
     var earlierListStored = false;
+    var sent = _zones;
     try {
       while (true) {
         // Every edit replaces the list, so a later one is a different object.
-        final sent = _zones;
+        sent = _zones;
         await s.updateUniversal({
           privacyZonesKey: sent.map((z) => z.toJson()).toList(),
         });
@@ -178,9 +183,22 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
       if (e is SettingsNotAppliedException) {
+        final drawn = _zones;
         _loadZones();
-        _dirty = false;
         _onPhoneOnly = _zonesQueued();
+        if (identical(drawn, sent)) {
+          _dirty = false;
+        } else {
+          // Changed while the save was out: that stays, with the zones the
+          // server holds that the list sent did not.
+          bool had(PrivacyZone z) => sent.any((s) =>
+              s.lat == z.lat && s.lng == z.lng && s.radiusM == z.radiusM);
+          _zones = [
+            ...drawn,
+            for (final z in _zones)
+              if (!had(z)) z,
+          ];
+        }
       }
       final why = friendlyError(l10n, e);
       _saveFailure = earlierListStored

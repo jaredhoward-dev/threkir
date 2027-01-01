@@ -625,6 +625,55 @@ void main() {
     expect(server.sends[1]['p_made_us'], near(heard));
   });
 
+  test('a change made offline after the phone slept is certain, unless it was '
+      'the clock that moved', () async {
+    addTearDown(() => settingsWallClock = DateTime.now);
+    for (final slept in [true, false]) {
+      settingsWallClock = DateTime.now;
+      final server = _Server();
+      final service = await _open(server, _StoredCache());
+      await service.updateUniversal({'locale': 'fr'});
+      server.offline = true;
+      settingsWallClock = () => DateTime.now().add(const Duration(hours: 2));
+      await service.updateUniversal({'privacy_zones': <Object?>[]});
+      final made = settingsWallClock();
+      settingsWallClock = () => DateTime.now().add(const Duration(hours: 5));
+      server
+        ..offline = false
+        ..ahead = slept ? const Duration(hours: 5) : Duration.zero;
+      await service.load();
+      expect(server.sends.last['p_changes'], {'privacy_zones': <Object?>[]});
+      expect(server.sends.last['p_certain'], slept);
+      if (slept) expect(server.sends.last['p_made_us'], near(made));
+    }
+  });
+
+  test('a waiting change the server did not take is there to be said, one the '
+      'runner never chose is not', () async {
+    addTearDown(() => SettingsService.queuedChangeNotKept.value = false);
+    Future<SettingsService> open(String key) async {
+      final cache = _StoredCache()
+        ..pending = jsonEncode([
+          {
+            'id': 'x',
+            'isDevice': false,
+            'changes': {key: 'mine'},
+          },
+        ]);
+      final server = _Server()
+        ..universal = {key: 'theirs'}
+        ..applies = ((_) => false)
+        ..notApplied = [key];
+      return (await _open(server, cache)).load();
+    }
+
+    await open('time_zone');
+    expect(SettingsService.queuedChangeNotKept.value, isFalse);
+    final service = await open('privacy_default');
+    expect(SettingsService.queuedChangeNotKept.value, isTrue);
+    expect(service.universal['privacy_default'], 'theirs');
+  });
+
   test('the numbers and the clock go on after a restart', () async {
     final cache = _StoredCache();
     final server = _Server()..ahead = const Duration(hours: 2);

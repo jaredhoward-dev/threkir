@@ -11166,6 +11166,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsWaitingNotKept => '設定の変更の一部が適用されませんでした。設定が正しいか確認してください。';
+
+  @override
   String get privacyZonesSavedOnPhone =>
       'このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。';
 

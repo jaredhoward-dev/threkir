@@ -3132,6 +3132,7 @@
   "privacyZonesSaved": "Zones de confidentialité enregistrées.",
   "privacyZonesSaveFailed": "Échec de l'enregistrement : {error}",
   "privacyZonesLatestChangeNotSaved": "Votre dernière modification n'a pas été enregistrée : {error}",
+  "settingsWaitingNotKept": "Certaines modifications de vos réglages n'ont pas été appliquées. Vérifiez que vos réglages sont corrects.",
   "privacyZonesSavedOnPhone": "Enregistré sur ce téléphone uniquement. La synchronisation se fera dès que vous serez de nouveau en ligne ; d'ici là, vos zones précédentes restent appliquées.",
   "privacyZonesUnsaved": "Vous avez des modifications non enregistrées.",
   "privacyZonesSaving": "Enregistrement des zones de confidentialité…",

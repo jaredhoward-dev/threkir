@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_relative_lib_imports
 import 'dart:io';
 
+import 'package:api_client/api_client.dart' show SettingsService;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -100,6 +101,31 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, '5.0');
     await tester.pump();
   }
+
+  testWidgets('settings changes that waited and were not taken are said once, '
+      'also when sent before the shell was there', (tester) async {
+    addTearDown(() => SettingsService.queuedChangeNotKept.value = false);
+    SettingsService.queuedChangeNotKept.value = true;
+    final home = await shell(tester);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: home,
+    ));
+    final said = find.text(AppLocalizations.of(
+            tester.element(find.byType(HomeScreen)))
+        .settingsWaitingNotKept);
+    await settle(tester);
+    expect(said, findsOneWidget);
+    expect(SettingsService.queuedChangeNotKept.value, isFalse);
+    await tester.pump(const Duration(seconds: 12));
+    await settle(tester);
+    expect(said, findsNothing);
+    SettingsService.queuedChangeNotKept.value = true;
+    await settle(tester);
+    expect(said, findsOneWidget);
+    await tester.pump(const Duration(seconds: 12));
+  });
 
   testWidgets('a tab request asks a dirty form first; Cancel keeps it',
       (tester) async {
