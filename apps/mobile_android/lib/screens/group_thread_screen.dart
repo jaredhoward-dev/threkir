@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../coach_share.dart' show parseDmKind;
 import '../dm_drafts.dart';
 import '../dm_edit.dart';
@@ -115,6 +116,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   /// The newest blocked placeholder the row's title was re-read for.
   DateTime? _titleReadFor;
   bool _muted = false;
+
+  /// Mute is only offered once it is known which way it goes.
+  bool _muteRead = false;
+  bool _rowFailed = false;
   bool _left = false;
   bool _busy = false;
   bool _sending = false;
@@ -144,6 +149,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     super.initState();
     _title = widget.title;
     _muted = widget.initialMuted ?? false;
+    _muteRead = widget.initialMuted != null;
     _left = widget.initialLeft;
     _composer.text = DmDrafts.read(_draftKey);
     _composer.addListener(_onComposerChanged);
@@ -211,7 +217,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       });
       return;
     }
-    if (_title == null) unawaited(_loadRow());
+    if (_title == null || !_muteRead) unawaited(_loadRow());
     unawaited(_loadPhotosEnabled());
     _afterRead();
   }
@@ -220,23 +226,29 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   /// mute and whether the viewer left; so does one whose newest line is a
   /// blocked placeholder, which may be a rename this viewer cannot read. The
   /// row's title is the group's own, so it wins over what was passed in. A
-  /// failure keeps the title shown.
+  /// failure keeps the title shown, and while the mute is still unknown the
+  /// menu offers the read again in its place.
   Future<void> _loadRow() async {
+    if (_rowFailed) setState(() => _rowFailed = false);
     try {
-      final rows = await widget.api.fetchDmThreads();
+      final rows =
+          await widget.api.fetchDmThreads().timeout(kBackendLoadTimeout);
       for (final t in rows) {
         if (t.isGroup && t.conversationId == widget.conversationId) {
           if (!mounted) return;
           setState(() {
             _title = t.title ?? _title;
             _muted = t.muted;
+            _muteRead = true;
             _left = t.membershipState == 'left';
           });
           return;
         }
       }
+      if (mounted) setState(() => _muteRead = true);
     } catch (e) {
       debugPrint('group row read failed: ${safeErrorLabel(e)}');
+      if (mounted && !_muteRead) setState(() => _rowFailed = true);
     }
   }
 
@@ -827,17 +839,26 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
             key: const ValueKey('group-menu'),
             tooltip: l10n.commonMore,
             actions: [
-              AppBarAction(
-                key: const ValueKey('group-mute-toggle'),
-                icon: Icon(_muted
-                    ? Icons.notifications_outlined
-                    : Icons.notifications_off_outlined),
-                label: _muted ? l10n.messagesUnmute : l10n.messagesMute,
-                description: _muted
-                    ? l10n.messagesUnmuteDescription
-                    : l10n.messagesMuteDescription,
-                onPressed: _busy ? null : _toggleMuted,
-              ),
+              if (_rowFailed)
+                AppBarAction(
+                  key: const ValueKey('group-mute-retry'),
+                  icon: const Icon(Icons.refresh),
+                  label: l10n.errorStateRetry,
+                  description: l10n.asyncSwitchLoadFailed,
+                  onPressed: _loadRow,
+                ),
+              if (_muteRead)
+                AppBarAction(
+                  key: const ValueKey('group-mute-toggle'),
+                  icon: Icon(_muted
+                      ? Icons.notifications_outlined
+                      : Icons.notifications_off_outlined),
+                  label: _muted ? l10n.messagesUnmute : l10n.messagesMute,
+                  description: _muted
+                      ? l10n.messagesUnmuteDescription
+                      : l10n.messagesMuteDescription,
+                  onPressed: _busy ? null : _toggleMuted,
+                ),
               AppBarAction(
                 key: const ValueKey('group-leave'),
                 icon: const Icon(Icons.logout),
