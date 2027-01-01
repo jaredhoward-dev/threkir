@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
+import { skipToMain } from '../fixtures/helpers';
 import { openExploreAt, settleOnFeature, waitForExploreSettled } from '../fixtures/heatmap';
 
 /**
@@ -558,6 +559,50 @@ test.describe('Explore routes list (web)', () => {
 		await expect(back).toHaveAttribute('href', UNDER_TAB_HREF, { timeout: 15_000 });
 		await back.click();
 		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
+	});
+
+	test('one press of the back link leaves the page, past the skip link and in-page anchors', async ({ page }) => {
+		const follow = async (within: string, href: string) => {
+			await page.locator(within).evaluate((el, to) => {
+				document.querySelector('[data-testid="injected-link"]')?.remove();
+				const link = document.createElement('a');
+				link.href = to;
+				link.textContent = 'Injected';
+				link.dataset.testid = 'injected-link';
+				el.prepend(link);
+			}, href);
+			await page.getByTestId('injected-link').click();
+		};
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		const [id] = await routeRowIds(page);
+		await page.getByTestId(`explore-row-routes-${id}`).click();
+		await page.getByTestId('explore-card-open').click();
+		const back = page.locator('a.panel-back');
+		await expect(back).toContainText('Explore', { timeout: 15_000 });
+		const exploreHref = (await back.getAttribute('href'))!;
+
+		// Two anchors with the browser's Back between them, then a reload.
+		await skipToMain(page);
+		await follow('.stats-panel', `/routes/${id}?from=explore#elsewhere`);
+		await expect(page).toHaveURL(/#elsewhere$/);
+		await page.goBack();
+		await expect(page).toHaveURL(/#main-content$/);
+		await page.reload();
+		await expect(back).toHaveAttribute('href', exploreHref, { timeout: 15_000 });
+
+		// The roadbook's link to its route does the same from its own page.
+		await follow('.stats-panel', `/routes/${id}/roadbook`);
+		const toRoute = page.locator('.rb-header a.back');
+		await expect(toRoute).toBeVisible({ timeout: 15_000 });
+		await skipToMain(page);
+		await toRoute.click();
+		await expect(page).toHaveURL(new RegExp(`/routes/${id}\\?from=explore#main-content$`));
+
+		await expect(back).toHaveAttribute('href', exploreHref, { timeout: 15_000 });
+		await back.click();
+		await expect(page).toHaveURL(/\/explore\?/);
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected');
 	});
 
 	test('a route opened cold keeps a plain back link, which opens the Explore view fresh', async ({ page }) => {

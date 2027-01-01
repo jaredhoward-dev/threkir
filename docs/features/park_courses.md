@@ -2316,7 +2316,8 @@ platforms:
     sidebar names, rather than the `/parks` index. The target is saved in the
     history entry, so coming back down from a course page or reloading keeps
     it. It is a real `<a href>`, and pops history when the target is the
-    entry behind it (stepping over an opened preview's entry, `stacked`), so
+    entry behind it (stepping over an opened preview's entry, `stacked`, and over
+    any same-page hash entry such as the skip link's), so
     that page comes back with its scroll and filters.
 - **Course page:** the back link is its park, named for the park; it pops
   history when the reader came from that park (the preview they left comes
