@@ -271,6 +271,12 @@ test.describe('/runs — filters', () => {
 	});
 
 	test.describe('Date range', () => {
+		// The seeded runs carry fixed 2026 dates, and the last 30 days only
+		// sit inside this year from the end of January on.
+		test.beforeEach(async ({ page }) => {
+			await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
+		});
+
 		// Settle the run-card count after a date-range selection. The
 		// filtered list is derived synchronously but the DOM update
 		// runs on the next microtask; an immediate `.count()` can land
@@ -297,7 +303,7 @@ test.describe('/runs — filters', () => {
 			expect(await stableCardCount(page)).toBeGreaterThanOrEqual(13);
 		});
 
-		test('This year is bounded + returns rows when 2026 runs exist', async ({
+		test('This year is bounded + returns the seeded rows', async ({
 			page
 		}) => {
 			// Year filter is full-fetch within bounds [Jan 1 of current
