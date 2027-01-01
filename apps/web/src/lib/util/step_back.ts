@@ -1,3 +1,5 @@
+import { page } from '$app/state';
+
 /// No popstate by then means there is nothing further back.
 const STEP_MS = 1000;
 
@@ -35,8 +37,13 @@ export function backUntil(done: () => boolean | Promise<boolean>, entries = 1): 
 	return walking;
 }
 
-/** Go back to the page the reader came from, past every entry this page added. */
+/**
+ * Go back to the page the reader came from, past every entry this page added.
+ * The address changes before the next page has loaded, and until it has, this
+ * page and its back link are still on screen: a press then is ignored.
+ */
 export function leavePage(entries = 1): void {
 	const here = location.pathname;
+	if (page.url.pathname !== here) return;
 	void backUntil(() => location.pathname !== here, entries);
 }

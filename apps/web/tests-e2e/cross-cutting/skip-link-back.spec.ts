@@ -26,6 +26,42 @@ test.describe('one press of a back link leaves the page after the skip link', ()
 		}
 	});
 
+	for (const skipped of [false, true]) {
+		test(`a second press while the first is still leaving goes no further${skipped ? ', after the skip link' : ''}`, async ({
+			page,
+		}) => {
+			const id = await insertRun({ user_id: USER_A.id, distance_m: 5_000, duration_s: 1_500 });
+			try {
+				await page.goto('/dashboard');
+				await page.goto('/runs');
+				const row = page.locator(`a[href="/runs/${id}"]`).first();
+				await row.click({ timeout: 15_000 });
+				await page.waitForURL(`**/runs/${id}`);
+				await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+				if (skipped) await skipToMain(page);
+				// The address has changed and the old page is still on screen.
+				const pressed = await page.locator('a.panel-back').evaluate(
+					(link: HTMLElement) =>
+						new Promise<boolean>((done) => {
+							const here = location.pathname;
+							link.click();
+							addEventListener('popstate', function again() {
+								if (location.pathname === here) return;
+								removeEventListener('popstate', again);
+								done(link.isConnected);
+								link.click();
+							});
+						}),
+				);
+				expect(pressed).toBe(true);
+				await expect(row).toBeVisible({ timeout: 15_000 });
+				await expect(page).toHaveURL(/\/runs$/);
+			} finally {
+				await deleteRun(id);
+			}
+		});
+	}
+
 	test('a run opened cold still goes to the runs list', async ({ page }) => {
 		const id = await insertRun({ user_id: USER_A.id, distance_m: 5_000, duration_s: 1_500 });
 		try {
