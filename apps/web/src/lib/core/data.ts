@@ -15953,22 +15953,41 @@ export interface GymRoutineInput {
 	}>;
 }
 
+/// Every row of one of the runner's own lists, newest-modified first, or the
+/// error and no rows at all. Walked by `id`, which never changes: a row edited
+/// while a walk by `last_modified_at` runs moves ahead of the cursor and is
+/// missed (decisions § NUM-PAGES). The stamps are compared as the server's
+/// strings, because `Date` drops the microseconds.
+async function readWholeListNewestFirst<T extends { id: string; last_modified_at: string }>(
+	fetchPage: (after: string | null, limit: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<{ rows: T[]; error: Error | null }> {
+	const walk = await walkKeyset([ORDER_ID], fetchPage);
+	if (!walk.complete) return { rows: [], error: dbError(walk.error ?? new Error('list walk ended short')) };
+	const rows = walk.rows.sort((a, b) =>
+		a.last_modified_at < b.last_modified_at ? 1 : a.last_modified_at > b.last_modified_at ? -1 : 0,
+	);
+	return { rows, error: null };
+}
+
 /// Authored routines for the signed-in user, most-recently-modified first.
 /// Surfaces the error so a page can show a "couldn't load — retry" state
 /// rather than an empty list (indistinguishable from "no routines yet").
 /// Mirrors the `fetchRoutesWithError` / `fetchMyPlansWithError` convention.
-export async function fetchGymRoutinesWithError(
-	limit = 100
-): Promise<{ routines: GymRoutineSummary[]; error: Error | null }> {
+export async function fetchGymRoutinesWithError(): Promise<{
+	routines: GymRoutineSummary[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { routines: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.gym_routines)
-		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at')
-		.eq('author_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	return { routines: (data ?? []) as GymRoutineSummary[], error: error ? dbError(error) : null };
+	const { rows, error } = await readWholeListNewestFirst<GymRoutineSummary>((after, limit) => {
+		let q = supabase
+			.from(TABLES.gym_routines)
+			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at')
+			.eq('author_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { routines: rows, error };
 }
 
 /// A single routine with its exercises (by position) + their planned sets (by
@@ -16531,22 +16550,21 @@ export interface MealTemplateInput {
 /// Surfaces the error so the list can show a "couldn't load — retry" state
 /// rather than an empty list (indistinguishable from "no templates yet"),
 /// mirroring `fetchGymRoutinesWithError`.
-export async function fetchMealTemplatesWithError(
-	limit = 100,
-): Promise<{ templates: MealTemplateSummary[]; error: Error | null }> {
+export async function fetchMealTemplatesWithError(): Promise<{
+	templates: MealTemplateSummary[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { templates: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.meal_templates)
-		.select('id, user_id, name, meal_slot, item_count, last_modified_at, created_at')
-		.eq('user_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	return { templates: (data ?? []) as MealTemplateSummary[], error: error ? dbError(error) : null };
-}
-
-export async function fetchMealTemplates(limit = 100): Promise<MealTemplateSummary[]> {
-	return (await fetchMealTemplatesWithError(limit)).templates;
+	const { rows, error } = await readWholeListNewestFirst<MealTemplateSummary>((after, limit) => {
+		let q = supabase
+			.from(TABLES.meal_templates)
+			.select('id, user_id, name, meal_slot, item_count, last_modified_at, created_at')
+			.eq('user_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { templates: rows, error };
 }
 
 /// A single template with its items ordered by `position`. Returns null when
@@ -16765,22 +16783,21 @@ export interface RecipeInput {
 /// Saved recipes for the signed-in user, most-recently-modified first.
 /// Surfaces the error so the list can show a "couldn't load — retry" state
 /// rather than an empty list, mirroring `fetchMealTemplatesWithError`.
-export async function fetchRecipesWithError(
-	limit = 100,
-): Promise<{ recipes: RecipeSummary[]; error: Error | null }> {
+export async function fetchRecipesWithError(): Promise<{
+	recipes: RecipeSummary[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { recipes: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.recipes)
-		.select('id, user_id, name, servings, meal_slot, ingredient_count, last_modified_at, created_at')
-		.eq('user_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	return { recipes: (data ?? []) as RecipeSummary[], error: error ? dbError(error) : null };
-}
-
-export async function fetchRecipes(limit = 100): Promise<RecipeSummary[]> {
-	return (await fetchRecipesWithError(limit)).recipes;
+	const { rows, error } = await readWholeListNewestFirst<RecipeSummary>((after, limit) => {
+		let q = supabase
+			.from(TABLES.recipes)
+			.select('id, user_id, name, servings, meal_slot, ingredient_count, last_modified_at, created_at')
+			.eq('user_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { recipes: rows, error };
 }
 
 /// A single recipe with its ingredients ordered by `position`. Returns null
