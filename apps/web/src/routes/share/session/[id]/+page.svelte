@@ -6,6 +6,7 @@
 	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import { expandSessionSteps, type SessionStep } from '#lib/social/session_steps.ts';
 	import {
 		buildSessionJsonLd,
@@ -168,6 +169,8 @@
 				</div>
 			</section>
 		</main>
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content" id="main-content">
 			<div class="notfound-card">

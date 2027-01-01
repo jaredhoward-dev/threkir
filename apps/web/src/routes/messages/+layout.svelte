@@ -847,4 +847,9 @@
 			display: none;
 		}
 	}
+	@media (max-width: 17rem) {
+		.page {
+			padding-inline: var(--page-padding-x);
+		}
+	}
 </style>

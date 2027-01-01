@@ -25,12 +25,14 @@ class SessionResumeStore {
     }
   }
 
-  Future<void> save(String userId, SessionResumeRecord record) async {
+  /// Whether the record is now stored.
+  Future<bool> save(String userId, SessionResumeRecord record) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(keyFor(userId), serializeResume(record));
+      return await prefs.setString(keyFor(userId), serializeResume(record));
     } catch (e) {
       debugPrint('session resume write failed: $e');
+      return false;
     }
   }
 

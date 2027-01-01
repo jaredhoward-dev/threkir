@@ -13,6 +13,7 @@
 /// slot on the site, and the reason this function takes the raw value
 /// rather than a narrowed one.
 
+import { AppError } from '../core/app_error';
 import type { MessageKey } from './messages';
 import { asImportRefusal, type ImportRefusalReason } from '../integrations/import_refusal';
 import { thrownMessage } from '../core/supabase_error';
@@ -36,7 +37,7 @@ export function importRefusalMessage(
 ): string {
 	const refusal = asImportRefusal(err);
 	if (refusal === null) {
-		return t(fallbackKey, { error: thrownMessage(err) });
+		return t(fallbackKey, { error: err instanceof AppError ? t(err.key, err.params) : thrownMessage(err) });
 	}
 	const { reason, data } = refusal;
 	const params: Record<string, string | number> = {};

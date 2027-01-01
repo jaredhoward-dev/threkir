@@ -279,7 +279,7 @@
 		gap: var(--space-xs);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.timeline-primary {
 			white-space: normal;
 		}

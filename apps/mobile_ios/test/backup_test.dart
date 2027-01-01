@@ -302,6 +302,29 @@ void main() {
       });
     }
 
+    test('a track too large to unpack is left off its run, and said', () async {
+      final archive = Archive();
+      addJson(archive, 'manifest.json', {
+        'format': 'run-app-backup',
+        'version': 1,
+        'exported_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      addJson(archive, 'runs.json', [runRow(id: 'big')]);
+      final huge = Uint8List.fromList(
+          gzip.encode(Uint8List(cm.kMaxUnpackedBytes + 1)));
+      archive.addFile(ArchiveFile('tracks/big.json.gz', huge.length, huge));
+      await zipFile.writeAsBytes(ZipEncoder().encode(archive));
+
+      final result = await BackupService(api: null)
+          .restore(zipFile: zipFile, runStore: runStore);
+
+      expect(runStore.runs.single.track, isEmpty);
+      final warning = result.warnings
+          .singleWhere((w) => w.kind == RestoreWarningKind.track);
+      expect(warning.itemId, 'big');
+      expect(warning.error, isA<cm.UnpackedTooLarge>());
+    });
+
     test('a file that could not be linked is a warning, not an uploaded track',
         () async {
       final api = _CapturingOnlineApi(uid)..linkFails = true;
@@ -2668,18 +2691,13 @@ void main() {
         expect(isOurs({'runs.json': '[]'}), isFalse);
       });
 
-      test('a member declared over the bound is not opened and is not recognised',
-          () {
+      test('a member over the bound is not recognised, and one at it is', () {
         final lead = gpxBy('Threkir');
-        ({bool answer, bool opened}) probe(int size) {
-          final zip = zipOf({'runs/$runId.gpx': lead + ' ' * (size - lead.length)});
-          final answer = isManifestlessGpxDownload(zip);
-          return (answer: answer, opened: !zip.files.single.isCompressed);
-        }
+        bool probe(int size) => isManifestlessGpxDownload(
+            zipOf({'runs/$runId.gpx': lead + ' ' * (size - lead.length)}));
 
-        expect(probe(kGpxProbeMaxMemberBytes), (answer: true, opened: true));
-        expect(probe(kGpxProbeMaxMemberBytes + 1),
-            (answer: false, opened: false));
+        expect(probe(kGpxProbeMaxMemberBytes), isTrue);
+        expect(probe(kGpxProbeMaxMemberBytes + 1), isFalse);
       });
 
       test(

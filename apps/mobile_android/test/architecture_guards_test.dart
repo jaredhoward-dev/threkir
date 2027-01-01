@@ -5831,6 +5831,12 @@ void main() {
               .hasMatch(actions)) {
             continue;
           }
+          // Four stacked choices scroll with the text, so they sit in the
+          // content: there only a button's own colour counts.
+          if (RegExp(r'foregroundColor:[^,;]*colorScheme\.error')
+              .hasMatch(block)) {
+            continue;
+          }
           final tm =
               RegExp(r'title:\s*(?:const\s*)?Text\(([^\n]*)').firstMatch(block);
           var title = (tm?.group(1) ?? '').trim();

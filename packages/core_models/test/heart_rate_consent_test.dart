@@ -96,5 +96,12 @@ void main() {
       expect(() => trackBytesWithoutBpm(gz('{"lat":1}')),
           throwsA(isA<FormatException>()));
     });
+
+    test('a track that unpacks past the limit is refused', () {
+      final bytes = gz('[{"lat":1,"lng":2,"note":"${'x' * 50000}"}]');
+      expect(() => trackBytesWithoutBpm(bytes, maxBytes: 50000),
+          throwsA(isA<UnpackedTooLarge>()));
+      expect(trackBytesWithoutBpm(bytes, maxBytes: 60000), isNotEmpty);
+    });
   });
 }

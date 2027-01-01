@@ -1,5 +1,8 @@
-/// Giving a run that has no map the track an import found for it. The phone's
-/// `ApiClient.attachImportedTrack` has the same rule.
+/// Giving a run that has no map, or whose stored map is lost, the track an
+/// import found for it. The phone's `ApiClient.attachImportedTrack` has the same
+/// rule.
+
+import { haversineMetres } from '../geo/haversine';
 
 /// The `runs` bucket's `file_size_limit`, in bytes. The phone's is
 /// `StorageBuckets.runsBucketMaxBytes`.
@@ -49,6 +52,111 @@ export async function storedTrackIsGone(
 	const { statusCode, message } = (error ?? {}) as { statusCode?: unknown; message?: unknown };
 	if (String(statusCode) !== '404' || !/object not found/i.test(String(message))) return false;
 	return store.own && !(await store.listed()) && (await store.named());
+}
+
+/// The figures of the run a map is for.
+export interface RunFigures {
+	startedAt: string;
+	distanceM: number;
+	durationS: number;
+	/// From start to finish with the stops, when the archive states it.
+	elapsedS?: number | null;
+}
+
+/// Room for a figure rounded elsewhere; a crop worth hiding moves it by more.
+const FIGURES_TOLERANCE_M = 10;
+
+/// Room for a watch that writes its first or last point just outside the run.
+const TIMES_TOLERANCE_MS = 5000;
+
+/// The points of a track, as far as its extent needs them.
+type MeasuredPoint = { lat: number; lng: number; ts?: string | null; distM?: number };
+
+/// Whether [track], measured itself, holds nothing outside the run [figures]
+/// describe. The figures stated beside a track do not say: an archive can hold
+/// the file as it was recorded next to the figures of the cropped activity.
+/// The phone's `trackWithinRun` has the same rule.
+export function trackWithinRun(track: readonly MeasuredPoint[], figures: RunFigures): boolean {
+	const start = Date.parse(figures.startedAt);
+	let first = Infinity;
+	let last = -Infinity;
+	let metres = 0;
+	track.forEach((p, i) => {
+		const at = p.ts ? Date.parse(p.ts) : NaN;
+		if (!Number.isNaN(at)) {
+			first = Math.min(first, at);
+			last = Math.max(last, at);
+		}
+		if (i > 0) metres += haversineMetres(track[i - 1].lat, track[i - 1].lng, p.lat, p.lng);
+	});
+	if (first < start - TIMES_TOLERANCE_MS) return false;
+	const seconds = figures.elapsedS ?? figures.durationS;
+	if (first !== Infinity && last <= start + seconds * 1000 + TIMES_TOLERANCE_MS) return true;
+	// Stops the figures do not state, or no times: its length is what is left.
+	if (first !== Infinity && figures.elapsedS != null) return false;
+	return (track.at(-1)?.distM ?? metres) <= figures.distanceM + FIGURES_TOLERANCE_M;
+}
+
+/// Whether [track] may be the map of a run that has none, or has lost it.
+/// Cropping an activity on Strava rewrites the track and its figures and leaves
+/// no other mark (decisions § 3412), and an archive downloaded before it holds
+/// the part the runner took off. So for a run from Strava the figures the track
+/// came with, when an import states them, must still be the run's, and the
+/// track itself must lie within them. A run from elsewhere cannot be cropped.
+export function mapFitsRun(
+	run: { source: string; started_at: string; duration_s: number | null; distances_m: (number | null)[] },
+	track: readonly MeasuredPoint[],
+	from?: RunFigures,
+): boolean {
+	if (run.source !== 'strava') return true;
+	const metres = run.distances_m.filter((m) => m !== null);
+	if (!from) {
+		return trackWithinRun(track, {
+			startedAt: run.started_at,
+			distanceM: Math.max(0, ...metres),
+			durationS: run.duration_s ?? 0,
+		});
+	}
+	return (
+		Math.abs(Date.parse(run.started_at) - Date.parse(from.startedAt)) < 1000 &&
+		Math.abs((run.duration_s ?? 0) - from.durationS) <= 1 &&
+		metres.some((m) => Math.abs(m - from.distanceM) <= FIGURES_TOLERANCE_M) &&
+		trackWithinRun(track, from)
+	);
+}
+
+/// The fewest bytes a gzipped track can have: an empty gzip stream is 20.
+export const SMALLEST_TRACK_BYTES = 21;
+
+/// Whether bytes that were downloaded and give no track are the stored file as
+/// it is, rather than a download cut short: the folder's list states the same
+/// size.
+export function storedTrackIsCorrupt(downloadedBytes: number, stored: { size: number | null } | null): boolean {
+	return stored !== null && stored.size === downloadedBytes;
+}
+
+export interface TrackRepairStore {
+	/// 'good' for a map that can be read, 'gone' and 'corrupt' only when that is
+	/// certain. Throws when it is not known.
+	map(): Promise<'good' | 'gone' | 'corrupt'>;
+	/// Whether the corrupt file is still the one that was read.
+	unchanged(): Promise<boolean>;
+	upload(replace: boolean): Promise<'stored' | 'taken'>;
+	/// Whether the run still names the file.
+	named(): Promise<boolean>;
+	remove(): Promise<void>;
+}
+
+/// Put a track back where a run's map was lost. True when it is now the run's
+/// map. A map that can be read is never replaced, nor one written meanwhile.
+export async function repairTrack(store: TrackRepairStore): Promise<boolean> {
+	const map = await store.map();
+	if (map === 'good') return false;
+	if (map === 'corrupt' && !(await store.unchanged())) return false;
+	if ((await store.upload(map === 'corrupt')) === 'taken') return false;
+	if (await store.named()) return true;
+	await store.remove();
+	return false;
 }
 
 /// How old a stored track that no row names must be to count as left by an

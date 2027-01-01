@@ -86,10 +86,12 @@ class FitParser {
   /// which reads the first session the same way.
   ///
   /// `exportedRunId` is the run this app wrote the file from, or null for any
-  /// other file.
+  /// other file. `hasSession` is whether the file has a session message: a
+  /// watch that died before it wrote one leaves its records alone.
   static ({
     Route route,
     List<double?>? distancesMetres,
+    bool hasSession,
     double? sessionDistanceMetres,
     bool indoor,
     List<HeartRateSample> heartRateSeries,
@@ -259,6 +261,7 @@ class FitParser {
     return (
       route: _buildRoute(waypoints),
       distancesMetres: anyDistance ? distances : null,
+      hasSession: session != null,
       sessionDistanceMetres: session?.distanceMetres,
       indoor: _indoorSubSports.contains(session?.subSport),
       heartRateSeries: heartRateSeries,

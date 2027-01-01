@@ -263,6 +263,8 @@
 				return m('notificationsList.verbPlanAiEdit', { name });
 			case 'plan_adjusted':
 				return m('notificationsList.verbPlanAdjusted', { name });
+			case 'plan_adjustment_reverted':
+				return m('notificationsList.verbPlanAdjustmentReverted', { name });
 			case 'plan_change_request':
 				return m('notificationsList.verbPlanChangeRequest', { name });
 			case 'plan_change_decision':

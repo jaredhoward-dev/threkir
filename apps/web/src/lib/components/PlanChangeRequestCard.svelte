@@ -22,9 +22,10 @@
 		parsePlanChangeStatus,
 		planChangeRaceLines,
 		type PlanChangeLines,
+		type PlanChangeWarnings,
 		type PlanChangeWorkoutState,
 	} from '#lib/training/plan_change.ts';
-	import { planAppChangeLineTexts, planDayLabel } from '#lib/training/plan_app_change_text.ts';
+	import { planAppChangeLineTexts, planChangeWarningText, planDayLabel } from '#lib/training/plan_app_change_text.ts';
 	import { todayISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
@@ -33,10 +34,15 @@
 	interface Props {
 		request: PlanChangeRequest;
 		lines: PlanChangeLines;
+		/// The load check, for the coach of a pending request; null otherwise,
+		/// and until the first one answers.
+		warnings: PlanChangeWarnings | null;
+		checking: boolean;
 		viewerId: string;
 		onchanged: () => void | Promise<void>;
+		onrecheck: () => void | Promise<void>;
 	}
-	let { request, lines, viewerId, onchanged }: Props = $props();
+	let { request, lines, warnings, checking, viewerId, onchanged, onrecheck }: Props = $props();
 
 	const status = $derived(parsePlanChangeStatus(request.status));
 	const isCoach = $derived(viewerId === request.coach_id);
@@ -126,6 +132,11 @@
 		);
 	}
 
+	async function recheck(): Promise<void> {
+		if (checking) return;
+		await onrecheck();
+	}
+
 	function withdraw(): Promise<void> {
 		confirmWithdraw = false;
 		return run(() => withdrawPlanChange(request.id), m('planChange.withdrawnToast'));
@@ -198,6 +209,40 @@
 	{/if}
 
 	{#if pending && isCoach}
+		<div class="load-check">
+			<div role="status">
+				{#if checking}
+					<p data-testid="plan-change-checking">{m('clubVerification.checking')}</p>
+				{:else if warnings && !warnings.checked}
+					<p data-testid="plan-change-unchecked">{m('planChange.warnUnchecked')}</p>
+				{:else if warnings}
+					{#if warnings.leftOut}
+						<p data-testid="plan-change-left-out">{m('planChange.warnLeftOut')}</p>
+					{/if}
+					{#if warnings.warnings.length > 0}
+						<div class="warnings" data-testid="plan-change-warnings">
+							<p>{warnings.leftOut ? m('planChange.warnTitleRest') : m('planChange.warnTitle')}</p>
+							<ul>
+								{#each warnings.warnings as w, i (i)}
+									<li>{planChangeWarningText(w)}</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				{/if}
+			</div>
+			{#if warnings && !warnings.checked}
+				<button
+					type="button"
+					class="btn btn-secondary btn-sm"
+					onclick={handsFocus(recheck, () => statusEl)}
+					aria-disabled={checking}
+					data-testid="plan-change-recheck"
+				>
+					{m('planChange.retry')}
+				</button>
+			{/if}
+		</div>
 		<label class="note-field">
 			<span>{m('planChange.noteLabel')}</span>
 			<textarea
@@ -280,6 +325,7 @@
 		margin: 0;
 	}
 	.title .material-symbols {
+		flex-shrink: 0;
 		font-size: 1.1rem;
 	}
 	.status {
@@ -287,9 +333,10 @@
 		color: var(--color-text-secondary);
 		font-size: 0.85rem;
 	}
+	/* The lines are flex rows, which draw no bullet to indent for. */
 	.diff {
 		margin: 0;
-		padding-inline-start: 1.1rem;
+		padding: 0;
 	}
 	.diff li {
 		display: flex;
@@ -311,6 +358,28 @@
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
 		margin: 0.4rem 0;
+	}
+	.load-check {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.load-check p {
+		margin: 0.5rem 0 0;
+	}
+	.warnings {
+		margin-top: 0.5rem;
+		padding-inline-start: 0.6rem;
+		border-inline-start: 3px solid var(--color-warning);
+	}
+	.load-check .warnings p {
+		margin: 0;
+		font-weight: 600;
+	}
+	.warnings ul {
+		margin: 0.2rem 0 0;
+		padding-inline-start: 1.1rem;
 	}
 	.coach-note {
 		margin: 0.4rem 0;

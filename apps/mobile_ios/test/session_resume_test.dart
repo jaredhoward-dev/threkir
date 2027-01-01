@@ -43,6 +43,7 @@ SessionResumeRecord _record({
   String stepKey = 'b:1',
   PacingPhase phase = PacingPhase.running,
   ResumeCheckin? checkin,
+  ResumeCatchUp? catchUp,
 }) =>
     SessionResumeRecord(
       planId: 'p1',
@@ -60,6 +61,7 @@ SessionResumeRecord _record({
       ),
       checkin: checkin,
       workoutId: 'w1',
+      catchUp: catchUp,
     );
 
 Map<String, Object?> _json(SessionResumeRecord r) =>
@@ -145,6 +147,7 @@ void main() {
       null,
       null,
     ]);
+    expect(out.catchUp, isNull);
   });
 
   test('an expired record offers Save as partial only', () {
@@ -301,5 +304,98 @@ void main() {
     expect(measuredDurationS(10000000, 600), 2 * 600 + 1800);
     expect(measuredDurationS(900000, 600), 900);
     expect(measuredDurationS(10000000, 0), 10000);
+  });
+
+  test('a record the released version wrote, with no catch-up, still loads and resumes',
+      () {
+    const released =
+        '{"v":1,"planId":"p1","planUpdatedAt":"2026-12-18T10:00:00Z","planTitle":"Morning flow",'
+        '"stepIndex":1,"stepKey":"b:1","phase":"running","startedAtMs":1000,"savedAtMs":61000,'
+        '"activeMs":45000,"results":[{"key":"a:1","itemId":"a","movementName":"Plank","kind":"hold",'
+        '"side":null,"round":1,"targetDurationS":30,"actualDurationS":30,"status":"completed"}],'
+        '"checkin":null,"workoutId":"w1"}';
+    final r = parseResume(released)!;
+    expect(_json(r), _json(_record()));
+    final out = resolveResume(r, _plan.steps, r.planUpdatedAt, r.savedAtMs);
+    expect((out as ResumeAt).index, 1);
+  });
+
+  test('a catch-up round-trips by step key and resumes inside it', () {
+    final catchUp = recordCatchUp(
+        _plan.steps, const CatchUpPlace(order: [2, 3], returnIndex: 1))!;
+    expect(catchUp.toJson(), {
+      'stepKeys': ['c:1:left', 'c:1:right'],
+      'returnKey': 'b:1',
+    });
+    final r = _record(stepIndex: 3, stepKey: 'c:1:right', catchUp: catchUp);
+    expect(_json(parseResume(serializeResume(r))!), _json(r));
+    final out = resolveResume(r, _plan.steps, r.planUpdatedAt, r.savedAtMs)
+        as ResumeAt;
+    expect(out.index, 3);
+    expect(out.catchUp!.order, [2, 3]);
+    expect(out.catchUp!.returnIndex, 1);
+    expect(sessionHadEnded(r), isFalse);
+  });
+
+  test(
+      'a catch-up opened from a finished session goes back to its end, or finishes when it cannot resume',
+      () {
+    final catchUp = recordCatchUp(
+        _plan.steps, const CatchUpPlace(order: [1], returnIndex: 4))!;
+    expect(catchUp.toJson(), {
+      'stepKeys': ['b:1'],
+      'returnKey': null,
+    });
+    final r = _record(catchUp: catchUp);
+    expect(sessionHadEnded(r), isTrue);
+    final out = resolveResume(r, _plan.steps, r.planUpdatedAt, r.savedAtMs)
+        as ResumeAt;
+    expect(out.catchUp!.order, [1]);
+    expect(out.catchUp!.returnIndex, 4);
+    final late = r.savedAtMs + sessionResumeTtlMs + 1;
+    expect(resolveResume(r, _plan.steps, r.planUpdatedAt, late),
+        isA<ResumeFinish>());
+    final without = [
+      for (final s in _plan.steps)
+        if (s.itemId != 'b') s,
+    ];
+    expect(resolveResume(r, without, 'changed', r.savedAtMs),
+        isA<ResumeFinish>());
+  });
+
+  test(
+      'a catch-up whose steps the plan no longer has offers Save as partial only',
+      () {
+    for (final catchUp in const [
+      ResumeCatchUp(stepKeys: ['c:1:left', 'gone:1'], returnKey: 'b:1'),
+      ResumeCatchUp(stepKeys: ['c:1:left'], returnKey: 'gone:1'),
+    ]) {
+      final r = _record(stepIndex: 2, stepKey: 'c:1:left', catchUp: catchUp);
+      expect(resolveResume(r, _plan.steps, r.planUpdatedAt, r.savedAtMs),
+          isA<ResumePartialOnly>());
+    }
+  });
+
+  test('a malformed catch-up fails the record rather than losing the place',
+      () {
+    for (final catchUp in [
+      7,
+      <String, Object?>{},
+      {'stepKeys': <String>[], 'returnKey': null},
+      {
+        'stepKeys': [1],
+        'returnKey': null
+      },
+      {
+        'stepKeys': ['a:1'],
+        'returnKey': 3
+      },
+      {
+        'stepKeys': ['a:1']
+      },
+    ]) {
+      expect(parseResume(_with({'catchUp': catchUp})), isNull,
+          reason: '$catchUp');
+    }
   });
 }

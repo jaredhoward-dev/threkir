@@ -378,16 +378,20 @@ export interface SessionRow<F> {
 /// `create` answers an id that is taken with the row already there, unchanged
 /// (`createGymWorkout`), so once an earlier create has gone out the fields are
 /// written again as an update.
+///
+/// `unanswered` is a session taken up again after a reload, whose earlier
+/// creates may be stored or still on their way.
 export function sessionRow<F>(
 	draftId: string | null,
 	writes: {
 		create: (id: string, fields: F) => Promise<unknown>;
 		update: (id: string, fields: F) => Promise<unknown>;
 	},
+	unanswered = false,
 ): SessionRow<F> {
 	const id = draftId ?? crypto.randomUUID();
-	let stored = draftId !== null;
-	let sent = stored;
+	let stored = draftId !== null && !unanswered;
+	let sent = draftId !== null;
 	return {
 		id,
 		sent: () => sent,

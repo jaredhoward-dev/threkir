@@ -9,11 +9,13 @@ import 'package:gpx_parser/gpx_parser.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:uuid/uuid.dart';
 
+import 'import_refusal.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
 import 'local_route_store.dart';
 import 'route_marker_import.dart';
 import 'route_marker_rows.dart' show routeMarkerKindLabel;
+import 'zip_member.dart';
 
 /// Route-file formats importable from another app, and the file-picker's
 /// allowlist — the two entry points offer exactly the same set.
@@ -117,7 +119,11 @@ bool _looksLikeZip(Uint8List bytes) {
   return format == null ? null : (format: format, content: text);
 }
 
-/// The KML document inside a KMZ, or null when the archive holds none.
+String _text(ArchiveFile file) =>
+    utf8.decode(readZipMember(file) ?? const []);
+
+/// The KML document inside a KMZ, or null when the archive holds none. Throws
+/// [ZipMemberTooLarge] for one too large to open.
 String? _kmlFromKmz(Uint8List bytes) {
   try {
     final archive = ZipDecoder().decodeBytes(bytes);
@@ -127,11 +133,13 @@ String? _kmlFromKmz(Uint8List bytes) {
       if (!file.name.toLowerCase().endsWith('.kml')) continue;
       // `doc.kml` is the OGC-specified entry name; prefer it, but do not
       // require it — plenty of exporters name the document after the route.
-      if (file.name.toLowerCase() == 'doc.kml') return utf8.decode(file.content);
+      if (file.name.toLowerCase() == 'doc.kml') return _text(file);
       chosen ??= file;
     }
     if (chosen == null) return null;
-    return utf8.decode(chosen.content);
+    return _text(chosen);
+  } on ZipMemberTooLarge {
+    rethrow;
   } catch (e) {
     debugPrint('route import: KMZ could not be unzipped: $e');
     return null;
@@ -164,8 +172,9 @@ String? detectRouteFormat({String? extension, required String content}) {
 
 /// Outcome of an OS-driven route import, surfaced to `HomeScreen` via
 /// [incomingRouteImport]. Success carries every route it saved (so the UI can
-/// open one and say how many there were); every failure mode collapses to
-/// [SharedRouteImport.failure] behind one generic banner.
+/// open one and say how many there were). A failure whose file was refused for
+/// a reason with words of its own carries it in [refusal]; any other is shown
+/// as one generic banner.
 class SharedRouteImport {
   final List<cm.Route> routes;
 
@@ -174,10 +183,13 @@ class SharedRouteImport {
 
   /// Routes that were read but could not be saved.
   final int notSaved;
+
+  final ImportRefused? refusal;
   SharedRouteImport.success(this.routes,
       {this.markerCount = 0, this.notSaved = 0})
-      : assert(routes.isNotEmpty);
-  const SharedRouteImport.failure({this.notSaved = 0})
+      : refusal = null,
+        assert(routes.isNotEmpty);
+  const SharedRouteImport.failure({this.notSaved = 0, this.refusal})
       : routes = const [],
         markerCount = 0;
   cm.Route? get route => routes.firstOrNull;
@@ -242,16 +254,18 @@ class SharedFileImportService {
     final routes = <cm.Route>[];
     var markerCount = 0;
     var notSaved = 0;
+    ImportRefused? refusal;
     for (final f in files) {
       final outcome = await importPath(f.path);
       routes.addAll(outcome.routes);
       markerCount += outcome.markerCount;
       notSaved += outcome.notSaved;
+      refusal ??= outcome.refusal;
     }
     // Only "nothing imported" is a failure, so one bad file among several
     // does not hide the ones that landed.
     incomingRouteImport.value = routes.isEmpty
-        ? SharedRouteImport.failure(notSaved: notSaved)
+        ? SharedRouteImport.failure(notSaved: notSaved, refusal: refusal)
         : SharedRouteImport.success(routes,
             markerCount: markerCount, notSaved: notSaved);
     // Clear the plugin's cached intent so the same file isn't re-delivered
@@ -261,8 +275,8 @@ class SharedFileImportService {
 
   /// Read, parse, and save every route in the file at [path]. Plugin-free so
   /// a unit test can drive it with a temp file. Every failure — unreadable
-  /// file, unknown format, no line of two points — collapses to
-  /// [SharedRouteImport.failure]; the caller shows one generic banner.
+  /// file, unknown format, no line of two points — is a
+  /// [SharedRouteImport.failure].
   Future<SharedRouteImport> importPath(String path) async {
     final account = routeStore.account;
     Uint8List bytes;
@@ -291,7 +305,7 @@ class SharedFileImportService {
       );
     } catch (e) {
       debugPrint('shared-file parse failed: $e');
-      return const SharedRouteImport.failure();
+      return SharedRouteImport.failure(refusal: e is ImportRefused ? e : null);
     }
   }
 

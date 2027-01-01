@@ -15,6 +15,7 @@ import '../column_limits.dart';
 import '../auth_error.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../race_results_poll.dart' show ResultsTurns;
 import '../race_service.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
@@ -124,6 +125,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   late final TabController _tabs;
   final _postCtrl = TextEditingController();
   final Map<String, List<ClubPostView>> _threads = {};
+
+  /// The posts whose replies could not be read the last time they were asked
+  /// for.
+  final Set<String> _threadsUnread = {};
+
+  /// Each thread's reads by post id: a Retry can still be out when a reply is
+  /// posted, and its answer does not hold that reply.
+  final Map<String, ResultsTurns> _threadTurns = {};
   final Map<String, TextEditingController> _replyCtrls = {};
 
   RealtimeChannel? _channel;
@@ -445,36 +454,41 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
 
   Future<void> _toggleReplies(String postId) async {
     if (_threads[postId] != null) {
-      setState(() => _threads.remove(postId));
+      // A read still out does not open the thread again.
+      final turns = _turnsOf(postId);
+      turns.draws(turns.begin());
+      setState(() {
+        _threads.remove(postId);
+        _threadsUnread.remove(postId);
+      });
       return;
     }
     await _readReplies(postId);
   }
 
+  ResultsTurns _turnsOf(String postId) =>
+      _threadTurns.putIfAbsent(postId, ResultsTurns.new);
+
+  /// Never throws: a failed read keeps the replies on screen and says so in
+  /// the thread, with a Retry that only reads.
   Future<void> _readReplies(String postId) async {
-    final List<ClubPostView> replies;
+    final turns = _turnsOf(postId);
+    final turn = turns.begin();
     try {
-      replies = await widget.social
+      final replies = await widget.social
           .fetchPostReplies(postId)
           .timeout(kBackendLoadTimeout);
+      if (!mounted || !turns.draws(turn)) return;
+      setState(() {
+        _threads[postId] = replies;
+        if (turns.clears(turn)) _threadsUnread.remove(postId);
+      });
     } catch (e) {
-      debugPrint('ClubDetailScreen._readReplies failed: $e');
-      if (!mounted) return;
-      final l10n = AppLocalizations.of(context);
-      showTopBanner(
-        context,
-        friendlyError(l10n, e),
-        duration: const Duration(seconds: 6),
-        actionLabel: l10n.errorStateRetry,
-        onAction: () => _readReplies(postId),
-      );
-      return;
+      debugPrint('club detail replies read failed: $e');
+      if (mounted && turns.fails(turn)) {
+        setState(() => _threadsUnread.add(postId));
+      }
     }
-    if (!mounted) return;
-    setState(() {
-      _threads[postId] = replies;
-      _replyCtrls.putIfAbsent(postId, () => TextEditingController());
-    });
   }
 
   TextEditingController _replyCtrl(String postId) =>
@@ -495,8 +509,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         parentPostId: postId,
         body: body,
       );
-      ctrl.clear();
       sent = true;
+      if (mounted) ctrl.clear();
     } catch (e) {
       debugPrint('club detail reply failed: $e');
       // Without this catch, a network error / RLS rejection on
@@ -504,7 +518,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       // Flutter logs it to console but the user sees no feedback
       // and the reply text just sits in the box. Surface a banner
       // so the user knows to retry; the controller text stays
-      // because the `ctrl?.clear()` above only fires on success.
+      // because the clear above only runs once the reply is posted, and
+      // nothing after it throws.
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
       showTopBanner(
@@ -992,6 +1007,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   Widget _buildPostCard(ThemeData theme, ClubView c, ClubPostView p) {
     final l10n = AppLocalizations.of(context);
     final replies = _threads[p.row.id];
+    final unread = _threadsUnread.contains(p.row.id);
     return ListCard(
       dense: true,
       child: Column(
@@ -1060,7 +1076,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                 minimumSize: const Size(0, 32),
               ),
             ),
-            if (replies != null)
+            if (replies != null || unread)
               Padding(
                 padding: const EdgeInsets.only(left: 8, top: 4),
                 child: Container(
@@ -1073,7 +1089,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final r in replies)
+                      for (final r in replies ?? const <ClubPostView>[])
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Column(
@@ -1094,40 +1110,46 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                             ],
                           ),
                         ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _replyCtrl(p.row.id),
-                              buildCounter: charLimitCounter(
-                                  _replyCtrl(p.row.id),
-                                  columnLength('club_posts.body'),
-                                  onlyOver: true),
-                              decoration: InputDecoration(
-                                hintText: l10n.clubDetailWriteReplyHint,
-                                isDense: true,
-                                filled: true,
-                                fillColor: theme.colorScheme.surface,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none,
+                      if (unread)
+                        AppErrorState.inline(
+                          message: l10n.messagesThreadLoadError,
+                          onRetry: () => _readReplies(p.row.id),
+                        ),
+                      if (replies != null)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _replyCtrl(p.row.id),
+                                buildCounter: charLimitCounter(
+                                    _replyCtrl(p.row.id),
+                                    columnLength('club_posts.body'),
+                                    onlyOver: true),
+                                decoration: InputDecoration(
+                                  hintText: l10n.clubDetailWriteReplyHint,
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: theme.colorScheme.surface,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: BorderSide.none,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          FilledButton(
-                            onPressed: _replyBusy.contains(p.row.id)
-                                ? null
-                                : () => _sendReply(p.row.id),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 40),
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                            const SizedBox(width: 6),
+                            FilledButton(
+                              onPressed: _replyBusy.contains(p.row.id)
+                                  ? null
+                                  : () => _sendReply(p.row.id),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              child: Text(l10n.clubDetailSend),
                             ),
-                            child: Text(l10n.clubDetailSend),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                     ],
                   ),
                 ),

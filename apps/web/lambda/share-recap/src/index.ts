@@ -19,26 +19,20 @@
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda';
 
 import { lookupSharedRecap } from '../../../src/lib/share/share_recap_lookup';
-import {
-	buildShareRecapMeta,
-	type ShareRecapMeta,
-} from '../../../src/lib/share/share_recap_meta';
+import { buildShareRecapMeta } from '../../../src/lib/share/share_recap_meta';
 import { injectShareRecapMeta } from '../../../src/lib/share/share_recap_spa_shell';
 import { renderRecapOgPng } from '../../../src/lib/share/og_recap_png';
 import { siteOrigin } from '../../../src/lib/core/site_url';
 import { shareMethodRefusal } from '../../../src/lib/share/share_method_gate';
-import { notFoundShell } from '../../../src/lib/share/entity_spa_shell';
+import {
+	SHARE_CACHE_CONTROL,
+	SHARE_NO_STORE,
+	shareImageResponse,
+	sharePageResponse,
+} from '../../../src/lib/share/share_response';
 import { reportException } from '../../../src/lib/core/lambda_sentry';
 
 declare const __SPA_SHELL_HTML__: string;
-
-const CACHE_CONTROL = 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
-
-// A 503 here is an unexpected throw, and it is the ONE response on these
-// behaviours that must not carry the window above. Cached for five minutes at
-// the edge, a transient failure becomes a five-minute outage for every viewer
-// who shares a cache node with the request that tripped it (decisions § 969).
-const NO_STORE = 'no-store';
 
 const HTML_PATH_RE = /^\/recap\/share\/([^/]+)\/?$/;
 const PNG_PATH_RE = /^\/og\/recap\/([^/]+)\.png$/;
@@ -67,7 +61,7 @@ export const handler = async (
 		if (pngMatch) {
 			return await handlePng(pngMatch[1], { supabaseUrl, supabaseAnonKey });
 		}
-		return jsonResponse(404, { error: 'not found' }, CACHE_CONTROL);
+		return jsonResponse(404, { error: 'not found' }, SHARE_CACHE_CONTROL);
 	} catch (err) {
 		console.error('[share-recap lambda] unhandled_error', {
 			path: event.rawPath,
@@ -75,7 +69,7 @@ export const handler = async (
 			stack: err instanceof Error ? err.stack : undefined,
 		});
 		await reportException('share-recap', err, { path: event.rawPath });
-		return jsonResponse(503, { error: 'temporarily unavailable' }, NO_STORE);
+		return jsonResponse(503, { error: 'temporarily unavailable' }, SHARE_NO_STORE);
 	}
 };
 
@@ -89,24 +83,17 @@ async function handleHtml(
 	id: string,
 	config: HtmlConfig,
 ): Promise<LambdaFunctionURLResult> {
-	const { recap } = await lookupSharedRecap(id, {
+	const lookup = await lookupSharedRecap(id, {
 		supabaseUrl: config.supabaseUrl,
 		supabaseAnonKey: config.supabaseAnonKey,
 	});
-	if (!recap) {
-		return {
-			statusCode: 404,
-			headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': CACHE_CONTROL },
-			body: notFoundShell(__SPA_SHELL_HTML__, 'Recap not found — Threkir'),
-		};
-	}
-	const meta: ShareRecapMeta = buildShareRecapMeta({ id, recap, siteUrl: config.siteUrl });
-	const body = injectShareRecapMeta(__SPA_SHELL_HTML__, meta);
-	return {
-		statusCode: 200,
-		headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': CACHE_CONTROL },
-		body,
-	};
+	return sharePageResponse(__SPA_SHELL_HTML__, lookup, 'Recap not found — Threkir', ({ recap }) =>
+		recap &&
+		injectShareRecapMeta(
+			__SPA_SHELL_HTML__,
+			buildShareRecapMeta({ id, recap, siteUrl: config.siteUrl }),
+		),
+	);
 }
 
 async function handlePng(
@@ -116,18 +103,13 @@ async function handlePng(
 	// renderRecapOgPng renders a generic branded card when the recap can't be
 	// loaded (never published / revoked / never existed), so this always
 	// resolves to a valid PNG and returns 200 — an unfurl must never break.
-	const png = await renderRecapOgPng(
+	const image = await renderRecapOgPng(
 		id,
 		config.supabaseUrl && config.supabaseAnonKey
 			? { supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey }
 			: null,
 	);
-	return {
-		statusCode: 200,
-		headers: { 'content-type': 'image/png', 'cache-control': CACHE_CONTROL },
-		isBase64Encoded: true,
-		body: png.toString('base64'),
-	};
+	return shareImageResponse(image);
 }
 
 function jsonResponse(
@@ -141,5 +123,3 @@ function jsonResponse(
 		body: JSON.stringify(body),
 	};
 }
-
-

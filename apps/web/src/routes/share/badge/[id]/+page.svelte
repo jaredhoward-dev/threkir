@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { badgeWords, type AchievementTier } from '#lib/social/badges.ts';
@@ -25,7 +26,7 @@
 	let title = $derived(
 		hasBadge ? m('badges.shareTitle', { badge: label }) : m('badges.section.title')
 	);
-	let description = $derived(resolved?.desc ?? m('badges.notFound'));
+	let description = $derived(resolved?.desc ?? m(data.unread ? 'shareUnread.title' : 'badges.notFound'));
 	let tier = $derived((data.badge?.tier ?? 'bronze') as AchievementTier);
 	let earned = $derived(formatDateStable(data.badge?.earned_at ?? null));
 	// Absolute, from the builder the Lambda-injected head also uses. A
@@ -49,29 +50,33 @@
 </svelte:head>
 
 <SharePageShell appHref={data.badge?.user_id ? `/u/${data.badge.user_id}?tab=achievements&badge=${data.id}` : null}>
-	<main class="share-badge" id="main-content">
-		{#if hasBadge}
-			<div class="badge-card tier-{tier}">
-				<span class="badge-icon material-symbols" aria-hidden="true">{resolved?.icon}</span>
-				<h1 class="badge-label">{label}</h1>
-				<p class="badge-desc">{resolved?.desc}</p>
-				<span class="badge-tier">{tier.toUpperCase()}</span>
-				{#if data.displayName}
-					<p class="badge-by">{data.displayName}</p>
-				{/if}
-				{#if earned}
-					<p class="badge-date">{m('badges.earnedOn', { date: earned })}</p>
-				{/if}
-			</div>
-		{:else}
-			<div class="badge-card not-found">
-				<span class="badge-icon material-symbols" aria-hidden="true">military_tech</span>
-				<h1 class="badge-label">{m('badges.section.title')}</h1>
-				<p class="badge-desc">{m('badges.notFound')}</p>
-			</div>
-		{/if}
-		<a class="cta" href={auth.loggedIn ? '/dashboard' : '/'}>{m('badges.shareCta')}</a>
-	</main>
+	{#if data.unread}
+		<ShareUnread />
+	{:else}
+		<main class="share-badge" id="main-content">
+			{#if hasBadge}
+				<div class="badge-card tier-{tier}">
+					<span class="badge-icon material-symbols" aria-hidden="true">{resolved?.icon}</span>
+					<h1 class="badge-label">{label}</h1>
+					<p class="badge-desc">{resolved?.desc}</p>
+					<span class="badge-tier">{tier.toUpperCase()}</span>
+					{#if data.displayName}
+						<p class="badge-by">{data.displayName}</p>
+					{/if}
+					{#if earned}
+						<p class="badge-date">{m('badges.earnedOn', { date: earned })}</p>
+					{/if}
+				</div>
+			{:else}
+				<div class="badge-card not-found">
+					<span class="badge-icon material-symbols" aria-hidden="true">military_tech</span>
+					<h1 class="badge-label">{m('badges.section.title')}</h1>
+					<p class="badge-desc">{m('badges.notFound')}</p>
+				</div>
+			{/if}
+			<a class="cta" href={auth.loggedIn ? '/dashboard' : '/'}>{m('badges.shareCta')}</a>
+		</main>
+	{/if}
 </SharePageShell>
 
 <style>

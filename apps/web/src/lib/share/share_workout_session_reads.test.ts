@@ -222,8 +222,8 @@ test('a missing config or a malformed id makes no request at all', async () => {
 		};
 		const w = await lookupSharedWorkout(id, cfg, make);
 		const s = await lookupSharedSession(id, cfg, make);
-		assert.deepEqual(w, { workout: null, displayName: null });
-		assert.deepEqual(s, { session: null, displayName: null });
+		assert.deepEqual(w, { workout: null, displayName: null, unread: false });
+		assert.deepEqual(s, { session: null, displayName: null, unread: false });
 		assert.equal(made, 0, `no client for ${String(id)}`);
 	}
 });

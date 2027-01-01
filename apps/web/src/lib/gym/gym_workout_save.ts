@@ -18,6 +18,7 @@ import {
 	type GymWorkoutCopy,
 	type MergeSet,
 } from './gym_workout_merge.ts';
+import type { PendingFirstSave } from './pending_first_save.ts';
 
 export type StoredGymWorkout = GymWorkoutCopy & {
 	row: { last_modified_at: string; started_at: string };
@@ -72,7 +73,7 @@ export interface GymTrail {
 		keptBoth: boolean;
 	} | null;
 	/// Every first save sent, oldest first: any one of them may be the one the
-	/// account made the workout from.
+	/// account made the workout from, and its id says which (decisions § 3658).
 	created: GymCreateSent[];
 }
 
@@ -89,8 +90,8 @@ export async function saveGymEdit(
 	let broughtBack = false;
 	let landed: readonly string[] | null = null;
 	let noted = true;
-	const ids = () => sent.flatMap((c) => c.saveId ?? []);
-	const over = (was: GymWorkoutCopy, mine: GymWorkoutCopy, theirs: GymWorkoutCopy) => {
+	const ids = () => [...(next ? [] : trail.created), ...sent].flatMap((c) => c.saveId ?? []);
+	const over = (was: GymWorkoutCopy | null, mine: GymWorkoutCopy, theirs: GymWorkoutCopy) => {
 		const merged = mergeGymWorkout(was, mine, theirs);
 		keptBoth ||= merged.keptBoth;
 		return merged.copy;
@@ -121,9 +122,11 @@ export async function saveGymEdit(
 		// Nothing stored since the last one went out: it may still arrive.
 		const awaited = sent.length > 0 && base?.row.last_modified_at === held.row.last_modified_at;
 		if (!base || !next) {
-			const made = trail.created.length ? landedGymCreate(trail.created, held, held.row.last_modified_at) : null;
-			next = over(made?.base ?? from, local, held);
-			keptBoth ||= made?.unsure ?? false;
+			const made = trail.created.length
+				? landedGymCreate(trail.created, held, held.row.last_modified_at, landed)
+				: { base: from, unsure: false };
+			next = over(made.base, local, held);
+			keptBoth ||= made.unsure;
 		} else if (!sameVersion(base, held)) {
 			const before = sentGymBase(base, sent, held, landed);
 			next = over(before.base, next, held);
@@ -166,6 +169,64 @@ export async function saveGymEdit(
 		}
 	}
 	throw new Error('gym workout keeps changing');
+}
+
+/// Sends a first save under an id of its own, noted in `trail` before it
+/// leaves. A database from before those ids refuses it unread, so it goes again
+/// without one: noted first, since that one may be stored with its answer lost.
+export async function sendGymCreate(
+	trail: GymTrail,
+	made: GymWorkoutCopy & { at: string },
+	send: (saveId: string | null) => Promise<unknown>,
+	noted: () => void = () => {},
+): Promise<void> {
+	const at = trail.created.length;
+	for (const saveId of [crypto.randomUUID() as string, null]) {
+		trail.created[at] = { ...made, saveId };
+		noted();
+		try {
+			await send(saveId);
+			return;
+		} catch (e) {
+			if (!saveId || (e as { code?: unknown }).code !== 'PGRST202') throw e;
+		}
+	}
+}
+
+/// Whether a session kept for a reload is to be shown: not once it was finished
+/// in another tab or on another device. It only reads. With no such workout
+/// there it may have been deleted, or its first save never arrived; the account
+/// cannot say which, so it is shown and the runner decides (decisions § 3658).
+export async function keptSessionOpen(server: Pick<GymEditServer, 'save'>, kept: PendingFirstSave): Promise<boolean> {
+	const read = await server.save(kept.id, null, {}, null);
+	// A Finish sent from this tab with its answer lost is not someone else's.
+	const finishSent = kept.created.some((c) => !hasSessionDraft(c.row.metadata));
+	return read.status === 'gone' || finishSent || hasSessionDraft(read.copy.row.metadata);
+}
+
+/// Sends the last first save in `trail` again as it was, under the id it had,
+/// so that a duplicated tab doing the same finds its own save stored and not
+/// another's. One the account refuses is left to the edit that follows, which
+/// brings the workout back.
+export async function resendFirstSave(
+	trail: GymTrail,
+	send: (made: GymCreateSent) => Promise<unknown>,
+	noted: () => void,
+): Promise<void> {
+	const at = trail.created.length - 1;
+	for (;;) {
+		const made = trail.created[at];
+		try {
+			await send(made);
+			return;
+		} catch (e) {
+			const code = (e as { code?: unknown }).code;
+			if (code === 'PGRST116') return;
+			if (code !== 'PGRST202' || !made.saveId) throw e;
+			trail.created[at] = { ...made, saveId: null };
+			noted();
+		}
+	}
 }
 
 /// Older apps stamp the row before they replace its sets.

@@ -246,7 +246,7 @@
 		padding: 0 var(--space-md) var(--space-sm);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		/* A value beside the title leaves the title a few letters a line. */
 		.trailing .lc-top {
 			flex-wrap: wrap;

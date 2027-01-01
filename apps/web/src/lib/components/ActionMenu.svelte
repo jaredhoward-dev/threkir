@@ -292,7 +292,7 @@
 		background: var(--color-border);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.action-menu-panel {
 			min-width: 0;
 			width: max-content;

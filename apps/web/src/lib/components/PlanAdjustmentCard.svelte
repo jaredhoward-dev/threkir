@@ -23,6 +23,7 @@
 		latestAdjustment,
 		occurrenceHandled,
 		resultAdjustmentLines,
+		returnForEngine,
 		revertOutcome,
 		type AdjustmentLine,
 		type AdjustmentRow,
@@ -32,6 +33,7 @@
 		applyPlanAdjustment,
 		coachLinkIsActive,
 		listPlanAdjustments,
+		planReturnState,
 		revertPlanAdjustment
 	} from '#lib/training/plan_adjustments_client.ts';
 	import type { ReplanWeek } from '#lib/training/plan_replan.ts';
@@ -55,8 +57,12 @@
 		/// The workouts whose miss the runner already answered
 		/// (`answeredWorkoutIds`): the engine starts nothing for them.
 		answeredIds: string[];
+		/// The plan's stored steps by workout id.
+		structures: () => Record<string, unknown>;
 		/// The pause the runner has just come back from (`autoAdjustPause`).
 		pause?: { fromIso: string; untilIso: string } | null;
+		/// The pause that counts once the one stored on the plan row is spent.
+		pauseIfSpent?: { fromIso: string; untilIso: string } | null;
 		/// The plan's rows changed on the server: read them again, in place.
 		onchanged: () => void | Promise<void>;
 		/// `covers`: this card answers the miss the missed-workout prompt
@@ -74,7 +80,9 @@
 		active,
 		weeks,
 		answeredIds,
+		structures,
 		pause = null,
+		pauseIfSpent = null,
 		onchanged,
 		oncovers,
 		coachId = null
@@ -86,6 +94,7 @@
 	const day = $derived(today);
 	const pauseFrom = $derived(pause?.fromIso ?? null);
 	const pauseUntil = $derived(pause?.untilIso ?? null);
+	const spentUntil = $derived(pauseIfSpent?.untilIso ?? null);
 	const pro = $derived(isPro());
 	const answeredKey = $derived(answeredIds.join(' '));
 
@@ -126,15 +135,24 @@
 		try {
 			let rows: AdjustmentRow[] = await listPlanAdjustments(planId);
 			if (mine !== run) return;
+			const back = await returnForEngine({
+				pause,
+				pauseIfSpent,
+				todayIso: today,
+				ask: () => planReturnState(planId),
+				onError: (e) => console.error('plan adjust: the return state read failed', { message: thrownMessage(e) })
+			});
+			if (mine !== run) return;
 			let result: AutoAdjustResult | null = null;
 			try {
 				result = autoAdjustPlan({
 					planId,
 					weeks: weeks(),
 					todayIso: today,
-					pause,
+					...back,
 					handledKeys: handledOccurrenceKeys(rows),
-					answeredIds
+					answeredIds,
+					structures: structures()
 				});
 			} catch (e) {
 				console.error('plan adjust: the engine failed', { message: thrownMessage(e) });
@@ -190,6 +208,7 @@
 		void day;
 		void pauseFrom;
 		void pauseUntil;
+		void spentUntil;
 		void pro;
 		void answeredKey;
 		if (active) {

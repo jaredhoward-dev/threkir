@@ -152,7 +152,7 @@ The coach endpoint at `/api/coach/+server.ts` supports two providers, picked by 
 **Season planner.** `/plans/season` (linked from `/plans/new`) works without any AI: add races by hand, confirm, preview, create. The **Describe your season** box shows under the same two flags as the plan box (`PUBLIC_COACH_ENABLED` + `PUBLIC_AI_PLAN_ENABLED`) and posts to `/api/coach/season-request`; when that answers with an error, or the request client is still a stub, the page says the assistant is unavailable and leaves a race to fill in. A season creates several active plans for the seed user, so delete them from `/plans` afterwards or use a throwaway account.
 
 **Common failures**
-- *503 with "Coach is not configured"* → `ANTHROPIC_API_KEY` missing while `COACH_PROVIDER=anthropic`.
+- *503 with "Coach is not configured"* → `ANTHROPIC_API_KEY` missing while `COACH_PROVIDER=anthropic`, or `SUPABASE_SECRET_KEY` missing (the local stack's secret key, from `bin/supabase status`). The server log says which.
 - *502 "coach upstream 4xx"* on Ollama path → model name mismatch (try `ollama list`) or Ollama not running.
 - *429 with daily-limit message* → tier daily cap hit (free: 2/day, pro: 10/day). Either set `BYPASS_PAYWALL=true` in `.env.local`, flip the seed user's `subscription_tier` to `pro` in Studio for a higher cap, or `delete from user_coach_usage where user_id = '<seed>';` to reset today's counter.
 
@@ -244,7 +244,7 @@ The parkrun import is gone (it scraped parkrun's site). The athlete number stays
 Optional — only needed if you're touching the paywall flow. Without `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` (or with one that is not a `https://pay.rev.cat/<token>` link), `/settings/upgrade` shows no buy button: with the Coach on it says Pro is sold in the iPhone app (the `app_only` storefront, decisions § 1826). The web flow is a hosted-checkout redirect now (no embedded SDK).
 
 **Test path**
-1. Set `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` in `.env.local` to your RevenueCat sandbox Web Paywall Link (`https://pay.rev.cat/<token>`); optionally `PUBLIC_REVENUECAT_WEB_PORTAL_URL` for the manage-subscription link.
+1. Set `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` in `.env.local` to your RevenueCat sandbox Web Paywall Link (`https://pay.rev.cat/sandbox/<token>`, accepted only on the dev server against the local Supabase stack); optionally `PUBLIC_REVENUECAT_WEB_PORTAL_URL` for the manage-subscription link.
 2. `/settings/upgrade` → **Get Pro** → the browser redirects to the hosted RevenueCat checkout (with your user id as the App User ID + a `redirect_url` back to the page).
 3. Use a test card; on completion RevenueCat redirects back, the webhook flips the user's `subscription_tier` to `pro`, and the coach's daily cap is raised.
 

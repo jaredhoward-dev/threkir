@@ -6,6 +6,8 @@
 // lockstep (docs/architecture/parity_pairs.md). Shared cases:
 // fixtures/workout_structure_cases.json.
 
+import 'dart:math' as math;
+
 import 'training.dart' show WorkoutStructure;
 
 const int stepDistanceMaxM = 1000000;
@@ -236,4 +238,100 @@ WorkoutStructure? structureAfterTargetEdit(
   }
   if (to.paceSecPerKm != from.paceSecPerKm) s = _withPace(s, to.kind, to.paceSecPerKm);
   return s;
+}
+
+// Stored steps in a form the table takes, so a copy keeps what a runner sees:
+// the older spelling flattened, and the parts and fields no client reads left
+// out. Null when what is left still can't be saved.
+WorkoutStructure? _savableSteps(Object? structure) {
+  if (structure is! Map) return null;
+  if (workoutStructureError(structure) == null) {
+    return readWorkoutStructure(structure);
+  }
+  final flat = _flatRepeats(structure);
+  final steps = <Object?, Object?>{};
+  for (final MapEntry(key: part, value: fields) in _fields.entries) {
+    final v = flat[part];
+    if (v == null) continue;
+    steps[part] = v is Map
+        ? {
+            for (final k in fields)
+              if (v[k] != null) k: v[k],
+          }
+        : v;
+  }
+  return workoutStructureError(steps) == null
+      ? readWorkoutStructure(steps)
+      : null;
+}
+
+/// What a day runs of a longer key session: [shorterSession].
+typedef ShorterSession = ({double distanceM, WorkoutStructure? structure});
+
+int _hundredths(Object? metres) =>
+    metres is num ? (metres * 100).round() : 0;
+
+/// A key session of [fullM] metres run on a day that holds [roomM]: what the
+/// day runs, or null when too little of the session fits to be worth its
+/// pace. A day long enough takes it whole. On a shorter day the warm-up, the
+/// cool-down, every pace and each repeat with its recovery stay as they are;
+/// a session of repeats loses repeats and a steady one loses steady distance,
+/// never below half of either, nor below two repeats. A session with no
+/// distance, or with a part the rule keeps that has none, can't be measured
+/// against the day, and one whose steps can't be saved fits no day: its pace
+/// would arrive without them. The database decides with the same rule
+/// (`private.shorter_session`).
+ShorterSession? shorterSession(
+    Object? structure, double? fullM, double roomM) {
+  final full = _hundredths(fullM);
+  final room = _hundredths(roomM);
+  if (full <= 0 || room <= 0) return null;
+  if (structure == null) {
+    return (distanceM: math.min(full, room) / 100, structure: null);
+  }
+  final s = _savableSteps(structure);
+  if (s == null) return null;
+  if (room >= full) return (distanceM: full / 100, structure: s);
+
+  final repeats = s.repeats;
+  final steady = s.steady;
+  var ends = 0;
+  for (final part in [s.warmup, s.cooldown, if (repeats != null) steady]) {
+    if (part == null) continue;
+    if (part['distance_m'] == null) return null;
+    ends += _hundredths(part['distance_m']);
+  }
+  if (room <= ends) return null;
+
+  if (repeats != null) {
+    final count = (repeats['count'] as num).toInt();
+    final body = math.max(
+        full - ends,
+        count *
+            (_hundredths(repeats['distance_m']) +
+                _hundredths(repeats['recovery_distance_m'])));
+    final fits = (room - ends) * count ~/ body;
+    if (fits < 2 || fits * 2 < count) return null;
+    return (
+      distanceM: (ends + body * fits ~/ count) / 100,
+      structure: WorkoutStructure(
+        warmup: s.warmup,
+        repeats: {...repeats, 'count': fits},
+        steady: steady,
+        cooldown: s.cooldown,
+      ),
+    );
+  }
+  if (steady == null || steady['distance_m'] == null) return null;
+  final whole = _hundredths(steady['distance_m']);
+  final fits = math.min(room - math.max(full - whole, ends), whole);
+  if (fits < 100 || fits * 2 < whole) return null;
+  return (
+    distanceM: (ends + fits) / 100,
+    structure: WorkoutStructure(
+      warmup: s.warmup,
+      steady: {...steady, 'distance_m': fits / 100},
+      cooldown: s.cooldown,
+    ),
+  );
 }

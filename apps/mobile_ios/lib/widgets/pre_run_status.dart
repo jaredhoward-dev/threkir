@@ -27,6 +27,7 @@ import '../screen_names.dart';
 import '../screens/help_screen.dart' show openGuide;
 import '../screens/run_glance_map_screen.dart';
 import 'live_run_map.dart';
+import 'map_attribution.dart' show mapAttributionHeight;
 
 /// How often the page re-reads location services and permissions while it
 /// shows. Quick settings and the permission prompt do not always pause the
@@ -45,7 +46,9 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 /// sheet with each one's fix and "Don't remind me". Under those, while GPS is
 /// searching, "Running indoors?" makes the next run an indoor one; it never
 /// takes a warning's place, because Physical activity off is what an indoor
-/// run loses its distance to.
+/// run loses its distance to. Then, next to the map it draws on, a course
+/// the runner can choose with one tap (#1661, #1627), or, with one chosen
+/// and no tiles, that the map could not load.
 ///
 /// Layering (run_recording.md § Layering): this is L2 and L4 around an L1
 /// question. Every platform call is caught on its own, an unreadable answer is
@@ -60,10 +63,6 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 /// The idle map frames the runner and a followed course's start together
 /// up to this far apart; further off, the chip alone says how far.
 const double kPreRunStartInViewM = 5000;
-
-/// The map credit's strip at the foot of the glance: its 24 dp tap floor and
-/// the 4 dp under it (map_attribution.dart).
-const double _creditStripHeight = 28;
 
 class PreRunStatusSliver extends StatefulWidget {
   const PreRunStatusSliver({
@@ -118,7 +117,7 @@ class PreRunStatusSliver extends StatefulWidget {
   /// #1630); null opens it without them.
   final GlanceCourseSource? glanceCourses;
 
-  /// Reads the courses starting near the runner, for the course chip a page
+  /// Reads the courses starting near the runner, for the course row a page
   /// with no route chosen offers (#1661); null offers none.
   final NearbyCourseRead? nearbyCourses;
 
@@ -127,7 +126,7 @@ class PreRunStatusSliver extends StatefulWidget {
   /// offers none.
   final GroupRunCourseRead? groupRunCourse;
 
-  /// Run this course: attaches the course the chip or its picker named.
+  /// Run this course: attaches the course the row or its picker named.
   final Future<void> Function(ParkCourseListing course)? onRunCourse;
 
   /// The limits the runner asked not to be reminded of on this device.
@@ -198,7 +197,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   bool _coursesReadOk = false;
   bool _coursesReading = false;
 
-  /// Run it is loading its course: the chip shows it and takes no more taps.
+  /// Run it is loading its course: the row shows it and takes no more taps.
   bool _courseLoading = false;
   ({NearbyCourseStart course, String title, DateTime startsAt})? _groupRun;
   bool _groupRunReading = false;
@@ -514,7 +513,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   }
 
   /// Being near a start line, or going to a group run, is not choosing a
-  /// course (#1661, #1627): the chip is offered only while nothing is chosen.
+  /// course (#1661, #1627): the row is offered only while nothing is chosen.
   bool get _nothingChosen =>
       widget.onRunCourse != null &&
       widget.plannedRoute == null &&
@@ -739,6 +738,10 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         : preRunRemedy(PreRunExtra.activityRecognition,
             _extras[PreRunExtra.activityRecognition]);
     final askPrecise = widget.probe.promptsForPrecise && !_preciseAsked;
+    final position = preRunWantsFixes(gps) ? _fix ?? _lastKnown : null;
+    final offers = position == null
+        ? const <PreRunCourseOffer>[]
+        : _courseOffers(gps, position);
     final warnings = <Widget>[
       if (preRunWantsFixes(gps) && _precise == false)
         _Warning(
@@ -805,6 +808,17 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
             titleMaxLines: 4,
             onTap: () => _armIndoor(setIndoor),
           ),
+      if (offers.isNotEmpty)
+        _CourseOfferRow(
+          offers: offers,
+          unit: widget.unit,
+          loading: _courseLoading,
+          onTap: offers.length == 1
+              ? () => _runCourse(offers.single.course)
+              : () => _pickCourse(offers),
+        ),
+      if (position != null && _tiles.unavailable && _hasLineToDraw)
+        _MapFailedRow(onRetry: _retryMap),
     ];
     return SliverMainAxisGroup(
       slivers: [
@@ -819,20 +833,49 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           hasScrollBody: false,
           child: Padding(
             padding: EdgeInsets.only(bottom: widget.bottomPadding),
-            child: _stage(context, l10n, gps),
+            child: _stage(context, l10n, gps, position, offers),
           ),
         ),
       ],
     );
   }
 
-  Widget _stage(BuildContext context, AppLocalizations l10n, PreRunGps gps) {
-    final position = _fix ?? _lastKnown;
-    if (preRunWantsFixes(gps) && position != null) {
+  /// A chosen route or course is worth the map with no tiles under it: its
+  /// line, the runner and the way to the start still draw.
+  bool get _hasLineToDraw =>
+      (widget.plannedRoute?.length ?? 0) > 1 || widget.courseBoxes != null;
+
+  /// The message that takes the map's place, when it would be blank.
+  bool get _mapReplaced => _tiles.unavailable && !_hasLineToDraw;
+
+  bool _isCurrent(PreRunGps gps) => _fix != null && gps != PreRunGps.searching;
+
+  List<PreRunCourseOffer> _courseOffers(PreRunGps gps, Position position) {
+    final groupRun = _groupRunOffered;
+    return preRunCourseOffers(
+      groupRunCourse: groupRun?.course,
+      groupRun: groupRun?.title,
+      nearby: _offersCourses && _isCurrent(gps)
+          ? coursesStartingAt(
+              _courseStarts, position.latitude, position.longitude)
+          : const [],
+    );
+  }
+
+  Widget _stage(BuildContext context, AppLocalizations l10n, PreRunGps gps,
+      Position? position, List<PreRunCourseOffer> offers) {
+    if (position != null) {
       return _StageHeight(
         minHeight: widget.minStageHeight,
-        measureChild: false,
-        child: _mapStage(context, l10n, gps, position),
+        // The map is positioned, so only what stands on it is measured: the
+        // status, and the message or the seat of the round button under it.
+        foot: _mapReplaced
+            ? null
+            : (width) =>
+                AppSpace.sm +
+                48 +
+                LiveRunMap.controlStackBase(context, width),
+        child: _mapStage(context, l10n, gps, position, offers),
       );
     }
     final Widget message = switch (gps) {
@@ -875,7 +918,6 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     };
     return _StageHeight(
       minHeight: widget.minStageHeight,
-      measureChild: true,
       child: _StageFrame(child: Center(child: message)),
     );
   }
@@ -911,7 +953,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   }
 
   Widget _mapStage(BuildContext context, AppLocalizations l10n, PreRunGps gps,
-      Position position) {
+      Position position, List<PreRunCourseOffer> offers) {
     final accuracy = _fix?.accuracy;
     final distance =
         accuracy == null ? null : UnitFormat.elevation(accuracy, widget.unit);
@@ -934,7 +976,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         ),
       _ => (l10n.runPreRunSearchingCanStart, null, Icons.gps_not_fixed),
     };
-    final current = _fix != null && gps != PreRunGps.searching;
+    final current = _isCurrent(gps);
     // The visible "±" is read as an accuracy sentence instead.
     final chip = MapOverlayChip(label: label, leading: Icon(icon, size: 14));
     final boxes = widget.courseBoxes;
@@ -950,16 +992,6 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     };
     final startInView =
         approach is CourseToStart && approach.metres <= kPreRunStartInViewM;
-    final nearby = _offersCourses && current
-        ? coursesStartingAt(
-            _courseStarts, position.latitude, position.longitude)
-        : const <({NearbyCourseStart course, double distanceM})>[];
-    final groupRun = _groupRunOffered;
-    final offers = preRunCourseOffers(
-      groupRunCourse: groupRun?.course,
-      groupRun: groupRun?.title,
-      nearby: nearby,
-    );
     final RunGlanceView view = (
       lat: position.latitude,
       lng: position.longitude,
@@ -969,142 +1001,139 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           startInView ? (lat: boxes!.start.lat, lng: boxes.start.lng) : null,
     );
     _publishGlance(view);
+    final status = Column(
+      key: const ValueKey('pre-run-gps-chip'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        a11y == null
+            ? Semantics(container: true, child: chip)
+            : Semantics(
+                container: true,
+                label: a11y,
+                excludeSemantics: true,
+                child: chip,
+              ),
+        if (courseLabel != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Semantics(
+              container: true,
+              child: MapOverlayChip(
+                key: const ValueKey('pre-run-course-chip'),
+                label: courseLabel,
+                leading: const Icon(Icons.flag_outlined, size: 14),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    final replaced = _mapReplaced;
     return _StageFrame(
       child: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: LiveRunMap(
-              key: ValueKey('pre-run-map-$_mapGeneration'),
-              track: const [],
-              currentPosition:
-                  Waypoint(lat: position.latitude, lng: position.longitude),
-              plannedRoute: widget.plannedRoute,
-              showRouteEnds: true,
-              routeArrows: true,
-              offlinePackRouteId: widget.offlinePackRouteId,
-              courseBoxes: boxes,
-              offeredCourseBoxes: [
-                for (final o in offers)
-                  (start: o.course.start, finish: o.course.finish),
-              ],
-              courseWalkIn: widget.courseWalkIn,
-              keepInView: startInView
-                  ? Waypoint(lat: boxes!.start.lat, lng: boxes.start.lng)
-                  : null,
-              interactive: false,
-              tileHealth: _tiles,
-              coarsePosition: !current,
-              weakPosition: gps == PreRunGps.weak,
+            // Kept while the message shows: a tile that loads on a later fix
+            // brings the map back, where the runner left it.
+            child: Offstage(
+              offstage: replaced,
+              child: LiveRunMap(
+                key: ValueKey('pre-run-map-$_mapGeneration'),
+                track: const [],
+                currentPosition:
+                    Waypoint(lat: position.latitude, lng: position.longitude),
+                plannedRoute: widget.plannedRoute,
+                showRouteEnds: true,
+                routeArrows: true,
+                offlinePackRouteId: widget.offlinePackRouteId,
+                courseBoxes: boxes,
+                offeredCourseBoxes: [
+                  for (final o in offers)
+                    (start: o.course.start, finish: o.course.finish),
+                ],
+                courseWalkIn: widget.courseWalkIn,
+                keepInView: startInView
+                    ? Waypoint(lat: boxes!.start.lat, lng: boxes.start.lng)
+                    : null,
+                interactive: false,
+                tileHealth: _tiles,
+                coarsePosition: !current,
+                weakPosition: gps == PreRunGps.weak,
+              ),
             ),
           ),
-          // Over the map, because flutter_map's own tap recogniser beats a
-          // detector wrapped around it. It stops above the credit line, whose
-          // links must stay tappable; the chip below is the same action
-          // there and for a screen reader.
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: _creditStripHeight,
-            child: GestureDetector(
-              key: const ValueKey('pre-run-map-tap'),
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: () => _lookAround(view),
-            ),
-          ),
-          Positioned(
-            key: const ValueKey('pre-run-gps-chip'),
-            top: AppSpace.smPlus,
-            left: AppSpace.smPlus,
-            right: AppSpace.smPlus,
+          if (!replaced) Positioned.fill(child: _lookAroundLayer(l10n, view)),
+          Padding(
+            padding: const EdgeInsets.only(
+                top: AppSpace.smPlus,
+                left: AppSpace.smPlus,
+                right: AppSpace.smPlus),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                a11y == null
-                    ? Semantics(container: true, child: chip)
-                    : Semantics(
-                        container: true,
-                        label: a11y,
-                        excludeSemantics: true,
-                        child: chip,
-                      ),
-                if (courseLabel != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  // Where the course was offered before it was chosen.
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Semantics(
-                      container: true,
-                      child: MapOverlayChip(
-                        key: const ValueKey('pre-run-course-chip'),
-                        label: courseLabel,
-                        leading: const Icon(Icons.flag_outlined, size: 14),
+                status,
+                if (replaced)
+                  Expanded(
+                    child: Center(
+                      child: _Message(
+                        key: const ValueKey('pre-run-map-failed'),
+                        icon: Icons.map_outlined,
+                        title: l10n.runPreRunMapFailedTitle,
+                        body: l10n.runPreRunMapFailedBody,
+                        action: l10n.runPreRunMapRetry,
+                        onAction: _retryMap,
                       ),
                     ),
                   ),
-                ],
-                if (offers.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _NearbyCourseChip(
-                      offers: offers,
-                      unit: widget.unit,
-                      loading: _courseLoading,
-                      onTap: offers.length == 1
-                          ? () => _runCourse(offers.single.course)
-                          : () => _pickCourse(offers),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
-          if (!_tiles.unavailable)
-            PositionedDirectional(
-              start: AppSpace.sm,
-              end: AppSpace.sm,
-              bottom: AppSpace.sm,
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                heightFactor: 1,
-                child: wrappingActionChip(
-                  key: const ValueKey('pre-run-look-around'),
-                  onPressed: () => _lookAround(view),
-                  leading: const Icon(Icons.open_in_full, size: 18),
-                  label: l10n.parksMapLookAround,
-                ),
-              ),
-            ),
-          if (_tiles.unavailable)
-            Positioned(
-              key: const ValueKey('pre-run-map-failed'),
-              left: AppSpace.sm,
-              right: AppSpace.sm,
-              bottom: AppSpace.sm,
-              child: ListCard(
-                margin: EdgeInsets.zero,
-                actions: [
-                  TextButton(
-                    onPressed: _retryMap,
-                    child: Text(l10n.runPreRunMapRetry),
-                  ),
-                ],
-                child: Text(l10n.runPreRunMapFailed),
-              ),
-            ),
         ],
       ),
     );
   }
+
+  /// The two ways to the full-screen map: a tap anywhere above the credit
+  /// line, whose links must stay tappable, and the round button in the seat
+  /// every map's control stack has. The tap layer is over the map because
+  /// flutter_map's own tap recogniser beats a detector wrapped around it.
+  Widget _lookAroundLayer(AppLocalizations l10n, RunGlanceView view) =>
+      LayoutBuilder(
+        builder: (context, map) => Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: mapAttributionHeight(context, map.maxWidth),
+              child: GestureDetector(
+                key: const ValueKey('pre-run-map-tap'),
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: () => _lookAround(view),
+              ),
+            ),
+            Positioned(
+              right: MapControlSeat.end,
+              bottom: LiveRunMap.controlStackBase(context, map.maxWidth),
+              child: MapRoundButton(
+                key: const ValueKey('pre-run-look-around'),
+                icon: Icons.open_in_full,
+                label: l10n.parksMapLookAround,
+                onPressed: () => _lookAround(view),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
-/// The course suggestion on the idle map: one course by name with how far
-/// its start is, or the group run it belongs to, and "Run it"; or how many
-/// there are to choose from. One button, 48 dp tall.
-class _NearbyCourseChip extends StatelessWidget {
-  const _NearbyCourseChip({
+/// The course the runner can choose with one tap, above the map: its name
+/// with how far its start is or the group run it belongs to, and Run it; or
+/// how many there are to choose from.
+class _CourseOfferRow extends StatelessWidget {
+  const _CourseOfferRow({
     required this.offers,
     required this.unit,
     required this.loading,
@@ -1120,71 +1149,120 @@ class _NearbyCourseChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final one = offers.length == 1 ? offers.single : null;
     final groupRun = one?.groupRun;
     final distance = switch (one?.distanceM) {
       final away? => UnitFormat.shortDistance(away, unit),
       null => null,
     };
-    final (String label, String a11y) = one == null
+    final (String title, String? line, String a11y) = one == null
         ? (
             l10n.runNearbyCoursesCount(offers.length),
+            null,
             offers.any((o) => o.groupRun != null)
                 ? l10n.runCourseOffersA11y(offers.length)
                 : l10n.runNearbyCoursesA11y(offers.length),
           )
         : groupRun != null
             ? (
-                l10n.runGroupRunCourseLabel(one.course.name, groupRun),
+                one.course.name,
+                groupRun,
                 l10n.runGroupRunCourseA11y(one.course.name, groupRun),
               )
             : (
-                l10n.runNearbyCourseLabel(one.course.name, distance!),
+                one.course.name,
+                l10n.runNearbyCourseStart(distance!),
                 l10n.runNearbyCourseA11y(one.course.name, distance),
               );
-    final actionStyle = theme.textTheme.labelLarge?.copyWith(
-      color: theme.colorScheme.primary,
-      fontWeight: FontWeight.w700,
+    final onPressed = loading ? null : onTap;
+    final Widget action = ExcludeSemantics(
+      child: one == null
+          ? IconButton(
+              onPressed: onPressed,
+              icon: const Icon(Icons.chevron_right),
+            )
+          : TextButton(
+              onPressed: onPressed,
+              child: Text(l10n.runNearbyCourseRun),
+            ),
     );
-    final onTap = loading ? null : this.onTap;
+    // Beside the name at large text it leaves the name a word a line.
+    final under =
+        one != null && MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    // One button to a screen reader: the row, whose label says what Run it
+    // does.
+    //
+    // By touch only Run it takes the one course: this row appears where
+    // "Running indoors?" was the moment GPS locks, and a thumb on its way there
+    // must not attach a course. The list several courses open is harmless.
+    final label = loading ? l10n.commonLoading : a11y;
+    final row = ListCard.row(
+      key: const ValueKey('pre-run-nearby-chip'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      dense: true,
+      enabled: !loading,
+      onTap: one == null ? onTap : null,
+      semanticLabel: one == null ? label : null,
+      leading: loading
+          ? const SizedBox.square(
+              key: ValueKey('pre-run-nearby-loading'),
+              dimension: 24,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpace.xxs),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : Icon(Icons.flag_outlined,
+              color: Theme.of(context).colorScheme.primary),
+      title: title,
+      titleMaxLines: 8,
+      subtitle: line,
+      subtitleMaxLines: 4,
+      trailing: under ? null : action,
+      actions: [if (under) action],
+    );
+    if (one == null) {
+      return MergeSemantics(
+          child: Semantics(liveRegion: loading, child: row));
+    }
     return Semantics(
       container: true,
       button: true,
       enabled: !loading,
       liveRegion: loading,
-      label: loading ? l10n.commonLoading : a11y,
+      label: label,
       excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        key: const ValueKey('pre-run-nearby-chip'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            widthFactor: 1,
-            heightFactor: 1,
-            child: MapOverlayChip(
-              label: label,
-              leading: loading
-                  ? const SizedBox.square(
-                      key: ValueKey('pre-run-nearby-loading'),
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.flag_outlined, size: 14),
-              action: Padding(
-                padding: const EdgeInsetsDirectional.only(start: AppSpace.sm),
-                child: one == null
-                    ? const Icon(Icons.expand_more, size: 18)
-                    : Text(l10n.runNearbyCourseRun, style: actionStyle),
-              ),
-            ),
-          ),
-        ),
-      ),
+      onTap: onPressed,
+      child: row,
+    );
+  }
+}
+
+/// The map has no tiles but still draws the chosen route or course: said
+/// above it, because a labelled button may not float over a map.
+class _MapFailedRow extends StatelessWidget {
+  const _MapFailedRow({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final retry =
+        TextButton(onPressed: onRetry, child: Text(l10n.runPreRunMapRetry));
+    // Beside the text at large text it leaves the line a word a line.
+    final under = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return ListCard.row(
+      key: const ValueKey('pre-run-map-failed-row'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      dense: true,
+      leading: const Icon(Icons.map_outlined),
+      title: l10n.runPreRunMapFailedTitle,
+      titleMaxLines: 4,
+      subtitle: l10n.runPreRunMapFailedBody,
+      subtitleMaxLines: 4,
+      trailing: under ? null : retry,
+      actions: [if (under) retry],
     );
   }
 }
@@ -1295,34 +1373,35 @@ class _Warning extends StatelessWidget {
 ///
 /// The sliver sizes its child to the larger of the space left and the child's
 /// intrinsic height. A message measures fine, so [measureChild] lets it grow
-/// past [minHeight] at large text. The map cannot be measured — flutter_map
-/// lays out through a `LayoutBuilder`, which throws on an intrinsic query —
-/// so for it the answer is [minHeight] alone.
+/// past [minHeight] at large text. The map cannot be measured (flutter_map
+/// lays out through a `LayoutBuilder`, which throws on an intrinsic query),
+/// so it is positioned in its stack, which leaves it out of the answer, and
+/// [foot] adds what is positioned over it, for the width it is laid out in.
 class _StageHeight extends SingleChildRenderObjectWidget {
   const _StageHeight({
     required this.minHeight,
-    required this.measureChild,
+    this.foot,
     required super.child,
   });
 
   final double minHeight;
-  final bool measureChild;
+  final double Function(double width)? foot;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderStageHeight(minHeight, measureChild);
+      _RenderStageHeight(minHeight, foot);
 
   @override
   void updateRenderObject(
       BuildContext context, _RenderStageHeight renderObject) {
     renderObject
       ..minHeight = minHeight
-      ..measureChild = measureChild;
+      ..foot = foot;
   }
 }
 
 class _RenderStageHeight extends RenderProxyBox {
-  _RenderStageHeight(this._minHeight, this._measureChild);
+  _RenderStageHeight(this._minHeight, this._foot);
 
   double _minHeight;
   set minHeight(double v) {
@@ -1331,17 +1410,18 @@ class _RenderStageHeight extends RenderProxyBox {
     markNeedsLayout();
   }
 
-  bool _measureChild;
-  set measureChild(bool v) {
-    if (v == _measureChild) return;
-    _measureChild = v;
+  double Function(double width)? _foot;
+  set foot(double Function(double width)? v) {
+    if (v == _foot) return;
+    _foot = v;
     markNeedsLayout();
   }
 
   double _height(double width) {
     final child = this.child;
-    if (!_measureChild || child == null) return _minHeight;
-    final measured = child.getMaxIntrinsicHeight(width);
+    if (child == null) return _minHeight;
+    final measured =
+        child.getMaxIntrinsicHeight(width) + (_foot?.call(width) ?? 0);
     return measured > _minHeight ? measured : _minHeight;
   }
 

@@ -18,6 +18,7 @@
 		RACE_REARM_POLL_MS,
 		RACE_ROW_TELL_AFTER,
 		RACE_RESULTS_POLL_CAP_MS,
+		RACE_RESULTS_LAST_TRIES,
 		RACE_RESULTS_POLL_FOR_MS,
 		RACE_RESULTS_POLL_MS,
 		pollInTurn,
@@ -33,7 +34,8 @@
 		RACE_READ_GAP_MS,
 		ReadOrder,
 		readsInTurn,
-		type TurnLands
+		type ReadTurn,
+		ToldAbout
 	} from '#lib/runs/change_reads.ts';
 	import { isOwnPlace, postMayBeOnPage } from '#lib/social/event_page_change.ts';
 	import { currentSession } from '#lib/core/session.ts';
@@ -1019,15 +1021,15 @@
 			if (activeInstance === instance) {
 				instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
 				// The read ended before its results could land.
-				if (o.tellResults) tellResultsUnread(instance, (what) => reads.lands(what, began));
+				if (o.tellResults) tellResultsUnread(instance, reads.at(began));
 			}
 		}
 	}
 
 	/// The results could not be read, said on the list: only by a read that
 	/// no later one has answered.
-	function tellResultsUnread(instance: string, lands: TurnLands) {
-		if (lands(`results ${instance}`)) resultsStale = true;
+	function tellResultsUnread(instance: string, turn: ReadTurn) {
+		if (turn.fails(`results ${instance}`)) resultsStale = true;
 	}
 
 	function postsOnPage(feed: ClubPostWithAuthor[], id: string, instance: string): ClubPostWithAuthor[] {
@@ -1109,22 +1111,21 @@
 		}
 		if (routeRead) route = routeRead.value;
 		if (feed && lands('posts')) eventPosts = postsOnPage(feed.value, ev.id, instance);
-		landRead(lands('results'), resultRows, {
+		landRead(reads.at(turn), `results ${instance}`, resultRows, {
 			read: (rows) => {
 				results = rows;
 				resultsReadAt = Date.now();
-				resultsFailed = resultsStale = false;
+				resultsFailed = false;
 			},
-			failed: () => {
-				resultsFailed = true;
-				if (o.tellResults) resultsStale = true;
-			}
+			clear: () => (resultsStale = false),
+			failed: () => (resultsFailed = true),
+			tell: o.tellResults ? () => (resultsStale = true) : undefined
 		});
 		tellDetails();
 		if (session && lands('race')) {
 			raceSession = session.value;
 			raceFor = instance;
-			raceStale = false;
+			if (reads.clears(`race ${instance}`, turn)) raceStale = false;
 		} else if (raceFor !== instance) {
 			raceSession = null;
 		}
@@ -1205,7 +1206,7 @@
 		}
 		if (refunds && lands('refunds')) occurrenceRefunds = refunds.value;
 		tellDetails();
-		if (reads.lands('unread', turn)) changeUnread = null;
+		if (reads.lands('unread', turn) && reads.clears('unread', turn)) changeUnread = null;
 	}
 
 	let attendeesShown = 0;
@@ -1538,7 +1539,9 @@
 		act: (eventId: string, instance: string) => Promise<RaceSessionRow>
 	) {
 		const session = await act(eventId, instance);
-		if (activeInstance === instance) raceSession = session;
+		if (activeInstance !== instance) return;
+		raceSession = session;
+		raceStale = false;
 	}
 
 	/// Arm, after #1305's preflight: findings open the preflight dialog, whose
@@ -2211,12 +2214,14 @@
 			: null
 	);
 	let racePaces = $state(0);
+	const raceToldAbout = new ToldAbout();
 	$effect(() => {
 		void racePaces;
 		const id = racePollFor;
 		const instance = activeInstance;
 		const rearmMs = raceCancelled && instance ? raceRearmMs(raceStartsAt ?? instance, Date.now()) : undefined;
-		raceStale = false;
+		// Taken back by another date or by a read, never by the poll restarting.
+		if (raceToldAbout.is(`${instance}`)) raceStale = false;
 		if (!id || !instance || rearmMs === 0) return;
 		const pace =
 			rearmMs === undefined
@@ -2237,10 +2242,10 @@
 					if (held && !fresh) await throwIfGone(id);
 					return { held, fresh };
 				},
-				apply: ({ held, fresh }, lands) => {
+				apply: ({ held, fresh }, turn) => {
 					// A read that began after this ask has drawn the race already.
-					if (!lands(`race ${instance}`)) return;
-					raceStale = false;
+					if (!turn.lands(`race ${instance}`)) return;
+					if (turn.clears(`race ${instance}`)) raceStale = false;
 					// An action or a reload wrote the race while this was out, and
 					// this turn has now outranked that read: ask once more.
 					if (raceSession !== held) {
@@ -2250,10 +2255,10 @@
 					raceSession = fresh;
 					raceFor = instance;
 				},
-				onFail: (failures, e, lands) => {
+				onFail: (failures, e, turn) => {
 					// The race last read stays; the next beat asks again.
 					console.warn('race session poll failed', e);
-					if (failures >= RACE_ROW_TELL_AFTER && lands(`race ${instance}`)) raceStale = true;
+					if (failures >= RACE_ROW_TELL_AFTER && turn.fails(`race ${instance}`)) raceStale = true;
 				}
 			})
 		});
@@ -2265,7 +2270,7 @@
 	 * left by then (decisions § 3459).
 	 */
 	let resultsChecks = $state(0);
-	let resultsStaleFor: string | undefined;
+	const resultsToldAbout = new ToldAbout();
 	let raceStatusNow = $derived(raceSession?.effective_status ?? raceSession?.status ?? null);
 	let resultsPollFor = $derived(
 		racePolling && event && raceKnown && (raceStatusNow === 'running' || raceStatusNow === 'finished')
@@ -2279,17 +2284,14 @@
 		const finished = raceFinished;
 		// The message is taken back by another date or a Retry, never by the
 		// poll restarting: a race that finishes restarts it with no read.
-		const asked = `${instance} ${resultsChecks}`;
-		if (asked !== resultsStaleFor) {
-			resultsStaleFor = asked;
-			resultsStale = false;
-		}
+		if (resultsToldAbout.is(`${instance} ${resultsChecks}`)) resultsStale = false;
 		resultsPollEnded = false;
 		if (!id || !instance) return;
 		return startRacePoll({
 			baseMs: RACE_RESULTS_POLL_MS,
 			capMs: RACE_RESULTS_POLL_CAP_MS,
 			lastMs: finished ? RACE_RESULTS_POLL_FOR_MS : undefined,
+			lastTries: RACE_RESULTS_LAST_TRIES,
 			freshAt: () => resultsReadAt,
 			...pollInTurn(reads, {
 				ask: async () => {
@@ -2309,11 +2311,11 @@
 					if ((heldRows.length > 0 && rows.length === 0) || (heldRace && !race)) await throwIfGone(id);
 					return { heldRows, heldRace, rows, race, raceRead };
 				},
-				apply: ({ heldRows, heldRace, rows, race, raceRead }, lands) => {
-					// A read that began after this ask has drawn them already, or
-					// said it could not.
-					if (lands(`results ${instance}`)) {
-						resultsStale = false;
+				apply: ({ heldRows, heldRace, rows, race, raceRead }, turn) => {
+					// A read that began after this ask has drawn them already. One
+					// that failed has drawn nothing, so these rows still go up.
+					if (turn.lands(`results ${instance}`)) {
+						if (turn.clears(`results ${instance}`)) resultsStale = false;
 						// An action or a reload wrote them while this was out.
 						if (results === heldRows) {
 							results = rows;
@@ -2321,13 +2323,14 @@
 							resultsFailed = false;
 						} else resultReads.changed();
 					}
-					if (raceRead && raceSession === heldRace && lands(`race ${instance}`)) raceSession = race;
+					if (raceRead && raceSession === heldRace && turn.lands(`race ${instance}`)) {
+						raceSession = race;
+						if (turn.clears(`race ${instance}`)) raceStale = false;
+					}
 				},
-				onFail: (_, e, lands) => {
+				onFail: (_, e, turn) => {
 					console.warn('event results poll failed', e);
-					// Landing the failure keeps a reload that began before this ask
-					// from clearing it with older rows.
-					if (lands(`results ${instance}`)) resultsStale = true;
+					tellResultsUnread(instance, turn);
 				}
 			}),
 			onEnd: () => (resultsPollEnded = true)
@@ -2355,10 +2358,10 @@
 	const raceReads = new ChangeReads({
 		...readsInTurn(reads, {
 			read: readChangedRace,
-			onFail: (e, lands) => {
+			onFail: (e, turn) => {
 				// The poll asks again, and says so itself when it keeps failing.
 				if (racePollFor) console.warn('race read failed', e);
-				else tellUnread(e, lands);
+				else tellUnread(e, turn);
 			}
 		}),
 		gapMs: RACE_READ_GAP_MS
@@ -2368,9 +2371,9 @@
 	const resultReads = new ChangeReads({
 		...readsInTurn(reads, {
 			read: readChangedResults,
-			onFail: (e, lands) => {
+			onFail: (e, turn) => {
 				console.warn('event results read failed', e);
-				if (activeInstance) tellResultsUnread(activeInstance, lands);
+				if (activeInstance) tellResultsUnread(activeInstance, turn);
 			}
 		}),
 		settleMs: 500 + Math.random() * 500
@@ -2381,10 +2384,10 @@
 		gapMs: PEOPLE_READ_GAP_MS
 	});
 
-	function tellUnread(e: unknown, lands: TurnLands) {
+	function tellUnread(e: unknown, turn: ReadTurn) {
 		// The page says that much already.
 		if (eventGone) return;
-		if (lands('unread')) changeUnread = { copy: errorCopy(e, m, 'clubs/[slug]/events/[id]: changeUnread') };
+		if (turn.fails('unread')) changeUnread = { copy: errorCopy(e, m, 'clubs/[slug]/events/[id]: changeUnread') };
 	}
 
 	/// A date not yet read, or one with a read that failed, needs the whole of
@@ -2497,7 +2500,7 @@
 		}
 		raceSession = fresh;
 		raceFor = instance;
-		raceStale = false;
+		if (reads.clears(`race ${instance}`, turn)) raceStale = false;
 		const status = fresh?.effective_status ?? fresh?.status;
 		if (status === 'running' || status === 'finished') resultReads.changed();
 	}
@@ -2527,7 +2530,8 @@
 		}
 		results = rows;
 		resultsReadAt = Date.now();
-		resultsFailed = resultsStale = false;
+		resultsFailed = false;
+		if (reads.clears(`results ${instance}`, turn)) resultsStale = false;
 		if (!reads.lands(`claims ${instance}`, turn)) return;
 		if (mine) myClaims = mine;
 		if (pending) pendingClaims = pending;
@@ -4029,6 +4033,7 @@
 				busy={raceBusy || busy || eventGone}
 				onsession={(row) => {
 					raceSession = row;
+					raceStale = false;
 					broadcastRaceStateChanged();
 				}}
 				onarm={() => handleArm()}
@@ -5005,7 +5010,7 @@
 			<label class="attach-field">
 				<span>{m('clubEvent.gymRoutineTitle')}</span>
 				<select bind:value={routineChoice} data-testid="attach-routine-select">
-					<option value="">{m('session.attachNone')}</option>
+					<option value="">{m('eventEditor.gymRoutineNone')}</option>
 					{#each clubRoutines as r (r.id)}
 						<option value={r.id}>{r.title}</option>
 					{/each}

@@ -11,6 +11,10 @@ const kRaceResultsPollCap = Duration(minutes: 10);
 /// How long a finished race is still read; then the page says it has stopped.
 const kRaceResultsPollFor = Duration(hours: 2);
 
+/// How many more times the last ask of that time is made while it fails, as on
+/// web (decisions § 3654).
+const kRaceResultsLastTries = 3;
+
 /// The race row alone, while the race could be armed or started (decisions
 /// § 3474).
 const kRaceRowPoll = Duration(seconds: 30);
@@ -97,6 +101,7 @@ class RaceResultsPoll with WidgetsBindingObserver {
   bool _failed = false;
   bool _covered = false;
   int _failures = 0;
+  int _triesLeft = kRaceResultsLastTries;
   int _turn = 0;
   DateTime _startedAt = clock();
   DateTime _dueAt = clock();
@@ -122,6 +127,7 @@ class RaceResultsPoll with WidgetsBindingObserver {
     _timer = null;
     _asking = _over = _failed = false;
     _failures = 0;
+    _triesLeft = kRaceResultsLastTries;
     _startedAt = clock();
     if (_race != null) _next();
   }
@@ -182,8 +188,9 @@ class RaceResultsPoll with WidgetsBindingObserver {
     final said = note;
     _failures = read ? 0 : _failures + 1;
     _failed = !read;
-    _over =
-        _finished && clock().difference(_startedAt) >= kRaceResultsPollFor;
+    _over = _finished &&
+        clock().difference(_startedAt) >= kRaceResultsPollFor &&
+        (read || _triesLeft-- <= 0);
     if (!_over) _next();
     if (note != said) onNote();
   }

@@ -33,6 +33,20 @@ class _NoOpWakelock extends WakelockPlusPlatformInterface {
   Future<bool> get enabled async => _on;
 }
 
+SessionPlanItemRow _item(int position, String name, String kind,
+        {bool perSide = false}) =>
+    SessionPlanItemRow(
+      id: 'i$position',
+      planId: 'p1',
+      position: position,
+      movementName: name,
+      kind: kind,
+      durationS: 5,
+      perSide: perSide,
+      repeats: 1,
+      sideOrder: 'alternate',
+    );
+
 /// A 5 s hold on each side, a 5 s rest, then a 5 s flow, with no waits.
 class _Api extends ApiClient {
   _Api([this.items, this.wait = false]);
@@ -42,20 +56,6 @@ class _Api extends ApiClient {
 
   @override
   String? get userId => 'me';
-
-  SessionPlanItemRow _item(int position, String name, String kind,
-          {bool perSide = false}) =>
-      SessionPlanItemRow(
-        id: 'i$position',
-        planId: 'p1',
-        position: position,
-        movementName: name,
-        kind: kind,
-        durationS: 5,
-        perSide: perSide,
-        repeats: 1,
-        sideOrder: 'alternate',
-      );
 
   @override
   Future<({
@@ -96,6 +96,7 @@ class _Player {
   final LocalGymStore gym;
   final List<String> spoken = [];
   final List<String> buzzed = [];
+  int stops = 0;
   bool throwing = false;
   int _now = 1000000;
 
@@ -110,6 +111,7 @@ class _Player {
         final args = call.arguments;
         spoken.add('${args is Map ? args['text'] : args}');
       }
+      if (call.method == 'stop') stops++;
       if (throwing) throw PlatformException(code: 'no_engine');
       return 1;
     });
@@ -436,6 +438,71 @@ void main() {
     expect(player.buzzed, ['step_work', 'step_ease', 'step_work']);
   });
 
+  testWidgets('a movement done from the summary is called like any other, and '
+      'ends on the summary, not on a second "Session complete"', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [
+      _item(0, 'Bird dog', 'hold'),
+      _item(1, 'Cat-Cow', 'flow'),
+    ]);
+    await player.seconds(1);
+    await tester.tap(find.byKey(const Key('session-skip')));
+    await player.seconds(9);
+    expect(player.spoken.last, 'Session complete');
+    player.spoken.clear();
+    player.buzzed.clear();
+
+    await tester.tap(find.byKey(const ValueKey('session-catch-up-i0')));
+    await tester.pump();
+    await player.seconds(9);
+    expect(player.spoken.first, 'Bird dog');
+    expect(player.spoken, contains('Hold. 5 seconds'));
+    expect(player.spoken.last, 'Session summary');
+    expect(player.said('Session complete'), 0);
+    expect(player.buzzed, ['step_work', 'step_ease']);
+    expect(find.text('Session complete'), findsOneWidget,
+        reason: 'the page says so, now that nothing is left');
+  });
+
+  for (final throwing in [false, true]) {
+    testWidgets(
+        'ending early and leaving a movement half way cut the voice off'
+        '${throwing ? ', and one that throws changes nothing' : ''}',
+        (tester) async {
+      final player = _Player(tester, gym);
+      await player.open(items: [
+        _item(0, 'Bird dog', 'hold'),
+        _item(1, 'Cat-Cow', 'hold'),
+        _item(2, 'Plank', 'hold'),
+      ]);
+      await player.seconds(13);
+      expect(player.spoken, contains('Cat-Cow'));
+      player.throwing = throwing;
+
+      Future<void> cuts(Finder button) async {
+        final before = player.stops;
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(player.stops, greaterThan(before));
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      await cuts(find.text('Review and save'));
+      await tester.tap(find.byKey(const ValueKey('session-catch-up-i2')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await cuts(find.byKey(const Key('session-catch-up-back')));
+      player.throwing = false;
+      player.spoken.clear();
+      await tester.tap(find.byKey(const Key('session-summary-back')));
+      await tester.pump();
+      expect(player.spoken, ['Cat-Cow'],
+          reason: 'five seconds is no longer what is left');
+    });
+  }
+
   testWidgets('voice off: a rest that ends into a wait for Start buzzes',
       (tester) async {
     await prefs.setAudioCues(false);
@@ -647,6 +714,16 @@ void main() {
         sideOrder: 'alternate',
       );
 
+  testWidgets('a step skipped while it is counted in is not told to start',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [step(0, 'hold'), step(1, 'reps')]);
+    await player.seconds(1);
+    await tester.tap(find.byKey(const Key('session-skip')));
+    await player.seconds(1);
+    expect(player.spoken.last, 'Move 1');
+  });
+
   bool holdsFocus(String key) => find
       .descendant(
           of: find.byKey(Key(key)),
@@ -697,6 +774,18 @@ void main() {
     expect(find.text('Pause'), findsNothing);
     expect(holdsFocus('session-done'), isTrue,
         reason: '${FocusManager.instance.primaryFocus}');
+  });
+
+  testWidgets('a session with everything skipped is not called complete',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [_item(0, 'Squat', 'reps'), _item(1, 'Lunge', 'reps')]);
+    for (var i = 0; i < 2; i++) {
+      await player.jump(1);
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+    }
+    expect(player.spoken.last, 'Session summary');
   });
 
   for (final button in ['Skip', 'Finish move']) {

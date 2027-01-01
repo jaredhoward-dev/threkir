@@ -132,17 +132,11 @@ class _Server extends ApiClient {
   }
 
   @override
-  Future<List<FoodLogRow>> fetchFoodLog({
-    required DateTime from,
-    required DateTime to,
-  }) async {
+  Future<List<FoodLogRow>> fetchFoodLogByIds(List<String> ids) async {
     final e = readError;
     if (e != null) throw e;
     duringRead?.call();
-    return [
-      for (final f in food.values)
-        if (!f.startedAt.isBefore(from) && f.startedAt.isBefore(to)) f,
-    ];
+    return [for (final id in ids) ?food[id]];
   }
 
   @override
@@ -617,28 +611,20 @@ void main() {
       expect(name(), 'Porridge with banana');
     });
 
-    test('moved to another time is found there', () async {
-      final later = _at.add(const Duration(hours: 4));
+    test('is found by its id, wherever it has moved since', () async {
+      final later = _at.add(const Duration(days: 40));
       server.food['f'] = _meal('f', 'Lunch porridge', at: later);
-      expect(
-          await changed.show(_request(
-              kind: 'food',
-              item: 'f',
-              date: _at,
-              after: {'started_at': later.toIso8601String()})),
-          isTrue);
+      expect(await changed.show(asked), isTrue);
       expect(name(), 'Lunch porridge');
+      expect(food.rowsById['f']!.startedAt, later.toUtc());
+      server.food['f'] = _meal('f', 'No date');
+      expect(await changed.show(_request(kind: 'food', item: 'f')), isTrue);
+      expect(name(), 'No date');
     });
 
     test('deleted by an approved request leaves the phone', () async {
       expect(await changed.show(asked), isTrue);
       expect(food.rowsById['f'], isNull);
-    });
-
-    test('with no time to read it by, the copy is said to be out of date',
-        () async {
-      expect(await changed.show(_request(kind: 'food', item: 'f')), isFalse);
-      expect(name(), 'Porridge');
     });
 
     test('an unsent edit goes first, and holds the answer back if it cannot',

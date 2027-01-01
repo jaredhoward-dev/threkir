@@ -1185,7 +1185,11 @@
           },
           {
             "type": "p",
-            "text": "O app do celular executa o mesmo acompanhamento, lê as indicações em voz alta, mantém a tela ligada e continua contando o tempo se você mudar para outro app."
+            "text": "Pulou alguma coisa? No resumo, clique em **Fazer agora** ao lado, antes de salvar. Para continuar mais tarde, clique em **Encerrar sessão** e escolha **Parar por enquanto**. A sessão fica neste dispositivo por 12 horas: abra ali o plano e clique em **Retomar** para voltar ao início da etapa em que estava. Ela é apagada se você começar outra sessão ou sair da conta. Nada é adicionado ao seu registro de academia até você salvar."
+          },
+          {
+            "type": "p",
+            "text": "O app do celular executa o mesmo acompanhamento, lê as indicações em voz alta, mantém a tela ligada e continua contando o tempo se você mudar para outro app. Na web, clique no alto-falante no topo, **Ligar a voz**, para ouvir o que fazer e por quanto tempo."
           }
         ]
       },
@@ -1678,7 +1682,7 @@
               "Abra o seu clube, vá até a aba **Eventos** e clique em **Novo evento**.",
               "Em **Tipo de evento**, escolha **Aula**. Rota, distância, ritmo e resultados de prova desaparecem, porque uma aula não precisa deles.",
               "Preencha a **Modalidade**, por exemplo “Pilates reformer”. Ela indica o estilo na listagem.",
-              "Se quiser, defina a **Duração padrão do treino** em minutos. Com uma disciplina ou uma duração definida, os participantes ganham um botão **Registrar como treino** na página da aula.",
+              "Se quiser, defina a **Duração padrão do treino** em minutos. Com uma modalidade ou uma duração definida, os participantes ganham um botão **Registrar como treino** na página da aula.",
               "Se quiser, escolha um **Plano de sessão** para vincular a sua sequência cronometrada. Deixando em **Nenhum**, a aula acontece sem sequência.",
               "Dê a ela um **Título** e depois a **Data**, o **Horário de início**, a **Duração** e um **Ponto de encontro** que um desconhecido consiga encontrar, como o endereço do estúdio."
             ]
@@ -1712,7 +1716,7 @@
           {
             "type": "list",
             "items": [
-              "A disciplina, o horário, o local, o **Preço** e uma linha sobre cancelamento, como **Cancelamento gratuito até 24 horas antes do início**.",
+              "A modalidade, o horário, o local, o **Preço** e uma linha sobre cancelamento, como **Cancelamento gratuito até 24 horas antes do início**.",
               "Um botão com o texto *Inscrever-se · US$ 22* (com o seu preço) que leva ao pagamento. Quando a pessoa volta, ele mostra **Pagamento confirmado — sua inscrição está feita.**",
               "**Esgotado** quando os tapetes acabam, com **Entrar na lista de espera** enquanto as vendas estão abertas ([[guide:waitlist-and-claim-window|como funciona a lista de espera]]), e **Inscrições encerradas** quando as vendas terminam.",
               "A sua sequência em **Sequência da sessão**. A pessoa pode abri-la e clicar em **Iniciar sessão** para acompanhar em casa."
@@ -4552,7 +4556,8 @@
               "Você perde uma sessão-chave, como um treino de ritmo ou intervalado.",
               "Você perde um longão.",
               "Você perde vários dias seguidos.",
-              "Você volta depois de uma pausa de uma semana ou mais e escolhe manter seu plano como está."
+              "Você volta depois de uma pausa de uma semana ou mais e escolhe manter seu plano como está.",
+              "Você recomeça seu plano depois de uma pausa de quatro semanas ou mais."
             ]
           },
           {
@@ -4591,6 +4596,10 @@
           {
             "type": "p",
             "text": "Você pode fazer isso mesmo depois que seu Pro terminar."
+          },
+          {
+            "type": "p",
+            "text": "Se o seu treinador deu o plano a você e já viu a mudança, o Threkir avisa essa pessoa quando pelo menos uma sessão é restaurada."
           }
         ]
       },

@@ -72,6 +72,20 @@ test('.material-symbols resets the two properties that break a ligature', () => 
 	);
 });
 
+test('.material-symbols is neither squeezed nor broken over two lines', () => {
+	const body = iconRuleBody();
+	assert.match(
+		body,
+		/(?<![\w-])white-space:\s*nowrap\s*;/,
+		'`.material-symbols` must declare `white-space: nowrap`. Very large text on a narrow screen lets any long word break, and a name like `skip_next` broken in two is letters, not an icon.',
+	);
+	assert.match(
+		body,
+		/(?<![\w-])flex-shrink:\s*0\s*;/,
+		'`.material-symbols` must declare `flex-shrink: 0`. A full flex row otherwise narrows the icon box until the glyph is cut.',
+	);
+});
+
 test('the icon box still clips, so a broken ligature cannot reflow the page', () => {
 	// The reset above is what keeps the name from rendering. This is the
 	// containment that keeps a future one — a third shaping-breaker, a font

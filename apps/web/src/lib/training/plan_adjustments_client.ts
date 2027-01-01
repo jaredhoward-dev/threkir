@@ -10,7 +10,7 @@ import { supabase } from '../core/supabase';
 import { TABLES } from '../core/schema';
 import { dbError } from '../core/supabase_error';
 import { autoAdjustChangesJson, type AutoAdjustResult } from './plan_auto_adjust';
-import type { AdjustmentRow } from './plan_adjust_view';
+import type { AdjustmentRow, PlanReturnState } from './plan_adjust_view';
 
 export { adjustErrorKind, type AdjustErrorKind } from './plan_adjust_view';
 
@@ -24,12 +24,21 @@ const LIST_LIMIT = 40;
 export async function listPlanAdjustments(planId: string): Promise<AdjustmentRow[]> {
 	const { data, error } = await supabase
 		.from(TABLES.plan_adjustments)
-		.select('id, trigger, week_index, occurrence_key, changes, created_at, reverted_at')
+		.select('id, trigger, week_index, occurrence_key, changes, created_at, reverted_at, restored_count')
 		.eq('plan_id', planId)
 		.order('created_at', { ascending: false })
 		.limit(LIST_LIMIT);
 	if (error) throw dbError(error);
 	return data ?? [];
+}
+
+/// Read from the server because only it has every run of the account.
+export async function planReturnState(planId: string): Promise<PlanReturnState> {
+	const { data, error } = await supabase
+		.rpc('plan_return_state', { p_plan_id: planId }, { get: true })
+		.single();
+	if (error) throw dbError(error);
+	return { spent: data.spent, easedIds: data.eased_workout_ids };
 }
 
 /// True when `coachId` is a coach of the signed-in runner with an active

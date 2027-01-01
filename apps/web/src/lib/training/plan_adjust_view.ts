@@ -5,8 +5,11 @@
  * Pure: the card formats dates and distances, the client talks to the server.
  */
 
+import { LAYOFF_MIN_DAYS } from './comeback';
+import { daysBetweenIso } from './cycle_plan';
 import type { AutoAdjustResult, AutoAdjustTrigger, AutoAdjustWorkoutState } from './plan_auto_adjust';
 import { breakWindow } from './plan_break';
+import { shiftIsoDate } from './plan_bulk_ops';
 import { compareOrdinal } from '../util/ordinal_compare';
 
 /// How long an adjustment stays on the plan page after it was made.
@@ -33,6 +36,9 @@ export interface AdjustmentRow {
 	changes: unknown;
 	created_at: string;
 	reverted_at: string | null;
+	/// How many workouts the revert put back; null on a row reverted before the
+	/// server kept the count.
+	restored_count?: number | null;
 }
 
 export interface AdjustmentLine {
@@ -204,24 +210,102 @@ export function storedPause(
 	return window ? { planId: plan.id, ...window } : null;
 }
 
+/// The plan as it stands now, which says whether it was started over after a
+/// pause.
+export interface PlanStart {
+	/// The plan's own first day.
+	startIso: string;
+	todayIso: string;
+	/// The days the plan has a session on, rest days left out; any order.
+	trainingDaysIso: readonly string[];
+}
+
+/// What `plan_return_state` says about a pause the page is about to ease for.
+export interface PlanReturnState {
+	/// The runner has been running again since the layoff stored on the plan
+	/// row, or has run its eased week, so it eases nothing more. It says nothing
+	/// of a break kept since.
+	spent: boolean;
+	/// The workouts already eased for this pause.
+	easedIds: string[];
+}
+
+/// The last resume as it counts for a plan that starts on or after its last
+/// day, which is a plan started over; any other plan keeps it as it is. From
+/// `LAYOFF_MIN_DAYS` the return moves to the new start's first session, and
+/// waits until that is a week away or less. A shorter one is returned
+/// unchanged: the database has already dropped it from a plan started over.
+function resumeForStart(pause: PauseWindow | null, plan: PlanStart): PauseWindow | null {
+	if (!pause || plan.startIso < pause.untilIso) return pause;
+	if ((daysBetweenIso(pause.fromIso, pause.untilIso) ?? 0) < LAYOFF_MIN_DAYS) return pause;
+	const first = plan.trainingDaysIso.reduce<string | null>(
+		(found, d) => (d >= plan.startIso && (found === null || d < found) ? d : found),
+		null,
+	);
+	if (first === null || plan.todayIso < shiftIsoDate(first, -7)) return null;
+	return { fromIso: pause.fromIso, untilIso: first };
+}
+
+/// Whether a pause can still ease a day from today on, so the server must be
+/// asked for its `PlanReturnState` first.
+export function pauseInReach(pause: PauseWindow | null, todayIso: string): boolean {
+	return pause !== null && todayIso <= shiftIsoDate(pause.untilIso, 6);
+}
+
+/// What `autoAdjustPlan` is told of a pause.
+export interface EngineReturn {
+	pause: PauseWindow | null;
+	easeReturn: boolean;
+	easedIds: string[];
+}
+
+/// Asks the server about `pause` when it can still ease a day. Once the pause
+/// stored on the row is spent, what counts is `pauseIfSpent`, the same choice
+/// made without it. With no answer nothing is eased, and everything else the
+/// engine does goes on. Never throws.
+export async function returnForEngine(input: {
+	pause: PauseWindow | null;
+	pauseIfSpent: PauseWindow | null;
+	todayIso: string;
+	ask: () => Promise<PlanReturnState>;
+	onError: (e: unknown) => void;
+}): Promise<EngineReturn> {
+	const { pause } = input;
+	if (!pauseInReach(pause, input.todayIso)) return { pause, easeReturn: true, easedIds: [] };
+	try {
+		const back = await input.ask();
+		return { pause: back.spent ? input.pauseIfSpent : pause, easeReturn: true, easedIds: back.easedIds };
+	} catch (e) {
+		input.onError(e);
+		return { pause, easeReturn: false, easedIds: [] };
+	}
+}
+
 /// The `pause` the plan page hands `autoAdjustPlan`, or null: the later of
 /// the pause the plan was last resumed from (`resumed`, from `storedPause`)
 /// and the last break in this plan the runner answered with "Keep the plan
 /// as it is" (`breakKeptAsIs`); a break change they accepted is no pause.
-/// Later by last day, the resume on a tie. Never while the break offer is
-/// showing or still loading: the runner has not yet chosen what to do with
-/// the missed weeks.
+/// Later by last day, the resume on a tie. A plan started over since a kept
+/// break reads only its own row: the database stored the break there when it
+/// was long enough to count. Never while the
+/// break offer is showing or still loading: the runner has not yet chosen
+/// what to do with the missed weeks.
 export function autoAdjustPause(input: {
 	planId: string;
 	breakOfferQuiet: boolean;
 	dismissedPref: unknown;
 	resumed: { planId: string; fromIso: string; untilIso: string } | null;
+	plan: PlanStart;
 }): PauseWindow | null {
 	if (!input.breakOfferQuiet) return null;
-	const resumed = validWindow(input.resumed?.planId === input.planId ? input.resumed : null);
-	const kept = validWindow(
+	const resumed = resumeForStart(
+		validWindow(input.resumed?.planId === input.planId ? input.resumed : null),
+		input.plan,
+	);
+	const answered = validWindow(
 		breakKeptAsIs(input.dismissedPref) ? breakWindow(null, input.dismissedPref, input.planId, '') : null,
 	);
+	const kept = answered && input.plan.startIso >= answered.untilIso ? null : answered;
 	if (resumed && kept) return kept.untilIso > resumed.untilIso ? kept : resumed;
 	return resumed ?? kept;
 }

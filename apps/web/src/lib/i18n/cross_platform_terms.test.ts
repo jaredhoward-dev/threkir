@@ -111,10 +111,43 @@ const PAIRS: [web: string, arb: string][] = [
 	['clubEvent.reinstateEvent', 'eventReinstateEvent'],
 	['clubEvent.editEvent', 'eventEditTitle'],
 	['clubEvent.waitlistOfferHeld', 'eventWaitlistOfferHeld'],
+	// The rest of the event page, its editor and the report reasons
+	// (decisions § 3655).
+	['clubEvent.membersOnly', 'clubEventMembersOnly'],
+	['clubEvent.postUpdateButton', 'eventPostUpdate'],
+	['clubEvent.getDirections', 'eventGetDirections'],
+	['clubEvent.getDirectionsTo', 'eventGetDirectionsTo'],
+	['clubEvent.targetPaceLabel', 'eventTargetPace'],
+	['clubEvent.recordDnf', 'eventRecordDnf'],
+	['clubEvent.recordDns', 'eventRecordDns'],
+	['clubEvent.removeMine', 'eventRemoveMine'],
+	['clubEvent.noResultsYet', 'eventNoResults'],
+	['clubEvent.noPhotosYet', 'eventNoPhotosYet'],
+	['clubEvent.whichRunPhoto', 'eventWhichRunPhoto'],
+	['clubEvent.cancelRaceTitle', 'eventRaceCancelRace'],
+	['clubEvent.disciplineLabel', 'eventEditorDiscipline'],
+	['eventEditor.discipline', 'eventEditorDiscipline'],
+	['session.discipline', 'eventEditorDiscipline'],
+	['eventEditor.disciplinePlaceholder', 'eventEditorDisciplinePlaceholder'],
+	['eventEditor.membersOnlyToggle', 'eventEditorMembersOnlyToggle'],
+	['eventEditor.membersOnlyHint', 'eventEditorMembersOnlyHint'],
+	['eventEditor.catSocial', 'eventEditorCatSocial'],
+	['eventEditor.categoryHint', 'eventEditorCategoryHint'],
+	['eventEditor.freqNone', 'eventFormRecurOneOff'],
+	['eventEditor.repeatEndHint', 'eventFormRepeatEndHint'],
+	['eventEditor.gymRoutineNone', 'eventFormGymRoutineNone'],
+	['session.event.planNone', 'eventFormSessionPlanNone'],
+	['session.event.planFailed', 'clubEventSessionPlanSaveFailed'],
+	['reportDialog.reasonHarassmentLabel', 'reportReasonHarassment'],
+	['reportDialog.reasonInappropriateLabel', 'reportReasonInappropriate'],
+	['reportDialog.reasonImpersonationLabel', 'reportReasonImpersonation'],
 ];
 
 // The phone sets these headings in capitals; the words are the web's.
-const CAPITALS_ON_PHONE: [web: string, arb: string][] = [['clubEvent.pickOccurrence', 'eventPickOccurrence']];
+const CAPITALS_ON_PHONE: [web: string, arb: string][] = [
+	['clubEvent.pickOccurrence', 'eventPickOccurrence'],
+	['clubEvent.postUpdateTitle', 'eventPostUpdateLabel'],
+];
 
 // Words a language guide (.claude/agents/i18n/languages/) settled against, in
 // the keys they were settled for.

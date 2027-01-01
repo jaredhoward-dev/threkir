@@ -365,14 +365,19 @@ export function sentGymBase(
 }
 
 /** A first save, stamped `at` as its `last_modified_at`. */
-export type GymCreateSent = GymWorkoutCopy & { at: string };
+export type GymCreateSent = GymSaveSent & { at: string };
 
 export function landedGymCreate(
 	sent: readonly GymCreateSent[],
 	held: GymWorkoutCopy,
 	heldAt: string,
-): { base: GymWorkoutCopy; unsure: boolean } {
+	landed: readonly string[] | null = null,
+): { base: GymWorkoutCopy | null; unsure: boolean } {
+	const stored = sent.find((c) => c.saveId && landed?.includes(c.saveId));
+	if (stored) return { base: stored, unsure: false };
+	if (landed) sent = sent.filter((c) => !c.saveId);
 	const [last, ...older] = [...sent].reverse();
+	if (!last) return { base: null, unsure: false };
 	const at = Date.parse(heldAt);
 	const sure = sent.find((c) => Date.parse(c.at) === at) ?? (older.length ? null : last);
 	if (sure) return { base: sure, unsure: false };

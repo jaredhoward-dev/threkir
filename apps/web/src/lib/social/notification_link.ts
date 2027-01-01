@@ -86,6 +86,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 		case 'plan_assigned':
 		case 'plan_ai_edit':
 		case 'plan_adjusted':
+		case 'plan_adjustment_reverted':
 		case 'plan_change_request':
 		case 'plan_change_decision':
 		case 'workout_reminder':

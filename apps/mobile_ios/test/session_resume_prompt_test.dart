@@ -5,6 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
@@ -15,6 +16,7 @@ import '../lib/session_resume.dart';
 import '../lib/session_resume_store.dart';
 import '../lib/session_steps.dart';
 import '../lib/widgets/undo_bar.dart';
+import 'app_font.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 
@@ -35,6 +37,9 @@ class _MemoryResumeStore extends SessionResumeStore {
   final Map<String, SessionResumeRecord> records = {};
   int loads = 0;
 
+  /// The phone will not store anything.
+  bool full = false;
+
   @override
   Future<SessionResumeRecord?> load(String userId) async {
     loads++;
@@ -42,8 +47,11 @@ class _MemoryResumeStore extends SessionResumeStore {
   }
 
   @override
-  Future<void> save(String userId, SessionResumeRecord record) async =>
-      records[userId] = record;
+  Future<bool> save(String userId, SessionResumeRecord record) async {
+    if (full) return false;
+    records[userId] = record;
+    return true;
+  }
 
   @override
   Future<void> clear(String userId) async => records.remove(userId);
@@ -183,7 +191,8 @@ SessionResumeRecord _record({
   workoutId: 'w-rec',
 );
 
-Widget _wrap(Widget child) => MaterialApp(
+Widget _wrap(Widget child, [ThemeData? theme]) => MaterialApp(
+  theme: theme,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: child,
@@ -222,7 +231,11 @@ void main() {
     });
   });
 
-  Future<void> open(WidgetTester tester, {ApiClient? api}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    ApiClient? api,
+    ThemeData? theme,
+  }) async {
     await tester.pumpWidget(
       _wrap(
         SessionDetailScreen(
@@ -231,6 +244,7 @@ void main() {
           planId: 'p1',
           resumeStore: resume,
         ),
+        theme,
       ),
     );
     await pumpUntil(
@@ -729,13 +743,352 @@ void main() {
     expect(resume.records['me']?.planId, 'other');
   });
 
+  group('a movement done from the summary, and stopping for now', () {
+    Future<void> press(WidgetTester tester, String key) async {
+      monotonic += 1000;
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    Finder doIt(String id) => find.byKey(ValueKey('session-catch-up-$id'));
+
+    Future<void> pressDoIt(WidgetTester tester, String id) async {
+      monotonic += 1000;
+      await tester.ensureVisible(doIt(id));
+      await tester.pumpAndSettle();
+      await tester.tap(doIt(id));
+      await tester.pumpAndSettle();
+    }
+
+    String? step(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('session-step-name'))).data;
+
+    /// Pigeon done, Frog skipped, and on Squat.
+    Future<void> toSquat(WidgetTester tester, {ThemeData? theme}) async {
+      await open(tester, theme: theme);
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      await press(tester, 'session-start-step');
+      monotonic += 20000;
+      await tester.pump(const Duration(milliseconds: 300));
+      await press(tester, 'session-done');
+      await press(tester, 'session-skip');
+      expect(step(tester), 'Squat');
+    }
+
+    Future<void> endEarly(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      await press(tester, 'session-end-review');
+    }
+
+    testWidgets('a skipped movement is done, and is saved as done', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await press(tester, 'session-done');
+      expect(find.text('Partly done'), findsOneWidget);
+      expect(doIt('i0'), findsNothing);
+      expect(doIt('i2'), findsNothing);
+      expect(find.bySemanticsLabel('Do it now. Frog'), findsOneWidget);
+
+      await pressDoIt(tester, 'i1');
+      expect(step(tester), 'Frog');
+      expect(find.text('Movement 2 of 3'), findsOneWidget);
+      expect(find.byTooltip('End session'), findsNothing);
+      expect(FocusManager.instance.primaryFocus?.debugLabel,
+          'session main button');
+      await press(tester, 'session-start-step');
+      expect(find.widgetWithText(FilledButton, 'Finish move'), findsOneWidget,
+          reason: 'it ends the movement, not the session');
+      for (var i = 0; i < 34; i++) {
+        monotonic += 1000;
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Session complete'), findsOneWidget);
+      expect(find.text('30 / 30 s'), findsOneWidget);
+      expect(doIt('i1'), findsNothing);
+      await press(tester, 'session-summary-save');
+      await pumpUntil(
+        tester,
+        () => gym.workouts.isNotEmpty,
+        describe: 'the session to be logged',
+      );
+      final logged = gym.workouts.single;
+      final metadata = logged.row['metadata'] as Map;
+      expect(metadata['session_adherence'], 'completed');
+      expect([
+        for (final r in metadata['session_step_results'] as List)
+          (r['movement_name'], r['status'], r['actual_duration_s']),
+      ], [
+        ('Pigeon', 'completed', 18),
+        ('Frog', 'completed', 30),
+        ('Squat', 'completed', null),
+      ]);
+      expect(logged.sets.map((s) => s['exercise_name']),
+          ['Pigeon', 'Frog', 'Squat']);
+      await pumpUntil(
+        tester,
+        () => resume.records.isEmpty,
+        describe: 'the record to be cleared',
+      );
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    testWidgets('a session run to its end logs only what was done', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await press(tester, 'session-done');
+      await press(tester, 'session-summary-save');
+      await pumpUntil(
+        tester,
+        () => gym.workouts.isNotEmpty,
+        describe: 'the session to be logged',
+      );
+      final logged = gym.workouts.single;
+      expect(
+        [
+          for (final s in logged.sets)
+            (s['exercise_name'], s['duration_s'], s['reps']),
+        ],
+        [('Pigeon', 18, null), ('Squat', null, 10)],
+        reason: 'the hold was cut short at 18 s, and Frog was skipped',
+      );
+      final metadata = logged.row['metadata'] as Map;
+      expect(
+        [for (final r in metadata['session_step_results'] as List) r['status']],
+        ['completed', 'skipped', 'completed'],
+      );
+      await pumpUntil(
+        tester,
+        () => resume.records.isEmpty,
+        describe: 'the record to be cleared',
+      );
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    Future<void> skipAll(WidgetTester tester, {ThemeData? theme}) async {
+      await open(tester, theme: theme);
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await press(tester, 'session-skip');
+      }
+    }
+
+    testWidgets('with everything skipped there is nothing to save, only to do', (
+      tester,
+    ) async {
+      await skipAll(tester);
+      expect(find.text('Session summary'), findsOneWidget);
+      expect(find.text('Nothing is done yet, so there is nothing to save.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('session-summary-save')), findsNothing);
+
+      await pressDoIt(tester, 'i2');
+      await press(tester, 'session-done');
+      expect(find.byKey(const Key('session-summary-save')), findsOneWidget);
+      expect(find.byKey(const Key('session-summary-nothing')), findsNothing);
+    });
+
+    testWidgets('leaving with everything skipped asks nothing and logs nothing', (
+      tester,
+    ) async {
+      await skipAll(tester);
+      await press(tester, 'session-summary-discard');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const Key('session-summary-page')), findsNothing);
+      expect(gym.workouts, isEmpty);
+      expect(resume.records, isEmpty);
+    });
+
+    testWidgets('a finished run with everything skipped is not offered back', (
+      tester,
+    ) async {
+      await skipAll(tester);
+      expect(resume.records, isNotEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await pumpUntil(
+        tester,
+        () => resume.records.isEmpty,
+        describe: 'the empty finished record to be dropped',
+      );
+      expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+    });
+
+    testWidgets('nothing to save fits a 320 dp phone at 2x text', (
+      tester,
+    ) async {
+      await tester.runAsync(loadAppFont);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await skipAll(tester, theme: AppTheme.light);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('session-summary-nothing')).hitTestable(),
+          findsOneWidget);
+      expect(find.byKey(const Key('session-summary-discard')).hitTestable(),
+          findsOneWidget);
+    });
+
+    testWidgets('Save is ignored for a moment after the movement runs out', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await endEarly(tester);
+      await pressDoIt(tester, 'i2');
+      await press(tester, 'session-done');
+      expect(find.byKey(const Key('session-summary-save')), findsOneWidget);
+      monotonic += 300;
+      await tester.tap(find.byKey(const Key('session-summary-save')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('session-summary-save')), findsOneWidget);
+      expect(gym.workouts, isEmpty);
+    });
+
+    testWidgets('the system back leaves it for the summary, nothing changed', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await endEarly(tester);
+      await pressDoIt(tester, 'i1');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('End session?'), findsNothing);
+      expect(find.byKey(const Key('session-summary')), findsOneWidget);
+      expect(doIt('i1'), findsOneWidget);
+
+      await press(tester, 'session-summary-back');
+      expect(step(tester), 'Squat', reason: 'the session kept its place');
+    });
+
+    testWidgets('closed in the middle of one, it comes back to it', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await press(tester, 'session-done');
+      await pressDoIt(tester, 'i1');
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      await pumpUntil(
+        tester,
+        () =>
+            find.byKey(const ValueKey('session-resume')).evaluate().isNotEmpty,
+        describe: 'the resume prompt',
+      );
+      expect(find.byKey(const ValueKey('session-resume-finish-saving')),
+          findsOneWidget,
+          reason: 'the session itself had ended');
+      await tester.tap(find.byKey(const ValueKey('session-resume')));
+      await tester.pumpAndSettle();
+      expect(step(tester), 'Frog');
+      expect(find.byKey(const Key('session-catch-up-back')), findsOneWidget);
+      await press(tester, 'session-skip');
+      expect(find.byKey(const Key('session-summary')), findsOneWidget);
+      expect(doIt('i1'), findsOneWidget);
+      expect(resume.records['me']!.phase, PacingPhase.done);
+    });
+
+    testWidgets('Stop for now logs nothing and Resume carries on', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('on this phone for 12 hours'), findsOneWidget);
+      expect(find.byType(FilledButton).hitTestable(), findsOneWidget);
+      await press(tester, 'session-stop-for-now');
+      await pumpUntil(
+        tester,
+        () =>
+            find.byKey(const ValueKey('session-resume')).evaluate().isNotEmpty,
+        describe: 'the session to be offered back',
+      );
+      await tester.pumpAndSettle();
+      expect(gym.workouts, isEmpty);
+      expect(find.byKey(const Key('session-step-name')), findsNothing);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'session resume');
+
+      await tester.tap(find.byKey(const ValueKey('session-resume')));
+      await tester.pumpAndSettle();
+      expect(step(tester), 'Squat');
+      await press(tester, 'session-done');
+      expect(doIt('i1'), findsOneWidget, reason: 'the skip came back too');
+      expect(doIt('i0'), findsNothing);
+    });
+
+    testWidgets('a phone that cannot keep the session leaves it open', (
+      tester,
+    ) async {
+      await toSquat(tester);
+      resume.full = true;
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('session-stop-for-now')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining("Couldn't keep your place"), findsOneWidget);
+      expect(step(tester), 'Squat');
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('it all fits a 320 dp phone at 2x text', (tester) async {
+      await tester.runAsync(loadAppFont);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await toSquat(tester, theme: AppTheme.light);
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final label in [
+        'Discard',
+        'Keep going',
+        'Stop for now',
+        'Review and save',
+      ]) {
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(button.hitTestable(), findsOneWidget, reason: label);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
+      await press(tester, 'session-end-review');
+      await tester.scrollUntilVisible(
+        doIt('i1'),
+        100,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('session-summary')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(tester.getSize(doIt('i1')).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('the pre-Start check-in', () {
     Future<void> runThrough(WidgetTester tester) async {
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 2; i++) {
         monotonic += 800;
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      monotonic += 800;
+      await tester.tap(find.byKey(const Key('session-done')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(
@@ -793,11 +1146,13 @@ void main() {
       await open(tester, api: _PlanApi(discipline: discipline));
       await tester.tap(find.text('Start session'));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 2; i++) {
         monotonic += 800;
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      monotonic += 800;
+      await tester.tap(find.byKey(const Key('session-done')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(

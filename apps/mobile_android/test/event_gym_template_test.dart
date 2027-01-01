@@ -26,6 +26,25 @@ SessionStep _step({
   );
 }
 
+SessionStepResult _did(
+  String itemId,
+  SessionItemKind kind,
+  SessionStepStatus status,
+  int? actualDurationS, {
+  int round = 1,
+  SessionSide? side,
+}) =>
+    SessionStepResult(
+      itemId: itemId,
+      movementName: itemId,
+      kind: kind,
+      side: side,
+      round: round,
+      targetDurationS: kind == SessionItemKind.reps ? null : 30,
+      actualDurationS: actualDurationS,
+      status: status,
+    );
+
 void main() {
   group('parseGymTemplate', () {
     test('valid full template', () {
@@ -244,6 +263,71 @@ void main() {
       expect(d.sets[0].exerciseName, 'Push-up');
       expect(d.sets[0].durationS, isNull);
       expect(d.sets[0].reps, 12);
+    });
+  });
+
+  group('setsFromSessionResults', () {
+    const done = SessionStepStatus.completed;
+    const skipped = SessionStepStatus.skipped;
+    const hold = SessionItemKind.hold;
+    const reps = SessionItemKind.reps;
+    final plank = _step(itemId: 'Plank');
+    final squat =
+        _step(itemId: 'Squat', kind: reps, durationS: null, reps: 10);
+
+    test('a skipped movement logs no set', () {
+      final sets = setsFromSessionResults([
+        plank,
+        squat,
+      ], [
+        _did('Plank', hold, skipped, 4),
+        _did('Squat', reps, done, null),
+      ]);
+      expect(sets.map((s) => (s.exerciseName, s.durationS, s.reps)),
+          [('Squat', null, 10)]);
+    });
+
+    test('a hold cut short logs the time it was held', () {
+      final sets =
+          setsFromSessionResults([plank], [_did('Plank', hold, done, 12)]);
+      expect(sets.map((s) => (s.exerciseName, s.durationS, s.reps)),
+          [('Plank', 12, null)]);
+    });
+
+    test('a movement partly done logs only its done sides and rounds', () {
+      final sets = setsFromSessionResults([
+        _step(itemId: 'Lunge'),
+      ], [
+        _did('Lunge', hold, done, 30, side: SessionSide.left),
+        _did('Lunge', hold, skipped, 0, side: SessionSide.right),
+        _did('Lunge', hold, done, 21, round: 2, side: SessionSide.left),
+      ]);
+      expect(sets.map((s) => s.durationS), [30, 21]);
+    });
+
+    test('a step never reached and a rest log none', () {
+      final sets = setsFromSessionResults([
+        plank,
+        _step(itemId: 'b:rest', kind: SessionItemKind.rest),
+        squat,
+      ], [
+        _did('Plank', hold, done, 30),
+        _did('b:rest', SessionItemKind.rest, done, 30),
+      ]);
+      expect(sets.map((s) => s.exerciseName), ['Plank']);
+    });
+
+    test('everything skipped logs nothing', () {
+      expect(
+        setsFromSessionResults([
+          plank,
+          squat,
+        ], [
+          _did('Plank', hold, skipped, 0),
+          _did('Squat', reps, skipped, null),
+        ]),
+        isEmpty,
+      );
     });
   });
 

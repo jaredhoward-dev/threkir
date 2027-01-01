@@ -22,6 +22,8 @@ void main() {
           l10n.importRefusedGpxDownload,
       const ImportRefused(ImportRefusalKind.backupTooNew, english):
           l10n.importRefusedBackupTooNew,
+      const ImportRefused(ImportRefusalKind.fileTooLarge, english):
+          l10n.importRefusedFileTooLarge,
     };
     expect(cases.keys.map((e) => e.kind).toSet(),
         ImportRefusalKind.values.toSet());

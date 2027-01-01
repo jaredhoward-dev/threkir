@@ -105,7 +105,6 @@
 	const RECENTRE_FLY_MS = 800;
 
 	let {
-		mode = 'road',
 		drawing = false,
 		onartmatch = (_fidelity: ArtFidelity | null) => {},
 		onupdate = (_data: {
@@ -124,13 +123,14 @@
 		onprorequired = () => {},
 		onpreferenceapplied = (_applied: RoutePreference | null) => {},
 		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
+		ongenerationstopped = () => {},
+		onmatching = (_active: boolean) => {},
 		onrequestclear = (): boolean => false,
 		initialView = null,
 		crossings = [],
 		selectedCrossing = null,
 		oncrossing = (_index: number) => {},
 	}: {
-		mode?: 'road' | 'trail';
 		/// Draw mode: a drag on the map draws a shape that is matched to
 		/// roads and paths instead of panning (decisions § 2263).
 		drawing?: boolean;
@@ -209,6 +209,12 @@
 		 * answered, so a shorter quiet loop can still be offered. Null clears.
 		 */
 		onstrictoutcome?: (outcome: StrictOutcome | null) => void;
+		/// A generation, or the matching of a drawing, was stopped, and the
+		/// route from before it is back.
+		ongenerationstopped?: () => void;
+		/// True just before a drawing takes the place of the route on the map,
+		/// false once it has been matched or refused.
+		onmatching?: (active: boolean) => void;
 		/**
 		 * Called when the Escape keyboard shortcut requests a clear. Return
 		 * `true` to signal the parent has taken ownership (e.g. opened a
@@ -251,6 +257,10 @@
 	/// True while generateLoop or drawGeneratedLoop is building the line. Every
 	/// other change to the line withdraws what was said about the strict loop.
 	let generatingLoop = false;
+	/// The generation, or the match of a drawing, on its way. One that is no
+	/// longer this one was stopped: it draws nothing, restores nothing and
+	/// reports nothing.
+	let generation: AbortController | null = null;
 
 	/// The crossings, and the shorter loop on offer, describe the line the
 	/// generator drew. Once anything else redraws it they describe nothing.
@@ -283,7 +293,16 @@
 	let mapStyle = $state<'streets' | 'satellite' | 'terrain'>('streets');
 	let nearStart = false;
 	let routeVersion = 0;
-	let preRouteWaypoints: TrackPoint[] = []; // generateLoop restore-on-failure snapshot
+	/// What was on the map before the generation or the match on its way, put
+	/// back whole when a generation is stopped or fails, or a match is stopped.
+	let beforeGeneration: {
+		waypoints: TrackPoint[];
+		coordinates: [number, number][];
+		elevations: number[];
+		implicated: Set<number>;
+		strictOutcome: StrictOutcome | null;
+		artStroke: LngLat[] | null;
+	} | null = null;
 	/// Caches OSRM-snapped segments across re-routes so each new
 	/// waypoint placement only fetches the one new segment instead of
 	/// re-running every prior segment. This is what keeps a long route
@@ -319,6 +338,10 @@
 	let searchQuery = $state('');
 	let searchResults = $state<{ name: string; lng: number; lat: number }[]>([]);
 	let showResults = $state(false);
+	// The bar with its results open, which the map buttons keep under, and the
+	// field alone, which the map is sized for so that results do not resize it.
+	let barHeight = $state(0);
+	let fieldHeight = $state(0);
 	// Held apart from an empty result set so the dropdown can distinguish
 	// "no such place" from "the search itself failed".
 	let searchUnavailable = $state(false);
@@ -381,6 +404,9 @@
 	/// True while the route on the map is (or was meant to be) the last
 	/// drawing, so the first edit after it can retract the score.
 	let artActive = false;
+	/// The drawing itself, while [artActive]: a new stroke takes [stroke] over
+	/// before it is known whether it will replace the route.
+	let artStroke: LngLat[] = [];
 	const METRES_PER_MILE = 1609.344;
 
 	// --- Search ---
@@ -1320,18 +1346,26 @@
 	/// only when it stays close to the drawing. The drawing stays on the map
 	/// either way, so the runner can compare it with what the roads allow.
 	async function matchDrawing(raw: LngLat[]) {
+		stopGeneration();
+		const prepared = prepareStroke(raw);
+		if (prepared.ok) {
+			onmatching(true);
+			keepBeforeGeneration();
+		}
 		clearWaypoints();
 		stroke = raw;
 		setStrokeLine(raw);
+		artStroke = raw;
 		artActive = true;
 
-		const prepared = prepareStroke(raw);
 		if (!prepared.ok) {
 			onerror(t(ART_STROKE_ERROR_KEYS[prepared.reason]), 'error');
 			return;
 		}
 
 		isRouting = true;
+		const run = new AbortController();
+		generation = run;
 		routeVersion++;
 		const version = routeVersion;
 		onerror(null);
@@ -1394,7 +1428,12 @@
 				onerror(errorCopy(err, t, 'routeBuilder.drawUnavailable', 'routeBuilder.drawUnavailable'), 'error');
 			}
 		} finally {
-			if (version === routeVersion) isRouting = false;
+			if (generation === run) {
+				generation = null;
+				beforeGeneration = null;
+				isRouting = false;
+				onmatching(false);
+			}
 		}
 	}
 
@@ -1415,6 +1454,7 @@
 	// parent so its `routed` flag (gated on coordinates.length >= 2)
 	// disables Save until the user recalculates.
 	function invalidateCalculatedRoute() {
+		stopGeneration();
 		// Bump BEFORE the early-return: even when the polyline is
 		// already empty, an in-flight recalculateRoute might be a few
 		// microseconds away from writing into it. Bumping the version
@@ -1511,6 +1551,7 @@
 	}
 
 	export function undoWaypoint() {
+		stopGeneration();
 		if (waypoints.length === 0) return;
 		// Invalidate any in-flight recalculateRoute — see invalidateCalculatedRoute.
 		routeVersion++;
@@ -1542,6 +1583,7 @@
 	}
 
 	export function clearWaypoints() {
+		stopGeneration();
 		// Invalidate any in-flight recalculateRoute — Esc during a slow
 		// OSRM batch must not let the late result repopulate the polyline.
 		routeVersion++;
@@ -1582,6 +1624,7 @@
 	 * what "out & back" effectively means for a closed loop.
 	 */
 	export function outAndBack() {
+		stopGeneration();
 		if (waypoints.length < 2) return;
 		// Invalidate any in-flight recalculateRoute — see invalidateCalculatedRoute.
 		routeVersion++;
@@ -1646,22 +1689,23 @@
 		});
 	}
 
-	/**
-	 * Interrupt an in-flight generate-loop (or calculate-route)
-	 * batch. Bumping routeVersion makes recalculateRoute return
-	 * false at its next checkpoint, and generateLoop's iteration
-	 * version check (`routeVersion !== beforeIter + 1`) bails on
-	 * the next loop. The try/finally in generateLoop guarantees
-	 * isRouting resets, which fires the onbusy(false) callback
-	 * the parent uses to hide the Cancel button.
-	 *
-	 * Designed for a user-visible Cancel control next to the
-	 * spinner — the public OSRM demo's per-segment timeout is 8s,
-	 * so a stuck batch can otherwise tie the UI up for ~30s.
-	 */
-	export function cancelGeneration() {
-		if (!isRouting) return;
+	/// Stop the generation or the match on its way at once: its request is
+	/// dropped and the map goes back to what was there before it, so the next
+	/// edit or the next generation starts from that and not from half a loop.
+	function stopGeneration() {
+		if (!generation) return;
+		generation.abort();
+		generation = null;
 		routeVersion++;
+		restoreBeforeGeneration();
+		generatingLoop = false;
+		isRouting = false;
+		ongenerationstopped();
+	}
+
+	/** Stop the generation, or the matching of a drawing, that is on its way. */
+	export function cancelGeneration() {
+		stopGeneration();
 	}
 
 	/**
@@ -1741,6 +1785,7 @@
 		start: { lat: number; lng: number },
 		targetDistanceM: number,
 		startVersion: number,
+		signal: AbortSignal,
 		preference?: RoutePreference,
 		allowedStreets?: string[],
 	): Promise<boolean> {
@@ -1772,6 +1817,7 @@
 					'x-amz-content-sha256': await payloadSha256Hex(body),
 				},
 				body,
+				signal,
 			});
 		} catch {
 			return false;
@@ -1903,10 +1949,11 @@
 	 */
 	export async function drawGeneratedLoop(coordinates: [number, number][]): Promise<boolean> {
 		if (isRouting || !map || coordinates.length < 2) return false;
-		clearArt();
-		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
+		keepBeforeGeneration();
 		isRouting = true;
 		generatingLoop = true;
+		const run = new AbortController();
+		generation = run;
 		let success = false;
 		const startVersion = routeVersion;
 		try {
@@ -1915,9 +1962,13 @@
 			if (success) onerror(null);
 			return success;
 		} finally {
-			if (!success) restoreFromPreRouteSnapshot();
-			isRouting = false;
-			generatingLoop = false;
+			if (generation === run) {
+				if (success) clearArt();
+				else restoreBeforeGeneration();
+				generation = null;
+				isRouting = false;
+				generatingLoop = false;
+			}
 		}
 	}
 
@@ -1938,7 +1989,6 @@
 		// Refuse before-map-ready. The fallback below reads map.getCenter()
 		// directly and would crash on undefined.
 		if (!map) return false;
-		clearArt();
 		// Reject garbage targets — NaN / Infinity / non-positive — so a
 		// caller bug can't push the iteration into an infinite or
 		// degenerate scaleFactor chase. The slider in /routes/new
@@ -1980,12 +2030,7 @@
 		let bestDistance = Infinity;
 		let bestDelta = Infinity;
 
-		// Snapshot the pre-generate state for restore-on-failure.
-		// Without this, a Cancel or hard-failure exit would leave the
-		// iteration's scaffolding (8 waypoints, only `start` visible) on
-		// the map — the user is stranded with an inconsistent state they
-		// can't recover from short of pressing Esc.
-		preRouteWaypoints = waypoints.map((w) => ({ ...w }));
+		keepBeforeGeneration();
 
 		// Hold isRouting=true across the whole iteration loop. Without
 		// this, recalculateRoute's own finally would flip it back to
@@ -1994,6 +2039,8 @@
 		// resets even if the iteration throws.
 		isRouting = true;
 		generatingLoop = true;
+		const run = new AbortController();
+		generation = run;
 		// Tracks whether the post-loop processing finished with a
 		// successful collapse. The finally below uses it to restore
 		// the pre-generate snapshot when the iteration bailed (cancel,
@@ -2018,7 +2065,7 @@
 		if (!isLoopCase && preference === 'quiet_strict') strictOutcome = STRICT_LOOPS_ONLY;
 		if (isLoopCase) {
 			const startVersion = routeVersion;
-			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, preference, allowedStreets);
+			const served = await generateLoopFromServer(start, targetDistanceM, startVersion, run.signal, preference, allowedStreets);
 			if (routeVersion !== startVersion) return false;
 			if (served) {
 				success = true;
@@ -2181,56 +2228,70 @@
 		);
 		return false;
 		} finally {
-			if (success) {
-				onpreferenceapplied(servedPreference);
-				onstrictoutcome(strictOutcome);
-			} else {
-				// A failed or cancelled run has no strict loop on the map, so only
-				// the server's own "not served" answer is worth passing on.
-				onstrictoutcome(
-					strictOutcome &&
+			if (generation === run) {
+				if (success) {
+					clearArt();
+					onpreferenceapplied(servedPreference);
+					onstrictoutcome(strictOutcome);
+				} else {
+					// A failed run has no strict loop on the map, so only the
+					// server's own "not served" answer is worth passing on.
+					const unserved =
+						strictOutcome &&
 						!strictOutcome.served &&
 						strictOutcome !== STRICT_UNAVAILABLE &&
 						strictOutcome !== STRICT_LOOPS_ONLY
-						? strictOutcome
-						: null,
-				);
-				// Restore the pre-generate state — clears scaffolding
-				// markers, repopulates whatever waypoints the user had
-				// before (often none), and refreshes the preview line.
-				// Idempotent against early returns from the version
-				// check inside the for-loop, the break on
-				// routeCoordinates.length<2, and the hard-failure path.
-				restoreFromPreRouteSnapshot();
+							? strictOutcome
+							: null;
+					onstrictoutcome(unserved);
+					restoreBeforeGeneration();
+					if (unserved) strictOutcome = unserved;
+				}
+				generation = null;
+				isRouting = false;
+				generatingLoop = false;
 			}
-			isRouting = false;
-			generatingLoop = false;
 		}
 	}
 
-	/// Mirror of the start of collapseGeneratedScaffolding but using
-	/// preRouteWaypoints as the source. Called from generateLoop's
-	/// finally when success is false so the user isn't left with
-	/// a half-baked scaffolding state on cancel or hard failure.
-	function restoreFromPreRouteSnapshot() {
+	function keepBeforeGeneration() {
+		// A line still being routed has no elevations yet, and would come back
+		// half done. Its points are routed again instead.
+		const drawn = routeCoordinates.length === routeElevations.length;
+		beforeGeneration = {
+			waypoints: waypoints.map((w) => ({ ...w })),
+			coordinates: drawn ? routeCoordinates : [],
+			elevations: drawn ? routeElevations : [],
+			implicated: implicatedWaypoints,
+			strictOutcome,
+			artStroke: artActive ? artStroke : null,
+		};
+		// That routing must not land over the generated line.
+		routeVersion++;
+	}
+
+	function restoreBeforeGeneration() {
+		if (!beforeGeneration) return;
+		const before = beforeGeneration;
+		beforeGeneration = null;
 		markers.forEach((m) => m.remove());
-		markers = [];
-		waypoints = preRouteWaypoints.map((w) => ({ ...w }));
-		routeCoordinates = [];
-		routeElevations = [];
-		implicatedWaypoints = new Set();
-		distanceMarkers.forEach((m) => m.remove());
-		distanceMarkers = [];
-		for (let i = 0; i < waypoints.length; i++) {
-			const marker = createWaypointMarker(
-				{ lng: waypoints[i].lng, lat: waypoints[i].lat },
-				i,
-			);
-			markers.push(marker);
-		}
+		waypoints = before.waypoints;
+		routeCoordinates = before.coordinates;
+		routeElevations = before.elevations;
+		implicatedWaypoints = before.implicated;
+		artActive = before.artStroke !== null;
+		artStroke = before.artStroke ?? [];
+		stroke = artStroke;
+		setStrokeLine(stroke);
+		markers = waypoints.map((w, i) => createWaypointMarker(w, i, implicatedWaypoints.has(i)));
 		updateMarkerStyles();
 		updateRouteLine();
+		updateDistanceMarkers();
 		updateStraightLine();
+		if (routeCoordinates.length >= 2) emitUpdate();
+		else scheduleAutoRoute();
+		// Last: redrawing the line withdraws what was said about the one before.
+		strictOutcome = before.strictOutcome;
 	}
 
 	function collapseGeneratedScaffolding(
@@ -2615,12 +2676,13 @@
 
 		// Click handler — let parent intercept first, then insert mid-route or append
 		map.on('click', (e: maplibregl.MapMouseEvent) => {
-			if (isRouting) return;
 			// In Draw mode the click that ends a stroke is not a pin.
 			if (drawing) return;
 
-			// Let parent handle the click (e.g. for picking start/end point)
+			// Let parent handle the click (e.g. for picking start/end point),
+			// also while a route is being generated: a new start stops it.
 			if (onmapclick(e.lngLat)) return;
+			if (isRouting) return;
 
 			// Only consider mid-route insertion if:
 			// 1. Clicking on the route line
@@ -2682,6 +2744,10 @@
 
 	onDestroy(() => {
 		destroyed = true;
+		generation?.abort();
+		generation = null;
+		routeVersion++;
+		clearTimeout(autoRouteTimer);
 		clearTimeout(searchTimeout);
 		if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
 		stopResizeWatch?.();
@@ -2695,17 +2761,6 @@
 		void drawing;
 		applyDrawMode();
 	});
-
-	// When mode changes, clear any calculated route so user re-calculates
-	$effect(() => {
-		const _mode = mode;
-		if (routeCoordinates.length > 0) {
-			clearArt();
-			routeCoordinates = [];
-			routeElevations = [];
-			updateStraightLine();
-		}
-	});
 </script>
 
 <div
@@ -2715,11 +2770,13 @@
 	style:--map-start={mapStartColour(darkBasemap)}
 	style:--map-finish={mapFinishColour(darkBasemap)}
 	style:--map-pin-ink={mapPinInk(darkBasemap)}
+	style:--bar-height="{barHeight}px"
+	style:--field-height="{fieldHeight}px"
 >
 	<div bind:this={mapContainer} class="map-container"></div>
 
 	{#if mapConsented}
-	<MapSearchBar>
+	<MapSearchBar bind:cover={barHeight}>
 		<div
 			class="search-box"
 			bind:this={searchWrap}
@@ -2734,13 +2791,15 @@
 				if (searchResults.length > 0 || searchUnavailable) showResults = true;
 			}}
 		>
-			<AppSearchField
-				bind:value={searchQuery}
-				bind:input={searchInput}
-				oninput={onSearchInput}
-				placeholder={t('routeBuilder.searchPlaceholder')}
-				label={t('routeBuilder.searchAriaLabel')}
-			/>
+			<div class="search-field" bind:offsetHeight={fieldHeight}>
+				<AppSearchField
+					bind:value={searchQuery}
+					bind:input={searchInput}
+					oninput={onSearchInput}
+					placeholder={t('routeBuilder.searchPlaceholder')}
+					label={t('routeBuilder.searchAriaLabel')}
+				/>
+			</div>
 			<div aria-live="polite" data-testid="builder-search-live">
 				{#if showResults && searchUnavailable}
 					<div class="search-status" data-testid="builder-search-unavailable">
@@ -2803,8 +2862,12 @@
 
 <style>
 	.map-wrapper {
+		--bar-clear: calc(var(--bar-height) + 2 * var(--space-sm));
 		width: 100%;
 		height: 100%;
+		/* Room for the field, the zoom pair (96px) and the credit (34px), as
+		   Explore's page keeps: a short screen scrolls instead. */
+		min-height: calc(var(--field-height) + 2 * (var(--space-xs) + var(--space-sm)) + 96px + 34px + var(--space-md));
 		position: relative;
 	}
 
@@ -2945,6 +3008,10 @@
 
 	/* Search: the bar is MapSearchBar's; the dropdown opens inside it. */
 	.search-box {
+		display: grid;
+	}
+
+	.search-field {
 		display: grid;
 	}
 

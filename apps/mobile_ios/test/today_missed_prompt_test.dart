@@ -155,6 +155,10 @@ class _Adjustments implements PlanAdjustmentsApi {
   }
 
   @override
+  Future<PlanReturnState> returnState(String planId) async =>
+      const PlanReturnState(spent: false, easedIds: {});
+
+  @override
   Future<String?> apply(String planId, AutoAdjustResult result) =>
       throw UnimplementedError();
 

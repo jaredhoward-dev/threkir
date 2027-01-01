@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	// The one control column every map draws (decisions § 2881, § 2887): the
@@ -9,6 +10,13 @@
 	// the credit), so MapLibre's own NavigationControl is never added beside it.
 	// That bottom seat is the only one (issue #1631 rule 7): a map whose foot
 	// something floats over keeps its foot clear instead.
+	//
+	// `.seat` is the map a reader can see: above those two and below whatever
+	// floats on the map's top edge (`--bar-clear`, set by the bar's owner).
+	// Where it is shorter than the column the buttons stand side by side, and
+	// where it is too narrow for that Whole course goes first, then locate
+	// (decisions § 3666, § 3673). Where it is shorter than the zoom pair, the
+	// last to go, nothing is drawn: a raised sheet has the map.
 	let {
 		idPrefix,
 		onzoom,
@@ -52,10 +60,41 @@
 	// (rule 7): MapLibre's compact credit opens on a narrow map, wraps to two
 	// or three lines, and closes on the first drag, so no constant clears it.
 	// Absent (a host that moved the credit), `--credit-clear` stands.
-	let controls = $state<HTMLDivElement | null>(null);
+	let seat = $state<HTMLDivElement | null>(null);
+	let zoom = $state<HTMLDivElement | null>(null);
+	let fits = $state(true);
+	// The button with the keyboard's focus. A browser drops focus from a
+	// button that is hidden, before or after we hear of it, so it is kept
+	// until focus leaves a button that is still there.
+	let held: HTMLElement | null = null;
+	const shown = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true });
+
+	/// A button the map has no room for any more hands its focus to the zoom
+	/// pair, and the pair to the map, which takes the arrow, + and - keys.
+	function handOn() {
+		if (!held || shown(held)) return;
+		const at = document.activeElement;
+		if (at !== held && at !== null && at !== document.body) return;
+		held = null;
+		const next = fits ? zoom?.querySelector('button') : seat?.parentElement?.querySelector<HTMLElement>('.maplibregl-canvas');
+		next?.focus({ preventScroll: true });
+	}
+
+	$effect(() => {
+		const [box, pair] = [seat, zoom];
+		if (!box || !pair || typeof ResizeObserver === 'undefined') return;
+		const sized = new ResizeObserver(() => {
+			fits = box.clientHeight >= pair.offsetHeight;
+			void tick().then(handOn);
+		});
+		sized.observe(box);
+		sized.observe(pair);
+		return () => sized.disconnect();
+	});
+
 	let creditClear = $state<number | null>(null);
 	$effect(() => {
-		const host = controls?.parentElement;
+		const host = seat?.parentElement;
 		if (!host || typeof ResizeObserver === 'undefined') return;
 		let sized: ResizeObserver | null = null;
 		const measure = (credit: HTMLElement) => {
@@ -79,10 +118,13 @@
 	});
 </script>
 
+<div class="seat" bind:this={seat} style:--credit-clear={creditClear === null ? undefined : `${creditClear}px`}>
 <div
-	class="controls"
-	bind:this={controls}
-	style:--credit-clear={creditClear === null ? undefined : `${creditClear}px`}
+	class={['controls', { crowded: !fits }]}
+	onfocusin={(e) => (held = e.target as HTMLElement)}
+	onfocusout={() => {
+		if (held && shown(held)) held = null;
+	}}
 	data-testid="{idPrefix}-controls"
 >
 	{#if onwhole && wholeShown}
@@ -97,7 +139,7 @@
 			<span class="material-symbols" aria-hidden="true">{wholeIcon}</span>
 		</button>
 	{/if}
-	<div class="zoom">
+	<div class="zoom" bind:this={zoom}>
 		<button
 			type="button"
 			aria-label={m('mapBrowse.zoomIn')}
@@ -131,26 +173,45 @@
 			<span class="material-symbols" aria-hidden="true">near_me</span>
 		</button>
 	{:else if holdLocateSeat}
-		<div class="locate seat" aria-hidden="true"></div>
+		<div class="locate held" aria-hidden="true"></div>
 	{/if}
+</div>
 </div>
 
 <style>
-	.controls {
+	.seat {
 		/* Declared here as the owner's value so the token guard sees a
 		   declaration; the sheet's owner sets it on an ancestor. */
 		--sheet-cover: inherit;
 		--credit-clear: inherit;
+		--bar-clear: inherit;
+		--seat-foot: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-md));
 		position: absolute;
-		inset-inline-end: var(--space-md);
-		inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-md));
+		inset-inline: var(--space-md);
+		inset-block-end: var(--seat-foot);
+		height: calc(100% - var(--seat-foot) - var(--bar-clear, var(--space-xs)));
+		container-type: size;
 		z-index: 2;
 		display: flex;
-		flex-direction: column;
+		align-items: flex-end;
+		justify-content: flex-end;
+		pointer-events: none;
+	}
+	.controls {
+		display: flex;
+		/* From the foot up, so on a short map it is the button at the top,
+		   Whole course, that steps to a second column and no other moves. */
+		flex-flow: column-reverse wrap-reverse;
+		max-height: 100%;
 		align-items: center;
 		gap: var(--space-sm);
 	}
+	.controls > * {
+		flex-shrink: 0;
+		pointer-events: auto;
+	}
 	.zoom {
+		order: 2;
 		display: flex;
 		flex-direction: column;
 		border-radius: var(--radius-xl);
@@ -161,7 +222,7 @@
 	.zoom button {
 		display: grid;
 		place-items: center;
-		width: 3.25rem;
+		width: 52px;
 		height: var(--tap-target-min);
 		border: none;
 		background: none;
@@ -175,12 +236,20 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: -3px;
 	}
+	.locate {
+		order: 1;
+	}
+	.round {
+		order: 3;
+	}
+	/* As the zoom pair's height is, in px: a finger and a map do not grow
+	   with the text, and at 200 % the stack was taller than a phone's map. */
 	.locate,
 	.round {
 		display: grid;
 		place-items: center;
-		width: 3.25rem;
-		height: 3.25rem;
+		width: 52px;
+		height: 52px;
 		border: none;
 		border-radius: 50%;
 		background: var(--color-surface);
@@ -191,7 +260,7 @@
 	.locate.busy .material-symbols {
 		opacity: 0.5;
 	}
-	.locate.seat {
+	.locate.held {
 		visibility: hidden;
 	}
 	.locate:focus-visible,
@@ -200,9 +269,31 @@
 		outline-offset: 2px;
 	}
 
+	/* The buttons are 52, 96 and 52 px tall and 52 px wide, a gap apart. The
+	   zoom pair is the one with no other single-pointer way, so it stays. */
+	@container (max-height: calc(199px + 1rem)) and (max-width: calc(103px + 0.5rem)) {
+		.round {
+			display: none;
+		}
+	}
+	@container (max-height: calc(147px + 0.5rem)) and (max-width: calc(155px + 1rem)) {
+		.round {
+			display: none;
+		}
+	}
+	@container (max-height: calc(147px + 0.5rem)) and (max-width: calc(103px + 0.5rem)) {
+		.locate {
+			display: none;
+		}
+	}
+	/* Hidden, not removed: the pair keeps the height it is measured by. */
+	.controls.crowded {
+		visibility: hidden;
+	}
+
 	@media (min-width: 64rem) {
-		.controls {
-			inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-xl));
+		.seat {
+			--seat-foot: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-xl));
 		}
 	}
 </style>

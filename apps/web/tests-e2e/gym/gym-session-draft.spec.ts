@@ -315,11 +315,9 @@ test.describe('/gym/session — draft and resume', () => {
 			await pressStep(page, 'complete');
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
-			// Fail every gym_workouts write so the draft cannot land.
-			await page.route('**/rest/v1/gym_workouts*', (route) =>
-				route.request().method() === 'GET'
-					? route.continue()
-					: route.fulfill({ status: 500, body: 'boom' })
+			// Fail every first save so the draft cannot land.
+			await page.route('**/rest/v1/rpc/create_gym_workout*', (route) =>
+				route.fulfill({ status: 500, body: 'boom' })
 			);
 
 			await page.getByTestId('gym-session-discard').click();
@@ -335,7 +333,7 @@ test.describe('/gym/session — draft and resume', () => {
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
 			// Recovering the connection and retrying departs as it should.
-			await page.unroute('**/rest/v1/gym_workouts*');
+			await page.unroute('**/rest/v1/rpc/create_gym_workout*');
 			await page.getByTestId('gym-leave-keep-draft').click();
 			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 15_000 });
 
@@ -440,9 +438,9 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		let stalled: { url: string; headers: Record<string, string>; body: string } | null = null;
 		try {
-			await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
+			await mockRoute(page, '**/rest/v1/rpc/create_gym_workout*', async (route) => {
 				const sent = route.request();
-				if (sent.method() !== 'POST' || stalled) return route.continue();
+				if (stalled) return route.continue();
 				// Never answered: this is the request still out when the tab goes.
 				stalled = { url: sent.url(), headers: await sent.allHeaders(), body: sent.postData() ?? '' };
 			});
@@ -466,13 +464,47 @@ test.describe('/gym/session — draft and resume', () => {
 				},
 				data: body,
 			});
-			expect(late.status()).toBe(409);
+			expect(await late.json()).toMatchObject({ status: 'changed' });
 
 			const rows = await draftRows(r.title);
 			expect(rows).toHaveLength(1);
 			const kept = rows[0].metadata as Record<string, unknown>;
 			expect(kept.gym_session_draft).toBeUndefined();
 			expect(kept.gym_adherence).toBe('completed');
+		} finally {
+			await cleanup(r);
+		}
+	});
+
+	test('a page reloaded while its first save has no answer goes on with that session', async ({
+		page,
+		mockRoute,
+	}) => {
+		test.setTimeout(90_000);
+		const r = await seedRoutine(Date.now());
+		let lost = false;
+		try {
+			await mockRoute(page, '**/rest/v1/rpc/create_gym_workout*', async (route) => {
+				if (lost) return route.continue();
+				lost = true;
+				await route.fetch();
+				await route.abort();
+			});
+			await startSession(page, r.id);
+			await pressStep(page, 'complete');
+			await expect.poll(() => lost, { timeout: 20_000 }).toBe(true);
+			await waitForDraft(r.title);
+
+			await page.reload();
+			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3', { timeout: 15_000 });
+			await pressStep(page, 'complete');
+			await pressStep(page, 'complete');
+			await page.getByTestId('gym-session-finish-save').click();
+			await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 30_000 });
+
+			const rows = await draftRows(r.title);
+			expect(rows).toHaveLength(1);
+			expect((rows[0].metadata as Record<string, unknown>).gym_session_draft).toBeUndefined();
 		} finally {
 			await cleanup(r);
 		}
@@ -491,10 +523,10 @@ test.describe('/gym/session — draft and resume', () => {
 		const released = new Promise<void>((resolve) => (letGo = resolve));
 		let sessionId = '';
 		try {
-			await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
-				if (route.request().method() !== 'POST' || held) return route.continue();
+			await mockRoute(page, '**/rest/v1/rpc/create_gym_workout*', async (route) => {
+				if (held) return route.continue();
 				held = true;
-				sessionId = (route.request().postDataJSON() as { id: string }).id;
+				sessionId = (route.request().postDataJSON() as { p_workout: { id: string } }).p_workout.id;
 				await released;
 				await route.continue();
 			});
@@ -515,13 +547,10 @@ test.describe('/gym/session — draft and resume', () => {
 			expect(await draftRows(r.title)).toHaveLength(0);
 
 			// The id is in Recently deleted, so the database stores no second row
-			// under it (406: the insert returned nothing) and the copy the runner
-			// can restore stays the only one.
-			const late = page.waitForResponse(
-				(res) => res.request().method() === 'POST' && res.url().includes('/rest/v1/gym_workouts'),
-			);
+			// under it and the copy the runner can restore stays the only one.
+			const late = page.waitForResponse((res) => res.url().includes('/rest/v1/rpc/create_gym_workout'));
 			letGo();
-			expect((await late).status()).toBe(406);
+			expect(await (await late).json()).toEqual({ status: 'gone' });
 			expect(await draftRows(r.title)).toHaveLength(0);
 			expect(await trashed()).toBe(1);
 		} finally {

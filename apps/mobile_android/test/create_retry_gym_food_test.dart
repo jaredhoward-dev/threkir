@@ -92,6 +92,7 @@ class _Server extends ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     calls.add('create');
     if (trash.containsKey(id)) throw GymWorkoutInTrashException(id!);

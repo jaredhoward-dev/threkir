@@ -3,6 +3,8 @@
 // the plan screen hosts it for the owner only. Web twin:
 // apps/web/tests-e2e/plans/break-reschedule.spec.ts.
 
+import 'dart:io';
+
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_run_store.dart';
 import '../lib/plan_break.dart';
 import '../lib/plan_bulk_ops.dart';
 import '../lib/screens/plan_detail_screen.dart';
@@ -113,9 +116,17 @@ class _Training extends TrainingService {
 }
 
 class _Social extends SocialService {
+  _Social({this.runs = const [], this.offline = false});
+  final List<RecentRunRow> runs;
+  final bool offline;
+  int reads = 0;
+
   @override
-  Future<List<RecentRunRow>> fetchRecentRuns({int limit = 20}) async =>
-      const [];
+  Future<List<RecentRunRow>> fetchRecentRuns({int limit = 20}) async {
+    reads++;
+    if (offline) throw Exception('offline');
+    return runs;
+  }
 }
 
 /// The dismissal store the card reads and writes, in place of the app's
@@ -363,7 +374,9 @@ void main() {
 
   group('the plan screen', () {
     Future<void> open(WidgetTester tester, String viewer,
-        {bool openMakeUp = false}) async {
+        {bool openMakeUp = false,
+        LocalRunStore? runStore,
+        _Social? social}) async {
       tester.view.physicalSize = const Size(420, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -373,7 +386,8 @@ void main() {
         home: PlanDetailScreen(
           training: _Training(),
           planId: 'plan-1',
-          social: _Social(),
+          social: social ?? _Social(),
+          runStore: runStore,
           viewerIdOverride: viewer,
           now: () => _today,
           openMakeUp: openMakeUp,
@@ -395,6 +409,54 @@ void main() {
         describe: 'the break card',
       );
       expect(find.text(_l10n.planBreakTitle), findsOneWidget);
+    });
+
+    testWidgets(
+        'a phone whose store has not pulled the runs asks the server before it '
+        'calls the runner stopped', (tester) async {
+      final ran = _Social(runs: [
+        RecentRunRow(
+          id: 'elsewhere',
+          startedAt: DateTime(2026, 7, 5, 7),
+          durationS: 1800,
+          distanceM: 5000,
+          activityType: 'run',
+        ),
+      ]);
+      for (final social in [ran, _Social(offline: true)]) {
+        await tester.pumpWidget(const SizedBox());
+        await open(tester, _owner, runStore: LocalRunStore(), social: social);
+        await pumpUntil(tester, () => social.reads > 0,
+            describe: 'the recent runs to be read');
+        await tester.pump();
+        expect(find.text('Autumn Half'), findsWidgets);
+        expect(find.byKey(const Key('planDetailPlanBreak')), findsNothing);
+      }
+    });
+
+    testWidgets('an offline phone that holds runs still offers the break',
+        (tester) async {
+      final store = LocalRunStore();
+      final dir = Directory.systemTemp.createTempSync('break_offline_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: dir);
+        await store.save(Run(
+          id: 'before',
+          startedAt: DateTime(2026, 5, 1, 7),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          track: const [],
+          source: RunSource.app,
+        ));
+      });
+      await open(tester, _owner,
+          runStore: store, social: _Social(offline: true));
+      await pumpUntil(
+        tester,
+        () => tester.any(find.byKey(const Key('planDetailPlanBreak'))),
+        describe: 'the break card',
+      );
     });
 
     testWidgets('offers nothing to a coach reading the plan', (tester) async {

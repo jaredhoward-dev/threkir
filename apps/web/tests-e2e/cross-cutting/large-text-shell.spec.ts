@@ -111,7 +111,9 @@ test.describe('the app shell at a large text size', () => {
 		expect(menu.x + menu.width).toBeLessThanOrEqual(320);
 		expect(menu.y + menu.height).toBeLessThanOrEqual(640);
 		const signOut = page.getByRole('menuitem', { name: 'Sign out' });
-		await signOut.scrollIntoViewIfNeeded();
+		// To the end, as a reader scrolls it: scrollIntoViewIfNeeded stops on a
+		// whole pixel, a third of one short, with 16px of the menu still to go.
+		await page.locator('.popover').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(signOut).toBeInViewport({ ratio: 1 });
 	});
 

@@ -25,7 +25,8 @@
 //      Answering it 403 breaks the whole app, which is the opposite failure to
 //      the one § 1022 fixed and is why the two blocks were never symmetric.
 //   3. Every share Lambda handler answers its own 404 with `notFoundShell`.
-//      This is claim 1's premise, read from the source rather than assumed. The
+//      This is claim 1's premise, read from the source rather than assumed: in
+//      the handler, or in the shared `share_response.ts` when it returns that. The
 //      handler set is DERIVED from the `apps/web/lambda/share-*` directory
 //      listing, so a sixth share Lambda is covered without anyone remembering.
 //
@@ -52,6 +53,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const MODULE_FILE = join(REPO_ROOT, 'infra', 'modules', 'web-stack', 'main.tf');
 export const LAMBDA_DIR = join(REPO_ROOT, 'apps', 'web', 'lambda');
+export const SHARE_RESPONSE_FILE = join(REPO_ROOT, 'apps', 'web', 'src', 'lib', 'share', 'share_response.ts');
 
 /// The one mapping that is allowed to exist, and what it must answer with.
 /// Written as a pair rather than a status list because the whole point is that
@@ -75,6 +77,12 @@ export const FORBIDDEN_ERROR_CODES = new Map([
       'in the Lambda body and nowhere else. It also answers /api/coach*\'s JSON 404 with an HTML ' +
       'shell. S3 never produces a 404 on this distribution anyway: the bucket policy grants ' +
       's3:GetObject with no s3:ListBucket, so a missing key is 403',
+  ],
+  [
+    '503',
+    'the share Lambdas answer it, uncached, when a row could not be read (§ 3672), with the SPA ' +
+      'shell that asks again from the reader\'s own browser. A mapping would replace that answer on ' +
+      'every origin at once, /api/coach* included',
   ],
 ]);
 
@@ -148,17 +156,28 @@ const STATUS_WINDOW = 400;
 export function answersNotFoundWithShell(source) {
   for (const m of source.matchAll(/notFoundShell\s*\(/g)) {
     const before = source.slice(Math.max(0, m.index - STATUS_WINDOW), m.index);
-    if (/statusCode\s*:\s*404/.test(before) || /\(\s*404\s*,\s*$/.test(before)) return true;
+    if (/statusCode\s*:\s*404/.test(before) || /\(\s*404\s*,\s*(?:\w+\s*,\s*)?$/.test(before)) return true;
   }
   return false;
 }
 
 /**
+ * Does this handler return the shared page answer?
+ *
+ * @param {string} source
+ * @returns {boolean}
+ */
+export function returnsSharedAnswer(source) {
+  return /(?:return|=>|\?|:)\s*sharePageResponse\s*\(/.test(source);
+}
+
+/**
  * @param {ReturnType<typeof parseErrorResponses>} responses
  * @param {ReturnType<typeof readShareHandlers>} handlers
+ * @param {string} sharedAnswer source of the shared helper the handlers return
  * @returns {{ errors: string[], ok: string[] }}
  */
-export function checkErrorResponses(responses, handlers) {
+export function checkErrorResponses(responses, handlers, sharedAnswer = '') {
   /** @type {string[]} */
   const errors = [];
   /** @type {string[]} */
@@ -214,7 +233,10 @@ export function checkErrorResponses(responses, handlers) {
       `no share-* handler found under ${LAMBDA_DIR} — claim 1's premise was read from nothing.`,
     );
   } else {
-    const bare = handlers.filter((h) => !answersNotFoundWithShell(h.source)).map((h) => h.name);
+    const shared = answersNotFoundWithShell(sharedAnswer);
+    const bare = handlers
+      .filter((h) => !answersNotFoundWithShell(h.source) && !(shared && returnsSharedAnswer(h.source)))
+      .map((h) => h.name);
     if (bare.length > 0) {
       errors.push(
         `${bare.join(', ')} does not answer its own 404 with notFoundShell. That is the premise ` +
@@ -235,6 +257,7 @@ export function main() {
   const { errors, ok } = checkErrorResponses(
     parseErrorResponses(readFileSync(MODULE_FILE, 'utf-8')),
     readShareHandlers(LAMBDA_DIR),
+    readFileSync(SHARE_RESPONSE_FILE, 'utf-8'),
   );
 
   for (const line of ok) console.log(`[OK] ${line}`);

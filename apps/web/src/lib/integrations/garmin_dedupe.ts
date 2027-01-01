@@ -147,6 +147,53 @@ export function isImportDuplicate(
 	return false;
 }
 
+/// Whether [parts], tracks of a file that together are one recording [whole],
+/// have to come in one by one because the account has some of them and not the
+/// whole. Joined, a part already here would be here twice. [runs] are the
+/// account's, with those in Recently deleted: restoring one brings it back.
+///
+/// The whole being here wins, or its last track would be added beside it. A
+/// short track moves the total by less than the 5 % two devices may differ by,
+/// so one run can pass for the whole and for a part at once. Exact figures
+/// settle it, as this importer stored them. After that it is the whole, unless
+/// it starts and measures nearer a later track. How long it lasted is no help:
+/// some sources leave the pauses out.
+export function heldInParts(
+	whole: ImportedFileRun,
+	parts: readonly ImportedFileRun[],
+	runs: readonly ImportedEffort[],
+): boolean {
+	const dated = runs.filter((run) => Number.isFinite(run.startedAtMs));
+	if (dated.some((run) => isExactly(whole, run))) return false;
+	let partHere = false;
+	for (const run of dated) {
+		if (parts.some((part) => isExactly(part, run))) {
+			partHere = true;
+			continue;
+		}
+		const copied = parts.filter((part) => isCopyOf(part, run));
+		if (isCopyOf(whole, run) && !copied.some((part) => isNearer(part, whole, run))) return false;
+		if (copied.length > 0) partHere = true;
+	}
+	return partHere;
+}
+
+function isExactly(file: ImportedFileRun, run: ImportedEffort): boolean {
+	const key = compositeKey(new Date(run.startedAtMs).toISOString(), run.distanceM);
+	return file.distancesM.some((distanceM) => compositeKey(file.startedAt, distanceM) === key);
+}
+
+function isCopyOf(file: ImportedFileRun, run: ImportedEffort): boolean {
+	const startedAtMs = Date.parse(file.startedAt);
+	return file.distancesM.some((distanceM) => isStoredCopy({ startedAtMs, distanceM, durationS: file.durationS }, [run]));
+}
+
+function isNearer(part: ImportedFileRun, whole: ImportedFileRun, run: ImportedEffort): boolean {
+	const startGap = (file: ImportedFileRun) => Math.abs(Date.parse(file.startedAt) - run.startedAtMs);
+	const distanceGap = (file: ImportedFileRun) => Math.min(...file.distancesM.map((d) => Math.abs(d - run.distanceM)));
+	return startGap(part) < startGap(whole) && distanceGap(part) < distanceGap(whole);
+}
+
 /// A raw `runs` row as PostgREST returns it; `id`
 /// and `started_at` are the walk's cursor.
 export interface RawRunRow {

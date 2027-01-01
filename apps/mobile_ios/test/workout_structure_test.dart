@@ -102,6 +102,74 @@ void main() {
         [true, true, true, false, false]);
   });
 
+  test('shorterSession gives every shared case its answer', () {
+    final cases = _cases('shorter_sessions');
+    expect(cases.length, greaterThanOrEqualTo(25));
+    for (final c in cases) {
+      final got = shorterSession(
+        c['structure'],
+        (c['full_m'] as num?)?.toDouble(),
+        (c['room_m'] as num).toDouble(),
+      );
+      expect(
+        got == null
+            ? null
+            : {
+                'distance_m': got.distanceM,
+                'structure': got.structure?.toJson(),
+              },
+        c['expect'],
+        reason: c['name'] as String,
+      );
+    }
+  });
+
+  test('shorterSession never lengthens a generated session or changes its pace',
+      () {
+    final plan = generatePlan(GeneratePlanInput(
+      goalEvent: GoalEvent.distanceHalf,
+      recent5kSec: 1500,
+      startDate: DateTime(2026, 6, 7),
+      daysPerWeek: 5,
+    ));
+    num metres(Map<String, dynamic>? part, [String key = 'distance_m']) =>
+        (part?[key] as num?) ?? 0;
+    final sessions = [
+      for (final week in plan.weeks)
+        for (final wo in week.workouts)
+          if (const {
+            WorkoutKind.tempo,
+            WorkoutKind.interval,
+            WorkoutKind.marathonPace,
+          }.contains(wo.kind))
+            wo,
+    ];
+    expect(sessions.map((wo) => wo.kind).toSet(), hasLength(3));
+    var shortened = 0;
+    for (final wo in sessions) {
+      final full = wo.targetDistanceM ?? 0;
+      final steps = wo.structure!;
+      for (var room = 100.0; room <= full + 1000; room += 100) {
+        final got = shorterSession(steps.toJson(), full, room);
+        if (got == null) continue;
+        expect(got.distanceM, lessThanOrEqualTo(room < full ? room : full));
+        if (got.distanceM == full) continue;
+        shortened++;
+        final s = got.structure!;
+        expect(workoutStructureError(s.toJson()), isNull);
+        expect([s.warmup, s.cooldown], [steps.warmup, steps.cooldown]);
+        final reps = metres(s.repeats, 'count') *
+            (metres(s.repeats) + metres(s.repeats, 'recovery_distance_m'));
+        expect(
+            metres(s.warmup) + metres(s.cooldown) + reps + metres(s.steady),
+            got.distanceM);
+        expect((s.repeats ?? s.steady)!['pace_sec_per_km'],
+            wo.targetPaceSecPerKm);
+      }
+    }
+    expect(shortened, greaterThan(20));
+  });
+
   group('expandPlanWorkoutSteps', () {
     test('no stored shape throws, and a broken one runs the plain target', () {
       for (final c in [..._cases('valid'), ..._cases('invalid')]) {

@@ -33,8 +33,8 @@ const (
 	// StrictDistance: no quiet loop near the asked length, however many
 	// crossings are allowed.
 	StrictDistance
-	// StrictUndetermined: no loop fits every rule, and there was no time to find
-	// out which one was in the way.
+	// StrictUndetermined: no loop that fits every rule was found, and there was no
+	// time to finish looking or to find out which rule was in the way.
 	StrictUndetermined
 )
 
@@ -327,6 +327,9 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 // since the request began, so it can never cost the runner the loop. A search
 // for a shorter loop that turns up one in the band after all serves it, and so
 // does a shorter loop that dead-end spurs bring into the band (padding.go).
+//
+// searchViaPointFirst (strict_via.go) is what answers instead when the via-point
+// search is switched on.
 func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration) CycleResult {
 	diagnosis, cancel := context.WithTimeout(ctx, diagnosisBudget)
 	defer cancel()
@@ -361,7 +364,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	}
 
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
-	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
+	candidates, cut := g.finerCandidates(diagnosis, src, targetM, network, candidates)
 	trimmed := g.withoutUTurns(candidates)
 	if strict, ok := g.serveStrict(trimmed, targetM); ok {
 		strict.QuietNetwork = network
@@ -379,23 +382,38 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 			QuietNetwork:   network,
 		}
 	}
-	if l := largestCleanUnder(trimmed, targetM); l != nil {
-		res.QuietOffer = &QuietOffer{Loop: l, Report: g.strictReport(l.path)}
-		if short != nil && short.Loop.DistanceM > padOfferGain*l.DistanceM {
-			res.QuietOffer = short
-		}
-	}
-	switch {
-	case !capped:
-		res.StrictFallback = StrictDistance
-	case g.loopsWithoutCap(diagnosis, src, targetM, outRadius, returnRadius):
-		res.StrictFallback = StrictCrossingCap
-	case diagnosis.Err() != nil:
-		res.StrictFallback = StrictUndetermined
-	default:
-		res.StrictFallback = StrictDistance
-	}
+	res.QuietOffer = g.shorterOffer(trimmed, short, targetM)
+	res.StrictFallback = g.unservedReason(diagnosis, src, targetM, capped, cut)
 	return res
+}
+
+// shorterOffer is the longest strict loop below the length asked for: short, a
+// padded one, only when it is longer by enough to be worth its turn-arounds.
+func (g *Graph) shorterOffer(candidates []*Loop, short *QuietOffer, targetM float64) *QuietOffer {
+	l := largestCleanUnder(candidates, targetM)
+	if l == nil {
+		return nil
+	}
+	if short != nil && short.Loop.DistanceM > padOfferGain*l.DistanceM {
+		return short
+	}
+	return &QuietOffer{Loop: l, Report: g.strictReport(l.path)}
+}
+
+// unservedReason is why no strict loop fits, for a far-point search that ran to
+// its end. capped is whether the crossing cap ever turned it back, and cut whether
+// the clock stopped any search or padding after it. Any of those can still find a
+// loop near the length, so StrictDistance is only for an ask where all of them ran
+// to their end.
+func (g *Graph) unservedReason(ctx context.Context, src int32, targetM float64, capped, cut bool) StrictFallback {
+	outRadius, returnRadius := searchRadii(targetM)
+	switch {
+	case capped && g.loopsWithoutCap(ctx, src, targetM, outRadius, returnRadius):
+		return StrictCrossingCap
+	case cut || ctx.Err() != nil:
+		return StrictUndetermined
+	}
+	return StrictDistance
 }
 
 // serveStrict picks the loop to serve from strict candidates; ok is false when

@@ -29,7 +29,16 @@ import { saveImportedRow, type AlreadyHere, type NearRunRule } from './imported_
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
-import { attachTrackWhereNone, sendTrack, storedTrackIsGone } from './run_track_attach';
+import {
+	attachTrackWhereNone,
+	mapFitsRun,
+	repairTrack,
+	sendTrack,
+	SMALLEST_TRACK_BYTES,
+	storedTrackIsCorrupt,
+	storedTrackIsGone,
+	type RunFigures,
+} from './run_track_attach';
 import { fillHeartRateWhereNone, type FileHeartRate } from './run_heart_rate';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
@@ -61,6 +70,7 @@ import { assemblePublicRoute } from '../routes/public_route_assembly';
 import { routeLinePoints } from '../routes/route_line_points';
 import type { RouteDetailsPatch } from '../routes/route_details';
 import { stripExifFromFile } from '../util/exif_strip';
+import { gunzip } from '../util/gunzip';
 import { entriesFromTemplate } from '../nutrition/meal_template';
 import { logInputFromRecipe } from '../nutrition/recipe';
 import {
@@ -286,6 +296,7 @@ import { parseCourseClaimOutcome, type CourseClaimOutcome } from '../parks/cours
 import type { GpxAttribution } from '../routes/route_gpx';
 import type { ParkCourseAttempt, RecapPeriodKind } from '../types';
 import { GYM_SESSION_DRAFT_KEY, hasSessionDraft, stripSessionDraft } from '../gym/gym_session_draft';
+import { dropFirstSaves } from '../gym/pending_first_save';
 import type { GymEditServer, StoredGymWorkout } from '../gym/gym_workout_save';
 import { dedupeShadowedExercises } from '../gym/exercise_catalogue';
 import { namesAnExercise } from '../gym/gym_prs';
@@ -1121,7 +1132,7 @@ export async function fetchRunById(
 async function fetchOwnerTrack(path: string, userId: string, runId: string, metadata: unknown) {
 	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
-	const decompressed = await decompressGzip(await data.arrayBuffer());
+	const decompressed = new Uint8Array(await (await gunzip(data)).arrayBuffer());
 	const points = JSON.parse(new TextDecoder().decode(decompressed));
 	if (!Array.isArray(points) || !needsSmoothedSidecar(points)) return points;
 	try {
@@ -1131,7 +1142,7 @@ async function fetchOwnerTrack(path: string, userId: string, runId: string, meta
 			.from(BUCKETS.runs)
 			.download(smoothedSidecarPath(userId, runId));
 		if (scErr || !sc) return points;
-		const sidecar = JSON.parse(new TextDecoder().decode(await decompressGzip(await sc.arrayBuffer())));
+		const sidecar = JSON.parse(await (await gunzip(sc)).text());
 		return mergeSmoothedSidecar(points, sidecar, { points: points.length, sha256 });
 	} catch (e) {
 		console.warn('smoothed sidecar unreadable; drawing the raw line', { run_id: runId, error: e });
@@ -1180,8 +1191,7 @@ async function fetchTrack(path: string) {
 }
 
 async function readTrackFile(file: Blob) {
-	const decompressed = await decompressGzip(await file.arrayBuffer());
-	return JSON.parse(new TextDecoder().decode(decompressed));
+	return JSON.parse(await (await gunzip(file)).text());
 }
 
 /// Public wrapper for list-page thumbnail fetches. Same pipeline as
@@ -1390,27 +1400,6 @@ export async function enqueueRunRematch(runId: string): Promise<void> {
 export async function requestDistanceRecompute(runId: string): Promise<void> {
 	const { error } = await supabase.rpc('request_distance_recompute', { p_run_id: runId });
 	if (error) throw dbError(error);
-}
-
-/** Decompress a gzipped ArrayBuffer using the browser's DecompressionStream. */
-async function decompressGzip(buf: ArrayBuffer): Promise<Uint8Array> {
-	const ds = new (globalThis as any).DecompressionStream('gzip');
-	const stream = new Response(buf).body!.pipeThrough(ds);
-	const chunks: Uint8Array[] = [];
-	const reader = stream.getReader();
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		chunks.push(value as Uint8Array);
-	}
-	const total = chunks.reduce((a, c) => a + c.length, 0);
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.length;
-	}
-	return out;
 }
 
 export async function fetchPublicRun(
@@ -2202,8 +2191,87 @@ async function uploadRunTrack(
 	}
 }
 
+/// The file run [runId] keeps its map in, as the folder's list has it, or null
+/// when the list does not.
+async function listedTrack(userId: string, runId: string): Promise<{ size: number | null; at: string | null } | null> {
+	const name = `${runId}.json.gz`;
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).list(userId, { search: name, limit: 1 });
+	if (error) throw new Error(error.message);
+	const file = data.find((f) => f.name === name);
+	return file ? { size: listedBytes(file), at: file.updated_at ?? null } : null;
+}
+
+function listedBytes({ metadata: object }: { metadata?: Record<string, unknown> | null }): number | null {
+	return typeof object?.size === 'number' ? object.size : null;
+}
+
+/// The map run [runId] names at [url]: its points, or why there are none.
+/// Throws when that is not known: the file did not load, this browser cannot
+/// unpack one, or it stopped for a reason that is not the file's, such as the
+/// unpack limit or the memory it takes. The phone's `ApiClient._storedMap` has the same rule.
+async function readStoredMap(
+	userId: string,
+	runId: string,
+	url: string,
+	named: () => Promise<boolean>,
+): Promise<{ points: { bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
+	const own = url === `${userId}/${runId}.json.gz`;
+	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url);
+	if (error || !stored) {
+		const gone = await storedTrackIsGone(error, {
+			own,
+			listed: async () => (await listedTrack(userId, runId)) !== null,
+			named,
+		});
+		if (gone) return { lost: 'gone', at: null };
+		throw error ? dbError(error) : new Error('No data');
+	}
+	const packed = await stored.arrayBuffer();
+	let unread: unknown = new Error('track is not a list');
+	try {
+		const points: unknown = await readTrackFile(new Blob([packed]));
+		if (Array.isArray(points)) return { points };
+	} catch (err) {
+		// The decompressor's own error for bytes it cannot unpack is a TypeError.
+		if (!(err instanceof TypeError || err instanceof SyntaxError)) throw err;
+		unread = err;
+	}
+	// Throws in a browser that can unpack nothing.
+	await readTrackFile(new Blob([(await gzipBytes(new TextEncoder().encode('[]'))) as BlobPart]));
+	const listed = own ? await listedTrack(userId, runId) : null;
+	if (listed === null || !storedTrackIsCorrupt(packed.byteLength, listed)) throw unread;
+	return { lost: 'corrupt', at: listed.at };
+}
+
+/// The ids of the runs whose map file is in the account's folder and big enough
+/// to be one, for an import to tell which maps to look at. Null when the folder
+/// was not read to the end.
+export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const ids = new Set<string>();
+	const limit = 1000;
+	for (let offset = 0; ; offset += limit) {
+		const { data, error } = await supabase.storage
+			.from(BUCKETS.runs)
+			.list(userId, { limit, offset, sortBy: { column: 'name', order: 'asc' } });
+		if (error) {
+			console.warn('the stored maps were not listed', error.message);
+			return null;
+		}
+		for (const file of data) {
+			const id = /^([^.]+)\.json\.gz$/.exec(file.name)?.[1];
+			if (id && (listedBytes(file) ?? SMALLEST_TRACK_BYTES) >= SMALLEST_TRACK_BYTES) ids.add(id);
+		}
+		if (data.length < limit) return ids;
+	}
+}
+
 /// Give a run that was saved without its map the track an import found for it
-/// later, and the bests read from it where it has none. Heart rate is kept only
+/// later, and the bests read from it where it has none. With `recorded`, the
+/// figures the track goes with, a run whose stored map is gone or corrupt is
+/// given it too. A run from Strava is given only a track that fits it
+/// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone, and 'shown' when it was given the map and
 /// people other than the runner can see the run. Throws when the track did not land, so the
@@ -2213,6 +2281,7 @@ export async function attachRunTrack(
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
+		recorded?: RunFigures;
 	},
 ): Promise<boolean | 'shown'> {
 	const userId = auth.user?.id;
@@ -2225,11 +2294,28 @@ export async function attachRunTrack(
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
 	let shown = false;
+	let repairable = false;
+	const upload = async (replace: boolean): Promise<'stored' | 'taken'> => {
+		const error = await sendTrack(gzipped, () =>
+			bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+				contentType: 'application/gzip',
+				upsert: replace,
+			}),
+		);
+		if (!error) return 'stored';
+		if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
+		throw new Error(error.message);
+	};
+	const remove = async () => {
+		await bucket.remove([path]);
+	};
 	const attached = await attachTrackWhereNone({
 		row: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.select('track_url, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s')
+				.select(
+					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
+				)
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.maybeSingle();
@@ -2238,19 +2324,19 @@ export async function attachRunTrack(
 			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
 				if (data[best] !== null) delete bests[best];
 			}
-			return data.track_url === null ? 'no_map' : 'mapped';
-		},
-		upload: async (replace) => {
-			const error = await sendTrack(gzipped, () =>
-				bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-					contentType: 'application/gzip',
-					upsert: replace,
-				}),
+			// A recompute here keeps the distance the run came with.
+			const { distance_recorded_m: before } = data;
+			const fits = mapFitsRun(
+				{ ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] },
+				track,
+				input.recorded,
 			);
-			if (!error) return 'stored';
-			if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
-			throw new Error(error.message);
+			if (data.track_url === null) return fits ? 'no_map' : 'mapped';
+			repairable = fits && data.track_url === path && input.recorded !== undefined;
+			shown = data.is_public === true || data.followers_only === true;
+			return 'mapped';
 		},
+		upload,
 		storedAt: async () => {
 			const { data, error } = await bucket.list(userId, { search: name, limit: 1 });
 			if (error) throw new Error(error.message);
@@ -2269,17 +2355,49 @@ export async function attachRunTrack(
 			shown = data.some((r) => r.is_public === true || r.followers_only);
 			return data.length > 0;
 		},
-		remove: async () => {
-			await bucket.remove([path]);
-		},
+		remove,
 	});
-	return attached && shown ? 'shown' : attached;
+	if (attached || !repairable) return attached && shown ? 'shown' : attached;
+	const named = async () => {
+		const { data, error } = await supabase
+			.from(TABLES.runs)
+			.select('track_url')
+			.eq('id', runId)
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (error) throw dbError(error);
+		return data?.track_url === path;
+	};
+	let readAt: string | null = null;
+	const repaired = await repairTrack({
+		map: async () => {
+			const map = await readStoredMap(userId, runId, path, named);
+			if ('points' in map) return 'good';
+			readAt = map.at;
+			return map.lost;
+		},
+		unchanged: async () => (await listedTrack(userId, runId))?.at === readAt,
+		upload,
+		named,
+		remove,
+	});
+	if (repaired && Object.keys(bests).length > 0) {
+		const { error } = await supabase.from(TABLES.runs).update(bests).eq('id', runId).eq('user_id', userId);
+		if (error) console.warn('the bests of a map put back were not saved', error.message);
+	}
+	return repaired && shown ? 'shown' : repaired;
 }
 
 /// Give a run already on the account the heart rate of a file matched to it,
 /// where it has none. True when it was given some. The phone's
 /// `attachImportedHrSeries` and `_giveAverageHeartRate` have the same rule.
-export async function fillRunHeartRate(runId: string, file: FileHeartRate): Promise<boolean> {
+/// [putBack] is called when the run's own map is lost, and answers whether the
+/// one it put there has heart rate.
+export async function fillRunHeartRate(
+	runId: string,
+	file: FileHeartRate,
+	putBack?: () => Promise<boolean>,
+): Promise<boolean> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const name = `${runId}.hr.json.gz`;
@@ -2309,24 +2427,9 @@ export async function fillRunHeartRate(runId: string, file: FileHeartRate): Prom
 			trackHasHeartRate: async () => {
 				const url = (await read())?.track_url;
 				if (!url) return false;
-				const { data: stored, error } = await bucket.download(url);
-				if (error || !stored) {
-					const mapName = `${runId}.json.gz`;
-					const gone = await storedTrackIsGone(error, {
-						own: url === `${userId}/${mapName}`,
-						listed: async () => {
-							const { data, error } = await bucket.list(userId, { search: mapName, limit: 1 });
-							if (error) throw new Error(error.message);
-							return data.some((f) => f.name === mapName);
-						},
-						named: async () => (await read())?.track_url === url,
-					});
-					if (gone) return false;
-					throw error ? dbError(error) : new Error('No data');
-				}
-				const track: unknown = await readTrackFile(stored);
-				if (!Array.isArray(track)) throw new Error('track is not a list');
-				return track.some((p) => p?.bpm != null);
+				const map = await readStoredMap(userId, runId, url, async () => (await read())?.track_url === url);
+				if ('lost' in map) return (await putBack?.()) ?? false;
+				return map.points.some((p) => p?.bpm != null);
 			},
 			giveAverage: async () => {
 				const kept = await changeRunMetadata(runId, (metadata) => {
@@ -8725,6 +8828,15 @@ export async function fetchPlanChangeTargets(
 		}),
 	]);
 	return { workouts, weeks };
+}
+
+/// The load check on a pending request, worked out by the server on the plan as
+/// it is now (decisions § 3662), as it answers it; `planChangeWarnings` reads it.
+/// Only the request's coach may ask.
+export async function fetchPlanChangeWarnings(requestId: string, todayIso: string): Promise<unknown> {
+	const { data, error } = await supabase.rpc('plan_change_request_warnings', { p_request_id: requestId, p_today: todayIso });
+	if (error) throw dbError(error);
+	return data;
 }
 
 /// The coach approves (the chosen lines, or all with null) or declines.
@@ -15491,16 +15603,21 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 		.delete()
 		.eq('workout_id', workoutId);
 	if (delErr) throw dbError(delErr);
+	const rows = gymSetRows(sets).map((s, i) => ({ ...s, workout_id: workoutId, set_index: i }));
+	if (rows.length === 0) return;
+	const { error: insErr } = await supabase.from(TABLES.gym_sets).insert(rows);
+	if (insErr) throw dbError(insErr);
+}
+
+function gymSetRows(sets: GymSetInput[]) {
 	// Dropped on the key, not the spelling: `gym_sets.exercise_key` is stamped
 	// from `exercise_name` by trigger under a `length >= 1` CHECK, and a name
 	// of one U+0085 trims non-empty while folding to nothing. Dropping first
 	// also keeps `set_index` contiguous — a blank in the middle used to leave a
 	// hole in the numbering the surviving sets are read back by.
-	const rows = sets
+	return sets
 		.filter((s) => namesAnExercise(s.exercise_name))
-		.map((s, i) => ({
-			workout_id: workoutId,
-			set_index: i,
+		.map((s) => ({
 			exercise_name: s.exercise_name.trim(),
 			reps: s.reps ?? null,
 			weight_kg: s.weight_kg ?? null,
@@ -15511,9 +15628,6 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 			duration_s: s.duration_s ?? null,
 			exercise_id: s.exercise_id ?? null,
 		}));
-	if (rows.length === 0) return;
-	const { error: insErr } = await supabase.from(TABLES.gym_sets).insert(rows);
-	if (insErr) throw dbError(insErr);
 }
 
 /** Postgres unique_violation: an insert under an id that already exists. */
@@ -15530,27 +15644,42 @@ export async function createGymWorkout(input: {
 	metadata?: JsonObject | null;
 	/** its version, for a caller that may have to tell which of its saves landed. */
 	last_modified_at?: string;
+	/** this save's own id, for `id`'s row to be known by later (decisions
+	 * § 3658). A database without them fails with PGRST202, nothing stored. */
+	save_id?: string | null;
 }): Promise<GymWorkout> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not signed in');
 	const nowIso = new Date().toISOString();
 	markListsStale('history');
+	const row = {
+		...(input.id ? { id: input.id } : {}),
+		title: input.title ?? null,
+		started_at: input.started_at ?? nowIso,
+		duration_s: input.duration_s ?? null,
+		notes: input.notes ?? null,
+		is_public: input.is_public ?? false,
+		// gym_workouts.metadata is NOT NULL default '{}' (20270101_001).
+		// Sending an explicit null bypasses the default and trips a 23502,
+		// so coalesce to an empty bag when the caller omits it.
+		metadata: input.metadata ?? {},
+		last_modified_at: input.last_modified_at ?? nowIso,
+	};
+	if (input.save_id) {
+		const { data: made, error: madeErr } = await supabase.rpc('create_gym_workout', {
+			p_workout: row,
+			p_sets: gymSetRows(input.sets ?? []),
+			p_save_id: input.save_id,
+		});
+		if (madeErr) throw dbError(madeErr);
+		const answer = made as unknown as { status: 'saved' | 'changed' | 'gone'; workout: GymWorkout };
+		// As an insert the server skips answers: it was deleted meanwhile.
+		if (answer.status === 'gone') throw dbError({ code: 'PGRST116', message: 'gym workout deleted' });
+		return answer.workout;
+	}
 	const { data, error } = await supabase
 		.from(TABLES.gym_workouts)
-		.insert({
-			...(input.id ? { id: input.id } : {}),
-			user_id: userId,
-			title: input.title ?? null,
-			started_at: input.started_at ?? nowIso,
-			duration_s: input.duration_s ?? null,
-			notes: input.notes ?? null,
-			is_public: input.is_public ?? false,
-			// gym_workouts.metadata is NOT NULL default '{}' (20270101_001).
-			// Sending an explicit null bypasses the default and trips a 23502,
-			// so coalesce to an empty bag when the caller omits it.
-			metadata: input.metadata ?? {},
-			last_modified_at: input.last_modified_at ?? nowIso,
-		})
+		.insert({ ...row, user_id: userId })
 		.select('*')
 		.single();
 	if (error && input.id && isDuplicateKeyError(error)) {
@@ -15661,10 +15790,22 @@ export const gymEditServer: GymEditServer = {
 export async function discardGymDraft(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
 	const held = await gymEditServer.save(id, null, {}, null);
 	if (held.status !== 'gone' && !hasSessionDraft(held.copy.row.metadata)) {
+		forgetFirstSave(id);
 		throw new GymDraftFinishedError();
 	}
-	return deleteGymWorkout(id, choice);
+	return discardGymSession(id, choice);
 }
+
+/// This tab may still keep the session for a reload, and starting its routine
+/// would take it up again (decisions § 3658).
+function forgetFirstSave(id: string): void {
+	if (auth.user) dropFirstSaves(auth.user.id, id);
+}
+
+const forgetting = (id: string) => (outcome: DeleteOutcome) => {
+	forgetFirstSave(id);
+	return outcome;
+};
 
 export class GymDraftFinishedError extends Error {}
 
@@ -15681,6 +15822,7 @@ export async function closeGymDraft(draft: GymWorkout): Promise<void> {
 		bringBack: () => false,
 	});
 	if (!closed) throw new Error('closeGymDraft');
+	forgetFirstSave(draft.id);
 }
 
 /// Flip a gym workout's visibility. Mirrors `setRoutePublic` — bidirectional
@@ -15703,7 +15845,21 @@ export async function deleteGymWorkout(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
+	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id)).then(forgetting(id));
+}
+
+/// Discards a session whose first save may still be on its way: that save is
+/// refused, with Recently deleted off too (decisions § 3658).
+export async function discardGymSession(
+	id: string,
+	choice: DeleteChoice = 'unasked',
+): Promise<DeleteOutcome> {
+	markListsStale('history');
+	return deleteItem('gym_workout', id, choice, async () => {
+		const { error } = await supabase.rpc('discard_gym_session', { p_id: id });
+		if (error?.code === 'PGRST202') await removeLiveGymWorkout(id);
+		else if (error) throw dbError(error);
+	}).then(forgetting(id));
 }
 
 /// Takes the row out of the history and leaves any copy in Recently deleted.
@@ -18795,26 +18951,6 @@ export async function setBadgeVisibility(id: string, isPublic: boolean): Promise
 		.update({ is_public: isPublic })
 		.eq('id', id);
 	if (error) throw dbError(error);
-}
-
-/** Public read for the share page — returns null for a private / missing id. */
-export async function fetchBadgeForShare(
-	id: string
-): Promise<{ badge: Achievement; ownerName: string | null } | null> {
-	const { data, error } = await supabase
-		.from(TABLES.achievements)
-		.select('*')
-		.eq('id', id)
-		.eq('is_public', true)
-		.maybeSingle();
-	if (error || !data) return null;
-	const badge = data as Achievement;
-	const { data: profile } = await supabase
-		.from('user_profiles')
-		.select('display_name')
-		.eq('id', badge.user_id)
-		.maybeSingle();
-	return { badge, ownerName: profile?.display_name ?? null };
 }
 
 export interface BadgeAwardFeedEntry {

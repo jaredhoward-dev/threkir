@@ -383,7 +383,26 @@ for (const [name, sent, held, by, want, unsure = false] of creates) {
 			copy(held),
 			`2026-12-26T10:00:0${by}+00:00`,
 		);
-		assert.deepEqual(show(made.base.sets), want);
+		assert.deepEqual(show(made.base!.sets), want);
 		assert.equal(made.unsure, unsure);
+	});
+}
+
+const named: [string, [string | null, MergeSet[]][], string[], string[] | null][] = [
+	['the one it names, whatever it shows', [['a', [bench]], ['b', [bench, row]]], ['a'], ['Bench 5x60']],
+	['one without an id, when it names none', [[null, [bench]], ['b', [bench, row]]], [], ['Bench 5x60']],
+	['none, when each had an id', [['a', [bench]], ['b', [bench, row]]], [], null],
+];
+for (const [name, sent, landed, want] of named) {
+	test(`the account says which first save it stored: ${name}`, () => {
+		const at = '2026-12-26T10:00:00.000Z';
+		const made = landedGymCreate(
+			sent.map(([saveId, x]) => ({ ...copy(x), at, saveId })),
+			copy([bench, row]),
+			'2026-12-26T11:00:00.000Z',
+			landed,
+		);
+		assert.deepEqual(made.base && show(made.base.sets), want);
+		assert.equal(made.unsure, false);
 	});
 }

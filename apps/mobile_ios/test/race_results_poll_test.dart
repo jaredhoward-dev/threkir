@@ -212,10 +212,47 @@ void main() {
     answers = false;
     await tester.pump(kRaceResultsPoll);
     expect(asks, 60);
+    expect(poll.note, RaceResultsNote.failed);
+    for (final wait in [4, 8]) {
+      await tester.pump(Duration(minutes: wait));
+      expect(poll.note, RaceResultsNote.failed);
+    }
+    await tester.pump(kRaceResultsPollCap);
+    expect(asks, 60 + kRaceResultsLastTries);
     expect(poll.note, RaceResultsNote.endedFailed);
-    expect(told, 1);
+    expect(told, 2);
+    await tester.pump(const Duration(hours: 1));
+    expect(asks, 60 + kRaceResultsLastTries);
     poll.readElsewhere();
     expect(poll.note, RaceResultsNote.ended);
+
+    poll.restart();
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(kRaceResultsPollCap);
+    }
+    // 2, 6 and 14 minutes in, then every ten to 124, and the three tries.
+    expect(asks, 63 + 14 + kRaceResultsLastTries,
+        reason: 'failures before the last ask use none of its tries, and a '
+            'Retry has all of them again');
+    expect(poll.note, RaceResultsNote.endedFailed);
+    poll.dispose();
+  });
+
+  testWidgets('a last check made again and answered ends the checks there',
+      (tester) async {
+    start(tester);
+    poll.follow('a', finished: true);
+    for (var i = 0; i < 59; i++) {
+      await tester.pump(kRaceResultsPoll);
+    }
+    answers = false;
+    await tester.pump(kRaceResultsPoll);
+    answers = true;
+    await tester.pump(const Duration(minutes: 4));
+    expect(asks, 61);
+    expect(poll.note, RaceResultsNote.ended);
+    await tester.pump(const Duration(hours: 1));
+    expect(asks, 61);
     poll.dispose();
   });
 

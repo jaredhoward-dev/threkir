@@ -338,14 +338,26 @@
 	// --- Saved routes --------------------------------------------------------
 
 	let savedIds = $state<Set<string>>(new Set());
+	/// Unread saves are neither saved nor not: the bookmark claims no state and
+	/// a press only ever saves (decisions § 3672).
+	let savesUnread = $state(false);
 	let saveBusy = $state<Set<string>>(new Set());
 
 	async function loadSavedIds() {
 		await auth.ready();
 		if (!auth.loggedIn) return;
-		const { data } = await supabase.from('saved_routes').select('route_id').limit(1000);
-		savedIds = new Set((data ?? []).map((r) => r.route_id as string));
+		const { data, error } = await supabase.from('saved_routes').select('route_id').limit(1000);
+		savesUnread = error !== null;
+		if (error) {
+			console.warn('[explore] saved routes read failed', error);
+			return;
+		}
+		savedIds = new Set(data.map((r) => r.route_id as string));
 	}
+
+	$effect(() => {
+		if (selected?.layer === 'routes' && untrack(() => savesUnread)) void loadSavedIds();
+	});
 
 	async function toggleSave(item: Item) {
 		if (!auth.loggedIn || saveBusy.has(item.id)) return;
@@ -1163,7 +1175,7 @@
 					<button
 						type="button"
 						class="btn btn-secondary"
-						aria-pressed={saved}
+						aria-pressed={savesUnread && !saved ? undefined : saved}
 						aria-disabled={saveBusy.has(selected.id)}
 						onclick={() => selected && void toggleSave(selected)}
 						data-testid="explore-card-save"

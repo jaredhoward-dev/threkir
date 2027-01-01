@@ -32,7 +32,7 @@ export const translation: GuideTranslation = {
 						'Abra o seu clube, vá até a aba **Eventos** e clique em **Novo evento**.',
 						'Em **Tipo de evento**, escolha **Aula**. Rota, distância, ritmo e resultados de prova desaparecem, porque uma aula não precisa deles.',
 						'Preencha a **Modalidade**, por exemplo “Pilates reformer”. Ela indica o estilo na listagem.',
-						'Se quiser, defina a **Duração padrão do treino** em minutos. Com uma disciplina ou uma duração definida, os participantes ganham um botão **Registrar como treino** na página da aula.',
+						'Se quiser, defina a **Duração padrão do treino** em minutos. Com uma modalidade ou uma duração definida, os participantes ganham um botão **Registrar como treino** na página da aula.',
 						'Se quiser, escolha um **Plano de sessão** para vincular a sua sequência cronometrada. Deixando em **Nenhum**, a aula acontece sem sequência.',
 						'Dê a ela um **Título** e depois a **Data**, o **Horário de início**, a **Duração** e um **Ponto de encontro** que um desconhecido consiga encontrar, como o endereço do estúdio.',
 					],
@@ -66,7 +66,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'A disciplina, o horário, o local, o **Preço** e uma linha sobre cancelamento, como **Cancelamento gratuito até 24 horas antes do início**.',
+						'A modalidade, o horário, o local, o **Preço** e uma linha sobre cancelamento, como **Cancelamento gratuito até 24 horas antes do início**.',
 						'Um botão com o texto *Inscrever-se · US$ 22* (com o seu preço) que leva ao pagamento. Quando a pessoa volta, ele mostra **Pagamento confirmado — sua inscrição está feita.**',
 						'**Esgotado** quando os tapetes acabam, com **Entrar na lista de espera** enquanto as vendas estão abertas ([[guide:waitlist-and-claim-window|como funciona a lista de espera]]), e **Inscrições encerradas** quando as vendas terminam.',
 						'A sua sequência em **Sequência da sessão**. A pessoa pode abri-la e clicar em **Iniciar sessão** para acompanhar em casa.',

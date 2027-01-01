@@ -306,6 +306,93 @@ void main() {
     }
   });
 
+  testWidgets('a sheet with a side width stands at the map\'s start edge, '
+      'the stack beside it on the bar', (tester) async {
+    const screen = Size(844, 390);
+    const bars = FakeViewPadding(left: 47, right: 47, bottom: 21);
+    EdgeInsets? chrome;
+    Widget page(double side) => MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: Builder(builder: (context) {
+            chrome = MapChromeInsets.of(context);
+            return _map;
+          }),
+          controls: [_locate()],
+          attribution: const Text('credit'),
+          sheet: MapFirstSheet(
+            sideWidth: (_) => side,
+            slivers: [
+              SliverList.list(children: [
+                for (var i = 0; i < 40; i++)
+                  SizedBox(height: 40, child: Text('row $i')),
+              ]),
+            ],
+          ),
+        );
+    await _pump(tester, page(400), size: screen, inset: bars);
+    final surface = find.descendant(
+        of: find.byKey(const ValueKey('map-first-sheet')),
+        matching: find.byType(Material));
+    final sheet = tester.getRect(surface.first);
+    expect(sheet, const Rect.fromLTRB(0, 56, 400, 390));
+    expect(tester.getRect(find.byKey(const ValueKey('map'))).size,
+        const Size(844, 334),
+        reason: 'the map still runs edge to edge');
+    expect(chrome, const EdgeInsets.fromLTRB(400, 0, 47, 21));
+    expect(tester.getTopLeft(find.text('row 0')).dx, 47,
+        reason: 'clear of the cutout');
+    final credit = tester.getRect(find.text('credit'));
+    expect(credit.left, greaterThanOrEqualTo(400));
+    expect(credit.bottom, 390 - 21);
+    expect(tester.getRect(find.byType(FloatingActionButton)).right,
+        844 - 47 - MapControlSeat.end);
+
+    await tester.scrollUntilVisible(find.text('row 39'), 200,
+        scrollable: find.descendant(
+            of: find.byKey(const ValueKey('map-first-sheet')),
+            matching: find.byType(Scrollable)));
+    expect(tester.getRect(find.text('row 39')).bottom,
+        lessThanOrEqualTo(390 - 21));
+    expect(tester.getRect(surface.first), sheet,
+        reason: 'its list scrolls; the sheet does not move');
+
+    await _pump(tester, page(0), size: screen, inset: bars);
+    expect(tester.getRect(surface.first).width, 844);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a lower limit brings a raised sheet down, and its controls '
+      'back', (tester) async {
+    final controller = DraggableScrollableController();
+    addTearDown(controller.dispose);
+    Widget page(double max) => MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          controls: [_locate()],
+          sheet: MapFirstSheet(
+            controller: controller,
+            maxSize: max,
+            slivers: const [SliverToBoxAdapter(child: SizedBox(height: 900))],
+          ),
+        );
+    await _pump(tester, page(0.85));
+    controller.jumpTo(0.85);
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton).hitTestable(), findsNothing);
+
+    await _pump(tester, page(0.5));
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(find
+        .descendant(
+            of: find.byKey(const ValueKey('map-first-sheet')),
+            matching: find.byType(Material))
+        .first);
+    expect(sheet.top, closeTo(56 + (_size.height - 56) / 2, 0.5));
+    final locate = find.byType(FloatingActionButton).hitTestable();
+    expect(locate, findsOneWidget);
+    expect(sheet.top - tester.getRect(locate).bottom, lessThan(24));
+  });
+
   testWidgets('landscape: the sheet content clears a side nav bar',
       (tester) async {
     const landscape = Size(640, 320);
