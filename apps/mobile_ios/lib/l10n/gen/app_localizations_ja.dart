@@ -6533,7 +6533,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count人参加';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count人が参加',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8053,7 +8058,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailDriftOverFlag(int pct) {
-    return '今週はここまで、計画より$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
+    return '今週はここまで、プランより$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
   }
 
   @override
@@ -8183,7 +8188,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planDetailReplanOnTrack => '計画は順調です — 調整は不要です。';
+  String get planDetailReplanOnTrack => 'プランは順調です — 調整は不要です。';
 
   @override
   String get planDetailReplanRunsUnavailable =>
@@ -8792,7 +8797,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachSuggestPlanOnTrack => '目標タイムに向けて順調ですか？';
 
   @override
-  String get coachSuggestPlanLongRun => '今週のロングランはなぜ大切なの？';
+  String get coachSuggestPlanLongRun => '今週のロング走はなぜ大切なの？';
 
   @override
   String get coachSuggestPlanToday => '今日のワークアウトでは何に集中すべき？';
@@ -17420,7 +17425,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String racesMatchPrompt(String name) {
-    return 'これは$nameでしたか？公式結果をインポートします。';
+    return 'これは$nameでしたか？公式結果をインポートしましょう。';
   }
 
   @override
@@ -17486,7 +17491,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '全体ではなくあなたの結果だけをインポートするため、ゼッケン番号を入力してください。';
 
   @override
-  String get racesPasteResultHint => 'レースの結果ページから完走の詳細を入力してください。';
+  String get racesPasteResultHint => 'レースの結果ページから完走情報を入力してください。';
 
   @override
   String get racesSave => '保存';
@@ -25626,7 +25631,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreNearestSegment => '最も近いセグメント';
 
   @override
-  String get exploreBuildRouteHere => 'ここでルートを作る';
+  String get exploreBuildRouteHere => 'ここでルートを作成';
 
   @override
   String get exploreMapZoomIn => '拡大';

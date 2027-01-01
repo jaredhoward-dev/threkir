@@ -7136,7 +7136,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count participants';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count participants',
+      one: '$count participant',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7197,7 +7203,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get clubDetailWriteReplyHint => 'Écrire une réponse…';
+  String get clubDetailWriteReplyHint => 'Écrivez une réponse…';
 
   @override
   String get clubDetailSend => 'Envoyer';
@@ -9684,7 +9690,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String coachGenericError(int code) {
-    return 'Erreur Coach ($code)';
+    return 'Erreur du Coach ($code)';
   }
 
   @override
@@ -9697,7 +9703,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get coachTransportError =>
-      'Impossible de joindre Coach. Vérifiez votre connexion et réessayez.';
+      'Impossible de joindre le Coach. Vérifiez votre connexion et réessayez.';
 
   @override
   String get coachStreamFailed =>
@@ -13200,7 +13206,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSocialNoComments => 'Pas encore de commentaires.';
 
   @override
-  String get runSocialReplyHint => 'Écrire une réponse…';
+  String get runSocialReplyHint => 'Écrivez une réponse…';
 
   @override
   String get runSocialCommentHint => 'Ajouter un commentaire…';

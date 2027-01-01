@@ -6617,12 +6617,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String profileNotifEventCancelTitled(String title) {
-    return 'Se canceló una ocurrencia de «$title»';
+    return 'Se canceló una fecha de «$title»';
   }
 
   @override
   String get profileNotifEventCancel =>
-      'Se canceló una ocurrencia de un evento al que confirmaste asistencia';
+      'Se canceló una fecha de un evento al que confirmaste asistencia';
 
   @override
   String profileNotifClubJoinRequest(String name) {
@@ -6663,12 +6663,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String profileNotifEventCancelRefundedTitled(String title) {
-    return 'Se canceló una ocurrencia de «$title»: te estamos reembolsando el pago';
+    return 'Se canceló una fecha de «$title»: te estamos reembolsando el pago';
   }
 
   @override
   String get profileNotifEventCancelRefunded =>
-      'Se canceló una ocurrencia de un evento que pagaste: te estamos reembolsando el pago';
+      'Se canceló una fecha de un evento que pagaste: te estamos reembolsando el pago';
 
   @override
   String profileNotifWaitlistSlotTitled(String title) {
@@ -6792,7 +6792,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discoverCadenceAny => 'Cualquier frecuencia';
 
   @override
-  String get discoverOneOff => 'Puntual';
+  String get discoverOneOff => 'Una vez';
 
   @override
   String get discoverWeekly => 'Semanal';
@@ -7103,7 +7103,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count asistirán';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count asisten',
+      one: '$count asiste',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7338,7 +7344,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventCouldNotOpenMaps => 'No se pudieron abrir los mapas.';
 
   @override
-  String get eventPickOccurrence => 'ELIGE UNA OCURRENCIA';
+  String get eventPickOccurrence => 'ELIGE UNA FECHA';
 
   @override
   String get eventTargetPace => 'Ritmo objetivo';
@@ -7492,7 +7498,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventRsvpMaybe => 'Quizás';
 
   @override
-  String get eventOccurrenceCancelled => 'Esta ocurrencia se canceló.';
+  String get eventOccurrenceCancelled => 'Esta fecha se canceló.';
 
   @override
   String get eventOccurrenceMoved =>
@@ -21544,7 +21550,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get eventCancelOccurrence => 'Cancelar esta ocurrencia';
+  String get eventCancelOccurrence => 'Cancelar esta fecha';
 
   @override
   String get eventCancelEvent => 'Cancelar evento';
@@ -21554,7 +21560,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelOccurrenceBody =>
-      'Solo se anula esta ocurrencia: el resto de la serie no se ve afectado. Se notifica a todos los que confirmaron (asistirán, quizás o en lista de espera).';
+      'Solo se anula esta fecha: el resto de la serie no se ve afectado. Se notifica a todos los que confirmaron (asistirán, quizás o en lista de espera).';
 
   @override
   String get eventCancelEventBody =>
@@ -21562,7 +21568,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelSeriesBody =>
-      'La serie termina ahora y no se programan más ocurrencias. Se cancela cada próxima ocurrencia a la que alguien respondió y se avisa a esas personas.';
+      'La serie termina ahora y no se programan más fechas. Se cancelan todas las próximas fechas a las que alguien respondió y se avisa a esas personas.';
 
   @override
   String get eventCancelPaidNote =>
@@ -21789,19 +21795,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelNotOrganiser =>
-      'Solo un organizador de este club puede cancelar una ocurrencia.';
+      'Solo un organizador de este club puede cancelar una fecha.';
 
   @override
   String get eventCancelFailed => 'No se pudo cancelar. Inténtalo de nuevo.';
 
   @override
-  String get eventReinstateOccurrence => 'Restablecer esta ocurrencia';
+  String get eventReinstateOccurrence => 'Restablecer esta fecha';
 
   @override
   String get eventReinstateEvent => 'Restablecer este evento';
 
   @override
-  String get eventReinstateFailed => 'No se pudo restablecer esta ocurrencia';
+  String get eventReinstateFailed => 'No se pudo restablecer esta fecha';
 
   @override
   String get eventEventCancelled => 'Este evento se canceló.';

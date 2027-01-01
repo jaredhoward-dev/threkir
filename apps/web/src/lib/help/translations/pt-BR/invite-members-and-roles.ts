@@ -54,7 +54,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Aprovar ou rejeitar solicitações de entrada',
+			heading: 'Aprovar ou recusar solicitações de entrada',
 			blocks: [
 				{
 					type: 'p',
@@ -63,7 +63,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Na web, selecione **Aprovar** ou **Rejeitar** em cada solicitação, ou **Aprovar todas** quando houver várias esperando. Rejeitar pede que você confirme antes.',
+						'Na web, selecione **Aprovar** ou **Recusar** em cada solicitação, ou **Aprovar todas** quando houver várias esperando. Recusar pede que você confirme antes.',
 						'No app para celular, abra a aba **Membros** do clube e toque em **Aprovar** ou **Recusar** em cada solicitação.',
 					],
 				},

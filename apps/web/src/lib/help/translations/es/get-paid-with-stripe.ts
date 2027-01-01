@@ -60,7 +60,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'No reembolses a un comprador a mano en Stripe. Usa las vías de la propia app ([[guide:refund-policies|la cancelación de un comprador]] o [[guide:cancel-a-class|cancelar una ocurrencia]]), que revierten a la vez tu pago y la comisión de la plataforma y mantienen correctas tus cifras de ingresos.',
+					text: 'No reembolses a un comprador a mano en Stripe. Usa las vías de la propia app ([[guide:refund-policies|la cancelación de un comprador]] o [[guide:cancel-a-class|cancelar una fecha]]), que revierten a la vez tu pago y la comisión de la plataforma y mantienen correctas tus cifras de ingresos.',
 				},
 			],
 		},

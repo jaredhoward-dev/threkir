@@ -9048,7 +9048,7 @@
   "@clubDetailNextEvent": {
     "description": "Section label on the next-event card"
   },
-  "clubDetailGoingCount": "{count} going",
+  "clubDetailGoingCount": "{count, plural, one{{count} going} other{{count} going}}",
   "@clubDetailGoingCount": {
     "description": "Attendee count line on event cards",
     "placeholders": {

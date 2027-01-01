@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_LOCALES, type Locale } from './locale';
@@ -155,7 +155,40 @@ const PAIRS: [web: string, arb: string][] = [
 	['coachingAthlete.statusSkipped', 'coachingAthleteStatusSkipped'],
 	['coachingAthlete.statusMissed', 'coachingAthleteStatusMissed'],
 	['coachingAthlete.missedCount', 'coachingAthleteMissedCount'],
+	// The club page, a photo's caption, an event that does not repeat and an
+	// imported race result.
+	['discover.oneOff', 'discoverOneOff'],
+	['clubEvent.recurrenceOneOff', 'eventRecurrenceOneOff'],
+	['clubHome.inviteOnly', 'clubDetailInviteOnly'],
+	['clubHome.rejectRequestTitle', 'clubDetailDenyTitle'],
+	['clubHome.replyPlaceholder', 'clubDetailWriteReplyHint'],
+	['clubHome.sessionTemplatesTitle', 'clubDetailSessionTemplatesTitle'],
+	['clubHome.sessionAdopted', 'clubDetailSessionAdopted'],
+	['clubHome.gymRoutineTemplatesTitle', 'clubDetailGymRoutineTemplatesTitle'],
+	['clubHome.gymRoutineTemplatesHint', 'clubDetailGymRoutineTemplatesHint'],
+	['runPhotos.editCaption', 'runPhotosEditCaption'],
+	['routePhotos.editCaption', 'routePhotosEditCaption'],
+	['clubPhotos.editCaption', 'clubPhotosEditCaption'],
+	['runPhotos.captionUpdateFailed', 'runPhotosCaptionError'],
+	['routePhotos.captionUpdateFailed', 'routePhotosCaptionError'],
+	['clubPhotos.captionUpdateFailed', 'clubPhotosCaptionError'],
+	['races.importResult', 'racesImportResult'],
+	['races.matchPrompt', 'racesMatchPrompt'],
+	['races.matchConfirm', 'racesMatchConfirm'],
+	['races.imported', 'racesImported'],
+	['races.officialResult', 'racesOfficialResult'],
+	['clubEvent.occurrenceCancelled', 'eventOccurrenceCancelled'],
+	['clubEvent.cancelSeriesBody', 'eventCancelSeriesBody'],
+	['explore.buildHere', 'exploreBuildRouteHere'],
 ];
+
+// The same words, where the two catalogues name the count differently.
+const SAME_BUT_FOR_THE_COUNT: [web: string, arb: string][] = [['clubHome.goingCount', 'clubDetailGoingCount']];
+const withoutCountName = (text: string) =>
+	text
+		.replace(/\{\w+, plural, */g, '{plural, ')
+		.replace(/#|\{\w+\}/g, '{}')
+		.replace(/ \{/g, '{');
 
 // The phone sets these headings in capitals; the words are the web's.
 const CAPITALS_ON_PHONE: [web: string, arb: string][] = [
@@ -206,6 +239,11 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	// A missed workout is not a skipped one: the coach's page showed both words
 	// swapped between web and the phone.
 	{ locale: 'es', keys: /^coachingAthlete\.?(statusMissed|missedCount)$/i, words: /omitid/i, use: 'perdido' },
+	{ locale: 'es', keys: /./, words: /ocurrencias?/i, use: 'fecha' },
+	{ locale: 'de', keys: /./, words: /zielpace/i, use: 'Zieltempo' },
+	{ locale: 'de', keys: /^(run|route|club)Photos/, words: /beschriftung|fototitel/i, use: 'Bildunterschrift' },
+	{ locale: 'es', keys: /^(run|route|club)Photos/, words: /título de la foto/i, use: 'pie de foto' },
+	{ locale: 'ja', keys: /^races/, words: /公式記録|記録を(インポート|貼り付け)/, use: '結果' },
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -225,6 +263,11 @@ for (const loc of SUPPORTED_LOCALES) {
 		for (const [w, a] of PAIRS) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
 			assert.equal(arb[a], web[w], `${loc}: mobile ${a} differs from web ${w}`);
+		}
+		for (const [w, a] of SAME_BUT_FOR_THE_COUNT) {
+			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
+			assert.match(web[w], /, plural,/, `${loc}: ${w} reads a count of one as a plural`);
+			assert.equal(withoutCountName(arb[a]), withoutCountName(web[w]), `${loc}: mobile ${a} differs from web ${w}`);
 		}
 		for (const [w, a] of CAPITALS_ON_PHONE) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
@@ -260,3 +303,13 @@ for (const { locale, words, use } of SKIPPED_WORKOUT_NOT) {
 		}
 	});
 }
+
+test('es: the help guides and emails call one date of a series a fecha, as the event page does', () => {
+	const guides = resolve(HERE, '../help/translations/es');
+	const files = readdirSync(guides).map((name) => resolve(guides, name));
+	assert.ok(files.length > 0);
+	files.push(resolve(HERE, '../../../../job_worker/internal/email_i18n.go'));
+	for (const file of files) {
+		assert.doesNotMatch(readFileSync(file, 'utf8'), /ocurrencias?|sesi(ón|ones) canceladas?/i, file);
+	}
+});

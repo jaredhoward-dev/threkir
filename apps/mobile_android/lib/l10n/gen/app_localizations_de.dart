@@ -2996,7 +2996,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'Die Paces deines Plans konnten nicht geladen werden. Einige Schritte haben deshalb kein Zieltempo.';
+      'Die Zieltempos deines Plans konnten nicht geladen werden. Einige Schritte haben deshalb kein Zieltempo.';
 
   @override
   String runWorkoutLoaded(int count) {
@@ -7124,7 +7124,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count Zusagen';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dabei',
+      one: '$count dabei',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7186,7 +7192,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get clubDetailWriteReplyHint => 'Antwort schreiben …';
+  String get clubDetailWriteReplyHint => 'Antwort schreiben…';
 
   @override
   String get clubDetailSend => 'Senden';
@@ -7291,14 +7297,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get clubDetailAdopt => 'Übernehmen';
 
   @override
-  String get clubDetailSessionTemplatesTitle => 'Sitzungsvorlagen';
+  String get clubDetailSessionTemplatesTitle => 'Session-Vorlagen';
 
   @override
   String get clubDetailSessionAdopted =>
-      'Sitzung zu deinen Plänen hinzugefügt.';
+      'Session zu deinen Plänen hinzugefügt.';
 
   @override
-  String get clubDetailGymRoutineTemplatesTitle => 'Gym-Routinevorlagen';
+  String get clubDetailGymRoutineTemplatesTitle => 'Gym-Routine-Vorlagen';
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>
@@ -8769,15 +8775,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailMissedLongMakeUp =>
-      'Du hast den Long Run dieser Woche verpasst — hol ihn nach, wenn du kannst. Das ist die wichtigste Einheit.';
+      'Du hast den langen Lauf dieser Woche verpasst — hol ihn nach, wenn du kannst. Das ist die wichtigste Einheit.';
 
   @override
   String get planDetailMissedLongTaper =>
-      'Du hast einen Long Run verpasst, aber du tapest — lass ihn aus und bleib frisch für das Rennen.';
+      'Du hast einen langen Lauf verpasst, aber du bist im Tapering — lass ihn aus und bleib frisch für das Rennen.';
 
   @override
   String get planDetailMissedLongRecovery =>
-      'Du hast einen Long Run verpasst — verzichte auf das Nachholen. Eine Entlastungswoche steht an und dein Körper nutzt die Ruhe.';
+      'Du hast einen langen Lauf verpasst — verzichte auf das Nachholen. Eine Entlastungswoche steht an und dein Körper nutzt die Ruhe.';
 
   @override
   String get planDetailReplan => 'Restliche Wochen neu planen';
@@ -8794,7 +8800,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailAdjustReplanDesc =>
-      'Holt einen verpassten Long Run nach oder nimmt die nächste Woche zurück, wenn du mehr gelaufen bist als geplant. Nutze das, wenn eine Woche nicht nach Plan lief.';
+      'Holt einen verpassten langen Lauf nach oder nimmt die nächste Woche zurück, wenn du mehr gelaufen bist als geplant. Nutze das, wenn eine Woche nicht nach Plan lief.';
 
   @override
   String get planDetailAdjustAdaptiveDesc =>
@@ -8995,7 +9001,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String planDetailReplanMakeUp(String from, String to) {
-    return 'Long Run $from → $to — verpassten Long Run nachholen';
+    return 'Langer Lauf $from → $to — verpassten langen Lauf nachholen';
   }
 
   @override
@@ -14034,7 +14040,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String workoutEditPaceLabel(String unit) {
-    return 'Zielpace (mm:ss /$unit)';
+    return 'Zieltempo (mm:ss /$unit)';
   }
 
   @override
@@ -14117,7 +14123,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get workoutEditErrPace => 'Pace muss wie 5:30 aussehen';
+  String get workoutEditErrPace => 'Zieltempo muss wie 5:30 aussehen';
 
   @override
   String workoutEditSaveError(String error) {
@@ -27614,7 +27620,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreNearestSegment => 'Nächstes Segment';
 
   @override
-  String get exploreBuildRouteHere => 'Hier eine Route bauen';
+  String get exploreBuildRouteHere => 'Hier eine Route erstellen';
 
   @override
   String get exploreMapZoomIn => 'Hineinzoomen';

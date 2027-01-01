@@ -67,6 +67,8 @@ other{{count} …}}`; web: `{n, plural, one {# …} other {# …}}`.
 | English | German | Evidence / note |
 |---|---|---|
 | run (noun) | Lauf / Läufe | `nav.runs` "Läufe"; activity type `activityType.run` "Laufen"; nav verb `navRun` "Lauf" |
+| target pace | **Zieltempo** | settled 2027-01-01, both surfaces; never "Zielpace" (`cross_platform_terms.test.ts`) |
+| caption (of a photo) | **Bildunterschrift** | settled 2027-01-01, both surfaces; never "Beschriftung" (a label) or "Fototitel" |
 | pace | **Tempo** | 4 mobile + 8 web stat labels (`runStatPace`, `runDetail.pace`). See inconsistency 1 |
 | split | Splits | `runDetailSectionSplits`, `prefs.cue.splits` |
 | lap | Runde / Runden | |

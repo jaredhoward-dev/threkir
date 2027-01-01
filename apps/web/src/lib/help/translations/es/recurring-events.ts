@@ -3,7 +3,7 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'recurring-events',
 	title: 'Configurar un evento recurrente del club',
-	summary: 'Convierte un evento del club en una serie semanal, quincenal o mensual, confirma tu asistencia a una sola fecha y cancela una ocurrencia sin tocar el resto.',
+	summary: 'Convierte un evento del club en una serie semanal, quincenal o mensual, confirma tu asistencia a una sola fecha y cancela una fecha sin tocar el resto.',
 	sections: [
 		{
 			heading: 'Crear la serie',
@@ -19,7 +19,7 @@ export const translation: GuideTranslation = {
 						'Rellena el **Título**, la **Hora de inicio** y los demás datos como en un evento único. La hora de inicio que elijas es la primera fecha de la serie.',
 						'En **Repetición**, elige **Semanal**, **Cada 2 semanas** o **Mensual** en lugar de **Una vez**.',
 						'En una serie semanal o quincenal, elige los días de la semana en **En estos días:**. Una serie mensual se repite el mismo día del mes que la fecha de inicio.',
-						'Decide cuándo termina la serie: pon una fecha en **Termina el**, un número de ocurrencias en **Termina tras**, o ambas cosas, y manda lo que llegue antes. Si dejas los dos vacíos, se sigue repitiendo.',
+						'Decide cuándo termina la serie: pon el último día en **Termina el**, un número de fechas en **Termina tras**, o ambas cosas, y manda lo que llegue antes. Si dejas los dos vacíos, se sigue repitiendo.',
 						'Selecciona **Crear evento**.',
 					],
 				},
@@ -44,7 +44,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre el evento y escoge la fecha en **Elige una ocurrencia**, que en la app móvil aparece como **ELIGE UNA OCURRENCIA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.',
+						'Abre el evento y busca **Elige una fecha**, que en la app móvil aparece como **ELIGE UNA FECHA**. En la web se muestran las próximas fechas, y **Mostrar las 12 próximas** (el número indica cuántas fechas quedan) despliega todas las fechas del próximo año. La app móvil muestra desde el principio todas las fechas del próximo año.',
 						'Elige **Me apunto**, **Quizás** o **No puedo** para esa fecha.',
 					],
 				},
@@ -55,7 +55,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Cancelar una ocurrencia',
+			heading: 'Cancelar una sola fecha',
 			blocks: [
 				{
 					type: 'p',
@@ -65,23 +65,23 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Abre el evento, en la web o en la app móvil, y elige la fecha que tienes que cancelar.',
-						'En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta ocurrencia**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla del evento, y toca **Cancelar esta ocurrencia**.',
+						'En la web, abre **Acciones del evento**, en la parte superior del evento, y selecciona **Cancelar esta fecha**. En la app móvil, abre el menú ⋮, en la parte superior de la pantalla del evento, y toca **Cancelar esta fecha**.',
 						'Añade un **Motivo (opcional)**, como un recorrido inundado o un día festivo, y confirma. Selecciona **Mantener** si cambias de opinión.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. La fecha muestra **Esta ocurrencia se canceló.** y nadie puede confirmar asistencia a ella. Para recuperarla, selecciona **Restablecer esta ocurrencia**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Sesiones canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web.',
+					text: 'Todas las personas que confirmaron su asistencia a esa fecha, tanto si iban, como si respondieron quizás o estaban en lista de espera, reciben una notificación. En ella aparece **Esta fecha se canceló.** y ya nadie puede confirmar su asistencia. Para recuperarla, selecciona **Restablecer esta fecha**: en la web está debajo de ese mensaje y junto a cada fecha en la lista **Fechas canceladas** que ven los organizadores, y en la app móvil es un botón en la pantalla de la fecha cancelada. El selector de fechas de la app móvil no muestra las fechas canceladas, así que, si ya no puedes llegar a ella desde ahí, restablécela en la web.',
 				},
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y en el menú ⋮ en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las ocurrencias de la serie, no solo una.',
+					text: 'Para cancelar todas las fechas que quedan, selecciona **Cancelar toda la serie**, que está en **Acciones del evento** en la web y en el menú ⋮ en la app móvil: la serie termina en ese momento y se avisa a todas las personas que respondieron a una fecha próxima. **Eliminar evento** elimina todas las fechas de la serie, no solo una.',
 				},
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Si el evento es una clase de pago, cancelar una ocurrencia reembolsa el importe completo a todas las personas inscritas en ella. Consulta [[guide:host-a-paid-yoga-class|Organizar una clase de pago de yoga]].',
+					text: 'Si el evento es una clase de pago, cancelar una fecha reembolsa el importe completo a todas las personas inscritas para ese día. Consulta [[guide:host-a-paid-yoga-class|Organizar una clase de pago de yoga]].',
 				},
 			],
 		},

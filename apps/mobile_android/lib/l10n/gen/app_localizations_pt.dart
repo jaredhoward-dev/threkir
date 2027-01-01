@@ -6406,7 +6406,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String profileNotifClubPost(String name) {
-    return '$name publicou num clube em que participas';
+    return '$name publicou num clube em que participa';
   }
 
   @override
@@ -6700,10 +6700,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Um evento a que vai comparecer está a chegar';
 
   @override
-  String get profileNotifAchievement => 'Ganhaste uma nova conquista';
+  String get profileNotifAchievement => 'Ganhou uma nova conquista';
 
   @override
-  String get profileNotifChallengeComplete => 'Completaste um desafio';
+  String get profileNotifChallengeComplete => 'Completou um desafio';
 
   @override
   String get profileNotifContentHidden =>
@@ -7098,7 +7098,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clubDetailRequestPending => 'Pedido pendente';
 
   @override
-  String get clubDetailInviteOnly => 'Apenas com convite';
+  String get clubDetailInviteOnly => 'Apenas por convite';
 
   @override
   String get clubDetailRequest => 'Solicitar';
@@ -7114,7 +7114,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count confirmados';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vão',
+      one: '$count vai',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7291,7 +7297,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>
-      'Os membros podem adotar uma rotina de ginásio do clube nas próprias rotinas. As edições numa cópia não se propagam para o modelo.';
+      'Os membros podem adotar uma rotina de ginásio do clube nas suas próprias rotinas. Edições numa cópia não voltam para o modelo.';
 
   @override
   String get clubDetailGymRoutineAdopted =>
@@ -9262,7 +9268,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get workoutAdviceTempo =>
-      '“Confortavelmente difícil”. deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
+      '“Confortavelmente difícil”. Deve sentir que conseguiria manter o ritmo por cerca de uma hora em esforço máximo, mas não mais.';
 
   @override
   String get workoutAdviceInterval =>
@@ -9639,11 +9645,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get coachArchiveConfirm => 'Novo chat';
 
   @override
-  String get coachSignInFirst => 'Por favor, entre primeiro.';
+  String get coachSignInFirst => 'Inicie sessão primeiro.';
 
   @override
   String get coachSessionExpired =>
-      'A sua sessão expirou. Por favor, entre novamente.';
+      'A sua sessão expirou. Inicie sessão novamente.';
 
   @override
   String coachDailyLimitError(int limit) {
@@ -17569,7 +17575,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os marcadores que vieram no ficheiro podem ser alterados depois de a rota sincronizar.';
 
   @override
-  String get routeMarkerSnapToggle => 'Ajustar à linha do percurso';
+  String get routeMarkerSnapToggle => 'Ajustar à linha da rota';
 
   @override
   String get routeMarkerPlaced =>
@@ -25960,12 +25966,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String eventRacePreflightFarStart(String course) {
-    return '$course: a linha de partida está a mais de 100 m do trajeto.';
+    return '$course: a linha de partida está a mais de 100 m da rota.';
   }
 
   @override
   String eventRacePreflightFarFinish(String course) {
-    return '$course: a linha de chegada está a mais de 100 m do trajeto.';
+    return '$course: a linha de chegada está a mais de 100 m da rota.';
   }
 
   @override
@@ -37250,7 +37256,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get clubDetailRequestPending => 'Solicitação pendente';
 
   @override
-  String get clubDetailInviteOnly => 'Apenas com convite';
+  String get clubDetailInviteOnly => 'Apenas por convite';
 
   @override
   String get clubDetailRequest => 'Solicitar';
@@ -37266,7 +37272,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count confirmados';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vão',
+      one: '$count vai',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -37443,7 +37455,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>
-      'Os membros podem adotar uma rotina de academia do clube nas próprias rotinas. As edições em uma cópia não se propagam para o modelo.';
+      'Os membros podem adotar uma rotina de academia do clube em suas próprias rotinas. Edições em uma cópia não voltam para o modelo.';
 
   @override
   String get clubDetailGymRoutineAdopted =>
@@ -47713,7 +47725,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Os marcadores que vieram no arquivo podem ser alterados depois que a rota sincronizar.';
 
   @override
-  String get routeMarkerSnapToggle => 'Ajustar à linha do percurso';
+  String get routeMarkerSnapToggle => 'Ajustar à linha da rota';
 
   @override
   String get routeMarkerPlaced =>
@@ -56098,12 +56110,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String eventRacePreflightFarStart(String course) {
-    return '$course: a linha de largada está a mais de 100 m do trajeto.';
+    return '$course: a linha de largada está a mais de 100 m da rota.';
   }
 
   @override
   String eventRacePreflightFarFinish(String course) {
-    return '$course: a linha de chegada está a mais de 100 m do trajeto.';
+    return '$course: a linha de chegada está a mais de 100 m da rota.';
   }
 
   @override
