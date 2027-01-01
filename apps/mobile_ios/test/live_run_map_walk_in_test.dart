@@ -1,3 +1,5 @@
+import 'dart:collection' show ListBase;
+
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -8,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/course_walk_tag.dart';
 import '../lib/widgets/live_run_map.dart';
 import 'app_font.dart';
 
@@ -295,6 +298,70 @@ void main() {
       expect(shown, greaterThan(0), reason: 'no tag was drawn above them');
     });
 
+    testWidgets('a walk off the screen is not gone through on each camera',
+        (tester) async {
+      final walk = _Counted([
+        for (var i = 0; i < 500; i++) LatLng(_lat + 0.00001 * i, _lng),
+      ]);
+      final course = _Counted([
+        for (var i = 0; i < 500; i++) LatLng(_lat, _lng + 0.00001 * i),
+      ]);
+      final controller = MapController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: FlutterMap(
+          mapController: controller,
+          options: const MapOptions(
+              initialCenter: LatLng(_lat + 0.0025, _lng), initialZoom: 17),
+          children: [
+            CourseWalkTag(
+              walk: walk,
+              course: course,
+              label: 'Walk to the start',
+              darkBasemap: false,
+              clear: (_) => EdgeInsets.zero,
+              avoid: (_) => const [],
+            ),
+          ],
+        ),
+      ));
+      await tester.pump();
+      expect(tag, findsOneWidget);
+
+      controller.move(const LatLng(_lat + 0.1, _lng), 17);
+      await tester.pump();
+      expect(tag, findsNothing);
+      walk.reads = course.reads = 0;
+      for (var i = 1; i <= 10; i++) {
+        controller.move(LatLng(_lat + 0.1 + i * 0.0001, _lng), 17);
+        await tester.pump();
+      }
+      expect(walk.reads, 0);
+      expect(course.reads, 0);
+
+      controller.move(const LatLng(_lat + 0.0025, _lng), 17);
+      await tester.pump();
+      expect(tag, findsOneWidget);
+    });
+
+    testWidgets('the same walk and course are made ready once', (tester) async {
+      CourseWalkTag named() => tester.widget(find.byType(CourseWalkTag));
+      await pumpNamed(tester, size: const Size(360, 640), still: false);
+      final first = named();
+      await pumpNamed(tester,
+          size: const Size(360, 640), still: false, foot: 40);
+      expect(identical(named(), first), isFalse);
+      expect(identical(named().walk, first.walk), isTrue);
+      expect(identical(named().course, first.course), isTrue);
+
+      await pumpNamed(tester,
+          size: const Size(360, 640),
+          still: false,
+          walk: [for (final p in _walk.reversed) p]);
+      expect(named().walk.first, LatLng(_walk.last.lat, _walk.last.lng));
+    });
+
     testWidgets('it stands clear of a checkpoint on its line', (tester) async {
       await pumpNamed(tester, size: const Size(360, 640), still: false);
       final at = tester.getCenter(tag);
@@ -334,4 +401,27 @@ void main() {
       expect(tag, findsNothing);
     });
   });
+}
+
+/// Counts each read of a point.
+class _Counted extends ListBase<LatLng> {
+  _Counted(this._points);
+
+  final List<LatLng> _points;
+  int reads = 0;
+
+  @override
+  int get length => _points.length;
+
+  @override
+  set length(int value) => throw UnsupportedError('fixed');
+
+  @override
+  LatLng operator [](int index) {
+    reads++;
+    return _points[index];
+  }
+
+  @override
+  void operator []=(int index, LatLng value) => throw UnsupportedError('fixed');
 }

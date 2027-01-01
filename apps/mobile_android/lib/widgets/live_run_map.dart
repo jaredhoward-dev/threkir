@@ -1086,6 +1086,27 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     }
   }
 
+  // Made once per line: the tag knows its walk and course by identity, and
+  // both are the same from one fix to the next.
+  List<({double lat, double lng})>? _walkTagWalkOf;
+  List<LatLng> _walkTagWalk = const [];
+  List<Waypoint>? _walkTagCourseOf;
+  List<LatLng> _walkTagCourse = const [];
+
+  void _readWalkTagLines(List<({double lat, double lng})> walk) {
+    if (!identical(walk, _walkTagWalkOf)) {
+      _walkTagWalk = [for (final p in walk) LatLng(p.lat, p.lng)];
+      _walkTagWalkOf = walk;
+    }
+    final course = widget.plannedRoute;
+    if (!identical(course, _walkTagCourseOf)) {
+      _walkTagCourse = [
+        for (final p in course ?? const <Waypoint>[]) LatLng(p.lat, p.lng),
+      ];
+      _walkTagCourseOf = course;
+    }
+  }
+
   /// The walk's name, over the course line and under every mark and the dot,
   /// so it covers none of them.
   List<Widget> _walkTagLayer(
@@ -1093,6 +1114,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final walk = _walkIn;
     if (walk == null) return const [];
     try {
+      _readWalkTagLines(walk);
       final chrome = MapChromeInsets.of(context);
       const seat = MapControlSeat.end + 48 + 8;
       double foot(MapCamera camera) =>
@@ -1102,11 +1124,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               camera.nonRotatedSize.width - chrome.left - chrome.right);
       return [
         CourseWalkTag(
-          walk: [for (final p in walk) LatLng(p.lat, p.lng)],
-          course: [
-            for (final p in widget.plannedRoute ?? const <Waypoint>[])
-              LatLng(p.lat, p.lng),
-          ],
+          walk: _walkTagWalk,
+          course: _walkTagCourse,
           label: AppLocalizations.of(context).parksLegendWalkIn,
           darkBasemap: darkBasemap,
           clear: (camera) => EdgeInsets.fromLTRB(
@@ -2530,29 +2549,36 @@ class _LiveCheckpointLayer extends StatefulWidget {
 }
 
 class _LiveCheckpointLayerState extends State<_LiveCheckpointLayer> {
-  TextScaler? _forScaler;
-  final Map<int, CoursePillSize> _sizes = {};
+  (TextStyle, TextScaler, TextDirection)? _measuredFor;
+  final Map<int, ({CoursePillSize base, CoursePillSize full})> _sizes = {};
 
   @override
   Widget build(BuildContext context) {
     try {
       final scaler = MediaQuery.textScalerOf(context);
-      if (_forScaler != scaler) {
-        _forScaler = scaler;
+      final key = (
+        LiveCheckpointMarker._textStyle(context),
+        scaler,
+        Directionality.of(context),
+      );
+      if (_measuredFor != key) {
+        _measuredFor = key;
         _sizes.clear();
       }
       final marks = [
         for (final m in widget.marks)
           if (m.lat.isFinite && m.lng.isFinite) m,
       ];
-      final base = [
-        for (final m in marks) LiveCheckpointMarker.sizeOf(
-              context, m.number, TextScaler.noScaling),
-      ];
-      final full = [
+      final sizes = [
         for (final m in marks)
-          _sizes[m.number] ??= LiveCheckpointMarker.sizeOf(context, m.number, scaler),
+          _sizes[m.number] ??= (
+            base: LiveCheckpointMarker.sizeOf(
+                context, m.number, TextScaler.noScaling),
+            full: LiveCheckpointMarker.sizeOf(context, m.number, scaler),
+          ),
       ];
+      final base = [for (final s in sizes) s.base];
+      final full = [for (final s in sizes) s.full];
       final widest = widestTagSize(base);
       final widestFull = widestTagSize(full);
       final growth = widestFull == widest
@@ -2604,15 +2630,21 @@ class LiveCheckpointMarker extends StatelessWidget {
       .labelMedium
       ?.copyWith(fontWeight: FontWeight.w700);
 
+  static TextStyle _textStyle(BuildContext context) =>
+      DefaultTextStyle.of(context).style.merge(_style(context));
+
+  /// How many numbers have been measured, for the test that a map rebuilt on
+  /// every fix measures each one once.
+  @visibleForTesting
+  static int measured = 0;
+
   /// The marker's size with its text at [scaler], with room for the tick
   /// whether or not it is there yet.
   static CoursePillSize sizeOf(
       BuildContext context, int number, TextScaler scaler) {
+    measured++;
     final painter = TextPainter(
-      text: TextSpan(
-        text: '$number',
-        style: DefaultTextStyle.of(context).style.merge(_style(context)),
-      ),
+      text: TextSpan(text: '$number', style: _textStyle(context)),
       maxLines: 1,
       textDirection: Directionality.of(context),
       textScaler: scaler,
