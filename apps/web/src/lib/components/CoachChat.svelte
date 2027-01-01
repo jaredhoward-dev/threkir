@@ -1488,7 +1488,9 @@
 									? t('coachChat.activePlan')
 									: p.status === 'completed'
 										? t('coachChat.completed')
-										: p.status,
+										: p.status === 'paused'
+											? t('plansPage.statusPaused')
+											: t('plansPage.statusAbandoned'),
 						})),
 					])}
 					{const runOptions = $derived(RUN_LIMIT_OPTIONS.map((n) => ({

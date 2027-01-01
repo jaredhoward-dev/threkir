@@ -229,10 +229,12 @@
 		expanded = expanded === deviceId ? null : deviceId;
 	}
 
-	function formatPrefValue(v: unknown): string {
+	function formatPrefValue(v: unknown, shape?: KeyEditor['shape']): string {
 		if (v === null || v === undefined) return '—';
 		if (typeof v === 'boolean') return v ? m('settingsDevices.valueOn') : m('settingsDevices.valueOff');
 		if (typeof v === 'object') return JSON.stringify(v);
+		if (shape?.kind === 'enum') return shape.options.find((o) => o.value === v)?.label ?? String(v);
+		if (shape?.kind === 'number' && shape.unit) return `${v} ${shape.unit}`;
 		return String(v);
 	}
 
@@ -524,9 +526,14 @@
 						{#if expanded === d.device_id}
 							<ul class="overrides">
 								{#each Object.entries(d.prefs) as [k, v]}
+									{const editor = $derived(overridableKeys.find((o) => o.key === k))}
 									<li>
-										<code>{k}</code>
-										<span class="override-value">{formatPrefValue(v)}</span>
+										{#if editor}
+											<span class="override-key">{editor.label}</span>
+										{:else}
+											<code>{k}</code>
+										{/if}
+										<span class="override-value">{formatPrefValue(v, editor?.shape)}</span>
 										<button
 											type="button"
 											class="override-clear"
