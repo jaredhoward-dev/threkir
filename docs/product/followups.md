@@ -3098,7 +3098,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [x] **The phone discards a gym session with a plain delete when Recently deleted is off (decisions § 3658),** so a late first save can return. `discard_gym_session` would settle it as on web. Closed 2026-12-31 (decisions § 3658).
 - [ ] **The phone making a workout again that was deleted elsewhere names no save id,** so a lost answer there is judged by its version.
 - [ ] **Past a hundred saved meals, recipes or routines, one deleted elsewhere stays on the phone (decisions § 3659),** and a new phone, and web, show only the newest hundred. Reading them in pages would settle both.
-- [ ] **A food entry brought back from Recently deleted is looked for by its date (`restored_items.dart`),** so one moved since is told as not refreshed. Nothing is lost; `fetchFoodLogByIds` would fix it.
+- [x] **A food entry brought back from Recently deleted is looked for by its date (`restored_items.dart`),** so one moved since is told as not refreshed. **CLOSED 2026-12-31.** It is read by its id, whatever day it is on now.
 - [ ] **`routine_library_screen.dart` keeps a routine with no exercises when it is deleted between the list read and its own.** Read only; the next refresh puts it right.
 - [ ] **A Strava row whose track file holds several tracks maps only the first (decisions § 3656),** web and phone.
 - [ ] **Unpacking still without a limit (decisions § 3656):** a zip member marked as a symbolic link, which the phone's `archive` package inflates while listing; and a `.gz` inside a Strava zip on web, which is capped by itself but not counted towards the archive.
