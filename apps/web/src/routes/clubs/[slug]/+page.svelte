@@ -67,6 +67,7 @@
 	import type { GymRoutineSummary } from '#lib/core/data.ts';
 	import type { OfficialFlag, Route, TrainingPlan, SessionPlan } from '#lib/types.ts';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
+	import { goalEventLabel } from '#lib/training/goal_event_label.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -1987,7 +1988,7 @@
 								<a href="/plans/{t.id}" class="template-link">
 									<strong>{t.name}</strong>
 									<span class="template-meta">
-										{t.goal_event} · {formatDistance(Number(t.goal_distance_m))}
+										{goalEventLabel(tr, formatDistance, t.goal_event, Number(t.goal_distance_m))}
 										· {tr('clubHome.daysPerWeek', { n: t.days_per_week })}
 									</span>
 								</a>
@@ -3172,9 +3173,10 @@
 
 	.template-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-md);
+		gap: var(--space-sm) var(--space-md);
 		padding: var(--space-sm) var(--space-md);
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
@@ -3187,8 +3189,9 @@
 		gap: 0.2rem;
 		text-decoration: none;
 		color: inherit;
-		flex: 1;
+		flex: 1 1 12rem;
 		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.template-meta {
@@ -3198,9 +3201,11 @@
 
 	.template-actions {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-xs);
 		flex-shrink: 0;
+		max-width: 100%;
 	}
 	.template-actions .material-symbols {
 		font-size: 1rem;

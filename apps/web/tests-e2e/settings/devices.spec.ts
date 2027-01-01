@@ -173,7 +173,7 @@ test.describe('/settings/devices', () => {
 			device_id: plantedDeviceId,
 			platform: 'android',
 			label: 'Override fixture',
-			prefs: { map_style: 'satellite', voice_feedback_enabled: false },
+			prefs: { map_style: 'satellite', voice_feedback_interval_km: 0.5, not_in_this_build: 'x' },
 		});
 
 		await page.goto('/settings/display');
@@ -184,11 +184,14 @@ test.describe('/settings/devices', () => {
 		await page.goto('/settings/devices');
 		const plantedRow = rowByLabel(page, 'Override fixture');
 		await expect(plantedRow).toBeVisible({ timeout: 10_000 });
-		await expect(plantedRow.locator('.override-link')).toContainText('2 pref override');
+		await expect(plantedRow.locator('.override-link')).toContainText('3 pref override');
 
 		await plantedRow.locator('.override-link').click();
-		await expect(plantedRow.locator('.overrides code', { hasText: 'map_style' })).toBeVisible();
-		await expect(plantedRow.locator('.override-value', { hasText: 'satellite' })).toBeVisible();
+		const override = (name: string) => plantedRow.locator('.overrides li', { hasText: name });
+		await expect(override('Map style').locator('.override-value')).toHaveText('Satellite');
+		await expect(override('Voice interval').locator('.override-value')).toHaveText('0.5 km');
+		// Only a key this build has no name for is shown as it is stored.
+		await expect(plantedRow.locator('.overrides code')).toHaveText(['not_in_this_build']);
 	});
 
 	test('clearing an override keeps a pref the device wrote after the page loaded', async ({ page }) => {
@@ -218,10 +221,10 @@ test.describe('/settings/devices', () => {
 		if (error) throw error;
 
 		await plantedRow
-			.locator('.overrides li', { has: page.locator('code', { hasText: 'map_style' }) })
+			.locator('.overrides li', { hasText: 'Map style' })
 			.locator('button.override-clear')
 			.click();
-		await expect(plantedRow.locator('.overrides code', { hasText: 'map_style' })).toHaveCount(0);
+		await expect(plantedRow.locator('.overrides li', { hasText: 'Map style' })).toHaveCount(0);
 
 		const [row] = await readRows(
 			'planted device prefs after clear',
@@ -275,7 +278,7 @@ test.describe('/settings/devices', () => {
 
 		await expect(page.locator('.toast-error')).toBeVisible({ timeout: 5_000 });
 		// The override is still shown — the clear didn't silently succeed.
-		await expect(plantedRow.locator('.overrides code', { hasText: 'map_style' })).toBeVisible();
+		await expect(plantedRow.locator('.overrides li', { hasText: 'Map style' })).toBeVisible();
 	});
 
 	test('a failed add-override Save surfaces an error toast + keeps the dialog open', async ({

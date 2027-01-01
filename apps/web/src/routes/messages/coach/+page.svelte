@@ -660,4 +660,21 @@
 			flex-wrap: wrap;
 		}
 	}
+	/* Very large text on a narrow screen (app.css, the same query): the heading,
+	   the chat's own header and the composer would leave the conversation a line
+	   or two, so the page scrolls as one and only the composer stays. */
+	@media (max-width: 17rem) {
+		:global(.page:has(> .layout .coach-pane)) {
+			height: auto;
+		}
+		:global(section.conversation:has(> .coach-pane)) {
+			overflow: clip;
+		}
+		.coach-pane {
+			overflow: visible;
+		}
+		.chat-host {
+			min-height: 0;
+		}
+	}
 </style>
