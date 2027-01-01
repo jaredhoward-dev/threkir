@@ -2145,7 +2145,7 @@ class _DiaryApi extends ApiClient {
       shadowHidden: false,
       heightCm: 175,
       gender: 'male',
-      dateOfBirth: DateTime.utc(DateTime.now().year - 30, 1, 1),
+      dateOfBirth: DateTime.utc(DateTime.now().toUtc().year - 30, 1, 1),
       healthDataConsentAt: DateTime.utc(2026, 1, 1),
     );
   }
