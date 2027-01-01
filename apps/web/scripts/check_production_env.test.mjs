@@ -363,19 +363,6 @@ test('CLI exits 1 on a placeholder checkout link and no longer lists it as a req
 	assert.doesNotMatch(r.stderr, /^ {2}- PUBLIC_REVENUECAT_WEB_CHECKOUT_URL$/m);
 });
 
-test('does NOT enforce PUBLIC_REVENUECAT_WEB_PORTAL_URL (management portal is optional)', () => {
-	// The manage-subscription portal degrades to a hint when unset, so
-	// it must NOT block a build the way the checkout link does.
-	const r = checkProductionEnv({
-		PUBLIC_SUPABASE_URL: 'https://prod-project.supabase.co',
-		PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_real_key_12345',
-		PUBLIC_MAPTILER_KEY: 'real-maptiler-key',
-		PUBLIC_REVENUECAT_WEB_CHECKOUT_URL: 'https://pay.rev.cat/abc123',
-		// PUBLIC_REVENUECAT_WEB_PORTAL_URL deliberately omitted
-	});
-	assert.equal(r.ok, true);
-});
-
 test('an unset PUBLIC_DONATE_URL passes silently; donations are optional', () => {
 	const r = checkProductionEnv({ ...RELEASE_BASE });
 	assert.equal(r.ok, true);

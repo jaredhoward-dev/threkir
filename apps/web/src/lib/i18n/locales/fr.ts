@@ -5650,7 +5650,7 @@ export const messages = {
 	"upgrade.proFeatPlanAdjustSub": "Si vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, Pro modifie vos prochaines courses pour vous à l'ouverture de votre plan. En version gratuite, le plan propose un changement et vous l'acceptez d'un geste.",
 	"upgrade.proTrialNote": "Si la boutique vous propose un essai gratuit, l'app affiche le prix, la date de renouvellement et comment résilier avant que vous commenciez.",
 	"upgrade.signInToUpgrade": "Connectez-vous pour passer à Pro.",
-	"upgrade.manageWhereStarted": "Gérez votre abonnement là où vous l'avez souscrit — App Store / Play Store / portail de facturation.",
+	"upgrade.manageFailed": "Impossible d'ouvrir votre abonnement. Réessayez dans un instant.",
 	"upgrade.noActiveWebSub": "Aucun abonnement web actif — gérez-le plutôt dans l'App Store / Play Store.",
 	"upgrade.heroTitle": "Pro & soutien",
 	"upgrade.heroTagline": "Threkir est gratuit pour l'essentiel — enregistrement, parcours, plans, clubs, imports. Pro ajuste le plan pour votre épreuve à votre place quand vous manquez une séance clé, une sortie longue ou plusieurs jours de suite, et relève la limite quotidienne du Coach (2 → 10 messages).",

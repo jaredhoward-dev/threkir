@@ -236,6 +236,29 @@ test.describe('/settings/upgrade — Pro user', () => {
 		);
 	});
 
+	test('Manage subscription opens the page looked up for this person', async ({ page }) => {
+		const portal = 'https://pay.rev.cat/manage/e2e';
+		await page.route('**/functions/v1/manage-subscription', (r) => r.fulfill({ json: { url: portal } }));
+		await page.route('https://pay.rev.cat/**', (r) =>
+			r.fulfill({ contentType: 'text/html', body: '<h1>Portal</h1>' }));
+		await page.goto('/settings/upgrade');
+		await page.locator('.tier-pro').getByRole('button', { name: /Manage subscription/i }).click();
+		await expect(page).toHaveURL(portal);
+	});
+
+	test('Manage subscription says when nothing was found and when the lookup failed', async ({ page }) => {
+		let answer: { status: number; json: unknown } = { status: 200, json: { url: null } };
+		await page.route('**/functions/v1/manage-subscription', (r) => r.fulfill(answer));
+		await page.goto('/settings/upgrade');
+		const manage = page.locator('.tier-pro').getByRole('button', { name: /Manage subscription/i });
+		await manage.click();
+		await expect(page.getByText(/No active web subscription found/)).toBeVisible();
+		answer = { status: 502, json: { error: 'lookup_failed' } };
+		await manage.click();
+		await expect(page.getByText(/Couldn't open your subscription/)).toBeVisible();
+		await expect(manage).toBeEnabled();
+	});
+
 	test('a Pro user is shown no plan picker', async ({ page }) => {
 		await page.goto('/settings/upgrade');
 		const proCard = page.locator('.tier-pro');

@@ -5668,7 +5668,7 @@ export const en = {
 	"upgrade.proFeatPlanAdjustSub": "Miss a key session, a long run or several days in a row and Pro changes your next runs for you when you open your plan. On Free, the plan suggests a change and you tap to accept.",
 	"upgrade.proTrialNote": "If the store offers you a free trial, the app shows the price, the renewal date and how to cancel before you start.",
 	"upgrade.signInToUpgrade": "Sign in to upgrade to Pro.",
-	"upgrade.manageWhereStarted": "Manage your subscription where you started it — App Store / Play Store / billing portal.",
+	"upgrade.manageFailed": "Couldn't open your subscription. Try again in a moment.",
 	"upgrade.noActiveWebSub": "No active web subscription found — manage in the App Store / Play Store instead.",
 	"upgrade.heroTitle": "Pro & support",
 	"upgrade.heroTagline": "Threkir is free for the parts that matter — recording, routes, plans, clubs, imports. Pro adjusts your race plan for you when you miss a key session, a long run or several days in a row, and raises the daily Coach cap (2 → 10 messages).",

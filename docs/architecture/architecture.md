@@ -426,6 +426,7 @@ Thin TypeScript functions deployed to Supabase Edge Functions (Deno runtime).
 | `export-data` | POST (user action) | Export all user runs as GPX zip or CSV (GDPR Art 20) | **Deprecated** — superseded by the Go worker's queued rail, `POST /v1/export/jobs` + `GET /v1/export/jobs/latest` (`apps/job_worker/internal/dataexport/`, decisions §717 + §724); EF kept as rollback and is the only synchronous export rail left |
 | `revenuecat-webhook` | POST (RevenueCat push) | Update `subscription_tier` on purchase/renewal/cancellation | Active |
 | `delete-account` | POST (user action) | Delete Storage files + auth user (cascades row data) | Active |
+| `manage-subscription` | POST (user action) | Look up the caller's own subscription management page at RevenueCat (decisions § 3682) | Active |
 | `deletion-status` | POST (phone apps, with a signed ticket) | Say whether an account the phone asked to delete is gone, after its session ended (decisions § 3421) | Active |
 | `plan-calendar` | GET (calendar app, token in the path) | Serve the owner's active plan as a subscribable `.ics`; the 96-hex token is the credential, hashed at rest, per-IP + per-feed rate limits, one indistinguishable 404 (migration `20270910000001`, training.md § Calendar feed) | Active |
 | `clip-public-track` | GET (anon-callable) | Serve clipped track JSON for non-owner viewers (replaces the dropped bare-table Storage SELECT policy, migration `20260619_001`) | Active |
