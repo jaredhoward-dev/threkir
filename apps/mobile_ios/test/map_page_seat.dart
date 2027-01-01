@@ -36,7 +36,10 @@ void expectMapPageSeat(WidgetTester tester) {
   expect(buttons, findsWidgets, reason: 'the page has a control stack');
   final lowest = [
     for (final e in buttons.evaluate()) tester.getRect(find.byWidget(e.widget)),
-  ].reduce((a, b) => a.bottom >= b.bottom ? a : b);
+  ].reduce((a, b) =>
+      (a.bottom - b.bottom).abs() < 0.5
+          ? (a.right >= b.right ? a : b)
+          : (a.bottom > b.bottom ? a : b));
 
   final barTop = screen.height - navBar;
   final sideBar = tester.view.viewPadding.right / tester.view.devicePixelRatio;
@@ -51,7 +54,11 @@ void expectMapPageSeat(WidgetTester tester) {
     }
   });
   final row = rows.singleWhere(
-      (r) => r.top <= lowest.top && r.bottom >= lowest.bottom,
+      (r) =>
+          r.top <= lowest.top &&
+          r.bottom >= lowest.bottom &&
+          r.left <= lowest.left &&
+          r.right >= lowest.right,
       orElse: () => fail('the lowest control is in no row of the column'));
   expect(row.bottom - lowest.bottom, closeTo(MapControlSeat.gap, 0.5),
       reason: 'the gap under the stack, above what follows it');

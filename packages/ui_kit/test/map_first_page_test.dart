@@ -335,10 +335,10 @@ void main() {
         matching: find.byType(Material));
     final sheet = tester.getRect(surface.first);
     expect(sheet, const Rect.fromLTRB(0, 56, 400, 390));
-    expect(tester.getRect(find.byKey(const ValueKey('map'))).size,
-        const Size(844, 334),
-        reason: 'the map still runs edge to edge');
-    expect(chrome, const EdgeInsets.fromLTRB(400, 0, 47, 21));
+    expect(tester.getRect(find.byKey(const ValueKey('map'))),
+        const Rect.fromLTRB(400 - AppRadius.xl, 56, 844, 390),
+        reason: 'the map is the part in sight, and the sheet\'s round corners');
+    expect(chrome, const EdgeInsets.fromLTRB(AppRadius.xl, 0, 47, 21));
     expect(tester.getTopLeft(find.text('row 0')).dx, 47,
         reason: 'clear of the cutout');
     final credit = tester.getRect(find.text('credit'));
@@ -360,6 +360,46 @@ void main() {
     expect(tester.getRect(surface.first).width, 844);
     expect(tester.takeException(), isNull);
   });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('beside a sheet, controls too many for one column under the '
+        'top bar go on in a second, ${direction.name}', (tester) async {
+      tester.view.physicalSize = const Size(640, 260);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: direction,
+          child: MapFirstPage(
+            appBar: AppBar(toolbarHeight: 56),
+            map: _map,
+            topBar: const SizedBox(key: ValueKey('bar'), height: 60),
+            controls: [
+              for (final label in const ['a', 'b', 'c'])
+                MapRoundButton(
+                    icon: Icons.add, label: label, onPressed: () {}),
+            ],
+            attribution: const SizedBox(height: 20),
+            sheet: MapFirstSheet(sideWidth: (_) => 320, slivers: const []),
+          ),
+        ),
+      ));
+      await tester.pump();
+      final bar = tester.getRect(find.byKey(const ValueKey('bar')));
+      final [a, b, c] = [
+        for (final l in const ['a', 'b', 'c']) tester.getRect(find.byTooltip(l)),
+      ];
+      expect(b.top, greaterThanOrEqualTo(bar.bottom));
+      expect(b.left, c.left);
+      expect(a.bottom, c.bottom);
+      final ltr = direction == TextDirection.ltr;
+      expect(ltr ? c.left - a.right : a.left - c.right, MapControlSeat.gap);
+      expect(ltr ? 640 - c.right : c.left, MapControlSeat.end);
+      for (final l in const ['a', 'b', 'c']) {
+        expect(find.byTooltip(l).hitTestable(), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('a lower limit brings a raised sheet down, and its controls '
       'back', (tester) async {
@@ -612,6 +652,114 @@ void main() {
       sheet.settle(reduceMotion: false);
       await tester.pumpAndSettle();
       expect(sheet.size, closeTo(0.2, 0.001));
+    });
+
+    group('beside the map', () {
+      const upright = Size(390, 844);
+      const turned = Size(844, 390);
+
+      Future<void> show(
+        WidgetTester tester,
+        Size size, {
+        TextDirection direction = TextDirection.ltr,
+        double keyboard = 0,
+      }) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          home: Directionality(
+            textDirection: direction,
+            child: MapFirstPage(
+              appBar: AppBar(),
+              map: const ColoredBox(
+                  key: ValueKey('map'), color: Color(0xFF00FF00)),
+              sheet: MapFirstSheet(
+                controller: sheet,
+                initialSize: 0.2,
+                minSize: 0.2,
+                sideWidth: (map) =>
+                    map.maxWidth > map.maxHeight && map.maxHeight < 480
+                        ? map.maxWidth / 2
+                        : 0,
+                slivers: [
+                  SliverList.list(children: [
+                    for (var i = 0; i < 40; i++)
+                      SizedBox(height: 40, child: Text('row $i')),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ));
+        await tester.pump();
+      }
+
+      setUp(() => sheet = MapSheetController());
+      tearDown(() => sheet.dispose());
+
+      testWidgets('it covers nothing of the foot, and a raise shows the top '
+          'of the list', (tester) async {
+        await show(tester, turned);
+        expect(sheet.beside, isTrue);
+        await tester.drag(find.text('row 2'), const Offset(0, -400));
+        await tester.pump();
+        expect(find.text('row 0').hitTestable(), findsNothing);
+        sheet.raiseTo(0.5, reduceMotion: true);
+        await tester.pump();
+        expect(sheet.coveredPx, 0);
+        expect(find.text('row 0').hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('right to left it stands at the right, the map in the rest',
+          (tester) async {
+        await show(tester, turned, direction: TextDirection.rtl);
+        final map = tester.getRect(find.byKey(const ValueKey('map')));
+        expect((map.left, map.right), (0, 422 + AppRadius.xl));
+      });
+
+      testWidgets('a raised sheet turned on its side and back opens raised, '
+          'and settles to its rest', (tester) async {
+        await show(tester, upright);
+        sheet.raiseTo(0.5, reduceMotion: false);
+        // Turned before the raise has finished.
+        await tester.pump(const Duration(milliseconds: 40));
+        await show(tester, turned);
+        expect(sheet.coveredPx, 0);
+        await show(tester, upright);
+        expect(sheet.size, closeTo(0.5, 0.001));
+        sheet.settle(reduceMotion: true);
+        await tester.pump();
+        expect(sheet.size, closeTo(0.2, 0.001));
+      });
+
+      testWidgets('one raised while beside opens raised over the foot; one '
+          'settled there, or lowered by hand before, does not', (tester) async {
+        await show(tester, turned);
+        sheet.raiseTo(0.5, reduceMotion: true);
+        await show(tester, upright);
+        expect(sheet.size, closeTo(0.5, 0.001));
+
+        await show(tester, turned);
+        sheet.settle(reduceMotion: true);
+        await show(tester, upright);
+        expect(sheet.size, closeTo(0.2, 0.001));
+
+        sheet.raiseTo(0.5, reduceMotion: true);
+        sheet.jumpTo(0.2);
+        await show(tester, turned);
+        await show(tester, upright);
+        expect(sheet.size, closeTo(0.2, 0.001));
+      });
+
+      testWidgets('a keyboard over a tablet\'s map does not turn the sheet',
+          (tester) async {
+        await show(tester, const Size(1280, 800));
+        expect(sheet.beside, isFalse);
+        await show(tester, const Size(1280, 800), keyboard: 400);
+        expect(sheet.beside, isFalse);
+      });
     });
 
     testWidgets('a sheet the reader has moved since stays', (tester) async {
