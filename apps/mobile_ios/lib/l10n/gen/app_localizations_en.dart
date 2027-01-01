@@ -29668,6 +29668,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeBuilderLoopKeep => 'Keep this loop';
 
   @override
+  String get routeBuilderCancelGenerating => 'Cancel generating…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Stopped, because you changed what you asked for. Generate again for a new route.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'Couldn\'t generate a $target loop here — try a larger distance, or move the start to a denser road area.';
+  }
+
+  @override
   String get routeBuilderLoopMoveMap =>
       'Move the map until its centre is where you want to start, then make a new loop.';
 

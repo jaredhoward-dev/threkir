@@ -1222,7 +1222,8 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
 - **Basics always work.** Signed out, not Pro (403), rate limited, an engine
   that is unconfigured or down, a timeout, no network, or a body the phone
   cannot read: the call is caught and logged in its own `try`, and the
-  on-device loop is built exactly as before. If a preference was chosen, a
+  on-device loop is tried. With no network that finds no road either, so the
+  route on the map stays and a banner says so. If a preference was chosen, a
   banner says it could not be used. With no preference the fallback is silent.
 - **Not Pro says so** ([decisions § 3341](../architecture/decisions.md)). The
   403 `pro_required` is the one refusal the phone names. The loop is still
@@ -1241,11 +1242,17 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   A served loop with `turnArounds` counts the dead ends instead, and one that
   runs 100 m or more of street twice (from `runOnceShare`) says how much.
 - **An edit withdraws the notice.** Moving, adding or removing a pin, Undo, or a
-  drawing clears it, because it no longer describes the line. A reply that
-  arrives after the runner has edited is dropped, and Generate cannot be started
-  again while a call is out. The same holds while the phone builds its own loop:
-  a pin placed between its attempts stops them, keeps the runner's pins, and
-  shows neither the notice nor the banner.
+  drawing clears it, because it no longer describes the line.
+- **A loop on its way can be stopped** (web's rule, [decisions § 3665](../architecture/decisions.md)).
+  "Cancel generating…" takes the status line's place in the panel under the map
+  while the server or the phone works, and closes the request. The route on the map is not touched
+  until a loop is ready, so Cancel, or an ask that finds no road ("Couldn't
+  generate a … loop here"), leaves it whole, its notice and offers included.
+  Map taps, Undo, Clear, a drawing and the point list stay live: each stops the
+  loop first, then acts on the earlier route, and Generate is on again at once.
+  Changing Trail / Road / Straight stops it, and a banner says why. A late answer changes
+  nothing. A runner who moves the map meanwhile keeps their view when the loop
+  lands; Save waits.
 
 ### Strict quiet mode on the web page — BUILT (2026-12-23, web)
 

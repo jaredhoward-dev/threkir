@@ -38409,6 +38409,23 @@
   "@routeBuilderLoopKeep": {
     "description": "Tooltip of the close button on the route builder notice: keep the loop on the map and put the other choices away"
   },
+  "routeBuilderCancelGenerating": "Cancel generating…",
+  "@routeBuilderCancelGenerating": {
+    "description": "Button under the route builder map while a loop is being generated; stops it"
+  },
+  "routeBuilderGenerateStopped": "Stopped, because you changed what you asked for. Generate again for a new route.",
+  "@routeBuilderGenerateStopped": {
+    "description": "Banner when the mode was changed while a loop was being generated"
+  },
+  "routeBuilderLoopFailed": "Couldn't generate a {target} loop here — try a larger distance, or move the start to a denser road area.",
+  "@routeBuilderLoopFailed": {
+    "description": "Banner when no loop could be generated; the earlier route stays on the map",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "routeBuilderLoopMoveMap": "Move the map until its centre is where you want to start, then make a new loop.",
   "@routeBuilderLoopMoveMap": {
     "description": "Route builder notice after Try a different start; a Generate loop button follows it"
