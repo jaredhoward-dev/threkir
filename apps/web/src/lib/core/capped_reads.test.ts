@@ -35,6 +35,8 @@ let failAt: number | null = null;
 let failTable: string | null = null;
 /// What `race_board_changes` answers; null for a database without it.
 let boardChanges: unknown = null;
+/// Runs once the 0-based request has been answered: a change between two pages.
+let afterRequest: ((at: number) => void) | null = null;
 
 afterEach(() => {
 	for (const name of Object.keys(tables)) delete tables[name];
@@ -42,6 +44,7 @@ afterEach(() => {
 	failAt = null;
 	failTable = null;
 	boardChanges = null;
+	afterRequest = null;
 });
 
 /// `gym_workouts.started_at` reads through the embedded row, as PostgREST does.
@@ -148,9 +151,11 @@ function answer(url: URL): Response {
 		return 0;
 	});
 	const limit = Number(url.searchParams.get('limit') ?? Infinity);
-	return Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)), {
+	const response = Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)), {
 		headers: { 'content-range': `*/${rows.length}` },
 	});
+	afterRequest?.(at);
+	return response;
 }
 
 const globals = globalThis as unknown as { __cappedReads: unknown };
@@ -730,3 +735,82 @@ test('fetchPastEvents: a count that could not be read is null, not 0', async () 
 	failTable = 'event_attendees';
 	assert.equal((await data.fetchPastEvents('club-1'))[0].viewer_rsvp_known, false);
 });
+
+// The runner's own lists: newest first, and every one of them (decisions § NUM-PAGES).
+
+const OWN_LISTS = [
+	['gym_routines', 'author_id', async () => {
+		const { routines, error } = await data.fetchGymRoutinesWithError();
+		return { rows: routines, error };
+	}],
+	['meal_templates', 'user_id', async () => {
+		const { templates, error } = await data.fetchMealTemplatesWithError();
+		return { rows: templates, error };
+	}],
+	['recipes', 'user_id', async () => {
+		const { recipes, error } = await data.fetchRecipesWithError();
+		return { rows: recipes, error };
+	}],
+] as const;
+
+/// `count` rows a microsecond apart, as Postgres spells them: trailing zeros of
+/// the fraction are left off. Ids in no relation to age, as uuids are.
+function ownList(owner: string, count: number): Row[] {
+	return Array.from({ length: count }, (_, i) => {
+		const fraction = `.${String(i).padStart(6, '0')}`.replace(/\.?0+$/, '');
+		return {
+			id: `row-${shuffled(i, count)}`,
+			[owner]: 'user-1',
+			nth: i,
+			last_modified_at: `2026-07-04T12:00:00${fraction}+00:00`,
+		};
+	});
+}
+
+const nths = (rows: readonly object[]) => rows.map((r) => (r as { nth: number }).nth);
+const newestFirst = (count: number) => Array.from({ length: count }, (_, i) => count - 1 - i);
+
+for (const [table, owner, read] of OWN_LISTS) {
+	test(`${table}: every row of the runner's own, newest-modified first, past a hundred and past the cap`, async () => {
+		for (const [count, pages] of [[0, 1], [101, 1], [2100, 3]] as const) {
+			requests = [];
+			tables[table] = [...ownList(owner, count), { ...ownList(owner, 1)[0], id: 'not-mine', [owner]: 'user-2' }];
+			const { rows, error } = await read();
+			assert.equal(error, null);
+			assert.deepEqual(nths(rows), newestFirst(count));
+			assert.equal(requests.length, pages, `${count} rows`);
+		}
+	});
+
+	test(`${table}: an exact multiple of the page size ends on an empty page`, async () => {
+		tables[table] = ownList(owner, 2 * POSTGREST_MAX_ROWS);
+		const { rows, error } = await read();
+		assert.equal(error, null);
+		assert.deepEqual(nths(rows), newestFirst(2 * POSTGREST_MAX_ROWS));
+		assert.equal(requests.length, 3);
+	});
+
+	test(`${table}: a second page that fails is an error and no rows, not a shorter list`, async () => {
+		tables[table] = ownList(owner, 2100);
+		failAt = 1;
+		const { rows, error } = await read();
+		assert.ok(error);
+		assert.deepEqual(rows, []);
+	});
+
+	test(`${table}: a row changed between two pages is read once, not missed or repeated`, async () => {
+		tables[table] = ownList(owner, 2100);
+		const byId = [...tables[table]].sort((a, b) => (a.id < b.id ? -1 : 1));
+		const [readAlready, notYetRead] = [byId[0], byId[2099]];
+		afterRequest = (at) => {
+			if (at !== 0) return;
+			readAlready.last_modified_at = '2026-07-05T12:00:00+00:00';
+			notYetRead.last_modified_at = '2026-07-05T12:00:01+00:00';
+		};
+		const { rows, error } = await read();
+		assert.equal(error, null);
+		assert.equal(rows.length, 2100);
+		assert.equal(unique(rows), 2100);
+		assert.equal(rows[0].id, notYetRead.id, 'it is placed by the stamp it was read with');
+	});
+}

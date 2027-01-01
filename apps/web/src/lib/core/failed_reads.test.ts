@@ -526,8 +526,8 @@ test('the bell, the run form and the club route picker say a read failed', () =>
 
 const CLUBS_READ = 'lib/components/MyClubsRead.svelte';
 
-test('no reader hands a failed list of clubs or gym routines back as an empty one', () => {
-	for (const name of ['fetchMyClubs', 'fetchGymRoutines']) {
+test('no reader hands a failed list of clubs, gym routines, saved meals or recipes back as an empty one', () => {
+	for (const name of ['fetchMyClubs', 'fetchGymRoutines', 'fetchMealTemplates', 'fetchRecipes']) {
 		assert.doesNotMatch(source, new RegExp(`export async function ${name}\\(`), name);
 	}
 });
