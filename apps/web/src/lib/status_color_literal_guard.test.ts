@@ -459,15 +459,13 @@ test('app.css pairs a --color-primary fill with --color-on-primary, not a litera
 });
 
 // The same frozen white in a component's own style, by file. White on the dark
-// theme's coral is 2.47:1. Each one left is a rule to move onto
-// --color-on-primary; the counts only fall.
-const FROZEN_ON_PRIMARY: Record<string, number> = {};
+// theme's coral is 2.47:1. The rule reads
+// --color-on-primary instead.
 
 function frozenOnPrimary(source: string): number {
-	const style = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]
+	const style = [...maskComments(source).matchAll(/<style[^>]*>([\s\S]*?)<\/style(?=[\s/>])[^>]*>/g)]
 		.map((m) => m[1])
-		.join('\n')
-		.replace(/\/\*[\s\S]*?\*\//g, '');
+		.join('\n');
 	return [...style.matchAll(/\{([^{}]*)\}/g)].filter(
 		([, body]) =>
 			/background(?:-color)?\s*:\s*var\(--color-primary\)\s*(?:;|$)/.test(body) &&
@@ -483,8 +481,8 @@ test('no new component pairs a --color-primary fill with a frozen white', () => 
 	}
 	assert.deepEqual(
 		found,
-		FROZEN_ON_PRIMARY,
-		'Use color: var(--color-on-primary) on a --color-primary fill. If a count fell, lower it here.',
+		{},
+		'Use color: var(--color-on-primary) on a --color-primary fill.',
 	);
 	const rule = (ink: string) => `<style>.a { background: var(--color-primary); color: ${ink}; }</style>`;
 	assert.equal(frozenOnPrimary(rule('white')), 1);
