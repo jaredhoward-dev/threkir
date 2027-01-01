@@ -1770,7 +1770,7 @@ export const messages = {
 	"runDetail.edit": "Editar",
 	"runDetail.menu.shareLink": "Un enlace que cualquiera puede abrir",
 	"runDetail.menu.makePublic": "Otros podrán ver esta carrera",
-	"runDetail.menu.makePrivate": "Solo tú puedes ver esta carrera",
+	"runDetail.menu.makePrivate": "Solo tú podrás ver esta carrera",
 	"runDetail.menu.shareImage": "Una imagen del mapa con sus datos",
 	"runDetail.menu.saveAsRoute": "Volver a correr el mismo recorrido más tarde",
 	"runDetail.copyShareLink": "Copiar enlace para compartir",

@@ -98,6 +98,7 @@
 	} from '#lib/core/data.ts';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import { audienceOf, type AudienceColumns } from '#lib/social/run_visibility.ts';
+	import { AUDIENCE_HINT } from '#lib/social/audience_hint.ts';
 	import { changedEditFields, runEditColumns } from '#lib/core/run_edit_cas.ts';
 	import { ageFromDob } from '#lib/nutrition/nutrition_targets.ts';
 	import type { PlanWorkout } from '#lib/types.ts';
@@ -824,7 +825,9 @@
 			];
 		}
 		const noLine = !run.track || run.track.length < 2;
-		const trackMissing = noLine ? m('runDetail.noGpsTrack') : undefined;
+		const trackMissing = noLine
+			? m(run.line_unavailable ? 'routeDetail.lineLoadFailed' : 'runDetail.noGpsTrack')
+			: undefined;
 		const narrowed = audienceSharingOn && audienceLevel !== 'private';
 		const items: ActionMenuItem[] = [
 			{
@@ -844,11 +847,13 @@
 						: audienceSharingOn
 							? m('runDetail.shareLink')
 							: m('runDetail.makePublicCopyLink'),
-				description: run.is_public
-					? m('runDetail.menu.shareLink')
-					: audienceSharingOn
-						? m('audience.clipNote')
-						: m('runDetail.menu.makePublic'),
+				description: shareBusy
+					? m('runDetail.saving')
+					: run.is_public
+						? m('runDetail.menu.shareLink')
+						: audienceSharingOn
+							? m(AUDIENCE_HINT[audienceLevel])
+							: m('runDetail.menu.makePublic'),
 				icon: 'share',
 				disabled: shareBusy,
 				onSelect: () => void handleShare(),
@@ -869,7 +874,7 @@
 			items.push({
 				id: 'make-private',
 				label: m('runDetail.makePrivate'),
-				description: m('runDetail.menu.makePrivate'),
+				description: m(shareBusy ? 'runDetail.saving' : 'runDetail.menu.makePrivate'),
 				icon: 'lock',
 				disabled: shareBusy,
 				onSelect: () => (showMakePrivateConfirm = true),
@@ -880,7 +885,7 @@
 			{
 				id: 'share-image',
 				label: m('runDetail.shareImage'),
-				description: m('runDetail.menu.shareImage'),
+				description: m(generatingImage ? 'runShare.preparing' : 'runDetail.menu.shareImage'),
 				icon: 'image',
 				disabled: generatingImage,
 				onSelect: () => void handleShareImage(),
@@ -2379,10 +2384,14 @@
 		{:else}
 			<div class="map-empty">
 				<span class="material-symbols">map</span>
-				<p class="map-empty-title">{m('runDetail.noGpsTrack')}</p>
-				<p class="map-empty-sub">
-					{m('runDetail.noGpsTrackSub')}
-				</p>
+				{#if run.line_unavailable}
+					<p class="map-empty-title">{m('routeDetail.lineLoadFailed')}</p>
+				{:else}
+					<p class="map-empty-title">{m('runDetail.noGpsTrack')}</p>
+					<p class="map-empty-sub">
+						{m('runDetail.noGpsTrackSub')}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	</main>
@@ -3071,7 +3080,7 @@
 					</tbody>
 				</table>
 				{#if review.ungradedReason === 'no_track'}
-					<p class="strategy-note">{m('runDetail.strategyNoTrack')}</p>
+					<p class="strategy-note">{m(run.line_unavailable ? 'routeDetail.lineLoadFailed' : 'runDetail.strategyNoTrack')}</p>
 				{:else if review.ungradedReason === 'no_goal'}
 					<p class="strategy-note">{m('runDetail.strategyNoGoal')}</p>
 				{:else}

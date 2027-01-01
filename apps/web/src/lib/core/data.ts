@@ -1116,6 +1116,7 @@ export async function fetchRunById(
 			track = await fetchOwnerTrack(data.track_url, data.user_id, data.id, data.metadata);
 		} catch (e) {
 			console.warn('Failed to fetch track', e);
+			return { run: { ...asRun(data, null), line_unavailable: true }, error: null };
 		}
 	}
 	return { run: asRun(data, track), error: null };
