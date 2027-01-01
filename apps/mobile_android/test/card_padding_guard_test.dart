@@ -46,6 +46,7 @@ const _lookAlikesLeft = <String, (int, String)>{
   ),
   'lib/widgets/activity_heatmap.dart': (1, 'a heatmap cell'),
   'lib/widgets/badge_grid.dart': (1, 'a badge tile in a grid, drawn as Ink'),
+  'lib/widgets/course_walk_tag.dart': (1, 'the walk\'s name on the map'),
   'lib/widgets/cutoff_card.dart': (
     1,
     'the cutoff panel over the recorder and spectator maps',
