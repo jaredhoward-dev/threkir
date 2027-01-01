@@ -574,7 +574,7 @@
 		background: var(--color-surface);
 	}
 
-	:global(.modal-body.range-body) {
+	:global(.modal-body):global(.range-body) {
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
