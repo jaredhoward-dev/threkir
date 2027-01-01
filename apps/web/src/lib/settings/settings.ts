@@ -32,6 +32,7 @@ import {
 import { forgetSettingsNotKept, settingsNotKept } from './settings_not_kept';
 import { CLOCK_SAME_US, SettingsClock } from './settings_clock';
 import { settingsPing } from './settings_ping';
+import { ZONES_FROM_KEY, ZONES_KEY, zonesLeft } from './zone_changes';
 import { underSettingsLock } from './settings_lock';
 import { settingsMoment, settingsSaved, tellSettingsReadAgain } from './settings_refresh';
 import type { JsonObject } from '../types';
@@ -319,7 +320,9 @@ function isBag(value: unknown): value is PrefsBag {
 /// becomes. An older entry that clears the whole `run_goals` key cannot be
 /// trimmed to spare the newer goals, so it is kept and the stored goals are
 /// queued again behind it: the replay clears, then puts back what was written
-/// after the clear, dated as the change that stored them (`by`). Mirrors
+/// after the clear, dated as the change that stored them (`by`). Privacy zones
+/// stored as an edit of a list leave an older edit what they did not undo
+/// (`zonesLeft`). Mirrors
 /// `withoutSupersededSettings` in `packages/api_client/lib/src/settings_service.dart`.
 export function withoutSuperseded(
 	queue: readonly PendingChange[],
@@ -335,7 +338,10 @@ export function withoutSuperseded(
 			continue;
 		}
 		const rest: PrefsBag = {};
+		const zones = ZONES_KEY in entry.changes && ZONES_KEY in stored;
+		if (zones && Array.isArray(stored[ZONES_FROM_KEY])) Object.assign(rest, zonesLeft(entry.changes, stored));
 		for (const [key, older] of Object.entries(entry.changes)) {
+			if (zones && (key === ZONES_KEY || key === ZONES_FROM_KEY)) continue;
 			if (key === 'new_weekly_goal' || !(key in stored)) {
 				rest[key] = older;
 				continue;
@@ -785,6 +791,7 @@ async function mergeInOrder(
 	userId: string,
 	change: PendingChange & { id: string },
 	merge: (times: MergeTimes, authorization: string, signal: AbortSignal) => PromiseLike<MergeAnswer>,
+	answeredAs: string = change.id,
 ): Promise<MergeAnswer> {
 	return sendAs(userId, async (authorization, signal) => {
 		serverClock.restore(cache.readClock(userId));
@@ -797,7 +804,7 @@ async function mergeInOrder(
 			const sentUs = serverClock.at(sent);
 			if (sentUs === null) break;
 			const times: MergeTimes = {
-				p_change_id: change.id,
+				p_change_id: answeredAs,
 				p_made_us: madeUs,
 				p_sent_us: sentUs,
 				p_certain: certain,
@@ -837,12 +844,18 @@ async function pushUniversal(
 	userId: string,
 	change: PendingChange & { id: string },
 	changes: PrefsBag,
+	answeredAs?: string,
 ): Promise<Pushed> {
-	const res = await mergeInOrder(cache, userId, change, (times, authorization, signal) =>
-		supabase
-			.rpc('merge_my_settings_in_order', { p_changes: wireDelta(changes), ...times })
-			.setHeader('Authorization', authorization)
-			.abortSignal(signal),
+	const res = await mergeInOrder(
+		cache,
+		userId,
+		change,
+		(times, authorization, signal) =>
+			supabase
+				.rpc('merge_my_settings_in_order', { p_changes: wireDelta(changes), ...times })
+				.setHeader('Authorization', authorization)
+				.abortSignal(signal),
+		answeredAs,
 	);
 	if (res.error) throw new SettingsWriteError(res);
 	// Stamp the cache with the server's union, so a device with a stale
@@ -916,7 +929,9 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 		} else {
 			await pushWithoutRefusedHealthPrefs(change.changes, async (c) => {
 				whole = c === change.changes;
-				const answer = await pushUniversal(cache, userId, named, c);
+				// Another id for the part sent without the refused values: the whole
+				// change, sent by a tab still waiting on it, must be refused too.
+				const answer = await pushUniversal(cache, userId, named, c, whole ? named.id : `${named.id}/rest`);
 				if (answer.stamped) answered.universal = true;
 				lost = answer.lost;
 			});

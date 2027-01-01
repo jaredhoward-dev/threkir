@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'api_client.dart';
 import 'settings_clock.dart';
+import 'zone_changes.dart';
 
 /// Registered key names for the `user_settings` / `user_device_settings` bags.
 ///
@@ -594,7 +595,9 @@ Future<List<T>> drainSettingsQueue<T>(
 /// older entry that clears the whole `run_goals` key cannot be trimmed to
 /// spare the newer goals, so it is kept and the stored goals are queued again
 /// behind it, dated as [by], the change that stored them: the replay clears,
-/// then puts back what was written after the clear. Returns [queue] itself
+/// then puts back what was written after the clear. Privacy zones stored as an
+/// edit of a list leave an older edit what they did not undo ([zonesLeft]).
+/// Returns [queue] itself
 /// when nothing changed.
 List<PendingSettingsChange> withoutSupersededSettings(
   List<PendingSettingsChange> queue, {
@@ -612,7 +615,16 @@ List<PendingSettingsChange> withoutSupersededSettings(
       continue;
     }
     final rest = <String, dynamic>{};
+    final zones =
+        c.changes.containsKey(zonesKey) && stored.containsKey(zonesKey);
+    if (zones) {
+      changed = true;
+      if (stored[zonesFromKey] is List) {
+        rest.addAll(zonesLeft(c.changes, stored) ?? const {});
+      }
+    }
     for (final e in c.changes.entries) {
+      if (zones && (e.key == zonesKey || e.key == zonesFromKey)) continue;
       if (e.key == SettingsKeys.newWeeklyGoal || !stored.containsKey(e.key)) {
         rest[e.key] = e.value;
         continue;
@@ -949,7 +961,12 @@ class SettingsService {
           return;
         }
         await pushWithoutRefusedHealthPrefs(change.changes, (c) async {
-          lost.addAll((await _pushUniversal(userId, change, c)).lost);
+          // Another id for the part sent without the refused values: the
+          // whole change, sent again, must be refused and not answered.
+          final rest = !identical(c, change.changes);
+          lost.addAll((await _pushUniversal(userId, change, c,
+                  answeredAs: rest ? '${change.id}/rest' : null))
+              .lost);
         });
       },
     );
@@ -1324,8 +1341,9 @@ class SettingsService {
   Future<({Object? prefs, List<String> lost})> _mergeInOrder(
     String userId,
     PendingSettingsChange change,
-    Future<Object?> Function(Map<String, dynamic> times) merge,
-  ) async {
+    Future<Object?> Function(Map<String, dynamic> times) merge, {
+    String? answeredAs,
+  }) async {
     final store = _orderStore;
     _clock.restore(store?.readClock(userId));
     for (var tries = 1; tries <= _clockTries; tries++) {
@@ -1337,7 +1355,7 @@ class SettingsService {
       final made = _dated(change);
       final stamp = change.stamp;
       final answer = await merge({
-        'p_change_id': change.id,
+        'p_change_id': answeredAs ?? change.id,
         'p_made_us': made.madeUs,
         'p_sent_us': sentUs,
         'p_certain': made.certain,
@@ -1377,7 +1395,8 @@ class SettingsService {
   /// so a missing client-provisioned row is created rather than 0-row
   /// no-op'd (#234). A null value in [changes] removes the key.
   Future<({bool stamped, List<String> lost})> _pushUniversal(String userId,
-      PendingSettingsChange change, Map<String, dynamic> changes) async {
+      PendingSettingsChange change, Map<String, dynamic> changes,
+      {String? answeredAs}) async {
     final answer = await _mergeInOrder(
       userId,
       change,
@@ -1385,6 +1404,7 @@ class SettingsService {
         'merge_my_settings_in_order',
         params: <String, dynamic>{'p_changes': changes, ...times},
       ),
+      answeredAs: answeredAs,
     );
     final merged = answer.prefs;
     // Stamp with the server's union so this device picks up the other
@@ -1459,8 +1479,14 @@ class SettingsService {
     var merged = Map<String, dynamic>.from(base);
     for (final entry in changes.entries) {
       final value = entry.value;
-      if (entry.key == SettingsKeys.newWeeklyGoal) continue;
-      if (value == null) {
+      if (entry.key == SettingsKeys.newWeeklyGoal ||
+          entry.key == zonesFromKey) {
+        continue;
+      }
+      if (entry.key == zonesKey && changes[zonesFromKey] is List) {
+        merged[zonesKey] =
+            zonesChanged(merged[zonesKey], changes[zonesFromKey], value);
+      } else if (value == null) {
         merged.remove(entry.key);
       } else if (entry.key == SettingsKeys.runGoals && value is Map) {
         final held = _asMap(merged[entry.key]);

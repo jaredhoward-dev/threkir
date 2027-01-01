@@ -19,8 +19,10 @@
 /// can't read a prior user's bag. Pending writes are JSON-encoded so
 /// adding a new key to the registry doesn't need a cache migration.
 
+import type { Json } from '../database.types';
 import type { PrefsBag } from './settings_overlay';
 import { localStore } from '../core/browser_storage';
+import { ZONES_FROM_KEY, ZONES_KEY, zonesChanged } from './zone_changes';
 
 export interface PendingChange {
 	isDevice: boolean;
@@ -645,11 +647,16 @@ function mergeKeys(base: PrefsBag, changes: PrefsBag): PrefsBag {
 ///
 /// `run_goals` is the one key merged a level down, goal by goal under the same
 /// rule, and `new_weekly_goal` is applied last, as `merge_my_settings` does
-/// (decisions § 3112).
+/// (decisions § 3112). `privacy_zones` sent with the list it was edited from
+/// changes only the zones that were edited.
 export function applyPrefsChanges(base: PrefsBag, changes: PrefsBag): PrefsBag {
 	let merged: PrefsBag = { ...base };
 	for (const [k, v] of Object.entries(changes)) {
-		if (k === NEW_WEEKLY_GOAL_KEY) continue;
+		if (k === NEW_WEEKLY_GOAL_KEY || k === ZONES_FROM_KEY) continue;
+		if (k === ZONES_KEY && Array.isArray(changes[ZONES_FROM_KEY])) {
+			merged[k] = zonesChanged<Json>(merged[k], changes[ZONES_FROM_KEY], v);
+			continue;
+		}
 		if (v === null || v === undefined) delete merged[k];
 		else if (k === RUN_GOALS_KEY && isBag(v)) {
 			const held = merged[k];

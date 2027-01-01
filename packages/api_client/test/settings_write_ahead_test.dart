@@ -674,6 +674,53 @@ void main() {
     expect(service.universal['privacy_default'], 'theirs');
   });
 
+  test('what is stored of a change refused for want of consent has an id of '
+      'its own', () async {
+    final cache = _StoredCache()
+      ..pending = jsonEncode([
+        {
+          'id': 'x',
+          'isDevice': false,
+          'changes': {'locale': 'fr', 'body_weight_kg': 50},
+        },
+      ]);
+    final server = _Server()
+      ..answer = (_, merge) => merge.changes.containsKey('body_weight_kg')
+          ? {'code': '42501', 'message': 'consent'}
+          : null;
+    await (await _open(server, cache)).load();
+    expect([for (final s in server.sends) s['p_change_id']], ['x', 'x/rest']);
+    expect(server.universal, {'locale': 'fr'});
+  });
+
+  test('a zone edit still unsent is kept when a later one is stored, and both '
+      'reach the server', () async {
+    Map<String, dynamic> zone(int lat) => {'lat': lat, 'lng': 0, 'radius_m': 200};
+    final cache = _StoredCache();
+    final server = _Server()
+      ..universal = {
+        'privacy_zones': [zone(1), zone(7)],
+      }
+      ..answer = (call, _) => call == 1 ? false : null;
+    final service = await _open(server, cache);
+    await service.updateUniversal({
+      'privacy_zones': [zone(1), zone(8)],
+      'privacy_zones_from': [zone(1)],
+    });
+    await service.updateUniversal({
+      'privacy_zones': [zone(1), zone(8), zone(9)],
+      'privacy_zones_from': [zone(1), zone(8)],
+    });
+    expect(cache.queued, hasLength(1));
+    await service.load();
+    expect(cache.queued, isEmpty);
+    expect({
+      for (final z in server.universal['privacy_zones'] as List)
+        (z as Map)['lat'],
+    }, {1, 7, 8, 9});
+    expect(service.universal, server.universal);
+  });
+
   test('the numbers and the clock go on after a restart', () async {
     final cache = _StoredCache();
     final server = _Server()..ahead = const Duration(hours: 2);

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart'
-    show SettingsNotAppliedException;
+    show SettingsNotAppliedException, zonesChanged, zonesFromKey;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -62,6 +62,9 @@ class PrivacyZonesScreen extends StatefulWidget {
 
 class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   List<PrivacyZone> _zones = [];
+  // The list [_zones] was edited from: a save sends both, so the server
+  // changes only the zones edited here.
+  List<PrivacyZone> _from = [];
   // Web's default, inside the 100-1000 m range both platforms offer.
   double _draftRadius = 250;
   // Zones saved under the floor when this app offered 50 m, read as the
@@ -147,12 +150,15 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       _raisedToFloor = stored
           .where((z) => effectiveZoneRadius(z) != z.radiusM)
           .length;
-      _zones = [
+      _zones = _from = [
         for (final z in stored)
           PrivacyZone(lat: z.lat, lng: z.lng, radiusM: effectiveZoneRadius(z)),
       ];
     }
   }
+
+  static List<Map<String, dynamic>> _stored(List<PrivacyZone> zones) =>
+      [for (final z in zones) z.toJson()];
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
@@ -169,13 +175,16 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
         // Every edit replaces the list, so a later one is a different object.
         sent = _zones;
         await s.updateUniversal({
-          privacyZonesKey: sent.map((z) => z.toJson()).toList(),
+          privacyZonesKey: _stored(sent),
+          zonesFromKey: _stored(_from),
         });
+        _from = sent;
         if (!mounted) return;
         if (identical(_zones, sent)) break;
         earlierListStored = true;
       }
       _dirty = false;
+      _loadZones();
       _onPhoneOnly = s.isUniversalQueued(privacyZonesKey);
       // Queued is said by the line under Save, which stays.
       if (!_onPhoneOnly) showTopBanner(context, l10n.privacyZonesSaved);
@@ -189,14 +198,12 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
         if (identical(drawn, sent)) {
           _dirty = false;
         } else {
-          // Changed while the save was out: that stays, with the zones the
-          // server holds that the list sent did not.
-          bool had(PrivacyZone z) => sent.any((s) =>
-              s.lat == z.lat && s.lng == z.lng && s.radiusM == z.radiusM);
+          // Changed while the save was out: that stays, over what the server
+          // holds.
           _zones = [
-            ...drawn,
-            for (final z in _zones)
-              if (!had(z)) z,
+            for (final z in zonesChanged(
+                _stored(_from), _stored(sent), _stored(drawn)))
+              PrivacyZone.fromJson((z as Map).cast<String, dynamic>()),
           ];
         }
       }

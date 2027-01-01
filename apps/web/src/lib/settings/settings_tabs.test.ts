@@ -5,7 +5,7 @@
 import { test, beforeEach, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { InMemoryPrefsCache, LocalStoragePrefsCache } from './settings_cache';
+import { InMemoryPrefsCache, LocalStoragePrefsCache, applyPrefsChanges } from './settings_cache';
 import type { PrefsBag } from './settings_overlay';
 import { settingsQueueLockName, underSettingsLock } from './settings_lock';
 
@@ -460,6 +460,55 @@ test("a change the other tab's drain sent and the server did not take is not sav
 	await Promise.all([first, load, told]);
 	assert.equal(merges.length, 2, 'the other tab sent it');
 	assert.equal(cache.readUniversal(user)?.privacy_default, 'private');
+});
+
+test('a change refused for want of consent is refused to the tab that made it, after the rest of it was stored', async () => {
+	const held = gate();
+	const answered = new Set<string>();
+	onMerge = async (call, changes) => {
+		if (call === 1) await held.passed;
+		// The server answers an id it knows without looking at the change.
+		const id = sends[call - 1].p_change_id;
+		if (!answered.has(id) && 'body_weight_kg' in changes) {
+			return { data: null, error: { message: 'consent', code: '42501' } };
+		}
+		answered.add(id);
+		serverPrefs = { ...serverPrefs, ...('body_weight_kg' in changes ? {} : changes) };
+		return { data: serverPrefs, error: null };
+	};
+	const first = tabA.updateUniversal(user, { map_style: 'dark' });
+	const told = assert.rejects(tabA.updateUniversal(user, { locale: 'fr', body_weight_kg: 50 }), { code: '42501' });
+	await tick();
+	const load = tabB.loadSettings(user);
+	await tick();
+	await tick();
+	held.open();
+	await Promise.all([first, load, told]);
+	assert.equal(serverPrefs.locale, 'fr');
+	const [whole, rest] = sends.slice(1).map((s) => s.p_change_id);
+	assert.equal(rest, `${whole}/rest`);
+});
+
+test('a zone edit still unsent is kept when a later one is stored, and both reach the server', async () => {
+	const zone = (lat: number) => ({ lat, lng: 0, radius_m: 200 });
+	serverPrefs = { privacy_zones: [zone(1), zone(7)] };
+	cache.writeUniversal(user, { privacy_zones: [zone(1)] });
+	onMerge = (call, changes) => {
+		if (call === 1) return offline;
+		serverPrefs = applyPrefsChanges(serverPrefs, changes);
+		return { data: serverPrefs, error: null };
+	};
+	await tabA.updateUniversal(user, { privacy_zones: [zone(1), zone(8)], privacy_zones_from: [zone(1)] });
+	await tabA.updateUniversal(user, {
+		privacy_zones: [zone(1), zone(8), zone(9)],
+		privacy_zones_from: [zone(1), zone(8)],
+	});
+	assert.equal(inQueue().length, 1);
+	await tabA.loadSettings(user);
+	assert.deepEqual(inQueue(), []);
+	const lats = (serverPrefs.privacy_zones as { lat: number }[]).map((z) => z.lat).sort();
+	assert.deepEqual(lats, [1, 7, 8, 9]);
+	assert.deepEqual(cache.readUniversal(user), serverPrefs);
 });
 
 test('a send that never answers ends, frees the other tab and stays queued', { timeout: 10_000 }, async () => {

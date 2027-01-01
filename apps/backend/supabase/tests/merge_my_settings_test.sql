@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(94);
+select plan(112);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -392,6 +392,64 @@ select pg_temp.numbered('{"privacy_zones": [{"lat": 5, "lng": 0, "radius_m": 200
 select merge_my_settings('{"privacy_zones": []}');
 select pg_temp.numbered('{"privacy_zones": [{"lat": 5, "lng": 0, "radius_m": 200}]}', 0, 'A', 14, false);
 select is(pg_temp.zones(), null, 'nor with a retry of an uncertain one');
+
+-- Zones sent with the list they were edited from: only what was done to them
+-- is applied, in any order and however old the copy was.
+create function pg_temp.zs(variadic p_lats int[]) returns jsonb language sql as $$
+  select coalesce(jsonb_agg(jsonb_build_object('lat', l, 'lng', 0, 'radius_m', 200)), '[]') from unnest(p_lats) l where l > 0;
+$$;
+create function pg_temp.edit(p_from jsonb, p_to jsonb, p_ago numeric, p_line text, p_n bigint, p_certain boolean default true,
+  p_id text default null) returns jsonb language sql as $$
+  select merge_my_settings_in_order(jsonb_build_object('privacy_zones', p_to, 'privacy_zones_from', p_from),
+    coalesce(p_id, p_line || p_n), settings_clock_us() - (p_ago * 1000000)::bigint, settings_clock_us(), p_certain, p_line, p_n);
+$$;
+select merge_my_settings(jsonb_build_object('privacy_zones', pg_temp.zs(1)));
+select pg_temp.edit(pg_temp.zs(1), pg_temp.zs(1, 7), 0, 'zB', 1);
+select is(pg_temp.edit(pg_temp.zs(1), pg_temp.zs(1, 8), 0, 'zA', 1) -> 'not_applied', '[]'::jsonb,
+  'a zone added to an old copy of the list is stored');
+select is(pg_temp.zones(), '1,7,8', 'and erases no zone added elsewhere meanwhile');
+select is(pg_temp.pref('privacy_zones_from'), null, 'the list it was edited from is not stored');
+select pg_temp.edit(pg_temp.zs(1, 7), pg_temp.zs(7), 3600, 'zA', 2);
+select is(pg_temp.zones(), '7,8', 'a removal made an hour ago removes its zone and no other');
+select is(pg_temp.edit(pg_temp.zs(7), pg_temp.zs(9), 50, 'zC', 1, false) -> 'not_applied', '[]'::jsonb,
+  'and so does one whose time is a guess');
+select is(pg_temp.zones(), '8,9', 'with the zone it added');
+select pg_temp.edit(pg_temp.zs(7, 8), pg_temp.zs(8, 6), 0, 'zB', 2);
+select is(pg_temp.zones(), '6,8,9', 'a zone edited here and removed there is kept as edited');
+select pg_temp.edit(pg_temp.zs(8, 9), pg_temp.zs(8, 9, 5), 0, 'zB', 3);
+select pg_temp.edit(pg_temp.zs(5, 8), pg_temp.zs(8), 0, 'zA', 3);
+select is(pg_temp.edit(pg_temp.zs(8, 9), pg_temp.zs(8, 9, 5), 0, 'zB', 3) -> 'not_applied', '["privacy_zones"]'::jsonb,
+  'an edit sent again after its zone was removed is answered, and says so');
+select is(pg_temp.zones(), '6,8,9', 'and does not bring it back');
+select pg_temp.edit('[{"lat": 6, "lng": 0, "radius_m": 200.0}, {"lat": 8, "lng": 0, "radius_m": 200}, {"lat": 9, "lng": 0, "radius_m": 200}]',
+  'null', 0, 'zA', 4);
+select is(pg_temp.pref('privacy_zones'), '[]'::jsonb, 'every zone it knew can be cleared');
+select pg_temp.edit('[]', '[{"lat": 3, "lng": 0}, {"lat": 4, "lng": 0, "radius_m": 50}]', 0, 'zA', 5);
+select pg_temp.edit('[{"lat": 3, "lng": 0, "radius_m": 100}, {"lat": 4, "lng": 0, "radius_m": 100}]', '[]', 0, 'zA', 6);
+select is(pg_temp.zones(), null, 'a zone stored under the smallest radius is the one shown at it');
+select throws_ok(
+  $$ select pg_temp.edit('[]', '[{"lat": "x", "lng": 0}]', 0, 'zA', 7) $$, '22023', null, 'a malformed zone is still refused');
+select pg_temp.edit('[]', pg_temp.zs(2), 0, 'zA', 8);
+select merge_my_settings(jsonb_build_object('privacy_zones', pg_temp.zs(3)));
+select is(pg_temp.zones(), '3', 'a released client still replaces the whole list');
+
+-- A change at an uncertain time does not refuse what may be newer.
+reset role;
+delete from private.settings_change_times where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03';
+set local role authenticated;
+select pg_temp.numbered('{"privacy_default": "public", "body_weight_kg": 70}', 1000, 'uB', 1);
+select pg_temp.numbered('{"privacy_default": "followers", "body_weight_kg": 71}', 0, 'uB', 2, false);
+select is((pg_temp.numbered('{"privacy_default": "private", "body_weight_kg": null}', 300, 'uC', 1)) -> 'not_applied', '[]'::jsonb,
+  '"private" and a removed weight made before it arrived are not refused');
+select is(pg_temp.pref('privacy_default')::text || coalesce(pg_temp.pref('body_weight_kg')::text, '-'), '"private"-', 'and are stored');
+select is((pg_temp.numbered('{"privacy_default": "public"}', 200, 'uD', 1)) -> 'not_applied', '["privacy_default"]'::jsonb,
+  'a wider one is');
+select pg_temp.numbered('{"privacy_default": "followers"}', 0, 'uB', 3);
+select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb, 'until the runner widens it at a known time');
+select pg_temp.numbered('{"strava_auto_share": true}', 100, 'uB', 4);
+select pg_temp.numbered('{"strava_auto_share": true}', 0, 'uB', 5, false);
+select is((pg_temp.numbered('{"strava_auto_share": false}', 300, 'uC', 2)) -> 'not_applied', '["strava_auto_share"]'::jsonb,
+  'one older than the earliest it can have been made is refused');
 
 -- What was not applied is named.
 select pg_temp.in_order('{"said": 1, "same": 1}', 5);

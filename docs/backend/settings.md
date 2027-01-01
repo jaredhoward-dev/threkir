@@ -259,9 +259,22 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     stays withdrawn). The narrowed value is recorded with the time of
     the value it was narrowed against, so the device's next uncertain change is
     narrowed again, and a certain one replaces it only if made after that time.
+    An uncertain change is recorded with the earliest time it can have been
+    made as well as the latest: a narrower value another device chose in
+    between is taken, not refused.
     A device that slept still vouches: what it knew is compared when the change
     is sent. Only a clock put back takes that away. Any other key goes by the best guess: the later of the
     converted time and the last server time heard before the change.
+  - **Privacy zones are sent as an edit, not as a list** (`zone_changes.ts` /
+    `zone_changes.dart`). Beside `privacy_zones` goes `privacy_zones_from`, the
+    list the screen's edit started from, and the server applies only the zones
+    added and removed to the list it holds (`private.privacy_zones_changed`).
+    A zone added on another device therefore survives a list edited from an old
+    copy, whatever either clock said, and an edited zone survives its removal
+    elsewhere. A zone is known by its centre and radius. `privacy_zones_from`
+    is never stored in a bag, and an edit that waits in the queue keeps both
+    keys. Whoever writes the list must send the pair: without it the list
+    replaces the whole setting, which is what released clients still do.
   - **A change that is not applied is never reported as saved.** The answer's
     `not_applied` names the keys; `updateUniversal` / `updateDevice` then throw
     `SettingsNotAppliedError` (Dart `SettingsNotAppliedException`) with the
@@ -437,6 +450,9 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     replay clears, then puts them back.
     `new_weekly_goal` is never dropped, because the server decides what a
     claim becomes.
+  - **Privacy zones.** An older edit keeps what the stored one did not undo
+    (`zonesLeft`), since the stored one holds only its own additions and
+    removals.
   - **"Saved on this phone"** (`isUniversalQueued`, read by the privacy
     zones page) means the queue holds the key and this running app is not
     sending it: its push failed, or the app was closed before an answer. A

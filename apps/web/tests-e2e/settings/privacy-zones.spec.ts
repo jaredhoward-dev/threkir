@@ -116,6 +116,28 @@ test.describe('/settings/privacy — privacy zones', () => {
 		}
 	});
 
+	test('removing a zone from a list read earlier keeps a zone added elsewhere since', async ({ page }) => {
+		const home = { lat: -33.8688, lng: 151.2093, radius_m: 250 };
+		const work = { lat: -33.9, lng: 151.3, radius_m: 300 };
+		await setUserPrivacyZones([home]);
+		try {
+			await page.goto('/settings/privacy');
+			const rows = page.locator('.zone-list .zone-row');
+			await expect(rows).toHaveCount(1, { timeout: 10_000 });
+			await setUserPrivacyZones([home, work]);
+			await rows.first().getByRole('button', { name: 'Remove' }).click();
+			await page
+				.locator('.modal', { hasText: 'Remove privacy zone?' })
+				.getByRole('button', { name: 'Remove' })
+				.click();
+			await expect.poll(getUserPrivacyZones, { timeout: 5_000 }).toEqual([work]);
+			await expect(rows).toHaveCount(1);
+			await expect(rows.first()).toContainText('300 m radius');
+		} finally {
+			await setUserPrivacyZones([{ lat: -37.8136, lng: 144.9631, radius_m: 200, label: 'home' }]);
+		}
+	});
+
 	test('empty state renders "No privacy zones yet." when prefs has no zones', async ({
 		page
 	}) => {
