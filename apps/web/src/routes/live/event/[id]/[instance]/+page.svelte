@@ -7,7 +7,7 @@
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
-	import { formatDuration as baseDuration } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDuration as baseDuration } from '#lib/format/time.ts';
 	import { page } from '$app/state';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
@@ -81,6 +81,7 @@
 		groupRunnersByCourse,
 		type EventCourse
 	} from '#lib/social/event_courses.ts';
+	import { isAthleticCategory } from '#lib/social/event_category.ts';
 	import { courseGate } from '#lib/races/course_gates.ts';
 	import { addCourseGateLayers, type DrawnGate } from '#lib/races/course_gate_layers.ts';
 
@@ -89,6 +90,9 @@
 
 	let event = $state<EventWithMeta | null>(null);
 	let race = $state<RaceSessionRow | null>(null);
+	// A race changed to a class or social event keeps its race rows, which its
+	// own page does not show either.
+	let noRace = $derived(event !== null && !isAthleticCategory(event.category));
 	// The status the race is in on the server clock (race_sessions_redacted):
 	// a scheduled race whose GO has passed is live before the job moves it.
 	let raceStatus = $derived(race?.effective_status ?? race?.status ?? null);
@@ -749,7 +753,7 @@
 		await load();
 		// Left before the load finished: onDestroy has already run, so a
 		// channel opened now would outlive the page.
-		if (lifetime.aborted) return;
+		if (lifetime.aborted || noRace) return;
 		subscribe();
 	});
 
@@ -886,6 +890,16 @@
 	function clockTime(iso: string | null | undefined): string {
 		if (!iso) return '';
 		return new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+	}
+
+	function fmtDate(iso: string): string {
+		return new Date(iso).toLocaleString(activeFormatLocale(), {
+			weekday: 'long',
+			month: 'long',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit'
+		});
 	}
 
 	function courseTitle(c: EventCourse | null): string {
@@ -1169,20 +1183,22 @@
 	{/snippet}
 
 <svelte:head>
-	<title>{m('liveEvent.pageTitle', { title: event?.title ?? m('liveEvent.eventFallback') })}</title>
+	<title>{noRace && event ? event.title : m('liveEvent.pageTitle', { title: event?.title ?? m('liveEvent.eventFallback') })}</title>
 </svelte:head>
 
 <div class="page">
 	<header class="hero">
-		<p class="kicker">{m('liveEvent.kicker')}</p>
+		{#if !noRace}<p class="kicker">{m('liveEvent.kicker')}</p>{/if}
 		<h1 id="live-event-title">{event?.title ?? m('liveEvent.heroFallback')}</h1>
-		<HelpLink route="/live/event/[id]/[instance]" />
-		{#if race || !raceFailed}
-			<div class="status-row">
-				<span class="status-dot status-{race?.status ?? 'idle'}"></span>
-				<strong class="status-label">{statusCopy.label}</strong>
-				<span class="status-sub">{statusCopy.sub}</span>
-			</div>
+		{#if !noRace}
+			<HelpLink route="/live/event/[id]/[instance]" />
+			{#if race || !raceFailed}
+				<div class="status-row">
+					<span class="status-dot status-{race?.status ?? 'idle'}"></span>
+					<strong class="status-label">{statusCopy.label}</strong>
+					<span class="status-sub">{statusCopy.sub}</span>
+				</div>
+			{/if}
 		{/if}
 	</header>
 
@@ -1200,6 +1216,15 @@
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-load-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+		</div>
+	{:else if noRace && event}
+		<div class="event-facts" data-testid="live-event-no-race">
+			{#if event.discipline}
+				<p><span class="muted">{m('clubEvent.disciplineLabel')}</span> {event.discipline}</p>
+			{/if}
+			<p>{fmtDate(instance)}</p>
+			{#if event.meet_label}<p>{event.meet_label}</p>{/if}
+			{#if event.description}<p class="desc">{event.description}</p>{/if}
 		</div>
 	{:else}
 		{#if eventFailed || raceFailed || pingsFailed}
@@ -1444,6 +1469,13 @@
 		 * cannot prevent this: it bounds the string, not the longest word. */
 		overflow-wrap: break-word;
 	}
+	.event-facts p {
+		margin: 0 0 var(--space-xs);
+		overflow-wrap: anywhere;
+	}
+	.event-facts .desc {
+		white-space: pre-wrap;
+	}
 	.status-row {
 		display: inline-flex;
 		align-items: center;
@@ -1643,8 +1675,8 @@
 		border-style: dashed;
 		border-color: var(--color-border);
 	}
-	.runner.pending {
-		opacity: 0.75;
+	.runner.pending .pos {
+		color: var(--color-text-tertiary);
 	}
 	.dnf-row {
 		grid-template-columns: 2.2rem 2rem 1fr auto;

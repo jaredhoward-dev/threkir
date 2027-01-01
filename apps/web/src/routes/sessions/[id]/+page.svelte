@@ -587,7 +587,7 @@
 		<div class="error-banner" role="alert" data-testid="session-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{t('session.loadError')}</strong>
+				<strong>{t('session.detailLoadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="session-load-error"] button', '#main-content h1'])}>{t('session.run.retry')}</button>

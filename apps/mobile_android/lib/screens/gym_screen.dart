@@ -826,7 +826,7 @@ class _GymScreenState extends State<GymScreen>
       actions: [
         TextButton(
           onPressed: _askingForDraft ? null : () => _discardDraft(d.draft),
-          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+          style: AppButtonStyles.danger(context),
           child: Text(l10n.gymSessionDiscardConfirm),
         ),
         if (blocked != null)

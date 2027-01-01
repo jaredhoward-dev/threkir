@@ -53,6 +53,7 @@ import '../metrics.dart';
 import '../missing_object.dart';
 import '../restored_items.dart';
 import '../run_deletion.dart';
+import '../run_discipline.dart';
 import '../deleted_items.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
@@ -383,6 +384,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   bool? _isPublic;
   bool _followersOnly = false;
   int _shareCount = 0;
+  bool _sharesFailed = false;
 
   /// Whether audience sharing is live (decisions § 1874). When it is, the
   /// visibility chip opens the "Who can see this" sheet instead of flipping
@@ -405,17 +407,20 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
     final audienceOn = await api.audienceSharingEnabled();
     var shareCount = 0;
-    if (audienceOn) {
+    var sharesFailed = audienceOn == null;
+    if (audienceOn == true) {
       try {
         shareCount = (await api.fetchShares(ShareableKind.run, run.id)).length;
       } catch (e) {
+        sharesFailed = true;
         debugPrint('run shares fetch failed: $e');
       }
     }
     if (!mounted) return;
     setState(() {
-      _audienceOn = audienceOn;
+      _audienceOn = audienceOn != false;
       _shareCount = shareCount;
+      _sharesFailed = sharesFailed;
     });
   }
 
@@ -426,6 +431,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           followersOnly: _followersOnly,
           shareCount: _shareCount,
         );
+
+  /// Named people could still open a run that reads as private.
+  bool get _audienceUnknown =>
+      _sharesFailed && _visibility == AudienceLevel.private;
+
+  /// What a public run is once it stops being public, or null when that is
+  /// plainly private.
+  String? _afterPrivate(AppLocalizations l10n) => _sharesFailed
+      ? l10n.audienceLoadFailed
+      : _shareCount > 0
+          ? l10n.audienceLevelSpecificHint
+          : null;
 
   /// The personal records this run set, for the PR card. L4: a failed read
   /// leaves the PR card unoffered and nothing else.
@@ -1417,7 +1434,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           AppBarAction(
             icon: const Icon(Icons.lock_outline),
             label: l10n.runDetailMakePrivate,
-            description: l10n.runDetailMakePrivateDescription,
+            description:
+                _afterPrivate(l10n) ?? l10n.runDetailMakePrivateDescription,
             onPressed: _visibilityBusy ? null : _makePrivate,
           ),
         if (_canRecomputeDistance)
@@ -1800,14 +1818,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                 ),
               ),
             ),
-            if (_disciplineLabel != null) ...[
+            if (_discipline case final discipline?) ...[
               const SizedBox(width: 8),
               Icon(Icons.terrain, size: 16, color: theme.colorScheme.outline),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  _disciplineLabel!,
-                  overflow: TextOverflow.ellipsis,
+                  disciplineLabel(l10n, discipline),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -2038,7 +2055,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           timesRefresh: _parkCourseClaims,
           linkRefresh: _courseLinkChecks,
           onChangeActivityType: _changeActivityType,
-          isPrivate: _visibility == AudienceLevel.private,
+          isPrivate:
+              _visibility == AudienceLevel.private && !_audienceUnknown,
           boardPromptDismissed: widget.preferences.boardPromptDismissed(run.id),
           onMakePublic: _makePublicFromControl,
           onDismissBoardPrompt: _dismissBoardPrompt,
@@ -2187,14 +2205,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     return raw.trim();
   }
 
-  // Garmin FIT discipline (sub_sport) — trail / treadmill / track / road —
-  // capitalised for a header chip beside the activity type. Null when the
-  // import carried no informative sub_sport.
-  String? get _disciplineLabel {
-    final raw = run.metadata?[MetadataKeys.subSport];
-    if (raw is! String || raw.isEmpty) return null;
-    return raw[0].toUpperCase() + raw.substring(1);
-  }
+  /// What the imported watch file called this run (trail, treadmill, track),
+  /// shown beside the activity type.
+  Discipline? get _discipline =>
+      runDiscipline(run.metadata?[MetadataKeys.subSport]);
 
   // Garmin Running Dynamics off an imported FIT session — only the
   // sub-fields the watch recorded are present.
@@ -3497,13 +3511,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       AudienceLevel.public => l10n.runDetailVisibilityPublic,
       AudienceLevel.followers => l10n.runDetailVisibilityFollowers,
       AudienceLevel.specific => l10n.runDetailVisibilityShared,
-      AudienceLevel.private => l10n.runDetailVisibilityPrivate,
+      AudienceLevel.private => _audienceUnknown
+          ? l10n.audienceTitle
+          : l10n.runDetailVisibilityPrivate,
     };
     final icon = switch (level) {
       AudienceLevel.public => Icons.public,
       AudienceLevel.followers => Icons.group,
       AudienceLevel.specific => Icons.person_add_alt,
-      AudienceLevel.private => Icons.lock_outline,
+      AudienceLevel.private =>
+        _audienceUnknown ? Icons.group : Icons.lock_outline,
     };
     final semantics = _audienceOn
         ? l10n.runDetailVisibilityAudienceSemantics(label)
@@ -3634,7 +3651,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _shareRunLinkOnce(ApiClient api) async {
     final link = audienceLinkUrl(ShareableKind.run, run.id);
-    if (await api.audienceSharingEnabled()) {
+    if (await api.audienceSharingEnabled() != false) {
       if (!mounted) return;
       final choice = await showAudienceSheet(
         context,
@@ -3886,7 +3903,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         key: const ValueKey('make-private-confirm-dialog'),
         scrollable: true,
         title: Text(l10n.runDetailMakePrivateTitle),
-        content: Text(l10n.runDetailMakePrivateBody),
+        content: Text(_afterPrivate(l10n) ?? l10n.runDetailMakePrivateBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -3913,7 +3930,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
     if (!mounted) return;
     setState(() => _isPublic = false);
-    showTopBanner(context, AppLocalizations.of(context).runDetailMadePrivate);
+    showTopBanner(
+        context,
+        _afterPrivate(l10n) == null
+            ? l10n.runDetailMadePrivate
+            : l10n.audienceUpdated);
   }
 
   /// Returns true when the user confirms making this run public. The
@@ -3927,7 +3948,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final body = intersectsZone
         ? l10n.runDetailMakePublicBodyZone
         : hasZones
-            ? l10n.runDetailMakePublicBodyHasZones
+            ? _awaitsTrack
+                ? '${l10n.routeDetailLineLoadFailed} ${l10n.audienceClipNote}'
+                : l10n.runDetailMakePublicBodyHasZones
             : l10n.runDetailMakePublicBodyNoZones;
     final ok = await showDialog<bool>(
       context: context,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_LOCALES, type Locale } from './locale';
@@ -152,12 +152,71 @@ const PAIRS: [web: string, arb: string][] = [
 	['reportDialog.reasonHarassmentLabel', 'reportReasonHarassment'],
 	['reportDialog.reasonInappropriateLabel', 'reportReasonInappropriate'],
 	['reportDialog.reasonImpersonationLabel', 'reportReasonImpersonation'],
+	// What changing an event's type does to its results, and what making a run
+	// public or private will do.
+	['eventEditor.categoryChangeWarning', 'eventEditCategoryChangeWarning'],
+	['runDetail.menu.makePublic', 'runDetailMakePublicDescription'],
+	['runDetail.menu.makePrivate', 'runDetailMakePrivateDescription'],
+	['workoutDetail.skipped', 'workoutSkipped'],
+	['workoutDetail.skip', 'workoutSkip'],
+	['workoutDetail.unskip', 'workoutUnskip'],
+	['planDetail.ariaSkippedSuffix', 'planDetailAriaSkippedSuffix'],
+	['planChange.skipped', 'planChangeSkipped'],
+	['planAppChange.lineSkipped', 'planAppChangeLineSkipped'],
+	['coachingAthlete.statusSkipped', 'coachingAthleteStatusSkipped'],
+	['coachingAthlete.statusMissed', 'coachingAthleteStatusMissed'],
+	['coachingAthlete.missedCount', 'coachingAthleteMissedCount'],
+	// The club page, a photo's caption, an event that does not repeat and an
+	// imported race result.
+	['discover.oneOff', 'discoverOneOff'],
+	['clubEvent.recurrenceOneOff', 'eventRecurrenceOneOff'],
+	['clubHome.inviteOnly', 'clubDetailInviteOnly'],
+	['clubHome.rejectRequestTitle', 'clubDetailDenyTitle'],
+	['clubHome.replyPlaceholder', 'clubDetailWriteReplyHint'],
+	['clubHome.sessionTemplatesTitle', 'clubDetailSessionTemplatesTitle'],
+	['clubHome.sessionAdopted', 'clubDetailSessionAdopted'],
+	['clubHome.gymRoutineTemplatesTitle', 'clubDetailGymRoutineTemplatesTitle'],
+	['clubHome.gymRoutineTemplatesHint', 'clubDetailGymRoutineTemplatesHint'],
+	['runPhotos.editCaption', 'runPhotosEditCaption'],
+	['routePhotos.editCaption', 'routePhotosEditCaption'],
+	['clubPhotos.editCaption', 'clubPhotosEditCaption'],
+	['runPhotos.captionUpdateFailed', 'runPhotosCaptionError'],
+	['routePhotos.captionUpdateFailed', 'routePhotosCaptionError'],
+	['clubPhotos.captionUpdateFailed', 'clubPhotosCaptionError'],
+	['races.importResult', 'racesImportResult'],
+	['races.matchPrompt', 'racesMatchPrompt'],
+	['races.matchConfirm', 'racesMatchConfirm'],
+	['races.imported', 'racesImported'],
+	['races.officialResult', 'racesOfficialResult'],
+	['clubEvent.occurrenceCancelled', 'eventOccurrenceCancelled'],
+	['clubEvent.cancelSeriesBody', 'eventCancelSeriesBody'],
+	['explore.buildHere', 'exploreBuildRouteHere'],
 ];
+
+// The same words, where the two catalogues name the count differently.
+const SAME_BUT_FOR_THE_COUNT: [web: string, arb: string][] = [['clubHome.goingCount', 'clubDetailGoingCount']];
+const withoutCountName = (text: string) =>
+	text
+		.replace(/\{\w+, plural, */g, '{plural, ')
+		.replace(/#|\{\w+\}/g, '{}')
+		.replace(/ \{/g, '{');
 
 // The phone sets these headings in capitals; the words are the web's.
 const CAPITALS_ON_PHONE: [web: string, arb: string][] = [
 	['clubEvent.pickOccurrence', 'eventPickOccurrence'],
 	['clubEvent.postUpdateTitle', 'eventPostUpdateLabel'],
+];
+
+// Where a planned workout is skipped. Skipping a step, a set or setup, and
+// coaching advice not to skip, take another word and are left out.
+const SKIPPED_WORKOUT =
+	/^(plan|workoutEditor\.|workoutDetail\.(un)?skip|workout(Uns|S)kip|coachingAthlete|coachPage\.consent|coachConsent|coachAssist|metric\.?missStreak|phoneSurfaceWidget|oauthConsent\.changeTraining$|connectedAppsChangeTraining$)/i;
+const SKIPPED_WORKOUT_NOT: { locale: Locale; words: RegExp; use: string }[] = [
+	{ locale: 'de', words: /ausgelassen|auslass|auslässt/i, use: 'überspringen' },
+	{ locale: 'fr', words: /\bsaut(er|é)|\bsaut de la séance|\bpasser (la|une|cette) séance/i, use: 'ignorer' },
+	{ locale: 'es', words: /\bsalta(r|d[oa]s?)\b|\bse salta\b/i, use: 'omitir' },
+	{ locale: 'pt-PT', words: /\bsalt(ar|ad[oa]s?|ou)\b|\bsalto do treino/i, use: 'ignorar' },
+	{ locale: 'pt-BR', words: /\bpul(ar|ad[oa]s?|ou)\b|\bpulo do treino/i, use: 'ignorar' },
 ];
 
 // Words a language guide (.claude/agents/i18n/languages/) settled against, in
@@ -190,6 +249,15 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	{ locale: 'pt-PT', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição guardada' },
 	{ locale: 'pt-BR', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição salva' },
 	{ locale: 'ja', keys: /^nutrition/, words: /テンプレート/, use: '保存した食事' },
+	...SKIPPED_WORKOUT_NOT.map((r) => ({ ...r, keys: SKIPPED_WORKOUT })),
+	// A missed workout is not a skipped one: the coach's page showed both words
+	// swapped between web and the phone.
+	{ locale: 'es', keys: /^coachingAthlete\.?(statusMissed|missedCount)$/i, words: /omitid/i, use: 'perdido' },
+	{ locale: 'es', keys: /./, words: /ocurrencias?/i, use: 'fecha' },
+	{ locale: 'de', keys: /./, words: /zielpace/i, use: 'Zieltempo' },
+	{ locale: 'de', keys: /^(run|route|club)Photos/, words: /beschriftung|fototitel/i, use: 'Bildunterschrift' },
+	{ locale: 'es', keys: /^(run|route|club)Photos/, words: /título de la foto/i, use: 'pie de foto' },
+	{ locale: 'ja', keys: /^races/, words: /公式記録|記録を(インポート|貼り付け)/, use: '結果' },
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -209,6 +277,11 @@ for (const loc of SUPPORTED_LOCALES) {
 		for (const [w, a] of PAIRS) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
 			assert.equal(arb[a], web[w], `${loc}: mobile ${a} differs from web ${w}`);
+		}
+		for (const [w, a] of SAME_BUT_FOR_THE_COUNT) {
+			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
+			assert.match(web[w], /, plural,/, `${loc}: ${w} reads a count of one as a plural`);
+			assert.equal(withoutCountName(arb[a]), withoutCountName(web[w]), `${loc}: mobile ${a} differs from web ${w}`);
 		}
 		for (const [w, a] of CAPITALS_ON_PHONE) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
@@ -233,3 +306,24 @@ for (const { locale, keys, words, use } of SETTLED_AGAINST) {
 		}
 	});
 }
+
+const PLAN_GUIDES = ['adjust-a-plan-with-ai', 'your-plan-adjusts-when-you-miss-a-session'];
+
+for (const { locale, words, use } of SKIPPED_WORKOUT_NOT) {
+	test(`${locale}: the plan help guides say ${use} for a skipped workout`, async () => {
+		for (const id of PLAN_GUIDES) {
+			const { translation } = await import(`../help/translations/${locale}/${id}.ts`);
+			assert.doesNotMatch(JSON.stringify(translation), words, `${locale}/${id}`);
+		}
+	});
+}
+
+test('es: the help guides and emails call one date of a series a fecha, as the event page does', () => {
+	const guides = resolve(HERE, '../help/translations/es');
+	const files = readdirSync(guides).map((name) => resolve(guides, name));
+	assert.ok(files.length > 0);
+	files.push(resolve(HERE, '../../../../job_worker/internal/email_i18n.go'));
+	for (const file of files) {
+		assert.doesNotMatch(readFileSync(file, 'utf8'), /ocurrencias?|sesi(ón|ones) canceladas?/i, file);
+	}
+});

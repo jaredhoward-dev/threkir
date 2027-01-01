@@ -1599,22 +1599,23 @@ export interface ShareRecipient {
 
 /// Whether the followers level and named-person shares are live (the server's
 /// `private.feature_flags` row, decisions § 1874). The audience control
-/// renders only when this is true. Fail-closed: any read failure is "off", and
-/// is not cached, so a later mount can find out.
-let audienceSharingProbe: Promise<boolean> | null = null;
-export function audienceSharingEnabled(): Promise<boolean> {
+/// is not offered when this is false. Null is a check that failed, which says
+/// nothing about who can open a row; it is not cached, so a later call can
+/// find out.
+let audienceSharingProbe: Promise<boolean | null> | null = null;
+export function audienceSharingEnabled(): Promise<boolean | null> {
 	if (audienceSharingProbe) return audienceSharingProbe;
 	const probe = (async () => {
 		try {
 			const { data, error } = await supabase.rpc('audience_sharing_enabled', undefined, { get: true });
 			if (error) {
 				audienceSharingProbe = null;
-				return false;
+				return null;
 			}
 			return data === true;
 		} catch {
 			audienceSharingProbe = null;
-			return false;
+			return null;
 		}
 	})();
 	audienceSharingProbe = probe;
@@ -5557,8 +5558,8 @@ export async function updateEvent(
 /// Whether an event carries any race session or finisher result across ANY of
 /// its instances. Drives the editor's warning before an organiser switches an
 /// athletic event to a non-athletic category — the athletic surfaces gate on
-/// isAthleticCategory, so the switch hides the leaderboard/race controls and
-/// orphans those rows. Fail-safe: a read error returns true so we still warn
+/// isAthleticCategory, so the switch hides the leaderboard/race controls while
+/// those rows stay stored. Fail-safe: a read error returns true so we still warn
 /// when we can't be sure.
 export async function eventHasAthleticData(eventId: string): Promise<boolean> {
 	try {
@@ -5883,7 +5884,8 @@ export async function setEventPricing(
 export async function startEventCheckout(
 	eventId: string,
 	instanceStart: string,
-	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>
+	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>,
+	returnTo: { success: string; cancel: string }
 ): Promise<{ url: string }> {
 	const { data, error } = await supabase.functions.invoke('events-checkout', {
 		body: {
@@ -5893,7 +5895,9 @@ export async function startEventCheckout(
 				price_cents: shown.price_cents,
 				currency: shown.currency,
 				refund_policy: shown.refund_policy
-			}
+			},
+			success_url: returnTo.success,
+			cancel_url: returnTo.cancel
 		}
 	});
 	if (error) {

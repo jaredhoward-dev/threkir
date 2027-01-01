@@ -327,7 +327,7 @@
 		margin-top: var(--space-md);
 		padding: var(--space-sm) var(--space-lg);
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: var(--radius-md);
 		font-family: inherit;

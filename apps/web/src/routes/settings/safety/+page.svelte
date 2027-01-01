@@ -83,40 +83,55 @@
 	const offRouteEnabled = isOffRouteEscalationEnabled();
 	let offRouteAlerts = $state(false);
 
-	onMount(async () => {
-		await auth.ready();
+	// Neither control is drawn from a bag that is not the account's: "Off"
+	// would read as the saved choice, and a save would replace the real one.
+	let choices = $state<'loading' | 'ready' | 'failed'>('loading');
+	async function loadChoices() {
 		if (!auth.user) return;
-		const [, settings] = await Promise.all([reload(), loadSettings(auth.user.id)]);
+		const settings = await loadSettings(auth.user.id);
+		if (settings.universalUnknown) {
+			choices = 'failed';
+			return;
+		}
 		const v = effective<number>(settings, 'safety_overdue_minutes');
 		overdueMinutes = v && Number.isFinite(v) ? String(v) : 'off';
 		offRouteAlerts = effective<boolean>(settings, 'safety_off_route_alerts') === true;
 		savedOverdue = overdueMinutes;
 		savedOffRoute = offRouteAlerts;
+		choices = 'ready';
+	}
+
+	onMount(async () => {
+		await auth.ready();
+		if (!auth.user) return;
+		await Promise.all([reload(), loadChoices()]);
 		loading = false;
 	});
 
 	async function saveOffRoute() {
 		if (!auth.user) return;
+		const chosen = offRouteAlerts;
 		try {
-			await updateUniversal(auth.user.id, { safety_off_route_alerts: offRouteAlerts });
-			savedOffRoute = offRouteAlerts;
+			await updateUniversal(auth.user.id, { safety_off_route_alerts: chosen });
+			savedOffRoute = chosen;
 			showToast(m('safety.offRouteSaved'), 'success');
 		} catch (e) {
-			offRouteAlerts = savedOffRoute;
+			if (offRouteAlerts === chosen) offRouteAlerts = savedOffRoute;
 			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
 
 	async function saveOverdue() {
 		if (!auth.user) return;
+		const chosen = overdueMinutes;
 		try {
 			await updateUniversal(auth.user.id, {
-				safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes),
+				safety_overdue_minutes: chosen === 'off' ? null : Number(chosen),
 			});
-			savedOverdue = overdueMinutes;
+			savedOverdue = chosen;
 			showToast(m('safety.overdueSaved'), 'success');
 		} catch (e) {
-			overdueMinutes = savedOverdue;
+			if (overdueMinutes === chosen) overdueMinutes = savedOverdue;
 			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
@@ -401,34 +416,50 @@
 			<h2 id={settingRowId('safety.overdueTitle')}>{m('safety.overdueTitle')}</h2>
 			<p class="tagline">{m('safety.overdueIntro')}</p>
 		</header>
-		<label class="field overdue-field">
-			<span class="label-text">{m('safety.overdueLabel')}</span>
-			<select bind:value={overdueMinutes} onchange={saveOverdue} data-testid="safety-overdue-select">
-				<option value="off">{m('safety.overdueOff')}</option>
-				{#each OVERDUE_CHOICES as minutes (minutes)}
-					<option value={minutes}>{m('safety.overdueMinutesOption', { minutes })}</option>
-				{/each}
-			</select>
-		</label>
+		{#if choices === 'loading'}
+			<SkeletonBlock height="3.25rem" radius="var(--radius-md)" />
+		{:else if choices === 'failed'}
+			<div class="error-banner" role="alert" data-testid="safety-choices-error">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div><strong>{m('profile.sectionLoadError')}</strong></div>
+				<button
+					class="btn btn-outline"
+					onclick={handsFocus(loadChoices, ['[data-testid="safety-choices-retry"]', '[data-testid="safety-overdue-select"]'])}
+					data-testid="safety-choices-retry">{m('safety.retry')}</button
+				>
+			</div>
+		{:else}
+			<label class="field overdue-field">
+				<span class="label-text">{m('safety.overdueLabel')}</span>
+				<select bind:value={overdueMinutes} onchange={saveOverdue} data-testid="safety-overdue-select">
+					<option value="off">{m('safety.overdueOff')}</option>
+					{#each OVERDUE_CHOICES as minutes (minutes)}
+						<option value={minutes}>{m('safety.overdueMinutesOption', { minutes })}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
 		<p class="overdue-note">{m('safety.overdueNote')}</p>
 	</section>
 
 	{#if offRouteEnabled}
-		<section class="card" data-testid="safety-off-route-card">
-			<header class="section-head">
-				<h2 id={settingRowId('safety.offRouteTitle')}>{m('safety.offRouteTitle')}</h2>
-				<p class="tagline" id="safety-off-route-intro">{m('safety.offRouteIntro')}</p>
-			</header>
-			<ListRow
-				kind="toggle"
-				title={m('safety.offRouteLabel')}
-				bind:checked={offRouteAlerts}
-				onchange={saveOffRoute}
-				describedby="safety-off-route-intro"
-				testid="safety-off-route-toggle"
-			/>
-			<p class="overdue-note">{m('safety.offRouteNote')}</p>
-		</section>
+		{#if choices === 'ready'}
+			<section class="card" data-testid="safety-off-route-card">
+				<header class="section-head">
+					<h2 id={settingRowId('safety.offRouteTitle')}>{m('safety.offRouteTitle')}</h2>
+					<p class="tagline" id="safety-off-route-intro">{m('safety.offRouteIntro')}</p>
+				</header>
+				<ListRow
+					kind="toggle"
+					title={m('safety.offRouteLabel')}
+					bind:checked={offRouteAlerts}
+					onchange={saveOffRoute}
+					describedby="safety-off-route-intro"
+					testid="safety-off-route-toggle"
+				/>
+				<p class="overdue-note">{m('safety.offRouteNote')}</p>
+			</section>
+		{/if}
 	{/if}
 
 	{#if pending.length > 0}
@@ -569,6 +600,7 @@
 
 	.error-banner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding: var(--space-md) var(--space-lg);
@@ -578,7 +610,7 @@
 		color: var(--color-text);
 	}
 	.error-banner > div {
-		flex: 1;
+		flex: 1 1 10rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;

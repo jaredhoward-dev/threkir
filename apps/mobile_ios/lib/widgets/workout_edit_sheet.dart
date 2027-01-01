@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
@@ -243,6 +244,8 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 labelText: l10n.workoutEditDistanceLabel(_unitLabel),
                 hintText: l10n.workoutEditDistanceHint,
                 errorText: _distanceError,
+                errorMaxLines: 3,
+                floatingLabelBehavior: _labelBehavior,
               ),
               onChanged: (_) => setState(() => _distanceError = null),
             ),
@@ -264,6 +267,8 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 labelText: l10n.workoutEditPaceLabel(_unitLabel),
                 hintText: l10n.workoutEditPaceHint,
                 errorText: _paceError,
+                errorMaxLines: 3,
+                floatingLabelBehavior: _labelBehavior,
               ),
               onChanged: (_) => setState(() => _paceError = null),
             ),
@@ -297,6 +302,28 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
       );
   }
 
+  /// At large text an empty field's own-size label is cut before its unit; the
+  /// smaller label above the field is not.
+  FloatingLabelBehavior get _labelBehavior =>
+      MediaQuery.textScalerOf(context).scale(1) > 1.3
+          ? FloatingLabelBehavior.always
+          : FloatingLabelBehavior.auto;
+
+  /// The width of [label] above its field, which Material draws at three
+  /// quarters of the field's own text size.
+  double _floatingWidth(String label) {
+    final painter = TextPainter(
+      text: TextSpan(
+          text: label, style: Theme.of(context).textTheme.bodyLarge),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width * 0.75;
+    painter.dispose();
+    return width;
+  }
+
   Widget _rangeRow({
     required Key fromKey,
     required Key toKey,
@@ -307,31 +334,45 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
     required String? error,
     required VoidCallback onEdit,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: TextField(
-            key: fromKey,
-            controller: fromCtl,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: fromLabel, errorText: error),
-            onChanged: (_) => onEdit(),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextField(
-            key: toKey,
-            controller: toCtl,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-                labelText: toLabel, errorText: error == null ? null : ''),
-            onChanged: (_) => onEdit(),
-          ),
-        ),
-      ],
+    final from = TextField(
+      key: fromKey,
+      controller: fromCtl,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: fromLabel,
+        errorText: error,
+        errorMaxLines: 4,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
+      onChanged: (_) => onEdit(),
     );
+    final to = TextField(
+      key: toKey,
+      controller: toCtl,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: toLabel,
+        errorText: error == null ? null : '',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
+      onChanged: (_) => onEdit(),
+    );
+    const gap = 12.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final labelRoom = (constraints.maxWidth - gap) / 2 - 2 * 16;
+      if (math.max(_floatingWidth(fromLabel), _floatingWidth(toLabel)) >
+          labelRoom) {
+        return FieldColumn(children: [from, to]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: from),
+          const SizedBox(width: gap),
+          Expanded(child: to),
+        ],
+      );
+    });
   }
 
   /// Each range row with its hint under it, one item of the form's
@@ -447,6 +488,8 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
             labelText: l10n.workoutEditRaceGoalTimeLabel,
             hintText: l10n.workoutEditRaceGoalTimeHint,
             errorText: _raceGoalError,
+            errorMaxLines: 3,
+            floatingLabelBehavior: _labelBehavior,
           ),
           onChanged: (_) {
             if (_raceGoalError != null) {

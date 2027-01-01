@@ -47,6 +47,7 @@ export const STATIC_ROUTES = [
 	'/history',
 	'/gym',
 	'/nutrition',
+	'/nutrition/fuel',
 	'/plans',
 	'/challenges',
 	'/coaching',

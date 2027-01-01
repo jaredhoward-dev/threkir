@@ -51,7 +51,9 @@
 
 	let preferredUnit = $state<'km' | 'mi'>('km');
 	let weightUnit = $state<'kg' | 'lbs'>('kg');
-	let paceFormat = $state<'min_per_km' | 'min_per_mi' | 'kph' | 'mph'>('min_per_km');
+	// No row here (decisions § 2999): kept so a unit switch moves the stored
+	// value a connected app reads.
+	let paceFormat: 'min_per_km' | 'min_per_mi' | 'kph' | 'mph' = 'min_per_km';
 	let weekStartDay = $state<'monday' | 'sunday'>('monday');
 	let mapStyle = $state<'streets' | 'satellite' | 'outdoors' | 'dark'>('streets');
 	// WCAG 2.2.1 "Turn off": the 0 choice removes the undo window's time
@@ -264,18 +266,6 @@
 					<button class={['toggle-btn', { active: weightUnit === 'lbs' }]} onclick={() => pickWeightUnit('lbs')} type="button">{m('prefs.pounds')}</button>
 				</div>
 				<p class="hint" id="weight-unit-hint">{m('prefs.weightUnitHint')}</p>
-			</div>
-			<div id={settingRowId('prefs.paceFormat')} class="field">
-				<label>
-					<span class="label-text">{m('prefs.paceFormat')}</span>
-					<select bind:value={paceFormat} onchange={() => prefs.save({ units_pace_format: paceFormat })} aria-describedby="pace-format-hint">
-						<option value="min_per_km">min/km</option>
-						<option value="min_per_mi">min/mi</option>
-						<option value="kph">km/h</option>
-						<option value="mph">mph</option>
-					</select>
-				</label>
-				<p class="hint" id="pace-format-hint">{m('prefs.paceFormatHint')}</p>
 			</div>
 			<div id={settingRowId('prefs.weekStartsOn')} class="field">
 				<label>

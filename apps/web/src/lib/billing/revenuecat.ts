@@ -2,7 +2,7 @@
 ///
 /// Pro checkout and subscription management both run through RevenueCat's
 /// HOSTED redirect surfaces — a Web Paywall Link for purchase and the
-/// no-code customer portal for management — rather than the embedded
+/// customer portal for management — rather than the embedded
 /// `@revenuecat/purchases-js` SDK. The SDK shipped ~178 KB gzipped into
 /// the `/settings/upgrade` bundle for two one-shot redirects; a hosted
 /// link does the same job with zero client JS. See
@@ -18,22 +18,23 @@
 ///   1. The buyer is redirected to the Web Paywall Link with their
 ///      Supabase user id appended, so RevenueCat keys the purchase to the
 ///      same identity the webhook sees (`app_user_id`).
-///   2. On success RevenueCat redirects back to `/settings/upgrade`; the
-///      `revenuecat-webhook` Edge Function flips `subscription_tier`
-///      server-side, and the page refetches the profile on load.
-///   3. Management routes to the hosted customer portal (active-sub
-///      lookup by email), so no per-user SDK `getCustomerInfo()` call is
-///      needed to derive a management URL.
+///   2. On success RevenueCat sends the buyer to the Redirect URL saved on
+///      the purchase link (paywall.md); the `revenuecat-webhook` Edge
+///      Function flips `subscription_tier` server-side, and the page
+///      refetches the profile on load.
+///   3. Management opens the subscriber's own hosted page, which the
+///      `manage-subscription` Edge Function looks up for them.
 ///
 /// URL construction lives in the `$app/env`-free `revenuecat_links.ts` so it
 /// stays unit-testable; this module is the thin env-reading shell.
 
 import {
 	PUBLIC_REVENUECAT_WEB_CHECKOUT_URL,
-	PUBLIC_REVENUECAT_WEB_PORTAL_URL,
 	PUBLIC_SUPABASE_URL,
 } from '$app/env/public';
 
+import { edgeFunctionErrorMessage } from '../core/edge_function_error';
+import { supabase } from '../core/supabase';
 import {
 	buildCheckoutUrl,
 	checkoutBaseProblem,
@@ -48,11 +49,9 @@ import {
 //
 // The checkout base is the project's Web Paywall Link of the form
 // `https://pay.rev.cat/<token>`; `<token>` is a public, per-project value
-// from the RevenueCat dashboard. The portal base is the no-code customer
-// portal link. Both are public by design (they're URLs a browser is
+// from the RevenueCat dashboard. It is public by design (a URL a browser is
 // redirected to), so the PUBLIC_ prefix is correct.
 const CHECKOUT_BASE = PUBLIC_REVENUECAT_WEB_CHECKOUT_URL ?? '';
-const PORTAL_URL = PUBLIC_REVENUECAT_WEB_PORTAL_URL ?? '';
 const CHECKOUT_OPTIONS = {
 	allowSandbox: sandboxCheckoutAllowed(import.meta.env.DEV, PUBLIC_SUPABASE_URL),
 };
@@ -72,9 +71,12 @@ export function proCheckoutUrl(userId: string, plan: ProPlan, returnUrl?: string
 	return buildCheckoutUrl(CHECKOUT_BASE, userId, returnUrl, PRO_PACKAGE_IDS[plan], CHECKOUT_OPTIONS);
 }
 
-/// The hosted subscription-management URL. RevenueCat's no-code customer
-/// portal authenticates the user by email at the portal itself, so no
-/// per-user SDK call is needed. Returns `null` when unconfigured.
-export function managementUrl(): string | null {
-	return PORTAL_URL.trim() || null;
+/// The signed-in person's own subscription page. RevenueCat has no shared
+/// portal address, so the `manage-subscription` Edge Function looks theirs up.
+/// Null when they hold no store subscription; throws when it could not be read.
+export async function managementUrl(): Promise<string | null> {
+	const { data, error } = await supabase.functions.invoke('manage-subscription', { body: {} });
+	if (error) throw new Error(await edgeFunctionErrorMessage(error, 'manage_subscription_failed'));
+	const url = (data as { url?: unknown } | null)?.url;
+	return typeof url === 'string' ? url : null;
 }

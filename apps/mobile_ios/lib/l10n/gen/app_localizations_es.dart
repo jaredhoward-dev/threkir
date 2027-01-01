@@ -6072,6 +6072,69 @@ class AppLocalizationsEs extends AppLocalizations {
   String get activityTypeStroller => 'Cochecito';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => 'Trayecto al trabajo';
+
+  @override
+  String get disciplineCyclocross => 'Ciclocrós';
+
+  @override
+  String get disciplineDownhill => 'Descenso';
+
+  @override
+  String get disciplineEasyWalk => 'Paseo';
+
+  @override
+  String get disciplineEbike => 'Bicicleta eléctrica';
+
+  @override
+  String get disciplineGravel => 'Gravel';
+
+  @override
+  String get disciplineHandcycle => 'Handbike';
+
+  @override
+  String get disciplineIndoor => 'En interiores';
+
+  @override
+  String get disciplineMountain => 'Bicicleta de montaña';
+
+  @override
+  String get disciplineObstacle => 'Carrera de obstáculos';
+
+  @override
+  String get disciplineRecumbent => 'Bicicleta reclinada';
+
+  @override
+  String get disciplineRucking => 'Marcha con peso';
+
+  @override
+  String get disciplineSpeedWalk => 'Marcha rápida';
+
+  @override
+  String get disciplineSwimrun => 'Swimrun';
+
+  @override
+  String get disciplineTrack => 'Pista';
+
+  @override
+  String get disciplineTransition => 'Transición';
+
+  @override
+  String get disciplineTreadmill => 'Cinta de correr';
+
+  @override
+  String get disciplineUltra => 'Ultra';
+
+  @override
+  String get disciplineVirtual => 'Virtual';
+
+  @override
+  String get disciplineWheelchair => 'Silla de ruedas';
+
+  @override
   String get feedActivityAll => 'Todo';
 
   @override
@@ -6640,12 +6703,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String profileNotifEventCancelTitled(String title) {
-    return 'Se canceló una ocurrencia de «$title»';
+    return 'Se canceló una fecha de «$title»';
   }
 
   @override
   String get profileNotifEventCancel =>
-      'Se canceló una ocurrencia de un evento al que confirmaste asistencia';
+      'Se canceló una fecha de un evento al que confirmaste asistencia';
 
   @override
   String profileNotifClubJoinRequest(String name) {
@@ -6686,12 +6749,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String profileNotifEventCancelRefundedTitled(String title) {
-    return 'Se canceló una ocurrencia de «$title»: te estamos reembolsando el pago';
+    return 'Se canceló una fecha de «$title»: te estamos reembolsando el pago';
   }
 
   @override
   String get profileNotifEventCancelRefunded =>
-      'Se canceló una ocurrencia de un evento que pagaste: te estamos reembolsando el pago';
+      'Se canceló una fecha de un evento que pagaste: te estamos reembolsando el pago';
 
   @override
   String profileNotifWaitlistSlotTitled(String title) {
@@ -6815,7 +6878,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discoverCadenceAny => 'Cualquier frecuencia';
 
   @override
-  String get discoverOneOff => 'Puntual';
+  String get discoverOneOff => 'Una vez';
 
   @override
   String get discoverWeekly => 'Semanal';
@@ -7126,7 +7189,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count asistirán';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count asisten',
+      one: '$count asiste',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7338,6 +7407,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo cargar este evento. Toca Reintentar.';
 
   @override
+  String get eventDateLoadError => 'No se pudo cargar esta fecha.';
+
+  @override
   String get eventTimeoutError =>
       'Se agotó el tiempo de conexión. Comprueba tu red e inténtalo de nuevo.';
 
@@ -7358,7 +7430,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventCouldNotOpenMaps => 'No se pudieron abrir los mapas.';
 
   @override
-  String get eventPickOccurrence => 'ELIGE UNA OCURRENCIA';
+  String get eventPickOccurrence => 'ELIGE UNA FECHA';
 
   @override
   String get eventTargetPace => 'Ritmo objetivo';
@@ -7512,7 +7584,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventRsvpMaybe => 'Quizás';
 
   @override
-  String get eventOccurrenceCancelled => 'Esta ocurrencia se canceló.';
+  String get eventOccurrenceCancelled => 'Esta fecha se canceló.';
 
   @override
   String get eventOccurrenceMoved =>
@@ -9898,6 +9970,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'Tu copia de seguridad se creó, pero no se pudo guardar ni compartir. Deja la app abierta e inténtalo de nuevo.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -11837,14 +11913,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Todas las claves que se pueden personalizar ya están establecidas; elimina una antes de añadir otra.';
+      'Todos los ajustes ya están en la lista. Elimina uno antes de añadir otro.';
 
   @override
   String get devicesOverridesSheetTitle => 'Anulaciones por dispositivo';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Estas claves sustituyen los ajustes universales solo en este dispositivo.';
+      'Estos ajustes solo valen en este dispositivo.';
 
   @override
   String get devicesNoOverrides =>
@@ -11854,7 +11930,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get devicesAddOverride => 'Añadir personalización';
 
   @override
-  String get devicesPickKey => 'Elegir una clave';
+  String get devicesPickKey => 'Elegir un ajuste';
 
   @override
   String get devicesEnterWholeNumber => 'Introduce un número entero.';
@@ -11870,6 +11946,17 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get devicesAdd => 'Añadir';
+
+  @override
+  String devicesCuesOff(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count desactivados',
+      one: '$count desactivado',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => 'Unidad preferida';
@@ -11906,8 +11993,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Anuncia avisos de ritmo / distancia durante una carrera.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel =>
-      'Intervalo de comentarios de voz (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de comentarios de voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -12221,7 +12307,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Idioma, tema, unidades de distancia y peso, formato de ritmo, mapas y el tiempo para deshacer.';
+      'Idioma, tema, unidades de distancia y peso, mapas y el tiempo para deshacer.';
 
   @override
   String get prefsPageRecording => 'Registro y voz';
@@ -17449,7 +17535,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return '$n perdidos';
+    return 'Perdidos: $n';
   }
 
   @override
@@ -17462,7 +17548,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get coachingAthleteStatusUpcoming => 'Próximo';
 
   @override
-  String get coachingAthleteStatusSkipped => 'Saltado';
+  String get coachingAthleteStatusSkipped => 'Omitido';
 
   @override
   String get coachingAthleteRecentRuns => 'Carreras recientes';
@@ -21560,7 +21646,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get eventCancelOccurrence => 'Cancelar esta ocurrencia';
+  String get eventCancelOccurrence => 'Cancelar esta fecha';
 
   @override
   String get eventCancelEvent => 'Cancelar evento';
@@ -21570,7 +21656,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelOccurrenceBody =>
-      'Solo se anula esta ocurrencia: el resto de la serie no se ve afectado. Se notifica a todos los que confirmaron (asistirán, quizás o en lista de espera).';
+      'Solo se anula esta fecha: el resto de la serie no se ve afectado. Se notifica a todos los que confirmaron (asistirán, quizás o en lista de espera).';
 
   @override
   String get eventCancelEventBody =>
@@ -21578,7 +21664,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelSeriesBody =>
-      'La serie termina ahora y no se programan más ocurrencias. Se cancela cada próxima ocurrencia a la que alguien respondió y se avisa a esas personas.';
+      'La serie termina ahora y no se programan más fechas. Se cancelan todas las próximas fechas a las que alguien respondió y se avisa a esas personas.';
 
   @override
   String get eventCancelPaidNote =>
@@ -21805,19 +21891,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelNotOrganiser =>
-      'Solo un organizador de este club puede cancelar una ocurrencia.';
+      'Solo un organizador de este club puede cancelar una fecha.';
 
   @override
   String get eventCancelFailed => 'No se pudo cancelar. Inténtalo de nuevo.';
 
   @override
-  String get eventReinstateOccurrence => 'Restablecer esta ocurrencia';
+  String get eventReinstateOccurrence => 'Restablecer esta fecha';
 
   @override
   String get eventReinstateEvent => 'Restablecer este evento';
 
   @override
-  String get eventReinstateFailed => 'No se pudo restablecer esta ocurrencia';
+  String get eventReinstateFailed => 'No se pudo restablecer esta fecha';
 
   @override
   String get eventEventCancelled => 'Este evento se canceló.';
@@ -23707,7 +23793,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get planDetailGoalTimeRepaceHint =>
-      'Cambiarlo recalcula los ritmos objetivo de los entrenamientos que quedan. Los pasados, hechos y saltados conservan los suyos, y un plan creado a partir de un 5K reciente conserva sus ritmos.';
+      'Cambiarlo recalcula los ritmos objetivo de los entrenamientos que quedan. Los pasados, hechos y omitidos conservan los suyos, y un plan creado a partir de un 5K reciente conserva sus ritmos.';
 
   @override
   String get planDetailNotesLabel => 'Notas';
@@ -24149,12 +24235,12 @@ class AppLocalizationsEs extends AppLocalizations {
       other: 'Recuperadas: $restored de $total carreras.',
       one: 'Recuperadas: $restored de 1 carrera.',
     );
-    return '$_temp0 Las demás están hechas, saltadas o cambiadas, o su día ya pasó.';
+    return '$_temp0 Las demás están hechas, omitidas o cambiadas, o su día ya pasó.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'No se pudo recuperar nada. Esas carreras están hechas, saltadas o cambiadas, o su día ya pasó.';
+      'No se pudo recuperar nada. Esas carreras están hechas, omitidas o cambiadas, o su día ya pasó.';
 
   @override
   String get planAdjustCoachTold =>
@@ -27971,7 +28057,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Solo tú puedes ver esta carrera';
+      'Solo tú podrás ver esta carrera';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28055,6 +28141,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'No se pudieron cargar las colecciones. Comprueba tu conexión e inténtalo de nuevo.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'No se pudo cargar esta colección. Comprueba tu conexión e inténtalo de nuevo.';
 
   @override
   String get collectionsEmptyTitle => 'Aún no hay colecciones';
@@ -28860,7 +28950,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Este evento tiene sesiones de carrera o resultados registrados. Cambiarlo a un tipo de clase o social oculta su clasificación y sus controles de carrera, dejando esos registros huérfanos. ¿Continuar?';
+      'Se borran la ruta, la distancia, el ritmo objetivo y los ajustes de salida. Los resultados de carrera ya registrados se conservan, pero la página de una clase o de un encuentro social no los muestra, ni tampoco el control de carrera. Vuelven a aparecer si recuperas el tipo anterior. ¿Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Cambiar tipo';

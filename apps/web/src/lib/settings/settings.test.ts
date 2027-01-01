@@ -6,7 +6,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { InMemoryPrefsCache } from './settings_cache';
+import { InMemoryPrefsCache, applyPrefsChanges } from './settings_cache';
 import type { PrefsBag } from './settings_overlay';
 
 type Answer = { data: unknown; error: { message: string; code?: string } | null; status?: number };
@@ -208,7 +208,7 @@ test('a refused change made before the server ever answered keeps the change wai
 	older.open();
 	await assert.rejects(refused);
 	await waiting;
-	assert.deepEqual(cache.readUniversal(cold), { locale: 'fr' });
+	assert.deepEqual(settings.peekCachedSettings(cold).universal, { locale: 'fr' });
 });
 
 test('a change is in the queue before it is sent, in the order made across both bags, and leaves it when it lands', async () => {
@@ -395,4 +395,98 @@ test('a sign-in that could not be refreshed keeps the change queued', async () =
 	await updateUniversal(user, { locale: 'fr' });
 	assert.deepEqual(merges, []);
 	assert.deepEqual(inQueue(), [{ locale: 'fr' }]);
+});
+
+/// A server that stores what it is sent, and holds reads and answers on ask.
+function storingServer(prefs: PrefsBag): { reads: ReturnType<typeof gate>; answers: ReturnType<typeof gate> } {
+	const reads = gate();
+	const answers = gate();
+	serverPrefs = prefs;
+	afterRead = () => reads.passed;
+	onMerge = async (_call, changes) => {
+		await answers.passed;
+		serverPrefs = applyPrefsChanges(serverPrefs, changes);
+		return { data: { ...serverPrefs }, error: null };
+	};
+	return { reads, answers };
+}
+
+test('a change made during the first read of all leaves the privacy zones to add to, not to replace', async () => {
+	const home = { lat: 1, lng: 2, radius_m: 200 };
+	const work = { lat: 3, lng: 4, radius_m: 250 };
+	const { reads, answers } = storingServer({ privacy_zones: [home], safety_overdue_minutes: 60 });
+	const load = loadSettings(user);
+	const other = updateUniversal(user, { dashboard_hidden_cards: ['volume'] });
+	reads.open();
+	const loaded = await load;
+	assert.equal(loaded.universalUnknown, undefined);
+	assert.deepEqual(loaded.universal.dashboard_hidden_cards, ['volume'], 'the change shows on top of what was read');
+	assert.equal(settings.effective(loaded, 'safety_overdue_minutes'), 60, 'Safety does not say Off');
+
+	// What /settings/privacy does with the picker's Save: the list it read, and the new zone.
+	const shown = settings.effective<PrefsBag[]>(loaded, 'privacy_zones') ?? [];
+	const save = updateUniversal(user, { privacy_zones: [...shown, work] });
+	answers.open();
+	await Promise.all([other, save]);
+	assert.deepEqual(serverPrefs.privacy_zones, [home, work]);
+	assert.deepEqual(cache.readUniversal(user), serverPrefs);
+});
+
+test('a change that fails or is refused during the first read does not set that read aside', async () => {
+	for (const answer of [offline, { data: null, error: { message: 'check', code: '23514' }, status: 400 }]) {
+		cache = new InMemoryPrefsCache();
+		settings.__setCacheForTests(cache);
+		settings.dropUserCache(user);
+		const { reads } = storingServer({ safety_overdue_minutes: 60 });
+		onMerge = () => answer;
+		const load = loadSettings(user);
+		await updateUniversal(user, { locale: 'fr' }).catch(() => undefined);
+		reads.open();
+		const loaded = await load;
+		assert.equal(loaded.universal.safety_overdue_minutes, 60);
+		assert.equal(loaded.universal.locale, answer === offline ? 'fr' : undefined);
+		assert.equal(loaded.universalUnknown, undefined);
+	}
+});
+
+test('a device change stored during the reads sets only the device bag aside', async () => {
+	cache.writeUniversal(user, { locale: 'en' });
+	const { reads, answers } = storingServer({ locale: 'it' });
+	const load = loadSettings(user);
+	answers.open();
+	await settings.updateDevice(user, { map_style: 'dark' });
+	reads.open();
+	assert.equal((await load).universal.locale, 'it');
+});
+
+test("changes made before the account's settings were ever read are shown and never pass for them", async () => {
+	const cold = 'user-cold';
+	signedInAs = cold;
+	afterRead = async () => {
+		throw new Error('offline');
+	};
+	await updateUniversal(cold, { dashboard_hidden_cards: ['volume'] });
+	assert.equal(cache.readUniversal(cold), null);
+	for (const seen of [settings.peekCachedSettings(cold), await loadSettings(cold)]) {
+		assert.deepEqual(seen.universal, { dashboard_hidden_cards: ['volume'] });
+		assert.equal(seen.universalUnknown, true);
+		assert.equal(settings.knownEffective(seen, 'privacy_zones'), null);
+		assert.deepEqual(settings.knownEffective(seen, 'dashboard_hidden_cards'), ['volume']);
+	}
+
+	onMerge = () => ({ data: null, error: { message: 'check', code: '23514' }, status: 400 });
+	await assert.rejects(updateUniversal(cold, { privacy_default: 'nobody' }));
+	assert.equal((await loadSettings(cold)).universalUnknown, true, 'an undone change does not leave an empty bag behind');
+});
+
+test('a saved copy holding only what is queued is not the account\'s; one holding more is', async () => {
+	const old = 'user-old-copy';
+	afterRead = async () => {
+		throw new Error('offline');
+	};
+	cache.appendPending(old, deviceId, { id: 'a', isDevice: false, changes: { locale: 'fr' } });
+	cache.writeUniversal(old, { locale: 'fr' });
+	assert.equal((await loadSettings(old)).universalUnknown, true);
+	cache.writeUniversal(old, { locale: 'fr', week_start_day: 1 });
+	assert.equal((await loadSettings(old)).universalUnknown, undefined);
 });

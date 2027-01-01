@@ -10,7 +10,7 @@ import { browserDate, browserYear } from '../fixtures/dates';
 
 /**
  * The preference pages /settings/preferences was split into (issue #905) —
- * units / pace format / map style / theme on /settings/display, the channels
+ * units / map style / theme on /settings/display, the channels
  * and optional emails on /settings/notifications, heart rate on
  * /settings/training, demographics on /settings/body — plus the landing page
  * the old URL became and the redirects its section anchors now take.
@@ -164,36 +164,13 @@ test.describe('settings preference pages', () => {
 		}
 	});
 
-	test('Pace Format <select> save round-trip persists across reload', async ({
-		page
-	}) => {
-		// pace_format is a separate prefs key (currently used by chart
-		// axes + workout/coach surfaces). The Save handler stitches it
-		// into the same upsert as theme/unit/map_style; pin the round-
-		// trip here so a regression that dropped the field from the
-		// payload would surface as the dropdown reverting on reload.
-		// The propagation to formatPace currently goes through
-		// preferred_unit (not pace_format) — see units.svelte.ts.
-		// Pinning the persistence is the load-bearing assertion.
+	test('no pace format is offered, since nothing draws a pace by it', async ({ page }) => {
 		await page.goto('/settings/display');
-		// Needed: inputValue() below snapshots — no auto-retry — so a
-		// pre-fetch read would capture the default rather than the
-		// user's saved selection.
-		await page.waitForLoadState('networkidle');
-
-		const sel = page
-			.locator('label', { has: page.getByText('Pace Format', { exact: true }) })
-			.locator('select');
-		const before = await sel.inputValue();
-		await sel.selectOption('min_per_mi');
-		await expect(page.getByTestId('save-status')).toContainText('Saved', { timeout: 8_000 });
-
-		await page.reload();
-		await expect(sel).toHaveValue('min_per_mi');
-
-		// Restore.
-		await sel.selectOption(before);
-		await expect(page.getByTestId('save-status')).toContainText('Saved', { timeout: 8_000 });
+		await expect(page.getByRole('group', { name: 'Distance Unit' })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText('Pace format')).toHaveCount(0);
+		await page.goto('/settings/preferences');
+		await expect(page.getByTestId('preferences-groups')).toContainText('Units & display');
+		await expect(page.getByText(/pace format/i)).toHaveCount(0);
 	});
 
 	test('Email notifications <select> save round-trip persists across reload', async ({

@@ -83,6 +83,30 @@ class _DeadServer extends _Server {
   }
 }
 
+/// Refuses every read, and answers writes.
+class _UnreadableServer extends _Server {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      request.url.path.contains('/rpc/')
+          ? super.send(request)
+          : _DeadServer().send(request);
+}
+
+/// Takes writes without handing back the merged bag.
+class _SilentServer extends _Server {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final answer = await super.send(request);
+    if (!request.url.path.contains('/rpc/')) return answer;
+    return http.StreamedResponse(
+      Stream.value(utf8.encode('null')),
+      200,
+      headers: {'content-type': 'application/json'},
+      request: request,
+    );
+  }
+}
+
 /// Storage as the phone has it: everything is JSON text, so what is read back
 /// is never the object that was written.
 class _StoredCache implements SettingsCache {
@@ -410,6 +434,69 @@ void main() {
     await edited.load();
     expect(edited.isServerHydrated, isFalse);
     expect(edited.isUniversalKnown('privacy_zones'), isTrue);
+  });
+
+  test('a change that fails while the first read is out does not hide what the '
+      'server answered', () async {
+    final zones = [
+      {'lat': 1.0, 'lng': 2.0, 'radius_m': 250},
+    ];
+    final server = _Server()
+      ..universal = {'privacy_zones': zones, 'preferred_unit': 'km'}
+      ..device = {'auto_live_share': true}
+      ..answer = (_, _) => false;
+    final cache = _StoredCache();
+    final service = await _open(server, cache);
+    final read = service.load();
+    await service.updateUniversal({'preferred_unit': 'mi'});
+    await read;
+    expect(service.universal, {'privacy_zones': zones, 'preferred_unit': 'mi'});
+    expect(service.device, {'auto_live_share': true});
+
+    final restarted = await _open(_DeadServer(), cache);
+    await restarted.load();
+    expect(
+        restarted.universal, {'privacy_zones': zones, 'preferred_unit': 'mi'});
+  });
+
+  test('a read set aside for a newer write leaves the rest unknown', () async {
+    final server = _SilentServer()
+      ..universal = {
+        'privacy_zones': [
+          {'lat': 1.0, 'lng': 2.0, 'radius_m': 250},
+        ],
+      };
+    final service = await _open(server, _StoredCache());
+    final read = service.load();
+    await service.updateUniversal({'preferred_unit': 'mi'});
+    await read;
+    expect(service.isServerHydrated, isTrue);
+    expect(service.universal['privacy_zones'], isNull);
+    expect(service.isUniversalKnown('privacy_zones'), isFalse);
+
+    await service.load();
+    expect(service.universal['privacy_zones'], isNotNull);
+  });
+
+  test('a bag made of this phone\'s changes alone is never read back as the '
+      'account\'s', () async {
+    final cache = _StoredCache();
+    final server = _UnreadableServer()
+      ..answer = (call, _) =>
+          call == 1 ? false : {'code': '42501', 'message': 'refused'};
+    final service = await _open(server, cache);
+    await service.load();
+    await service.updateUniversal({'preferred_unit': 'mi'});
+    await expectLater(
+        service.updateUniversal({'body_weight_kg': 70}), throwsA(anything));
+    await expectLater(
+        service.updateDevice({'auto_live_share': true}), throwsA(anything));
+
+    final restarted = await _open(_DeadServer(), cache);
+    await restarted.load();
+    expect(restarted.universal, {'preferred_unit': 'mi'});
+    expect(restarted.isUniversalKnown('privacy_zones'), isFalse);
+    expect(restarted.isDeviceKnown('auto_live_share'), isFalse);
   });
 
   test('an id survives storage, and an entry stored without one says so', () {

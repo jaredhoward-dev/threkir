@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart' show ApiClient, safeErrorLabel;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../auth_change_aware.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -353,8 +354,7 @@ class _UndoPillState extends State<_UndoPill>
                               TextButton(
                                 onPressed: () => unawaited(
                                     _takeAlternative(alternative, p.id)),
-                                style: TextButton.styleFrom(
-                                    foregroundColor: cs.error),
+                                style: AppButtonStyles.danger(context),
                                 child: Text(alternative.label),
                               ),
                           ],

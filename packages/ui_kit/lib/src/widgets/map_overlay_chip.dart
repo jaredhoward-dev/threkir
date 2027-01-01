@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/button_styles.dart';
 import '../theme/spacing.dart';
 
 /// A short status floating over a map or the recorder: "Loading GPS…", "GPS
@@ -118,7 +119,7 @@ class MapControlButton extends StatelessWidget {
         textStyle: compact ? theme.textTheme.labelMedium : null,
         iconSize: compact ? 18 : null,
         tapTargetSize: MaterialTapTargetSize.padded,
-      ),
+      ).copyWith(overlayColor: on ? AppButtonStyles.fillTint : null),
       icon: Icon(on ? selectedIcon ?? icon : icon),
       label: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
     );

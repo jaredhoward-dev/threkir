@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -18,6 +18,8 @@
 	import { recapCardLayout, type RecapCardAspect } from '#lib/share/recap_card_layout.ts';
 	import { buildRecapShareCanonical } from '#lib/share/share_recap_meta.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import RecapView from '#lib/components/RecapView.svelte';
 	import { rasterizeSvgToPng } from '#lib/format/svg_raster.ts';
 	import { fmtKm, getUnit } from '#lib/format/units.svelte.ts';
@@ -34,6 +36,7 @@
 	});
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let readUnread = $state(false);
 	let parkSummary = $state<RecapParkSummary>(recapParkSummary([]));
 	let recap = $state<YearInRunningRecap | null>(null);
 	let publishing = $state(false);
@@ -45,10 +48,15 @@
 	let valid = $derived(!Number.isNaN(year) && year >= 2010 && year <= 2100);
 
 	onMount(load);
+	// In an open app the profile is read again when the sign-in comes back.
+	$effect(() => {
+		if (auth.user && untrack(() => readUnread)) void untrack(load);
+	});
 
 	async function load() {
 		loading = true;
 		loadError = null;
+		readUnread = false;
 		await auth.ready();
 		if (!auth.user) {
 			loading = false;
@@ -68,6 +76,7 @@
 				valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
 			]);
 		} catch (e) {
+			readUnread = isSignInUnread(e);
 			loadError = errorCopy(e, t, 'recap: loadError');
 		}
 		loading = false;
@@ -183,8 +192,10 @@
 <div class="page">
 	{#if !valid}
 		<p class="muted">{t('recap.invalidYear')}</p>
-	{:else if loading}
+	{:else if loading || auth.checkingSignIn}
 		<p class="muted">{t('recap.loadingYear')}</p>
+	{:else if auth.signInUnread || readUnread}
+		<SignInUnread missing={t('runs.loadFailed')} />
 	{:else if !auth.user}
 		<p class="muted">{t('recap.signInPrompt')}</p>
 	{:else if loadError}

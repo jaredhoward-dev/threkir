@@ -62,7 +62,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Se preferir a semana como estava, escolha manter a semana original no local onde a alteração é mostrada. As suas sessões voltam aos dias e distâncias que tinham antes, exceto as que já correu, saltou ou alterou entretanto, ou cujo dia já passou.',
+					text: 'Se preferir a semana como estava, escolha manter a semana original no local onde a alteração é mostrada. As suas sessões voltam aos dias e distâncias que tinham antes, exceto as que já correu, ignorou ou alterou entretanto, ou cujo dia já passou.',
 				},
 				{
 					type: 'p',

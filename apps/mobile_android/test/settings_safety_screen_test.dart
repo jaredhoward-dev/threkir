@@ -13,6 +13,8 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_safety_screen.dart';
 import '../lib/settings_sync.dart';
+import 'pump_until.dart';
+import 'raced_settings.dart';
 import 'worst_case_layout.dart';
 
 Future<void> _pump(WidgetTester tester) async {
@@ -402,6 +404,17 @@ class _UnreadSync extends _FakeSettingsSync {
   void changed() => notifyListeners();
 }
 
+class _StoreSync extends _FakeSettingsSync {
+  _StoreSync(super.prefs, this.service);
+
+  @override
+  final SettingsService service;
+
+  @override
+  Future<void> updateDevice(Map<String, dynamic> changes) =>
+      service.updateDevice(changes);
+}
+
 class _FakeSettingsSync extends SettingsSyncService {
   _FakeSettingsSync(Preferences prefs) : super(preferences: prefs);
 
@@ -529,6 +542,42 @@ void main() {
           30);
       expect(sync.universalWrites, isEmpty);
       expect(sync.deviceWrites, isEmpty);
+    });
+
+    testWidgets('alerts the account has on are shown on after a setting '
+        'changed during the first read', (tester) async {
+      final server = BagServer(
+        universal: {SettingsKeys.safetyOverdueMinutes: 30},
+        device: {SettingsKeys.autoLiveShare: true},
+      );
+      late _StoreSync sync;
+      await tester.runAsync(() async {
+        final service = await settingsChangedDuringFirstRead(server);
+        final prefs = Preferences();
+        await prefs.init();
+        sync = _StoreSync(prefs, service);
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(api: null, settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      expect(
+          tester
+              .widget<DropdownButton<int?>>(find.byType(DropdownButton<int?>))
+              .value,
+          30);
+      await _scrollTo(tester, find.byType(Switch).first);
+      await tester.ensureVisible(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+      await tester.tap(find.byType(Switch).first);
+      await pumpUntil(
+          tester, () => server.device[SettingsKeys.autoLiveShare] == false,
+          describe: 'the switch turned off on the server');
+      expect(server.universal[SettingsKeys.safetyOverdueMinutes], 30);
     });
 
     testWidgets('settings read while the page is open replace the error',
@@ -869,7 +918,11 @@ void main() {
         api.readsFail = true;
         await press(tester, find.text(button));
 
-        expect(find.text(says), findsOneWidget);
+        final stale =
+            AppLocalizations.of(tester.element(find.byType(SettingsSafetyScreen)))
+                .commonStaleRefreshFailed;
+        expect(find.text('$says\n$stale'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
         expect(find.text(button), findsNothing);
       });
     }

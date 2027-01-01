@@ -68,6 +68,7 @@ import '../widgets/run_side_panel.dart' show isShortScreen;
 import '../widgets/confirm_destructive.dart';
 import '../widgets/route_picker_sheet.dart';
 import '../widgets/runner_menu.dart';
+import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import 'add_run_screen.dart';
 import 'club_detail_screen.dart';
@@ -766,7 +767,14 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _pushSettings(
     SettingsDestination destination, {
     PreferencesRow? focus,
-  }) {
+  }) async {
+    // The rows the Settings screen opens only after a sign-in.
+    final accountOnly = destination == SettingsDestination.safety ||
+        destination == SettingsDestination.bodyMetrics;
+    if (accountOnly &&
+        (!await signInToOpen(context, widget.apiClient) || !mounted)) {
+      return;
+    }
     final (name, screen) =
         _settingsDestinationScreen(destination, focus: focus);
     return _pushScreen(name, screen);

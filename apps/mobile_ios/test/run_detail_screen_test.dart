@@ -177,13 +177,16 @@ class _SlowShareApi extends ApiClient {
     calls += 1;
     await gate.future;
   }
+
+  @override
+  Future<bool?> audienceSharingEnabled() async => false;
 }
 
 /// Signed-in fake with audience sharing switched on and a private run that
 /// is shared with nobody, so Share opens the "Who can see this" sheet.
 class _AudienceShareApi extends _SlowShareApi {
   @override
-  Future<bool> audienceSharingEnabled() async => true;
+  Future<bool?> audienceSharingEnabled() async => true;
 
   @override
   Future<({bool isPublic, bool followersOnly})?> fetchAudienceColumns(
@@ -280,6 +283,9 @@ class _MakePrivateApi extends ApiClient {
       (isPublic: isPublic, followersOnly: false);
 
   @override
+  Future<bool?> audienceSharingEnabled() async => false;
+
+  @override
   Future<void> makeRunPrivate(String runId) async {
     calls += 1;
     if (shouldThrow) throw Exception('offline');
@@ -297,12 +303,38 @@ class _VisibilityApi extends _MakePrivateApi {
   }
 
   @override
-  Future<bool> audienceSharingEnabled() async => false;
-
-  @override
   Future<void> makeRunPublic(String runId) async {
     publicCalls += 1;
   }
+}
+
+/// Audience sharing on, with [shares] named people on the run; null fails the
+/// read.
+class _SharesApi extends _VisibilityApi {
+  _SharesApi(this.shares, {super.public});
+
+  final List<ShareRecipient>? shares;
+
+  @override
+  Future<bool?> audienceSharingEnabled() async => true;
+
+  @override
+  Future<List<ShareRecipient>> fetchShares(
+          ShareableKind kind, String id) async =>
+      shares ?? (throw Exception('down'));
+}
+
+/// The check for whether audience sharing is on fails.
+class _SharingUnknownApi extends _VisibilityApi {
+  @override
+  Future<bool?> audienceSharingEnabled() async => null;
+}
+
+/// A private run whose line is in the cloud and cannot be downloaded.
+class _LineUnreadApi extends _VisibilityApi {
+  @override
+  Future<List<Waypoint>> fetchTrack(Run run) async =>
+      throw Exception('offline');
 }
 
 /// A private run that holds one park course time the boards count, so run
@@ -1333,6 +1365,113 @@ void main() {
         expect(api.calls, 0);
       });
 
+      const picked = 'Only the people you pick can open it. You can stop '
+          'sharing with anyone at any time.';
+      const unread = "Couldn't load who this is shared with.";
+
+      for (final (name, shares, line) in const [
+        ('names a person', [ShareRecipient(recipientId: 'user-2')], picked),
+        ('has an unread share list', null, unread),
+      ]) {
+        testWidgets('Make private on a run that $name does not promise only you',
+            (tester) async {
+          final api = _SharesApi(shares, public: true);
+          await pumpVisibility(tester, api);
+
+          await tester.tap(find.byTooltip('More'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text(line), findsOneWidget);
+          await tester.tap(find.text('Make private'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          final dialog =
+              find.byKey(const ValueKey('make-private-confirm-dialog'));
+          expect(find.descendant(of: dialog, matching: find.text(line)),
+              findsOneWidget);
+          await tester.tap(find.descendant(
+            of: dialog,
+            matching: find.widgetWithText(FilledButton, 'Make private'),
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(api.calls, 1);
+          expect(find.text('Updated who can see this.'), findsOneWidget);
+          expect(find.text('Run is now private'), findsNothing);
+          expect(
+            find.descendant(
+              of: find.byKey(const ValueKey('run-visibility-chip')),
+              matching: find.text('Private'),
+            ),
+            findsNothing,
+          );
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
+
+      testWidgets('a share list that could not be read is not called private',
+          (tester) async {
+        await pumpVisibility(tester, _SharesApi(null));
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(
+          find.descendant(of: chip, matching: find.text('Who can see this')),
+          findsOneWidget,
+        );
+        expect(find.descendant(of: chip, matching: find.text('Private')),
+            findsNothing);
+      });
+
+      testWidgets('a failed check of whether sharing is on is not read as private',
+          (tester) async {
+        await pumpVisibility(tester, _SharingUnknownApi());
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(
+          find.descendant(of: chip, matching: find.text('Who can see this')),
+          findsOneWidget,
+        );
+        expect(find.descendant(of: chip, matching: find.text('Private')),
+            findsNothing);
+      });
+
+      testWidgets('the consent does not claim the zones were checked against a '
+          'line that did not load', (tester) async {
+        await _pump(
+          tester,
+          _cloudOnly(),
+          apiClient: _LineUnreadApi(),
+          settingsSync: _FakeSettingsSync(
+            Preferences(),
+            _FakeSettingsService({
+              'privacy_zones': [
+                {'lat': 1.0, 'lng': 1.0, 'radius_m': 200},
+              ],
+            }),
+          ),
+        );
+        await tapAsync(tester, find.byKey(const ValueKey('run-visibility-chip')));
+        await pumpUntil(
+          tester,
+          () => consentConfirm.evaluate().isNotEmpty,
+          describe: 'the make-public consent',
+        );
+        final dialog = find.byKey(const ValueKey('share-confirm-dialog'));
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.textContaining("Couldn't load the route line."),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.textContaining('None of your privacy zones'),
+          ),
+          findsNothing,
+        );
+        await _dropTree(tester);
+      });
+
       testWidgets('the overflow offers Make public on a private run, through '
           'the same consent', (tester) async {
         final api = _VisibilityApi();
@@ -1342,6 +1481,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Make private'), findsNothing);
+        expect(
+          find.text('Others will be able to see this run'),
+          findsOneWidget,
+        );
         await tapAsync(tester, find.text('Make public'));
         await pumpUntil(
           tester,
@@ -1444,6 +1587,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Make private'), findsOneWidget);
+        expect(
+          find.text('Only you will be able to see this run'),
+          findsOneWidget,
+        );
         expect(find.text('Make public'), findsNothing);
       });
 
@@ -1930,6 +2077,28 @@ void main() {
       final run = _run(metadata: {'activity_type': 'run', 'sub_sport': 'trail'});
       await _pump(tester, run);
       expect(find.text('Trail'), findsOneWidget);
+    });
+
+    testWidgets('a discipline with no word shows nothing, not the code',
+        (tester) async {
+      final run = _run(
+          metadata: {'activity_type': 'run', 'sub_sport': 'lap_swimming'});
+      await _pump(tester, run);
+      expect(find.textContaining(RegExp('swimming', caseSensitive: false)),
+          findsNothing);
+      expect(find.byIcon(Icons.terrain), findsNothing);
+    });
+
+    testWidgets('a virtual run is named, not printed as its code',
+        (tester) async {
+      await _pump(
+          tester,
+          _run(metadata: {
+            'activity_type': 'run',
+            'sub_sport': 'virtual_activity',
+          }));
+      expect(find.text('Virtual'), findsOneWidget);
+      expect(find.textContaining('_activity'), findsNothing);
     });
 
     testWidgets(

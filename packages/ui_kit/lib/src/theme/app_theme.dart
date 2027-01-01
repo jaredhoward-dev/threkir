@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'button_styles.dart';
+
 /// App-wide theme and design tokens: "Dusk, refined" (decisions § 1772).
 ///
 /// One coral accent in both brightnesses — bright [coral] on dark, [coralDeep]
@@ -164,7 +166,7 @@ class AppTheme {
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.fillTint),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -173,7 +175,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.labelTint(coralText)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -182,7 +184,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.labelTint(coralText)),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -191,7 +193,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.labelTint(coralText)),
       ),
       // A white card on the snow scaffold is only a 1.05:1 step, so card
       // separation comes from the hairline outline, not the fill. The margin
@@ -403,7 +405,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.labelTint(coral)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -411,7 +413,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.labelTint(coral)),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -419,7 +421,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        ),
+        ).copyWith(overlayColor: AppButtonStyles.labelTint(coral)),
       ),
       cardTheme: const CardThemeData(
         color: nightRaised,

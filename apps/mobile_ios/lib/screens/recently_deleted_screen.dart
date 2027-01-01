@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppButtonStyles,
         AppSpace,
         EmptyState,
         ListSkeleton,
@@ -434,9 +435,8 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
               ),
               TextButton(
                 key: ValueKey('deleted-item-delete-${item.key}'),
-                style: TextButton.styleFrom(
-                  minimumSize: target,
-                  foregroundColor: theme.colorScheme.error,
+                style: AppButtonStyles.danger(context).copyWith(
+                  minimumSize: WidgetStatePropertyAll(target),
                 ),
                 onPressed: _busy == null ? () => _deleteForGood(item) : null,
                 child: Text(

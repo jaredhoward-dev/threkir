@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart'
     show AppMenuButton, EmptyState, ListSkeleton, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/preferences.dart';
 import '../lib/screens/devices_screen.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -41,7 +44,11 @@ class _DevicesApi extends ApiClient {
           deviceId: 'this-device-id',
           platform: 'android',
           label: 'Pixel 9 Pro XL with a very long custom device name',
-          prefs: const {'units': 'mi'},
+          prefs: const {
+            'preferred_unit': 'mi',
+            'push_subscription': {'endpoint': 'https://push.test/secret'},
+            'not_in_this_build': 'x',
+          },
           lastSeenAt: DateTime.now().subtract(const Duration(hours: 3)),
           updatedAt: DateTime.now(),
         ),
@@ -58,7 +65,8 @@ class _DevicesApi extends ApiClient {
 
 class _SwitchDevicesApi extends _DevicesApi {
   String? user = 'u';
-  final List<String> written = [];
+  final Map<String, Object?> saved = {};
+  List<String> get written => [...saved.keys];
 
   @override
   String? get userId => user;
@@ -69,7 +77,15 @@ class _SwitchDevicesApi extends _DevicesApi {
     required String key,
     required Object? value,
   }) async =>
-      written.add(key);
+      saved[key] = value;
+}
+
+class _FailingDevicesApi extends ApiClient {
+  bool fails = true;
+
+  @override
+  Future<List<UserDeviceSettingRow>> fetchMyDevices() async =>
+      fails ? throw Exception('offline') : const [];
 }
 
 class _NoDevicesApi extends ApiClient {
@@ -107,6 +123,109 @@ void main() {
         findsOneWidget);
     await tester.pump(const Duration(seconds: 7));
   });
+
+  testWidgets('a failed read is an error with Retry, never "no devices"',
+      (tester) async {
+    final api = _FailingDevicesApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(find.text(l10n.devicesLoadError), findsOneWidget);
+    expect(find.byType(EmptyState), findsNothing);
+
+    api.fails = false;
+    await tester.tap(find.text(l10n.errorStateRetry));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyState), findsOneWidget);
+  });
+
+  testWidgets('only settings with a name are counted and listed',
+      (tester) async {
+    final api = _SwitchDevicesApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+    ));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    expect(find.textContaining(l10n.devicesOverrideCount(1)), findsOneWidget);
+    await tester.tap(find.byType(AppMenuButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.devicesEditOverrides));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.devicesKeyPreferredUnitLabel), findsOneWidget);
+    expect(find.textContaining('push'), findsNothing);
+    expect(find.textContaining('not_in_this_build'), findsNothing);
+
+    await tester.tap(find.byTooltip(l10n.settingsDevicesRemoveOverride));
+    await tester.pump();
+    await tester.tap(find.text(l10n.devicesSave));
+    await tester.pumpAndSettle();
+    expect(api.written, ['preferred_unit']);
+  });
+
+  for (final (miles, unit, typed, stored, shown, max) in [
+    (false, 'km', '0.5', 0.5, '0.50 km', '10'),
+    (true, 'mi', '1', 1.609344, '1.00 mi', '6.2'),
+  ]) {
+    testWidgets('the voice interval is typed and read in $unit, stored in km',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'use_miles': miles});
+      final prefs = Preferences();
+      await prefs.init();
+      registerActivePreferences(prefs);
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        final plain = Preferences();
+        await plain.init();
+        registerActivePreferences(plain);
+      });
+      final api = _SwitchDevicesApi();
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.byType(AppMenuButton).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.devicesEditOverrides));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.devicesAddOverride));
+      await tester.pumpAndSettle();
+      final interval = find.text('Voice feedback interval');
+      await tester.ensureVisible(interval);
+      await tester.tap(interval);
+      await tester.pumpAndSettle();
+      final shownUnit = find.ancestor(
+          of: find.descendant(
+              of: find.byType(TextField), matching: find.text(unit)),
+          matching: find.byType(AnimatedOpacity));
+      expect(tester.widget<AnimatedOpacity>(shownUnit.first).opacity, 1,
+          reason: 'the unit is hidden until the field is tapped');
+      for (final refused in ['0', '-1', '0.05', miles ? '6.3' : '10.1']) {
+        await tester.enterText(find.byType(TextField), refused);
+        await tester.tap(find.text(l10n.devicesAdd));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.prefsValueOutOfRange('0.1', max)), findsOneWidget,
+            reason: '$refused $unit');
+      }
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.tap(find.text(l10n.devicesAdd));
+      await tester.pumpAndSettle();
+      expect(find.text(shown), findsOneWidget);
+      await tester.tap(find.text(l10n.devicesSave));
+      await tester.pumpAndSettle();
+      expect(api.saved['voice_feedback_interval_km'],
+          moreOrLessEquals(stored, epsilon: 1e-9));
+    });
+  }
 
   // Issue #1374: a device row is a ListCard.row; a long name, the "this
   // device" pill and the last-seen line fit at the worst case.
@@ -173,6 +292,36 @@ void main() {
               'privacy_default, etc.) that have no device-scope semantics');
     });
 
+    test('every setting the registry scopes to a device has a name', () {
+      const notASetting = {'push_subscription', 'safety_nudge_dismissed_at'};
+      final scoped = {
+        for (final line
+            in File('../../docs/backend/settings.md').readAsLinesSync())
+          if (line.split(RegExp(r'(?<!\\)\|')) case final cells
+              when cells.length > 3 &&
+                  const {'D', 'UD'}.contains(cells[3].trim()))
+            cells[1].trim().replaceAll('`', ''),
+      };
+      expect(scoped.length, greaterThan(10));
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = lookupAppLocalizations(locale);
+        expect({
+          for (final key in scoped)
+            if (devicePrefName(l10n, key) == null) key
+        }, notASetting);
+      }
+    });
+
+    test('the spoken cues say how many are off', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      String cues(Map<String, dynamic> v) =>
+          overrideValueLabel(l10n, 'voice_cue_types', v);
+      expect(cues({}), 'On');
+      expect(cues({'splits': true}), 'On');
+      expect(cues({'splits': false, 'off_route': true, 'guided_run': false}),
+          '2 off');
+    });
+
     test('a stored value reads as Settings names it', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(overrideValueLabel(l10n, 'voice_feedback_enabled', true), 'On');
@@ -237,7 +386,7 @@ void main() {
     });
 
     test('every spec.kind is one of the editor-supported types', () {
-      const supported = {'bool', 'enum', 'int', 'double'};
+      const supported = {'bool', 'enum', 'int', 'distance'};
       for (final s in overrideKeyRegistry) {
         expect(supported.contains(s.kind), isTrue,
             reason: '${s.key} kind="${s.kind}" must be one of $supported '

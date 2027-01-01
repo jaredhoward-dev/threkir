@@ -269,6 +269,29 @@ class _Api extends ApiClient {
   Future<List<cm.Waypoint>> clipRouteForViewer(String routeId) async => _line;
 }
 
+/// [_Api] whose account changes while a bookmark is being removed.
+class _SwitchingApi extends _Api {
+  _SwitchingApi({super.pins});
+
+  final removal = Completer<void>();
+  final _users = StreamController<String?>.broadcast();
+  String _user = 'u1';
+
+  void switchTo(String id) {
+    _user = id;
+    _users.add(id);
+  }
+
+  @override
+  String? get userId => _user;
+
+  @override
+  Stream<String?> get authUserChanges => _users.stream;
+
+  @override
+  Future<void> unbookmarkRoute(String routeId) => removal.future;
+}
+
 /// [_Api] as the shell's own client: Today hydrates the gym and food caches
 /// from it on mount, and these answer at once so those writes land inside the
 /// test instead of after the shell's request timeouts.
@@ -1385,6 +1408,33 @@ void main() {
     await _settle(tester, save, 'the save button');
     expect(tester.widget<IconButton>(save).tooltip, 'Remove from your library');
     expect(find.byKey(const ValueKey('explore-card-save-unread')), findsNothing);
+  });
+
+  testWidgets('a save that fails after the account changed does not make the '
+      'next one\'s saved routes known', (tester) async {
+    final api = _SwitchingApi(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-a')), 'the pin');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _raised(tester);
+    final save = find.byKey(const ValueKey('explore-card-save'));
+    await tester.tap(save);
+    await tester.pump();
+
+    api.failBookmarks = true;
+    api.switchTo('u2');
+    await tester.pump();
+    await tester.pump();
+    api.removal.completeError(StateError('offline'));
+    await tester.pump(const Duration(seconds: 1));
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-a')), 'the pin');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _settle(
+        tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+    await _raised(tester);
+    expect(save, findsNothing);
+    expect(
+        find.byKey(const ValueKey('explore-card-save-unread')), findsOneWidget);
   });
 
   testWidgets('parks whose courses were not read say so, with Retry',

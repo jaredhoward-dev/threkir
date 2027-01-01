@@ -357,7 +357,7 @@
 		<div class="error-banner" role="alert" data-testid="notifications-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('profile.loadError')}</strong>
+				<strong>{m('notificationsList.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button
@@ -510,7 +510,7 @@
 	.filter.active {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 	.filter-count {
 		min-width: 1.2rem;
@@ -626,7 +626,7 @@
 		min-width: 1.3rem;
 		padding: 0 0.4rem;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-radius: 9999px;
 		font-size: 0.72rem;
 		font-weight: 700;

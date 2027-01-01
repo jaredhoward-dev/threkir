@@ -134,6 +134,17 @@ class _PreviewTraining extends _FakeTraining {
   }
 }
 
+class _UnreadPlanTraining extends _FakeTraining {
+  @override
+  Future<({TrainingPlanRow? plan, List<PlanWeekRow> weeks, List<PlanWorkoutRow> workouts})>
+      fetchPlan(String id) async => throw Exception('offline');
+
+  @override
+  Future<PublicPlanLibraryEntry?> fetchPublicPlanLibraryEntry(
+          String planId) async =>
+      throw Exception('offline');
+}
+
 Widget _host(TrainingService t) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -334,6 +345,27 @@ void main() {
     expect(find.text('Week 1'), findsOneWidget);
     expect(find.text('2 runs · 17.00 km'), findsOneWidget);
     expect(find.text('1 week · 5 days/week'), findsOneWidget);
+  });
+
+  testWidgets('a plan, or a shared link to one, that could not be read names '
+      'the plan and not the library', (tester) async {
+    Widget app(Widget home) => MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: home,
+        );
+    final training = _UnreadPlanTraining();
+    for (final screen in [
+      PlanLibraryPreviewScreen(
+          training: training, entry: _entry('tmpl-1', 'Sub-4 Marathon')),
+      PlanLibraryLinkScreen(training: training, planId: 'tmpl-1'),
+    ]) {
+      await tester.pumpWidget(app(screen));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't load this plan."), findsOneWidget);
+      expect(find.textContaining('the library'), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
+    }
   });
 
   // The library's cards are ListCard rows (issue #1374).

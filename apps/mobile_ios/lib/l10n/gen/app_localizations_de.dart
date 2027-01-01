@@ -3019,7 +3019,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'Die Paces deines Plans konnten nicht geladen werden. Einige Schritte haben deshalb kein Zieltempo.';
+      'Die Zieltempos deines Plans konnten nicht geladen werden. Einige Schritte haben deshalb kein Zieltempo.';
 
   @override
   String runWorkoutLoaded(int count) {
@@ -5848,7 +5848,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreRoutesSearchFailed =>
-      'Suche fehlgeschlagen. Tippe auf Wiederholen, um es erneut zu versuchen.';
+      'Suche fehlgeschlagen. Tippe auf „Erneut versuchen“.';
 
   @override
   String get exploreRoutesLoadMoreFailed =>
@@ -5856,7 +5856,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreRoutesNearbyFailed =>
-      'Routen in der Nähe konnten nicht gefunden werden. Tippe auf Wiederholen, um es erneut zu versuchen.';
+      'Routen in der Nähe konnten nicht gefunden werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get exploreRoutesEmptyNoMatch =>
@@ -6084,6 +6084,69 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get activityTypeStroller => 'Kinderwagen';
+
+  @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => 'Arbeitsweg';
+
+  @override
+  String get disciplineCyclocross => 'Cyclocross';
+
+  @override
+  String get disciplineDownhill => 'Downhill';
+
+  @override
+  String get disciplineEasyWalk => 'Spaziergang';
+
+  @override
+  String get disciplineEbike => 'E-Bike';
+
+  @override
+  String get disciplineGravel => 'Gravel';
+
+  @override
+  String get disciplineHandcycle => 'Handbike';
+
+  @override
+  String get disciplineIndoor => 'Indoor';
+
+  @override
+  String get disciplineMountain => 'Mountainbike';
+
+  @override
+  String get disciplineObstacle => 'Hindernislauf';
+
+  @override
+  String get disciplineRecumbent => 'Liegerad';
+
+  @override
+  String get disciplineRucking => 'Gehen mit Gepäck';
+
+  @override
+  String get disciplineSpeedWalk => 'Schnelles Gehen';
+
+  @override
+  String get disciplineSwimrun => 'Swimrun';
+
+  @override
+  String get disciplineTrack => 'Bahn';
+
+  @override
+  String get disciplineTransition => 'Wechsel';
+
+  @override
+  String get disciplineTreadmill => 'Laufband';
+
+  @override
+  String get disciplineUltra => 'Ultra';
+
+  @override
+  String get disciplineVirtual => 'Virtuell';
+
+  @override
+  String get disciplineWheelchair => 'Rollstuhl';
 
   @override
   String get feedActivityAll => 'Alle';
@@ -6522,7 +6585,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get planChangeSkipped => 'Ausgelassen';
+  String get planChangeSkipped => 'Übersprungen';
 
   @override
   String planChangeWeekTarget(int n, String from, String to) {
@@ -6973,7 +7036,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get clubsLoadError =>
-      'Clubs konnten nicht geladen werden. Tippe auf Wiederholen.';
+      'Clubs konnten nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get clubsBadgePrivate => 'PRIVAT';
@@ -7147,7 +7210,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count Zusagen';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dabei',
+      one: '$count dabei',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7209,7 +7278,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get clubDetailWriteReplyHint => 'Antwort schreiben …';
+  String get clubDetailWriteReplyHint => 'Antwort schreiben…';
 
   @override
   String get clubDetailSend => 'Senden';
@@ -7314,14 +7383,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get clubDetailAdopt => 'Übernehmen';
 
   @override
-  String get clubDetailSessionTemplatesTitle => 'Sitzungsvorlagen';
+  String get clubDetailSessionTemplatesTitle => 'Session-Vorlagen';
 
   @override
   String get clubDetailSessionAdopted =>
-      'Sitzung zu deinen Plänen hinzugefügt.';
+      'Session zu deinen Plänen hinzugefügt.';
 
   @override
-  String get clubDetailGymRoutineTemplatesTitle => 'Gym-Routinevorlagen';
+  String get clubDetailGymRoutineTemplatesTitle => 'Gym-Routine-Vorlagen';
 
   @override
   String get clubDetailGymRoutineTemplatesHint =>
@@ -7359,7 +7428,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventLoadError =>
-      'Dieses Event konnte nicht geladen werden. Tippe auf Wiederholen.';
+      'Dieses Event konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
+
+  @override
+  String get eventDateLoadError => 'Dieses Datum konnte nicht geladen werden.';
 
   @override
   String get eventTimeoutError =>
@@ -7960,7 +8032,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get plansLoadError =>
-      'Trainingspläne konnten nicht geladen werden. Tippe auf Wiederholen, um es erneut zu versuchen.';
+      'Trainingspläne konnten nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get plansStatusActive => 'aktiv';
@@ -8734,7 +8806,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailLoadError =>
-      'Dieser Plan konnte nicht geladen werden. Tippe auf Wiederholen.';
+      'Dieser Plan konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get planDetailNotFound => 'Plan nicht gefunden.';
@@ -8789,15 +8861,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailMissedLongMakeUp =>
-      'Du hast den Long Run dieser Woche verpasst — hol ihn nach, wenn du kannst. Das ist die wichtigste Einheit.';
+      'Du hast den langen Lauf dieser Woche verpasst — hol ihn nach, wenn du kannst. Das ist die wichtigste Einheit.';
 
   @override
   String get planDetailMissedLongTaper =>
-      'Du hast einen Long Run verpasst, aber du tapest — lass ihn aus und bleib frisch für das Rennen.';
+      'Du hast einen langen Lauf verpasst, aber du bist im Tapering — lass ihn aus und bleib frisch für das Rennen.';
 
   @override
   String get planDetailMissedLongRecovery =>
-      'Du hast einen Long Run verpasst — verzichte auf das Nachholen. Eine Entlastungswoche steht an und dein Körper nutzt die Ruhe.';
+      'Du hast einen langen Lauf verpasst — verzichte auf das Nachholen. Eine Entlastungswoche steht an und dein Körper nutzt die Ruhe.';
 
   @override
   String get planDetailReplan => 'Restliche Wochen neu planen';
@@ -8814,7 +8886,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailAdjustReplanDesc =>
-      'Holt einen verpassten Long Run nach oder nimmt die nächste Woche zurück, wenn du mehr gelaufen bist als geplant. Nutze das, wenn eine Woche nicht nach Plan lief.';
+      'Holt einen verpassten langen Lauf nach oder nimmt die nächste Woche zurück, wenn du mehr gelaufen bist als geplant. Nutze das, wenn eine Woche nicht nach Plan lief.';
 
   @override
   String get planDetailAdjustAdaptiveDesc =>
@@ -9015,7 +9087,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String planDetailReplanMakeUp(String from, String to) {
-    return 'Long Run $from → $to — verpassten Long Run nachholen';
+    return 'Langer Lauf $from → $to — verpassten langen Lauf nachholen';
   }
 
   @override
@@ -9126,7 +9198,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get workoutLoadError =>
-      'Dieses Training konnte nicht geladen werden. Tippe auf Wiederholen.';
+      'Dieses Training konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
   String get workoutNotFound => 'Training nicht gefunden.';
@@ -9920,6 +9992,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String settingsAccountBackupFailed(Object error) {
     return 'Backup fehlgeschlagen: $error';
   }
+
+  @override
+  String get settingsAccountBackupShareFailed =>
+      'Dein Backup wurde erstellt, konnte aber nicht gespeichert oder geteilt werden. Lass die App geöffnet und versuche es erneut.';
 
   @override
   String settingsAccountBackupPartial(int count, int total) {
@@ -11865,14 +11941,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Jeder überschreibbare Schlüssel ist bereits gesetzt; entferne einen, bevor du einen weiteren hinzufügst.';
+      'Alle Einstellungen stehen schon auf der Liste. Entferne eine, bevor du eine weitere hinzufügst.';
 
   @override
   String get devicesOverridesSheetTitle => 'Geräteweite Overrides';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Diese Schlüssel überschreiben die universellen Einstellungen nur auf diesem Gerät.';
+      'Diese Einstellungen gelten nur auf diesem Gerät.';
 
   @override
   String get devicesNoOverrides => 'Keine Overrides auf diesem Gerät.';
@@ -11881,7 +11957,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get devicesAddOverride => 'Override hinzufügen';
 
   @override
-  String get devicesPickKey => 'Schlüssel auswählen';
+  String get devicesPickKey => 'Einstellung auswählen';
 
   @override
   String get devicesEnterWholeNumber => 'Gib eine ganze Zahl ein.';
@@ -11897,6 +11973,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get devicesAdd => 'Hinzufügen';
+
+  @override
+  String devicesCuesOff(int count) {
+    return '$count aus';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => 'Bevorzugte Einheit';
@@ -11931,7 +12012,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tempo-/Distanzansagen während eines Laufs sprechen.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Sprachfeedback-Intervall (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Sprachfeedback-Intervall';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -12246,7 +12327,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Sprache, Design, Distanz- und Gewichtseinheiten, Tempoformat, Karten und das Zeitfenster für Rückgängig.';
+      'Sprache, Design, Distanz- und Gewichtseinheiten, Karten und das Zeitfenster für Rückgängig.';
 
   @override
   String get prefsPageRecording => 'Aufzeichnung & Ansagen';
@@ -14050,7 +14131,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String workoutEditPaceLabel(String unit) {
-    return 'Zielpace (mm:ss /$unit)';
+    return 'Zieltempo (mm:ss /$unit)';
   }
 
   @override
@@ -14133,7 +14214,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get workoutEditErrPace => 'Pace muss wie 5:30 aussehen';
+  String get workoutEditErrPace => 'Zieltempo muss wie 5:30 aussehen';
 
   @override
   String workoutEditSaveError(String error) {
@@ -19869,7 +19950,8 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get sessionLoadError => 'Sitzungen konnten nicht geladen werden.';
+  String get sessionLoadError =>
+      'Deine Session-Pläne konnten nicht geladen werden.';
 
   @override
   String get sessionDetailLoadError =>
@@ -20009,7 +20091,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get prefsVoiceCueTypesLabel => 'Gesprochene Ansagen';
+  String get prefsVoiceCueTypesLabel => 'Sprachansagen';
 
   @override
   String get prefsCueSplits => 'Splits';
@@ -23969,7 +24051,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get phoneSurfaceWidgetDone => 'Erledigt';
 
   @override
-  String get phoneSurfaceWidgetSkipped => 'Ausgelassen';
+  String get phoneSurfaceWidgetSkipped => 'Übersprungen';
 
   @override
   String get dashboardTrainForSomething => 'Für etwas trainieren';
@@ -27630,7 +27712,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreNearestSegment => 'Nächstes Segment';
 
   @override
-  String get exploreBuildRouteHere => 'Hier eine Route bauen';
+  String get exploreBuildRouteHere => 'Hier eine Route erstellen';
 
   @override
   String get exploreMapZoomIn => 'Hineinzoomen';
@@ -27980,11 +28062,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runDetailMakePublicDescription =>
-      'Andere können diesen Lauf sehen';
+      'Andere können diesen Lauf dann sehen';
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Nur du kannst diesen Lauf sehen';
+      'Nur du kannst diesen Lauf dann sehen';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28067,6 +28149,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'Sammlungen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Diese Sammlung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
 
   @override
   String get collectionsEmptyTitle => 'Noch keine Sammlungen';
@@ -28880,7 +28966,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Dieses Event hat aufgezeichnete Rennsitzungen oder Ergebnisse. Wenn du es in einen Kurs oder ein Treffen änderst, werden die Bestenliste und die Rennsteuerung ausgeblendet, und diese Datensätze bleiben verwaist zurück. Fortfahren?';
+      'Route, Distanz, Zieltempo und Starteinstellungen werden gelöscht. Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Fortfahren?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Typ ändern';
@@ -29120,7 +29206,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String planAppChangeLineSkipped(String line) {
-    return 'Ausgelassen: $line';
+    return 'Übersprungen: $line';
   }
 
   @override
@@ -29456,7 +29542,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder auslassen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
+      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder überspringen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
 
   @override
   String get connectedAppsChangeGoals =>

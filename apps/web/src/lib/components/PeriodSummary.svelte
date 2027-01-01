@@ -446,7 +446,7 @@
 		inset-inline-end: 0;
 		height: 3px;
 	}
-	.stat-card:nth-child(1)::before { background: linear-gradient(90deg, #4F46E5, #7C3AED); }
+	.stat-card:nth-child(1)::before { background: var(--brand-violet); }
 	.stat-card:nth-child(2)::before { background: linear-gradient(90deg, #10B981, #06B6D4); }
 	.stat-card:nth-child(3)::before { background: linear-gradient(90deg, #F97316, #F59E0B); }
 	.stat-card:nth-child(4)::before { background: linear-gradient(90deg, #EC4899, #EF4444); }

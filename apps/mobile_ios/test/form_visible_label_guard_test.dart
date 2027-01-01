@@ -74,6 +74,10 @@ void main() {
         scan('Semantics(label: l10n.x, child: TextField(controller: a))'),
         ['a']);
     expect(scan('Text(l10n.x),\nTile(),\nTextField(controller: a)'), ['a']);
+    expect(
+        scan('PromptedField(\nprompt: l10n.x(y),\n'
+            'field: TextField(controller: a))'),
+        isEmpty);
   });
 }
 
@@ -183,6 +187,9 @@ bool _labelled(String src, Match field) {
 /// `SectionHeader` and the gap under it, once the wrappers that draw nothing
 /// are taken off.
 bool _labelAbove(String before) {
+  if (RegExp(r'\bPromptedField\(\s*prompt: [^;]*,\s*field: $').hasMatch(before)) {
+    return true;
+  }
   final s = before.replaceAll(_comment, '').replaceFirst(
       RegExp(r'\b(?:Semantics\((?:\s*\w+: [\w.()]+,)*\s*child:'
           r'|FieldColumn\(\s*children: \[)\s*$'),

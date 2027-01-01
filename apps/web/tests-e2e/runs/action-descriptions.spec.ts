@@ -1,8 +1,10 @@
 import { expect, test } from '../fixtures/test';
 
+import { readRows } from '../fixtures/db-read';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { openRunActions, pickRunAction, runAction } from '../fixtures/run-actions';
 import { deleteRun, insertRun } from '../fixtures/simulate';
-import { USER_A } from '../fixtures/users';
+import { USER_A, USER_B } from '../fixtures/users';
 
 /**
  * /runs/[id]: the line under each row of the actions menu is true in the state
@@ -129,5 +131,108 @@ test.describe('/runs/[id] action descriptions', () => {
 			await expect(row).toHaveAttribute('aria-disabled', 'true');
 			await expect(row).toHaveAccessibleDescription(unread);
 		}
+	});
+
+	const UNREAD = "Couldn't load who this is shared with.";
+	const PICKED = 'Only the people you pick can open it. You can stop sharing with anyone at any time.';
+
+	test('Make private on a run that also names a person says they keep access', async ({ page, mockRoute }) => {
+		await mockRoute(page, SHARING, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }));
+		await plant(true);
+		const admin = await getAdminClient();
+		const { error } = await admin
+			.from('run_shares')
+			.insert({ run_id: runId, owner_id: USER_A.id, recipient_id: USER_B.id });
+		expect(error).toBeNull();
+
+		await page.goto(`/runs/${runId}`);
+		await expect(page.getByTestId('run-visibility-chip')).toBeVisible({ timeout: 15_000 });
+		await expect(await runAction(page, 'run-make-private')).toHaveAccessibleDescription(PICKED);
+		await page.keyboard.press('Escape');
+		await pickRunAction(page, 'run-make-private');
+		const dialog = page.getByTestId('make-private-confirm-dialog');
+		await expect(dialog).toContainText(PICKED);
+		await expect(dialog).not.toContainText('will no longer see this run');
+		await dialog.getByRole('button', { name: 'Make private', exact: true }).click();
+		await expect(page.getByText('Updated who can see this.')).toBeVisible();
+		await expect(page.getByText('Run is now private')).toHaveCount(0);
+		await expect(page.getByTestId('run-visibility-chip')).toContainText('Shared');
+		const shares = await readRows(
+			'the run shares kept',
+			admin.from('run_shares').select('recipient_id').eq('run_id', runId),
+		);
+		expect(shares).toEqual([{ recipient_id: USER_B.id }]);
+	});
+
+	test('a share list that could not be read is never described as private', async ({ page, mockRoute }) => {
+		await mockRoute(page, SHARING, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }));
+		await mockRoute(page, '**/rest/v1/run_shares?*', (r) =>
+			r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' }),
+		);
+		await plant(false);
+		await page.goto(`/runs/${runId}`);
+		const chip = page.getByTestId('run-visibility-chip');
+		await expect(chip).toContainText('Who can see this', { timeout: 15_000 });
+		await expect(chip).not.toContainText('Private');
+		for (const id of ['run-share-btn', 'run-audience-btn'] as const) {
+			await expect(await runAction(page, id)).toHaveAccessibleDescription(UNREAD);
+		}
+		await page.keyboard.press('Escape');
+
+		await chip.click();
+		const sheet = page.getByTestId('audience-dialog');
+		await expect(sheet).toContainText(UNREAD);
+		const onlyMe = page.getByTestId('audience-level-private');
+		await expect(onlyMe).toHaveAttribute('aria-pressed', 'false');
+		await onlyMe.click();
+		await expect(page.getByText('Stop sharing with everyone?')).toBeVisible();
+	});
+
+	test('a failed check of whether sharing is on is not read as private', async ({ page, mockRoute }) => {
+		await mockRoute(page, SHARING, (r) =>
+			r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' }),
+		);
+		await plant(false);
+		await page.goto(`/runs/${runId}`);
+		const chip = page.getByTestId('run-visibility-chip');
+		await expect(chip).toContainText('Who can see this', { timeout: 15_000 });
+		await expect(chip).not.toContainText('Private');
+		await expect(await runAction(page, 'run-share-btn')).toHaveAccessibleDescription(UNREAD);
+		await page.keyboard.press('Escape');
+		await chip.click();
+		await expect(page.getByTestId('audience-dialog')).toBeVisible();
+	});
+
+	test('Make private says so when who it is shared with could not be read', async ({ page, mockRoute }) => {
+		await mockRoute(page, SHARING, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }));
+		await mockRoute(page, '**/rest/v1/run_shares?*', (r) =>
+			r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' }),
+		);
+		const read = page.waitForResponse((r) => r.url().includes('/rest/v1/run_shares?'));
+		await plant(true);
+		await page.goto(`/runs/${runId}`);
+		await read;
+		await expect(await runAction(page, 'run-make-private')).toHaveAccessibleDescription(UNREAD);
+		await page.keyboard.press('Escape');
+		await pickRunAction(page, 'run-make-private');
+		await expect(page.getByTestId('make-private-confirm-dialog')).toContainText(UNREAD);
+	});
+
+	test('making a run public without its line does not claim the privacy zones were checked', async ({
+		page,
+		mockRoute,
+	}) => {
+		await mockRoute(page, SHARING, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'false' }));
+		await mockRoute(page, /\/storage\/v1\/object\/.*\/runs\/|\/storage\/v1\/object\/runs\//, (r) =>
+			r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"unavailable"}' }),
+		);
+		await plant(false);
+		await page.goto(`/runs/${runId}`);
+		await expect(page.locator('.map-empty')).toBeVisible({ timeout: 15_000 });
+		await pickRunAction(page, 'run-share-btn');
+		const dialog = page.getByTestId('share-confirm-dialog');
+		await expect(dialog).toContainText('Couldn’t load the route line.');
+		await expect(dialog).toContainText('Everyone but you sees the map with your privacy zones trimmed off.');
+		await expect(dialog).not.toContainText('None of your privacy zones intersect');
 	});
 });

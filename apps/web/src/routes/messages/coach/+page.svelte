@@ -646,35 +646,35 @@
 		.back {
 			display: inline;
 		}
-		/* The chat keeps a usable height, so on a short screen the pane is
-		   longer than its frame, which hides what it cannot show. */
-		.coach-pane {
-			overflow-y: auto;
-		}
-		.chat-host {
-			min-height: 30rem;
-		}
+	}
+	/* A laptop's browser window: the cards would leave the conversation a
+	   quarter of it, and the link beside the heading leads to all of them. */
+	@media (min-width: 48.01rem) and (min-height: 38.01rem) and (max-height: 47rem) {
+		.guided-eyebrow, .guided-sub, .guided-list { display: none; }
+		.guided-head { align-items: center; }
 	}
 	@media (max-width: 24rem) {
 		.conv-head {
 			flex-wrap: wrap;
 		}
 	}
-	/* Very large text on a narrow screen (app.css, the same query): the heading,
-	   the chat's own header and the composer would leave the conversation a line
-	   or two, so the page scrolls as one and only the composer stays. */
-	@media (max-width: 17rem) {
+	/* A phone, or a short window (CoachChat asks the same query): the heading, the
+	   chat's own header, the composer and the guided runs would leave the
+	   conversation a few lines, so the page scrolls as one and only the composer
+	   stays. Beside it, the inbox keeps to one screen. */
+	@media (max-width: 48rem), (max-height: 38rem) {
 		:global(.page:has(> .layout .coach-pane)) {
 			height: auto;
+			padding-inline: var(--page-padding-x);
 		}
 		:global(section.conversation:has(> .coach-pane)) {
 			overflow: clip;
 		}
-		.coach-pane {
-			overflow: visible;
-		}
-		.chat-host {
-			min-height: 0;
+		:global(.threads:has(+ section.conversation > .coach-pane)) {
+			position: sticky;
+			top: 0;
+			align-self: start;
+			max-height: 100vh;
 		}
 	}
 </style>

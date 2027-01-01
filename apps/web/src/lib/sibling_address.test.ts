@@ -57,6 +57,7 @@ const known = {
 	supabase: { rpc: (...args) => globalThis.sibling.answers.rpc?.(...args) ?? Promise.resolve({ data: null, error: null }) },
 	currentLocale: () => 'en',
 	getUnit: () => 'km',
+	referrerBack: () => ({ href: '/', handle: () => {} }),
 };
 const answer = (_, name) =>
 	name === '__esModule' ? true : String(name).startsWith('PUBLIC_') ? '' : name in known ? known[name] : (...args) => globalThis.sibling.answers[name]?.(...args);

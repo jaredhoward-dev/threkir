@@ -211,6 +211,9 @@
 		line-height: 1.4;
 		color: var(--color-text-secondary);
 	}
+	.hint a {
+		text-decoration: underline;
+	}
 	.field {
 		display: flex;
 		flex-direction: column;

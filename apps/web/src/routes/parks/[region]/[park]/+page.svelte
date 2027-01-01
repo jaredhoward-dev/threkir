@@ -31,6 +31,7 @@
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
 	import { courseDirections, parseWalkIn, WALK_DIRECTIONS_LABEL } from '#lib/parks/walk_in.ts';
+	import { backUntil } from '#lib/util/step_back.ts';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { BACK_PLACE_KEY } from '#lib/util/back_target.ts';
 	import {
@@ -84,10 +85,16 @@
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsLoaded = $state(false);
 	let recordsFailed = $state(false);
-	// Either read of the runner's own view failed on a sign-in that could not be
+	// A read of the runner's own view failed on a sign-in that could not be
 	// refreshed. The page loads again when that sign-in comes back.
-	let readUnread = $state(false);
-	const unread = $derived(auth.signInUnread || readUnread);
+	let recordsUnread = $state(false);
+	let monthRunnersUnread = $state(false);
+	const unreadParts = $derived(
+		[
+			auth.signInUnread || recordsUnread ? m('races.anyTimeFastestFailed') : null,
+			auth.signInUnread || monthRunnersUnread ? m('parks.monthRunnersFailed') : null,
+		].filter((part) => part !== null),
+	);
 	// How many ran each course this month where the park is, an auxiliary
 	// read of its own like the records. A course nobody ran this month has
 	// no entry and no line.
@@ -329,10 +336,7 @@
 		const from = selectedSlug;
 		if (!from) return;
 		if (page.state.stacked) {
-			await new Promise<void>((done) => {
-				addEventListener('popstate', () => done(), { once: true });
-				history.back();
-			});
+			await backUntil(() => !new URLSearchParams(location.search).has('course'));
 		} else {
 			const url = shownUrl();
 			await goto(`${url.pathname}${courseSearch(url.search, null)}`, {
@@ -358,7 +362,7 @@
 	let loadSeq = 0;
 
 	async function loadRecords() {
-		recordsFailed = false;
+		recordsFailed = recordsUnread = false;
 		if (!auth.loggedIn) return;
 		try {
 			records = await fetchParkCourseRecords();
@@ -366,12 +370,12 @@
 		} catch (e) {
 			console.error('park course records read failed', e);
 			recordsFailed = true;
-			readUnread ||= isSignInUnread(e);
+			recordsUnread = isSignInUnread(e);
 		}
 	}
 
 	async function loadMonthRunners(parkId: string, seq = loadSeq) {
-		monthRunnersFailed = false;
+		monthRunnersFailed = monthRunnersUnread = false;
 		if (!auth.loggedIn) return;
 		try {
 			const runners = await fetchParkCourseMonthRunners(parkId);
@@ -380,7 +384,7 @@
 			if (seq !== loadSeq) return;
 			console.error('park course month runners read failed', e);
 			monthRunnersFailed = true;
-			readUnread ||= isSignInUnread(e);
+			monthRunnersUnread = isSignInUnread(e);
 		}
 	}
 
@@ -389,7 +393,6 @@
 		const { region, park: parkSlug } = data;
 		loading = true;
 		loadFailed = false;
-		readUnread = false;
 		let nextPark: Park | null = null;
 		let nextCourses: ParkCourse[] = [];
 		try {
@@ -697,11 +700,11 @@
 							<span data-testid="park-no-times-yet">{m('parks.noTimesYet')}</span>
 						</p>
 					{/if}
-					{#if unread}
-						<SignInUnread missing={m('races.anyTimeFastestFailed')} />
+					{#if unreadParts.length > 0}
+						<SignInUnread missing={unreadParts.join(' ')} />
 					{/if}
 					<div class="live-region" role="status">
-						{#if recordsFailed && !unread}
+						{#if recordsFailed && !recordsUnread}
 							<p class="records-failed" data-testid="park-records-failed">
 								{m('races.anyTimeFastestFailed')}
 								<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="park-records-retry"]', '#park-courses-title'])} data-testid="park-records-retry">
@@ -711,7 +714,7 @@
 						{/if}
 					</div>
 					<div class="live-region" role="status">
-						{#if monthRunnersFailed && !unread}
+						{#if monthRunnersFailed && !monthRunnersUnread}
 							<p class="records-failed" data-testid="park-month-runners-failed">
 								{m('parks.monthRunnersFailed')}
 								<button

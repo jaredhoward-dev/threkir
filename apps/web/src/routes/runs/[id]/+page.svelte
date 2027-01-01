@@ -98,6 +98,7 @@
 	} from '#lib/core/data.ts';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import { audienceOf, type AudienceColumns } from '#lib/social/run_visibility.ts';
+	import { smartBack } from '#lib/util/smart_back.ts';
 	import { AUDIENCE_HINT } from '#lib/social/audience_hint.ts';
 	import { changedEditFields, runEditColumns } from '#lib/core/run_edit_cas.ts';
 	import { ageFromDob } from '#lib/nutrition/nutrition_targets.ts';
@@ -143,7 +144,7 @@
 	} from '#lib/runs/race_phases.ts';
 	import { defaultZoneCutoffs } from '#lib/training/hr_zones.ts';
 	import { findGuidedRun } from '#lib/training/guided_runs.ts';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -178,6 +179,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
+	import { disciplineKey, runDiscipline } from '#lib/runs/run_discipline.ts';
 	import { buildRunShareCanonical } from '#lib/share/share_meta.ts';
 	import type { ActivityType, Run, TrackPoint } from '#lib/types.ts';
 
@@ -207,35 +209,10 @@
 	let loading = $state(true);
 	let loadError = $state<Error | null>(null);
 
-	/// Track where the user came from so the in-page back button can
-	/// genuinely go BACK (history.back) — which pops the history entry
-	/// and lets the source page's snapshot.restore fire, preserving the
-	/// loaded list + scroll position. A run can be opened from the /runs
-	/// list OR the /history timeline (both carry snapshots); either counts.
-	/// Falling through to <a href="/runs"> would push a fresh entry and the
-	/// user would land at the top of an empty list. Captured on the first
-	/// afterNavigate after mount so SvelteKit's own forward navigations
-	/// within this page (rare) don't overwrite it.
-	let cameFromRuns = $state(false);
-	afterNavigate(({ from }) => {
-		const p = from?.url.pathname;
-		// startsWith (not exact) so query-string variants (/history?tab=…) and
-		// sibling run details count too — history.back() always lands on the
-		// previous page regardless; the static /runs fallback is only for
-		// arrivals from elsewhere. Mirrors the heuristic in /runs/new.
-		if ((p?.startsWith('/runs') || p?.startsWith('/history')) && !cameFromRuns) {
-			cameFromRuns = true;
-		}
-	});
-
-	function handleBack(e: MouseEvent): void {
-		if (cameFromRuns) {
-			e.preventDefault();
-			history.back();
-		}
-		// else: <a href="/runs"> falls through and SvelteKit does a
-		// normal soft-nav. The user gets a fresh /runs list.
-	}
+	/// The list (/runs) and the timeline (/history) keep their loaded rows and
+	/// scroll in a snapshot that only going back restores; anywhere else gets
+	/// the link's fresh /runs.
+	const back = smartBack((from) => from.startsWith('/runs') || from.startsWith('/history'));
 	let linkedWorkout = $state<PlanWorkout | null>(null);
 	/// Selected segment from the map. Set when the user clicks a point
 	/// on the trace; cleared by the card's close button, replaced by the
@@ -284,6 +261,7 @@
 	let savingRoute = $state(false);
 	let shareConfirmIntersectsZone = $state(false);
 	let shareConfirmHasZones = $state(false);
+	let shareConfirmLineUnread = $state(false);
 	// Whether confirming make-public also copies the share link: true from
 	// Share, false from the visibility chip.
 	let shareConfirmCopiesLink = $state(true);
@@ -293,12 +271,19 @@
 	/// share link render only when the server says it is on.
 	let audienceSharingOn = $state(false);
 	let shareCount = $state(0);
+	let sharesFailed = $state(false);
 	let showAudience = $state(false);
 	let audienceLevel = $derived(run ? audienceOf(run, shareCount) : 'private');
+	/// Named people could still open a run that reads as private.
+	let audienceUnknown = $derived(sharesFailed && audienceLevel === 'private');
+	/// What a public run is once it stops being public.
+	let afterPrivate = $derived(
+		sharesFailed ? m('audience.loadFailed') : shareCount > 0 ? m('audience.levelSpecificHint') : null
+	);
 	let visibilityIcon = $derived(
 		audienceLevel === 'public'
 			? 'public'
-			: audienceLevel === 'followers'
+			: audienceLevel === 'followers' || audienceUnknown
 				? 'group'
 				: audienceLevel === 'specific'
 					? 'person_add'
@@ -311,7 +296,7 @@
 				? m('audience.chipFollowers')
 				: audienceLevel === 'specific'
 					? m('audience.chipShared')
-					: m('runDetail.private')
+					: m(audienceUnknown ? 'audience.button' : 'runDetail.private')
 	);
 	let visibilityChipAria = $derived(
 		audienceSharingOn
@@ -542,16 +527,11 @@
 	/// `weight × distance` and ignored gender entirely — every
 	/// female runner was over-estimated by ~5%.
 	let runActivityType = $derived(run?.activity_type ?? 'run');
-	/// Garmin discipline (FIT sub_sport) — the trail/track/treadmill/road
+	/// Garmin discipline (FIT sub_sport): the trail/track/treadmill/road
 	/// distinction the coarse activity_type throws away. Shown as a header
 	/// chip so a trail run reads as trail, not generic "Run" (round-5 F1).
-	let subSport = $derived(
-		((run?.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.sub_sport] as
-			| string
-			| null) ?? null,
-	);
-	let disciplineLabel = $derived(
-		subSport ? subSport.charAt(0).toUpperCase() + subSport.slice(1) : null,
+	let discipline = $derived(
+		runDiscipline((run?.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.sub_sport]),
 	);
 	/// Which scripted coach workout this run was recorded under. Owner-only:
 	/// `20270627000001` strips the key from `public_runs`, and the whole
@@ -852,7 +832,7 @@
 					: run.is_public
 						? m('runDetail.menu.shareLink')
 						: audienceSharingOn
-							? m(AUDIENCE_HINT[audienceLevel])
+							? m(audienceUnknown ? 'audience.loadFailed' : AUDIENCE_HINT[audienceLevel])
 							: m('runDetail.menu.makePublic'),
 				icon: 'share',
 				disabled: shareBusy,
@@ -864,7 +844,7 @@
 			items.push({
 				id: 'audience',
 				label: m('audience.button'),
-				description: visibilityLabel,
+				description: audienceUnknown ? m('audience.loadFailed') : visibilityLabel,
 				icon: 'group',
 				onSelect: () => (showAudience = true),
 				testid: 'run-audience-btn',
@@ -874,7 +854,7 @@
 			items.push({
 				id: 'make-private',
 				label: m('runDetail.makePrivate'),
-				description: m(shareBusy ? 'runDetail.saving' : 'runDetail.menu.makePrivate'),
+				description: shareBusy ? m('runDetail.saving') : (afterPrivate ?? m('runDetail.menu.makePrivate')),
 				icon: 'lock',
 				disabled: shareBusy,
 				onSelect: () => (showMakePrivateConfirm = true),
@@ -952,14 +932,18 @@
 	}
 
 	/// Whether audience sharing is live, and how many named people this run is
-	/// shared with. Both decorate the owner view; a failure leaves the page on
-	/// the public / private controls it had before the feature existed.
+	/// shared with. Either read failing leaves the run's audience unread, never
+	/// private; the audience dialog is where it can be retried.
 	async function loadAudience() {
-		audienceSharingOn = await audienceSharingEnabled();
-		if (!audienceSharingOn || !run) return;
+		const enabled = await audienceSharingEnabled();
+		audienceSharingOn = enabled !== false;
+		if (!enabled) sharesFailed = enabled === null;
+		if (!enabled || !run) return;
 		try {
 			shareCount = (await fetchShares('run', run.id)).length;
+			sharesFailed = false;
 		} catch (e) {
+			sharesFailed = true;
 			console.warn('run shares unknown', e);
 		}
 	}
@@ -1047,6 +1031,7 @@
 		shareConfirmIntersectsZone =
 			zones.length > 0 && !!run.track && trackEntersAnyZone(trackLine(run.track), zones);
 		shareConfirmHasZones = zones.length > 0;
+		shareConfirmLineUnread = run.line_unavailable === true;
 		shareConfirmCopiesLink = copyLink;
 		showShareConfirm = true;
 	}
@@ -1082,7 +1067,7 @@
 		try {
 			await setRunPublic(run.id, false);
 			run = { ...run, is_public: false } as Run;
-			showToast(m('runDetail.madePrivate'), 'success');
+			showToast(m(afterPrivate ? 'audience.updated' : 'runDetail.madePrivate'), 'success');
 		} catch (e) {
 			showToast(m('runDetail.makePrivateFailed', { error: errorCopy(e, m, 'runDetail.makePrivateFailed') }), 'error');
 		} finally {
@@ -1246,7 +1231,7 @@
 		if (!run) return null;
 		const time = boardPromptTime({
 			owner: parkCourseAttemptsRunId != null,
-			isPrivate: audienceLevel === 'private',
+			isPrivate: audienceLevel === 'private' && !audienceUnknown,
 			dismissed: boardPromptDismissed.includes(run.id),
 			times: parkCourseTimes,
 		});
@@ -2401,7 +2386,7 @@
 		{#snippet left()}
 		{#if run}
 	<aside class="stats-panel">
-		<a href="/runs" class="back-link panel-back" onclick={handleBack}>
+		<a href="/runs" class="back-link panel-back" onclick={back.handle}>
 			<span class="material-symbols">arrow_back</span>
 			{m('runDetail.allRuns')}
 		</a>
@@ -2422,10 +2407,10 @@
 								{activity.label}
 							</span>
 						{/if}
-						{#if disciplineLabel}
+						{#if discipline}
 							<span class="meta-item discipline-chip" data-testid="discipline-chip">
 								<span class="material-symbols">terrain</span>
-								{disciplineLabel}
+								{m(disciplineKey(discipline))}
 							</span>
 						{/if}
 						<span class="meta-item meta-source" style:--source-color={sourceColor(run.source)}>
@@ -3392,7 +3377,9 @@
 	message={shareConfirmIntersectsZone
 		? m('runDetail.shareDialogMessageIntersects')
 		: shareConfirmHasZones
-			? m('runDetail.shareDialogMessageNoIntersect')
+			? shareConfirmLineUnread
+				? `${m('routeDetail.lineLoadFailed')} ${m('audience.clipNote')}`
+				: m('runDetail.shareDialogMessageNoIntersect')
 			: m('runDetail.shareDialogMessageNoZones')}
 	confirmLabel={shareConfirmCopiesLink ? m('runDetail.makePublicConfirm') : m('runDetail.makePublic')}
 	onconfirm={proceedShare}
@@ -3416,7 +3403,7 @@
 <ConfirmDialog
 	open={showMakePrivateConfirm}
 	title={m('runDetail.makePrivateDialogTitle')}
-	message={m('runDetail.makePrivateDialogMessage')}
+	message={afterPrivate ?? m('runDetail.makePrivateDialogMessage')}
 	confirmLabel={m('runDetail.makePrivate')}
 	onconfirm={confirmMakePrivate}
 	oncancel={() => (showMakePrivateConfirm = false)}

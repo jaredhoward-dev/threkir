@@ -3,6 +3,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { shareReturnFor, type ShareReturn } from '#lib/share/share_return.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	interface Props {
 		children: Snippet;
@@ -36,7 +37,7 @@
 				type="button"
 				class="share-return"
 				data-testid="share-return"
-				onclick={() => history.back()}
+				onclick={() => leavePage()}
 			>
 				<span class="material-symbols" aria-hidden="true">arrow_back</span>
 				{m('shareRun.backToApp')}

@@ -106,7 +106,7 @@
 					loadSettings(userId),
 					audienceSharingEnabled(),
 				]);
-				audienceSharingOn = sharingOn;
+				audienceSharingOn = sharingOn === true;
 				const seeded = audienceOf(
 					privacyDefaultToAudience(effective<string>(settings, 'privacy_default', 'private')),
 					0,
@@ -427,6 +427,9 @@
 	.run-editor {
 		gap: 1.1rem;
 	}
+	.field-hint a {
+		text-decoration: underline;
+	}
 	.editor-form .toggle-field {
 		flex-direction: row;
 		align-items: start;
@@ -459,7 +462,7 @@
 	}
 	.chip.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 	}
 </style>

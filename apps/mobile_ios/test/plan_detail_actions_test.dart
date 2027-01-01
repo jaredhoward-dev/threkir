@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import '../lib/plan_app_change.dart';
 import '../lib/plan_app_change_api.dart';
 import '../lib/cycle_plan.dart';
@@ -20,6 +21,8 @@ import '../lib/social_service.dart';
 import '../lib/training.dart' show GoalEvent, WorkoutKind;
 import '../lib/training_service.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 import 'pump_until.dart';
 import 'plan_sections_open.dart';
 
@@ -218,13 +221,17 @@ Future<void> _pump(WidgetTester tester, _FakeTraining training,
     {String viewerId = _owner,
     CyclePlanConfig? cycleConfig,
     bool openResume = false,
-    PlanAppChangeApi? planAppChangeApi}) async {
+    PlanAppChangeApi? planAppChangeApi,
+    Locale? locale,
+    ThemeData? theme}) async {
   tester.view.physicalSize = const Size(420, 4000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await rememberPlanSectionsOpen(tester, viewerId);
   await tester.pumpWidget(
     MaterialApp(
+      locale: locale,
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
@@ -342,6 +349,20 @@ void main() {
       expect(training.fetchCalls, greaterThan(loads));
       await _drainBanner(tester);
     });
+
+    for (final scale in kPromptTextScales) {
+      testWidgets('the instruction is whole on a small phone in German at '
+          '${scale}x text', (tester) async {
+        await loadAppFont();
+        await _pump(tester, _FakeTraining(),
+            locale: const Locale('de'), theme: AppTheme.light);
+        final de = lookupAppLocalizations(const Locale('de'));
+        await _openPlanMenu(tester, de.planDetailShiftDates);
+        useSmallPhone(tester, scale);
+        await tester.pumpAndSettle();
+        expectPromptWhole(tester, de.planDetailShiftDaysLabel);
+      });
+    }
 
     testWidgets('zero or out of range is refused in the field', (tester) async {
       final training = _FakeTraining();

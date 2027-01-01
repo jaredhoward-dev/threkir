@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { VOICE_CUE_IDS } from '../../src/lib/settings/voice_cues';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -102,6 +103,25 @@ test.describe('/settings/recording voice cues', () => {
 		await setMaster(page, true);
 		await expect(page.getByTestId('voice-cue-types')).toBeVisible();
 
+		await setMaster(page, false);
+	});
+
+	test('a split interval outside its range is stored as the nearest one it takes', async ({ page }) => {
+		await page.goto('/settings/recording');
+		await setMaster(page, true);
+		const field = page.getByLabel(/^Split interval/);
+		await expect(field).toBeVisible({ timeout: 15_000 });
+		for (const [typed, kept] of [['-5', '0.5'], ['40', '10'], ['1', '1']]) {
+			await field.fill(typed);
+			await field.blur();
+			await expect(field).toHaveValue(kept);
+			await expect
+				.poll(async () => {
+					const { data } = await getAdminClient().from('user_settings').select('prefs').eq('user_id', USER_A.id).single();
+					return (data?.prefs as Record<string, unknown>).voice_feedback_interval_km;
+				})
+				.toBe(Number(kept));
+		}
 		await setMaster(page, false);
 	});
 });

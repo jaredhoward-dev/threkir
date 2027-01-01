@@ -47,6 +47,7 @@
 		formatWalkRunPattern,
 		formatWalkRunTotal
 	} from '#lib/training/workout_summary_format.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let planId = $derived(page.params.id as string);
 	let wid = $derived(page.params.wid as string);
@@ -78,7 +79,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromPlan) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 

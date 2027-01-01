@@ -213,14 +213,6 @@ void main() {
   test('no lib/ source title-cases a token in place of a resolved label', () {
     // file -> why it cannot resolve a catalogue label instead.
     const allowed = <String, String>{
-      // A snake_case settings-bag KEY rendered as a fallback label on the
-      // device-override registry, behind the l10n `labelFor` switch. The key
-      // space is open (any bag key a newer client writes), so no catalogue can
-      // cover it — documented as intentionally-English in CLAUDE.md.
-      // A FIT file's sub_sport is free-form vendor text with no closed value
-      // domain, so no catalogue can cover it. Web allowlists the identical
-      // line on `/runs/[id]` for the identical reason.
-      'lib/screens/run_detail_screen.dart': 'Garmin FIT sub_sport',
       // `_toTitle` is the LAST-RESORT fallback under seven settings-bag label
       // switches whose value spaces are open (map style, pace format, …). The
       // activity-type switch that used to sit beside them is gone — it had a

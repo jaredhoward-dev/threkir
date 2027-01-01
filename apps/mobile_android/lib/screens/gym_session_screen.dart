@@ -4,7 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSpace, EditorPage;
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, AppSpace, EditorPage;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../double_tap_gate.dart';
@@ -23,6 +23,7 @@ import '../offline_sync_store.dart' show AccountMark, StoreEra;
 import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
+import '../widgets/destructive_alert_dialog.dart';
 import '../widgets/gym_execution_band.dart';
 import '../widgets/gym_notice_card.dart';
 import '../widgets/top_banner.dart';
@@ -518,7 +519,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final elsewhere = _finishedElsewhere;
     return await showDialog<_LeaveChoice>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => DestructiveAlertDialog(
+            destructive: !elsewhere,
             scrollable: true,
             title: Text(l10n.gymSessionLeaveTitle),
             content: Text(elsewhere
@@ -528,8 +530,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
               if (!elsewhere)
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, _LeaveChoice.discard),
-                  style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(ctx).colorScheme.error),
+                  style: AppButtonStyles.danger(ctx),
                   child: Text(l10n.gymSessionDiscardConfirm),
                 ),
               TextButton(

@@ -395,7 +395,14 @@ Deno.test('readConnectAccount — every capability is off unless it is literally
       payouts_enabled: true,
       details_submitted: true,
     }),
-    { id: 'acct_1', chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true },
+    {
+      id: 'acct_1',
+      chargesEnabled: true,
+      payoutsEnabled: true,
+      detailsSubmitted: true,
+      country: null,
+      defaultCurrency: null,
+    },
   );
 });
 

@@ -1,7 +1,7 @@
 import { sessionStore } from '../core/browser_storage';
 import { browser } from '$app/env';
 import { readSession } from '#lib/core/session.ts';
-import { supabase } from '#lib/core/supabase.ts';
+import { setRunner, supabase } from '#lib/core/supabase.ts';
 import { dbError } from '#lib/core/supabase_error.ts';
 import { dropUserCache } from '#lib/settings/settings.ts';
 import { setUnit } from '#lib/format/units.svelte.ts';
@@ -10,7 +10,7 @@ import { showToast } from '#lib/stores/toast.svelte.ts';
 import { undoStore } from '#lib/stores/undo.svelte.ts';
 import { m } from '#lib/i18n/store.svelte.ts';
 import { parsePreferredUnit, parseSubscriptionTier } from '#lib/types.ts';
-import { createReadyGate, eventEndsSession, isAuthSettled } from './auth_ready';
+import { createReadyGate, eventEndsSession, isAuthSettled, keepsSignIn } from './auth_ready';
 import { signOutWithScope, trackSessionUser } from './sign_out';
 import { clearSessionResume } from '#lib/social/session_resume_key.ts';
 import { dropFirstSaves } from '#lib/gym/pending_first_save.ts';
@@ -75,6 +75,7 @@ function createAuthStore() {
 	let user = $state<User | null>(null);
 	let loggedIn = $state(false);
 	let loading = $state(true);
+	const keptSignIn = browser && keepsSignIn(document.cookie);
 	// Set when the self-read or bootstrap insert fails (or outlives
 	// PROFILE_HOLD_TIMEOUT_MS) while no profile is hydrated. Releases the
 	// layout's shell hold; it never routes anyone to a gate.
@@ -325,6 +326,7 @@ function createAuthStore() {
 			// Nobody at the start is for the session check below to explain.
 			if (!session && !eventEndsSession(event, session)) return;
 			sessionUser(session?.user.id ?? null);
+			setRunner(session?.user.id ?? null);
 			signInUnread = false;
 			if (session) {
 				loggedIn = true;
@@ -360,6 +362,9 @@ function createAuthStore() {
 		get user() { return user; },
 		get loggedIn() { return loggedIn; },
 		get loading() { return loading; },
+		/// A stored sign-in is still being checked, which takes up to 30 s while
+		/// the server cannot be reached. Never true for a visitor.
+		get checkingSignIn() { return loading && keptSignIn; },
 		/// A stored sign-in could not be refreshed, so who is here is unknown.
 		/// Clears by itself when a later refresh lands or is refused.
 		get signInUnread() { return signInUnread; },

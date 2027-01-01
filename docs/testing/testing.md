@@ -536,6 +536,27 @@ cd /path/to/threkir
 melos exec --scope="run_recorder" --scope="mobile_android" --scope="api_client" --scope="gpx_parser" --scope="ui_kit" --scope="core_models" -- flutter test
 ```
 
+### A browser test that fails only in CI
+
+Run it against a Linux browser before calling it a flake. A Mac set to reduce motion skips every smooth scroll, and its fonts wrap text at other widths, so a real fault can pass there every time. On #1760 (2026-12-31) three layout tests failed only in CI: the park page's scroll to its map stopped 48 px short when the heading rewrapped mid-scroll (a real bug), a plan change line was too wide, and a map credit wrapped differently.
+
+Serve the browser from a container, at the Playwright version `apps/web/package.json` resolves to (1.66.1 here). The image tag only supplies the system libraries:
+
+```bash
+docker run -d --rm --init --ipc=host --name threkir-pw-linux -p 127.0.0.1:26399:3000 \
+  mcr.microsoft.com/playwright:v1.63.0-noble /bin/sh -c \
+  "npx -y playwright@1.66.1 install chromium chromium-headless-shell; npx -y playwright@1.66.1 run-server --port 3000 --host 0.0.0.0"
+```
+
+Then run the spec as usual with two variables set. The second lets the container's browser reach the dev server and Supabase on this machine's `localhost`:
+
+```bash
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:26399/ PW_TEST_CONNECT_EXPOSE_NETWORK='*' \
+  npm run test:e2e --workspace=apps/web -- <spec>
+```
+
+Prove the new test fails there without the fix, and stop the container after: `docker stop threkir-pw-linux`.
+
 ---
 
 ## Schema codegen — how to test the drift detector
@@ -642,6 +663,7 @@ A PR that changes how a web or phone page looks needs a before and an after imag
 
 A draft runs no `ci.yml`, so a branch that lived a few days as a draft meets main's newer tree-wide guards for the first time on its ready run, one CI cycle per layer. #1593 (2026-12-10) spent three full runs that way: main's corner-radius, Semantics-label and icon-variant guards on the branch's Dart, the Dart GET-transport guard on a conditionally omitted RPC argument, a parks test on main that asserted the state the branch had changed, a derived count in `api_database.md`, the icon-font subset, an iOS parity cell, and a pgTAP plan broken by an RPC's returned text. Before `gh pr ready` on a draft older than a day, merge `origin/main` into it and run the guards that read the whole tree against the merged tree, not only the branch's own suites:
 
+- a real install in the worktree first: `pnpm install --frozen-lockfile --prefer-offline`, a few seconds from the store. A worktree whose `node_modules` links to the main checkout's runs whatever versions that checkout last installed. On #1761 (2026-12-31) that hid a `svelte-check` warning CI fails on, stopped the production build, and turned four tests and two type errors red (the icon font guard, the mdsvex types, a jsdom focus test, a supabase-js refresh test) that were excused as known local failures for four rounds; the install cleared every one. Remove the link with `unlink node_modules` before installing. Call a local failure a stale package only after this.
 - `node scripts/run_ci_guards.mjs`: every guard `ci.yml` runs that needs only the tree, read from the workflow, about 80 seconds on an M3 Pro. Run it before every push of a branch that several people or agents wrote, not a set picked by hand: on #1725 (2026-12-26) a guard outside the picked set was red on a pushed head, and the whole set then found three to five failures in each later round that no single change had shown. `check_catalogue_fold_table` fails on a machine whose Node carries a newer Unicode than CI's.
 - `node scripts/check_test_inventory_counts.mjs`, `node scripts/check_parity_ios_column.mjs`, `node scripts/check_dart_rpc_transport.mjs`, `node --test scripts/web_icon_font.test.mjs`, `node --test scripts/parks/lib/*.test.mjs`, `node --test apps/backend/scripts/check_migration_function_revoke_noop.test.mjs`
 - every script's own suite: `node --test` over `scripts/*.test.mjs`, `.github/scripts/*.test.mjs` and `apps/backend/scripts/*.test.mjs`, then the whole web unit suite. #1637 (2026-12-17) went ready with its own tests green and failed seven jobs, most of them guards in these suites: a generator not named in the diagnostics list, a census floor, an unregistered definer function, a source guard reading moved text. #1639 ran them first and found four before CI did

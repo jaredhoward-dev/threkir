@@ -95,6 +95,7 @@
 		ClubPostWithAuthor,
 		ClubMember
 	} from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let slug = $derived(page.params.slug as string);
 	// Fold this in-app (CSR) club page onto the public, crawlable
@@ -142,7 +143,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClubs) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 	let clubRoutes = $state<Route[]>([]);
@@ -2835,10 +2836,6 @@
 		transform: translateX(calc(2px * var(--dir-sign)));
 	}
 
-	.event-row.past {
-		opacity: 0.75;
-	}
-
 	.event-date {
 		display: flex;
 		flex-direction: column;
@@ -2847,6 +2844,10 @@
 		font-weight: 700;
 		font-size: 0.95rem;
 		line-height: 1.15;
+	}
+
+	.event-row.past .event-date {
+		color: var(--color-text-secondary);
 	}
 
 	.event-date .time {

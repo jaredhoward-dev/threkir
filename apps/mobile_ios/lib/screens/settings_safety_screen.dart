@@ -5,6 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppButtonStyles,
         AppSemanticColors,
         FieldColumn,
         ListRow,
@@ -286,8 +287,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   /// own, so one failed read leaves the other two standing. A failure shows
   /// the stale banner (or, for a section that never loaded, its inline
   /// error), so a caller whose write changes only these lists confirms it only
-  /// over current ones. An answer the server said yes to is confirmed anyway.
-  Future<bool> _reload() async {
+  /// over current ones. An answer the server said yes to is passed as [saved]
+  /// and said whatever the reads do.
+  Future<bool> _reload({String? saved}) async {
     final api = widget.api;
     if (api == null || api.userId == null) return true;
     final (contacts, pending, contactOf) = await (
@@ -317,8 +319,10 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       _contactOfFailed = !_contactOfLoaded;
     });
     if (stale) {
-      _banner(AppLocalizations.of(context).commonStaleRefreshFailed,
-          onRetry: _reload);
+      final failed = AppLocalizations.of(context).commonStaleRefreshFailed;
+      _banner(saved == null ? failed : '$saved\n$failed', onRetry: _reload);
+    } else if (saved != null) {
+      _banner(saved);
     }
     return contacts != null && pending != null && contactOf != null;
   }
@@ -453,8 +457,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
         _smsOptIn.remove(req.id);
         setState(() =>
             _pending = [..._pending.where((r) => r.id != req.id)]);
-        if (yes) await _reload();
-        _banner(l10n.safetyConfirmedToast);
+        if (yes) {
+          await _reload(saved: l10n.safetyConfirmedToast);
+        } else {
+          _banner(l10n.safetyConfirmedToast);
+        }
       case _Standing.gone:
         _banner(l10n.safetyConfirmGone, long: true);
       case _Standing.open:
@@ -484,8 +491,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (!mounted) return;
       setState(
           () => _pending = [..._pending.where((r) => r.id != req.id)]);
-      await _reload();
-      _banner(l10n.safetyDeclinedToast);
+      await _reload(saved: l10n.safetyDeclinedToast);
     } else {
       switch (await _readStanding(api, req.id)) {
         case _Standing.open:
@@ -560,8 +566,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     if (standing == _Standing.gone) {
       setState(() =>
           _contactOf = [..._contactOf.where((r) => r.id != rel.id)]);
-      if (yes) await _reload();
-      _banner(l10n.safetyContactOfWithdrawnToast);
+      if (yes) {
+        await _reload(saved: l10n.safetyContactOfWithdrawnToast);
+      } else {
+        _banner(l10n.safetyContactOfWithdrawnToast);
+      }
     } else {
       final error = friendlyError(l10n, failure);
       _banner(
@@ -718,8 +727,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                       ),
                       trailing: TextButton(
                         onPressed: () => _remove(c),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
+                        style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyRemove),
                       ),
                     ),
@@ -915,8 +923,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         onPressed: _contactOfBusyId != null
                             ? null
                             : () => _withdrawContactOf(rel),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
+                        style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyContactOfWithdraw),
                       ),
                     ),

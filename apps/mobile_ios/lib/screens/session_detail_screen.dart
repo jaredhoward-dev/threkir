@@ -41,6 +41,7 @@ import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 import '../undo_queue.dart';
+import '../widgets/destructive_alert_dialog.dart';
 import '../widgets/undo_bar.dart';
 import '../widgets/visibility_icon.dart';
 
@@ -1755,8 +1756,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
           TextButton(
             key: const Key('session-summary-discard'),
             onPressed: _confirmDiscard,
-            style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error),
+            style: AppButtonStyles.danger(context),
             child: Text(l10n.sessionRunDiscardConfirm),
           ),
           const SizedBox(width: AppSpace.sm),
@@ -1785,9 +1785,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
           OutlinedButton(
             key: const Key('session-summary-discard'),
             onPressed: _confirmDiscard,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              foregroundColor: Theme.of(context).colorScheme.error,
+            style: AppButtonStyles.danger(context).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(52)),
             ),
             child: Text(l10n.sessionRunDiscardConfirm),
           ),
@@ -1841,7 +1840,7 @@ class _EndDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     const size = Size.fromHeight(48);
-    return AlertDialog(
+    return DestructiveAlertDialog(
       scrollable: true,
       title: Text(l10n.sessionRunEndTitle),
       content: Column(
@@ -1872,9 +1871,8 @@ class _EndDialog extends StatelessWidget {
           ),
           OutlinedButton(
             onPressed: () => Navigator.pop(context, _EndChoice.discard),
-            style: OutlinedButton.styleFrom(
-              minimumSize: size,
-              foregroundColor: Theme.of(context).colorScheme.error,
+            style: AppButtonStyles.danger(context).copyWith(
+              minimumSize: WidgetStatePropertyAll(size),
             ),
             child:
                 Text(l10n.sessionRunDiscardConfirm, textAlign: TextAlign.center),

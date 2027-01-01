@@ -50,6 +50,7 @@ export 'src/widgets/toolbar_actions.dart';
 export 'src/widgets/view_switch.dart';
 export 'src/widgets/wrapping_chips.dart';
 export 'src/theme/app_theme.dart';
+export 'src/theme/button_styles.dart';
 export 'src/theme/chart_palette.dart';
 export 'src/theme/corner_radii.dart';
 export 'src/theme/font_licenses.dart';

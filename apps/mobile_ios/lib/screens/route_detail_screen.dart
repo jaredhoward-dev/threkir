@@ -25,6 +25,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../ai_disclosure.dart';
 import '../apple_watch_route_bridge.dart';
+import '../audience_level.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../course_drive.dart' show DriveMarkerInput, DrivePoint;
@@ -231,6 +232,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   }
 
   late bool _isPublic = _route.isPublic;
+  bool _followersOnly = false;
+  int _shareCount = 0;
+  bool _audienceFailed = false;
   late bool _isStarred = _route.isStarred;
   late bool _isOfflinePinned =
       widget.routeStore.isOfflinePinned(_route.id);
@@ -359,11 +363,56 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     _loadBookmarkState();
     _resolveDisplayWaypoints();
     _resolveAppleWatchAvailability();
+    unawaited(_loadAudience());
     if (_route.official) {
       unawaited(_parkCourses.check([_route.id]));
       unawaited(_loadCourseCredit());
     }
   }
+
+  /// Who the owner's route is shared with, for the visibility row (decisions
+  /// § 1874). Skipped while the route is only on this device: nobody else can
+  /// open it.
+  Future<void> _loadAudience() async {
+    final api = widget.apiClient;
+    if (!widget.isOwner || api == null || api.userId == null || _neverPushed) {
+      return;
+    }
+    final on = await api.audienceSharingEnabled();
+    var followersOnly = false;
+    var shareCount = 0;
+    var failed = on == null;
+    if (on == true) {
+      try {
+        final cols = await api.fetchAudienceColumns(ShareableKind.route, _route.id);
+        followersOnly = cols?.followersOnly ?? false;
+        shareCount = (await api.fetchShares(ShareableKind.route, _route.id)).length;
+      } catch (e) {
+        failed = true;
+        debugPrint('route audience fetch failed: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _followersOnly = followersOnly;
+      _shareCount = shareCount;
+      _audienceFailed = failed;
+    });
+  }
+
+  /// Who can open a route that is not public, or null when that is only its
+  /// owner.
+  String? _narrowerAudience(AppLocalizations l10n) => _isPublic
+      ? null
+      : switch (audienceOf(
+          isPublic: false,
+          followersOnly: _followersOnly,
+          shareCount: _shareCount,
+        )) {
+          AudienceLevel.followers => l10n.audienceLevelFollowersHint,
+          AudienceLevel.specific => l10n.audienceLevelSpecificHint,
+          _ => _audienceFailed ? l10n.audienceLoadFailed : null,
+        };
 
   Future<void> _loadCourseCredit() async {
     final api = widget.apiClient;
@@ -896,6 +945,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       final pushed = api != null && api.userId != null && !_neverPushed;
       if (pushed) await api.setRoutePublic(_route.id, newValue);
       await _storeEdit(isPublic: newValue, pushed: pushed);
+      // Public clears the followers level on the server.
+      if (newValue && mounted) setState(() => _followersOnly = false);
       if (!pushed && mounted) {
         showTopBanner(
           context,
@@ -1174,6 +1225,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final unit = widget.preferences.unit;
     final route = _route;
+    final narrower = _narrowerAudience(l10n);
     // Hidden when the polyline is empty (clipped-to-empty privacy
     // outcome): nothing meaningful to start.
     final canStartRun = _displayWaypoints.length >= 2;
@@ -1484,7 +1536,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   title: Row(
                     children: [
                       Icon(
-                        visibilityIcon(isPublic: _isPublic),
+                        narrower == null
+                            ? visibilityIcon(isPublic: _isPublic)
+                            : Icons.group,
                         size: 20,
                         color: _isPublic
                             ? Theme.of(context).colorScheme.primary
@@ -1495,7 +1549,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                         child: Text(
                           _isPublic
                               ? l10n.routeDetailPublicRoute
-                              : l10n.routeDetailPrivateRoute,
+                              : narrower == null
+                                  ? l10n.routeDetailPrivateRoute
+                                  : l10n.audienceTitle,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1504,7 +1560,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   subtitle: Text(
                     _isPublic
                         ? l10n.routeDetailPublicSubtitle
-                        : l10n.routeDetailPrivateSubtitle,
+                        : narrower ?? l10n.routeDetailPrivateSubtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -1884,12 +1940,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       // With audience sharing on, Share asks who should see the route; public
       // is one answer of four, never a side effect of the button (decisions
       // § 1879).
-      if (await api.audienceSharingEnabled()) {
+      if (await api.audienceSharingEnabled() != false) {
         if (!context.mounted) return;
         final choice = await showAudienceSheet(
           context,
           backend: ApiAudienceBackend(api, ShareableKind.route, _route.id),
         );
+        unawaited(_loadAudience());
         if (!context.mounted) return;
         if (choice == AudienceSheetResult.shareLink) {
           await shareTextFrom(context,
@@ -1949,7 +2006,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       if (pushed) await widget.apiClient!.setRoutePublic(_route.id, true);
       await _storeEdit(isPublic: true, pushed: pushed);
       if (!mounted) return false;
-      setState(() => _isPublic = true);
+      setState(() {
+        _isPublic = true;
+        _followersOnly = false;
+      });
       if (!pushed) {
         if (context.mounted) {
           showTopBanner(context, l10n.routeDetailPublicWillSync);
@@ -1984,7 +2044,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (_isOwner &&
         !_isPublic &&
         !_neverPushed &&
-        await api.audienceSharingEnabled()) {
+        await api.audienceSharingEnabled() != false) {
       grantAccess = true;
       shareUrl = audienceLinkUrl(ShareableKind.route, _route.id);
     } else {
@@ -2000,6 +2060,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       shareUrl: shareUrl,
       grantAccess: grantAccess,
     );
+    if (grantAccess) unawaited(_loadAudience());
     if (openWith == null || !context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(

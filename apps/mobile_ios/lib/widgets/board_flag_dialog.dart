@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:ui_kit/ui_kit.dart' show PromptedField;
 
 import '../l10n/gen/app_localizations.dart';
 import 'char_limit_counter.dart';
@@ -137,15 +138,17 @@ class _BoardFlagDialogState extends State<BoardFlagDialog> {
               style: muted?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
-            TextField(
-              key: const Key('board-flag-note'),
-              controller: _noteCtl,
-              buildCounter: charLimitCounter(_noteCtl, kFlagNoteMax),
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: l10n.boardFlagNoteLabel,
-                border: const OutlineInputBorder(),
+            PromptedField(
+              prompt: l10n.boardFlagNoteLabel,
+              field: TextField(
+                key: const Key('board-flag-note'),
+                controller: _noteCtl,
+                buildCounter: charLimitCounter(_noteCtl, kFlagNoteMax),
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                ),
               ),
             ),
             if (_error != null)

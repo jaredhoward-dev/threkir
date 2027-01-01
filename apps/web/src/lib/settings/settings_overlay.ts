@@ -12,9 +12,9 @@ export type PrefsBag = JsonObject;
 export interface LoadedSettings {
 	universal: PrefsBag;
 	device: PrefsBag;
-	/// Set when the universal bag came from neither the server nor this
-	/// device's cache (offline on a cold cache), so it holds no setting at all
-	/// rather than the user's. Absent everywhere else.
+	/// Set when the universal bag is not the account's: neither the server nor
+	/// a saved copy of its answer was there to read, so the bag holds at most
+	/// the changes made here and not yet sent. Absent everywhere else.
 	universalUnknown?: true;
 	/// Set when the server could not be read and both bags are this device's
 	/// saved copy, which another device may have changed since.
@@ -36,14 +36,12 @@ export function effective<T>(
 }
 
 /// [effective] for a decision that must not run on a guess, such as which
-/// privacy zones a shared image withholds: null when the key is not on the
-/// device bag and the universal bag is not known (`universalUnknown`), where
+/// privacy zones a shared image withholds: null when neither bag holds the key
+/// and the universal bag is not known (`universalUnknown`), where
 /// [effective] would answer the fallback as though the user had set nothing.
 export function knownEffective<T>(settings: LoadedSettings, key: string): T | undefined | null {
-	const fromDevice = settings.device[key];
-	if (fromDevice !== undefined && fromDevice !== null) return fromDevice as T;
-	if (settings.universalUnknown) return null;
-	return effective<T>(settings, key);
+	const set = effective<T>(settings, key);
+	return set === undefined && settings.universalUnknown ? null : set;
 }
 
 /// Resolve the effective distance unit for the app-wide `setUnit` signal.
