@@ -18,10 +18,11 @@ import 'pump_until.dart';
 /// A best time without its age grade says why when the profile the grade
 /// needs could not be read (decisions § 3534).
 class _Api extends ApiClient {
-  _Api({this.uid = 'u1', this.distance = '5k'});
+  _Api({this.uid = 'u1', this.distance = '5k', this.activityType = 'run'});
 
   final String? uid;
   final String distance;
+  final String? activityType;
   bool fail = true;
   int profileReads = 0;
 
@@ -36,13 +37,16 @@ class _Api extends ApiClient {
       null;
 
   @override
-  Future<List<PersonalRecordRow>> fetchPersonalRecords() async => [
-        PersonalRecordRow(
+  Future<List<PersonalRecord>> fetchPersonalRecords() async => [
+        (
+          row: PersonalRecordRow(
           userId: 'u1',
           distance: distance,
           bestTimeS: 1200,
           achievedAt: DateTime.utc(2016, 4, 1),
           updatedAt: DateTime.utc(2016, 4, 1),
+          ),
+          activityType: activityType,
         ),
       ];
 
@@ -124,6 +128,19 @@ void main() {
         describe: 'the failure row to leave');
     expect(find.textContaining('% age grade'), findsOneWidget);
   });
+
+  for (final activityType in ['walk', 'hike', null]) {
+    testWidgets('a record set on $activityType has no grade', (tester) async {
+      await _pump(tester, _Api(activityType: activityType)..fail = false);
+      expect(find.textContaining('% age grade'), findsNothing);
+    });
+
+    testWidgets('a record set on $activityType has no grade to miss',
+        (tester) async {
+      await _pump(tester, _Api(activityType: activityType));
+      expect(find.byKey(_errorKey), findsNothing);
+    });
+  }
 
   testWidgets('signed out, nothing failed', (tester) async {
     await _pump(tester, _Api(uid: null));

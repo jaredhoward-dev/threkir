@@ -3334,7 +3334,7 @@ export async function fetchPersonalRecords() {
 
 	const { data, error } = await supabase
 		.from(TABLES.personal_records)
-		.select('distance, best_time_s, achieved_at')
+		.select('distance, best_time_s, achieved_at, runs(activity_type)')
 		.eq('user_id', userId);
 
 	if (error) throw dbError(error);
@@ -3371,6 +3371,8 @@ export async function fetchPersonalRecords() {
 			distance: PR_BRACKET_LABELS[r.distance] ?? r.distance,
 			time_s: r.best_time_s,
 			date: r.achieved_at.slice(0, 10),
+			// Null when the run that set it is gone: the activity is not known.
+			activityType: r.runs?.activity_type ?? null,
 		}));
 }
 

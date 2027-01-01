@@ -831,7 +831,7 @@ test('a club page says what it could not read about its events, replies and invi
 
 test('Progress says the age grades are missing because the profile was not read', () => {
 	const page = read('routes/dashboard/DashboardView.svelte');
-	assert.match(page, /cardFailed\.profile && viewerProfile === null && visiblePrs\.some\(/);
+	assert.match(page, /cardFailed\.profile &&\s*viewerProfile === null &&\s*visiblePrs\.some\(/);
 	assert.match(page, /\{#if ageGradesUnread\}\s*\{@render readFailed\(m\('dash\.ageGradesLoadFailed'\), retryBody,/);
 });
 

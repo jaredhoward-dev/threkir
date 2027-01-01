@@ -121,6 +121,12 @@ AgeGradeResult? computeAgeGrade({
 bool takesAgeGrade(String? activityType) =>
     activityType == null || activityType == 'run' || activityType == 'stroller';
 
+/// Whether a personal record can be graded, by the activity of the run that set
+/// it. Unlike a run, a record whose activity is not known takes no grade: the
+/// records cache holds walks and hikes too (decisions § NUM-GRADE).
+bool recordTakesAgeGrade(String? activityType) =>
+    activityType != null && takesAgeGrade(activityType);
+
 /// Convenience over [computeAgeGrade] that derives age from the runner's DOB
 /// and the run's start date. [sex] is null for unset / non-binary, which yields
 /// null (age grading has no standard without a binary sex reference), as does an

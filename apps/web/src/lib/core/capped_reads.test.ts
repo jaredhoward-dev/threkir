@@ -379,6 +379,20 @@ test("fetchMonthRecapExtras: the month's own photos and records, on either side 
 	}
 });
 
+test('fetchPersonalRecords: each record says what its run was, and null when that run is gone', async () => {
+	const record = (id: string, distance: string, runs: { activity_type: string } | null) => ({
+		id, user_id: 'user-1', distance, best_time_s: 1500, achieved_at: '2026-06-06T08:00:00Z', runs,
+	});
+	tables.personal_records = [
+		record('gone', 'marathon', null),
+		record('walked', '10k', { activity_type: 'walk' }),
+		record('ran', '5k', { activity_type: 'run' }),
+	];
+	const records = await data.fetchPersonalRecords();
+	assert.deepEqual(records.map((r) => [r.key, r.activityType]), [['5k', 'run'], ['10k', 'walk'], ['marathon', null]]);
+	assert.match(requests[0].searchParams.get('select') ?? '', /\bruns\(activity_type\)/);
+});
+
 test('fetchFoodLogWithError: a window past the cap is read whole, oldest first', async () => {
 	const start = Date.UTC(2026, 5, 1);
 	tables.food_log = Array.from({ length: 1400 }, (_, i) => ({
