@@ -28,12 +28,14 @@ $$;
 
 -- recompute_event_ranks updates event_results, so this fires on its own work.
 -- A trigger with a transition table cannot name columns; the join does, and a
--- change of rank alone ends here.
+-- change of rank alone ends here. Without nested loops, because the plan is kept
+-- for the session: one made for a single result took 4 s on a field of 5,000.
 create or replace function public.event_results_rerank_updated()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
+set enable_nestloop = off
 as $$
 begin
   perform recompute_event_ranks(r.event_id, r.instance_start)
