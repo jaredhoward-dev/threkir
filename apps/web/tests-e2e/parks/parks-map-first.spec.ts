@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test';
-import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
+import { expectFilled, expectHeadingRowAboveMap, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
@@ -452,6 +452,7 @@ test.describe('park courses on a phone', () => {
 		const mapBox = await map.boundingBox();
 		const cardBox = await firstCard.boundingBox();
 		expect(mapBox && cardBox && mapBox.y < cardBox.y, 'the map comes before the courses').toBe(true);
+		await expectHeadingRowAboveMap(map);
 		expect(mapBox!.height, 'the map takes a good share of the screen').toBeGreaterThan(844 * 0.3);
 
 		// The whole long name reads on its card, never cut.

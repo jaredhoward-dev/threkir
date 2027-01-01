@@ -193,9 +193,26 @@
 			<span class="material-symbols" aria-hidden="true">arrow_back</span>
 			{m('segments.browseTitle')}
 		</a>
+		<!-- One heading row, then the map (issue #1631 rule 2). -->
 		<header class="detail-header">
 			<h1>{segment.name}</h1>
 			<HelpLink route="/segments/[id]" />
+		</header>
+
+		{#if mapTrack.length >= 2}
+			<section class="section map-section">
+				<div class="map-wrap" data-testid="segment-map">
+					<RunMap bind:this={runMap} track={mapTrack} {courseJump} whereIAm bind:locateNote />
+				</div>
+				<div class="live-region" role="status">
+					{#if locateNote}
+						<p class="locate-note" data-testid="segment-locate-note">{locateNote}</p>
+					{/if}
+				</div>
+			</section>
+		{/if}
+
+		<div class="section segment-details" data-testid="segment-details">
 			{#if segment.region}
 				<p class="region">
 					<span class="material-symbols">place</span>
@@ -237,20 +254,7 @@
 			{#if courseCredit}
 				<p class="course-credit" data-testid="segment-course-credit">{courseCredit}</p>
 			{/if}
-		</header>
-
-		{#if mapTrack.length >= 2}
-			<section class="section map-section">
-				<div class="map-wrap" data-testid="segment-map">
-					<RunMap bind:this={runMap} track={mapTrack} {courseJump} whereIAm bind:locateNote />
-				</div>
-				<div class="live-region" role="status">
-					{#if locateNote}
-						<p class="locate-note" data-testid="segment-locate-note">{locateNote}</p>
-					{/if}
-				</div>
-			</section>
-		{/if}
+		</div>
 
 		<section class="section">
 			<SectionHeader label={m('segmentDetail.leaderboard')}>
@@ -405,8 +409,17 @@
 		align-items: center;
 		gap: var(--space-sm);
 	}
+	.detail-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		margin-bottom: var(--space-md);
+	}
 	.detail-header h1 {
-		margin: 0 0 0.25rem;
+		min-width: 0;
+		margin: 0;
+		overflow-wrap: anywhere;
 	}
 	.region {
 		display: inline-flex;

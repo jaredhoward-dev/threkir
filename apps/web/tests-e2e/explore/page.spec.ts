@@ -4,7 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { expectStackSeat } from '../fixtures/map-seat';
-import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
+import { expectFilled, expectHeadingRowAboveMap, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 import { insertEvent } from '../fixtures/simulate';
 
 /**
@@ -159,6 +159,7 @@ test.describe('Explore on a phone', () => {
 		const controls = page.getByTestId('explore-controls');
 		await expect(controls.getByTestId('explore-zoom-in')).toBeVisible({ timeout: 10_000 });
 		await expectStackSeat(controls, { sheet: page.getByTestId('explore-sheet') });
+		await expectHeadingRowAboveMap(page.locator('.maplibregl-map').first());
 	});
 
 	test('zoom + and − sit with the locate button in one stack, and each changes the zoom by a step', async ({ context, page }) => {

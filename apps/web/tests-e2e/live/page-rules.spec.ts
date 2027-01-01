@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { expectHeadingRowAboveMap } from '../fixtures/map-page-rules';
 import { deleteRun, insertLivePings, insertRun } from '../fixtures/simulate';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
@@ -55,6 +56,7 @@ test.describe('/live/[id] page rules, a viewer', () => {
 			);
 			await expect(page.locator('.btn-primary:visible')).toHaveCount(0);
 			await expect(page.locator('.live-header').locator('button, a:not(.live-logo)')).toHaveCount(0);
+			await expectHeadingRowAboveMap(page.locator('.live-map-wrap'));
 		} finally {
 			await deleteRun(runId);
 		}

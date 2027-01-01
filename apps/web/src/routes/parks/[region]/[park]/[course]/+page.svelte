@@ -613,6 +613,8 @@
 			{const wayfinding = $derived(courseOffersWayfinding(course.status))}
 			{const canSeeRoute = $derived(!!course.route_id && wayfinding)}
 			{const canDownload = $derived(mapTrack.length >= 2 && wayfinding)}
+			<!-- One heading row, then the map: only a closed course's warning
+			     comes between them (issue #1631 rule 2). -->
 			<header class="detail-header">
 				<div class="title-row">
 					<h1>{course.segment.name}</h1>
@@ -621,11 +623,6 @@
 						<ActionMenu items={pageActions} label={m('session.menu')} icon="more_horiz" menuOnly testid="park-course-actions" />
 					</div>
 				</div>
-				<p class="meta">
-					<span class="material-symbols" aria-hidden="true">park</span>
-					{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
-				</p>
-				<ParkPartOf parkId={park.id} />
 				{#if course.status === 'closed'}
 					<p class="closed-banner" data-testid="park-course-closed">
 						<span class="material-symbols" aria-hidden="true">block</span>
@@ -642,6 +639,11 @@
 				     follow (WCAG 1.3.2, 2.4.3). -->
 				{#snippet summaryBlock()}
 					<div class="summary">
+						<p class="meta" data-testid="park-course-meta">
+							<span class="material-symbols" aria-hidden="true">park</span>
+							{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
+						</p>
+						<ParkPartOf parkId={park.id} />
 						<div class="key-stats" data-testid="park-course-stats">
 							<div class="key-stat">
 								<span class="key-stat-value">
@@ -1117,9 +1119,9 @@
 						{@render guideBlock()}
 					</div>
 				{:else}
+					{@render mapBlock()}
 					{@render summaryBlock()}
 					{@render boardCard()}
-					{@render mapBlock()}
 					{@render endsBlock()}
 					{@render actionsBlock()}
 					{@render groupRunsBlock()}

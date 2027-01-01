@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
-import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
+import { expectFilled, expectHeadingRowAboveMap, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 
 import { originOf } from '../fixtures/base-url';
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -377,10 +377,10 @@ test.describe('park course pages', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
 		const ids = [
-			'park-course-stats',
-			'park-course-board-card',
 			'park-course-legend',
 			'park-course-ends-instruction',
+			'park-course-stats',
+			'park-course-board-card',
 			'park-course-ends',
 			'park-course-gpx',
 			'park-course-notices',
@@ -391,6 +391,7 @@ test.describe('park course pages', () => {
 			expect(boxes[i].y, `${ids[i]} starts below ${ids[i - 1]}`).toBeGreaterThan(boxes[i - 1].y);
 		}
 		expect(await documentOrder(page, ids), 'the document reads in the order the screen shows').toEqual(ids);
+		await expectHeadingRowAboveMap(page.locator('.map-wrap'));
 	});
 
 	test('on a wide screen Getting there sits beside the map, under the facts', async ({ page }) => {

@@ -179,6 +179,35 @@ const MAP_PAGES: Record<string, MapPage> = {
 	'routes/u/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
 };
 
+const FRAMED_IN_A_FORM = "a map framed in a form, under that form's own label; the page is the form";
+const ONE_SECTION = 'the map is one section of a page about something else, whose heading belongs to the whole page';
+const DETAILS_COLUMN = 'the heading leads the details column beside the map, not a block over it; the 3D preview is a dialog titled by its own bar';
+
+/// Rule 2, the title in one row with the way back and nothing else over the
+/// map: the spec measuring it on each page, or why the page has no such row.
+const HEADING_ROW: Record<string, { spec: string } | { why: string }> = {
+	'routes/explore/+page.svelte': { spec: 'explore/page.spec.ts' },
+	'routes/parks/[region]/[park]/+page.svelte': { spec: 'parks/parks-map-first.spec.ts' },
+	'routes/parks/[region]/[park]/[course]/+page.svelte': { spec: 'parks/park-course-pages.spec.ts' },
+	'routes/segments/[id]/+page.svelte': { spec: 'routes/segment-catalogue-browse.spec.ts' },
+	'routes/live/[id]/+page.svelte': { spec: 'live/page-rules.spec.ts' },
+	'routes/live/event/[id]/[instance]/+page.svelte': { why: 'the map is a card beside the leaderboard, or under it on a phone; the heading belongs to the board' },
+	'routes/routes/new/+page.svelte': { why: 'the heading leads the form column, beside the map or under it, never over it' },
+	'routes/settings/privacy/+page.svelte': { why: FRAMED_IN_A_FORM },
+	'routes/group-runs/new/+page.svelte': { why: FRAMED_IN_A_FORM },
+	'routes/events/[id]/+page.svelte': { why: FRAMED_IN_A_FORM },
+	'routes/clubs/[slug]/events/[id]/+page.svelte': { why: ONE_SECTION },
+	'routes/clubs/[slug]/events/new/+page.svelte': { why: EVENT_EDITOR },
+	'routes/clubs/[slug]/+page.svelte': { why: EVENT_EDITOR },
+	'routes/routes/[id]/+page.svelte': { why: DETAILS_COLUMN },
+	'routes/runs/[id]/+page.svelte': { why: DETAILS_COLUMN },
+	'routes/share/route/[id]/+page.svelte': { why: ONE_SECTION },
+	'routes/share/run/[id]/+page.svelte': { why: ONE_SECTION },
+	'routes/share/course/[region]/[park]/[course]/+page.svelte': { why: ONE_SECTION },
+	'routes/u/[id]/+page.svelte': { why: ONE_SECTION },
+	'routes/races/[id]/+page.svelte': { why: 'the page has no map of its own; the 3D preview is a dialog titled by its own bar' },
+};
+
 /// RunMap pages that give it `courseJump`, which puts it on the stack.
 const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte', 'routes/segments/[id]/+page.svelte'];
 
@@ -709,6 +738,18 @@ test("a map page's stack has its seat measured by an e2e test that opens that pa
 			measuresSeatOn(readFileSync(spec, 'utf8'), routeOf(path), page.seat.stack),
 			`${page.seat.spec} has no test that opens ${routeOf(path)} and measures ${page.seat.stack}'s seat (expectStackSeat in that test or a helper it calls)`,
 		);
+	}
+});
+
+test('every map page has its heading row measured by an e2e test, or says why it has none (rule 2)', () => {
+	assert.deepEqual(Object.keys(HEADING_ROW).sort(), Object.keys(MAP_PAGES).sort());
+	for (const [page, entry] of Object.entries(HEADING_ROW)) {
+		if ('why' in entry) {
+			assert.ok(entry.why.length > 20, `${page}: say why it has no heading row over its map`);
+			continue;
+		}
+		const spec = readFileSync(join(SRC, '../tests-e2e', entry.spec), 'utf8');
+		assert.match(stripComments(spec), /await expectHeadingRowAboveMap\(/, `${page}: ${entry.spec} measures no heading row`);
 	}
 });
 
