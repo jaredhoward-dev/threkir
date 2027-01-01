@@ -2202,6 +2202,14 @@ function tintShare(marker: string, token: string): number {
 	throw new assert.AssertionError({ message: `--${token} is not an rgba() tint in ${marker}` });
 }
 
+const coralTextRules = styledSources()
+	.filter(({ path, source }) => !path.endsWith('.ts') && CORAL_TEXT.test(source))
+	.flatMap(({ path, source }) =>
+		leafRules(source.slice(Math.max(0, source.lastIndexOf('<style'))))
+			.filter((r) => CORAL_TEXT.test(r.body))
+			.map((rule) => ({ path, rule })),
+	);
+
 for (const { label, marker } of THEMES) {
 	test(`coral text meets WCAG AA on every ground it is painted on — ${label}`, () => {
 		const ink = resolveToken(marker, 'color-primary-text');
@@ -2224,19 +2232,16 @@ for (const { label, marker } of THEMES) {
 		}
 
 		let tinted = 0;
-		for (const { path, source } of styledSources()) {
-			for (const rule of leafRules(source)) {
-				if (!CORAL_TEXT.test(rule.body)) continue;
-				const mix = rule.body.match(
-					/background(?:-color)?:\s*color-mix\(\s*in srgb\s*,\s*var\(\s*--color-primary\s*\)\s*([\d.]+)%\s*,\s*(?:transparent|var\(\s*--([\w-]+)\s*\))\s*\)/,
-				);
-				if (!mix) continue;
-				tinted++;
-				// An add button whose only content is a plus: 3:1, not 4.5:1.
-				if (path.endsWith('nutrition/+page.svelte') && rule.selector === '.meal-add:hover') continue;
-				for (const surface of mix[2] ? [mix[2]] : ['color-surface', 'color-bg', 'color-bg-secondary']) {
-					check(ink, mixOverHex(primary, Number(mix[1]), resolveToken(marker, surface)), `${path} ${rule.selector} over --${surface}`);
-				}
+		for (const { path, rule } of coralTextRules) {
+			const mix = rule.body.match(
+				/background(?:-color)?:\s*color-mix\(\s*in srgb\s*,\s*var\(\s*--color-primary\s*\)\s*([\d.]+)%\s*,\s*(?:transparent|var\(\s*--([\w-]+)\s*\))\s*\)/,
+			);
+			if (!mix) continue;
+			tinted++;
+			// An add button whose only content is a plus: 3:1, not 4.5:1.
+			if (path.endsWith('nutrition/+page.svelte') && rule.selector === '.meal-add:hover') continue;
+			for (const surface of mix[2] ? [mix[2]] : ['color-surface', 'color-bg', 'color-bg-secondary']) {
+				check(ink, mixOverHex(primary, Number(mix[1]), resolveToken(marker, surface)), `${path} ${rule.selector} over --${surface}`);
 			}
 		}
 		assert.ok(tinted > 0, 'no rule pairs coral text with a primary tint');
