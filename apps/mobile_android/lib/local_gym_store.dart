@@ -97,6 +97,47 @@ bool isPartialSession(StoredGymWorkout w) {
   return meta is Map && meta[MetadataKeys.sessionAdherence] == 'partial';
 }
 
+/// [mine], unsent work that a sign-out took and the runner has saved again, was
+/// laid over [held], the work waiting here by then, as [laid]. That was done
+/// with no connection, by guessing which saves of [mine] the account has. Kept
+/// until the account is read and can say (decisions § NUM-GYMEDIT).
+class GymLaidOver {
+  const GymLaidOver({
+    required this.mine,
+    required this.held,
+    required this.laid,
+  });
+
+  final StoredGymWorkout mine;
+  final StoredGymWorkout held;
+  final GymWorkoutCopy laid;
+
+  /// The ids of the saves to ask the account about.
+  List<String> get asked => [
+        for (final c in [...mine.creates, ...mine.sent]) ?c.saveId,
+        ...?mine.over?.asked,
+        ...?held.over?.asked,
+      ];
+
+  Map<String, dynamic> toJson() => {
+        'mine': mine.toJson(),
+        'held': held.toJson(),
+        'laid': laid.toJson(),
+      };
+
+  static GymLaidOver? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final laid = GymWorkoutCopy.fromJson(json['laid']);
+    final mine = json['mine'], held = json['held'];
+    if (laid == null || mine is! Map || held is! Map) return null;
+    return GymLaidOver(
+      mine: StoredGymWorkout.fromJson(Map<String, dynamic>.from(mine)),
+      held: StoredGymWorkout.fromJson(Map<String, dynamic>.from(held)),
+      laid: laid,
+    );
+  }
+}
+
 /// One stored workout in the [LocalGymStore]. Holds the `gym_workouts`
 /// row shape plus the workout's sets inline (the composer always edits
 /// the whole set list, so they travel together) and the sync-state tag.
@@ -111,6 +152,7 @@ class StoredGymWorkout implements SyncEntry {
     this.base,
     this.sent = const [],
     this.creates = const [],
+    this.over,
     this.restored = false,
     this.notice,
     DateTime? lastModifiedAt,
@@ -135,6 +177,10 @@ class StoredGymWorkout implements SyncEntry {
   /// Every first save of this workout sent, oldest first, while none was
   /// answered: any one of them may be what the account made it from.
   final List<GymWorkoutCopy> creates;
+
+  /// How another edit was laid into this one on a guess the account has yet to
+  /// settle.
+  final GymLaidOver? over;
 
   /// A backup brought it here and it has not been sent since, so the account
   /// may hold a later version of it (decisions § 3464).
@@ -161,6 +207,7 @@ class StoredGymWorkout implements SyncEntry {
       syncState == SyncState.pendingCreate &&
       !editedSinceSent &&
       base == null &&
+      over == null &&
       sent.isEmpty;
 
   DateTime? get startedAt => parseServerTimestamp(row['started_at']);
@@ -177,6 +224,7 @@ class StoredGymWorkout implements SyncEntry {
     GymWorkoutCopy? base,
     List<GymWorkoutCopy>? sent,
     List<GymWorkoutCopy>? creates,
+    GymLaidOver? over,
     required GymWorkoutNotice? notice,
   }) =>
       StoredGymWorkout(
@@ -187,6 +235,31 @@ class StoredGymWorkout implements SyncEntry {
         base: base ?? this.base,
         sent: sent ?? this.sent,
         creates: creates ?? this.creates,
+        over: over ?? this.over,
+        restored: restored,
+        notice: notice,
+        lastModifiedAt: lastModifiedAt,
+      );
+
+  /// This one with [copy] as what it holds.
+  StoredGymWorkout _holding(
+    GymWorkoutCopy copy, {
+    required GymLaidOver? over,
+    required GymWorkoutNotice? notice,
+  }) =>
+      StoredGymWorkout(
+        row: {
+          ...row,
+          ...copy.row,
+          'last_modified_at': row['last_modified_at'],
+        },
+        sets: copy.sets,
+        syncState: syncState,
+        editedSinceSent: editedSinceSent,
+        base: base,
+        sent: sent,
+        creates: creates,
+        over: over,
         restored: restored,
         notice: notice,
         lastModifiedAt: lastModifiedAt,
@@ -203,6 +276,7 @@ class StoredGymWorkout implements SyncEntry {
         if (sent.isNotEmpty) 'sent': [for (final c in sent) c.toJson()],
         if (creates.isNotEmpty)
           'creates': [for (final c in creates) c.toJson()],
+        'over': ?over?.toJson(),
         if (restored) 'restored': true,
         'notice': ?notice?.wire,
         'last_modified_at': lastModifiedAt.toIso8601String(),
@@ -219,6 +293,7 @@ class StoredGymWorkout implements SyncEntry {
         base: GymWorkoutCopy.fromJson(json['base']),
         sent: _copies(json['sent']),
         creates: _copies(json['creates']),
+        over: GymLaidOver.fromJson(json['over']),
         restored: json['restored'] == true,
         notice: GymWorkoutNotice.fromWire(json['notice']),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
@@ -302,6 +377,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         base: entry.base,
         sent: entry.sent,
         creates: entry.creates,
+        over: entry.over,
         restored: true,
         notice: entry.notice,
         lastModifiedAt: entry.lastModifiedAt,
@@ -802,6 +878,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: sets != null ? gymSetMaps(sets) : start.sets,
       );
       var notice = existing.notice;
+      var over = existing.over;
       if (from != null) {
         var merged = mergeGymWorkout(
           base: start,
@@ -810,9 +887,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         );
         if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
         if (left != null && held != null && !identical(existing, left)) {
+          final mine = left._holding(merged.copy, over: left.over, notice: null);
           final before = _baseOf(left, held.copy);
+          final doubled = merged.keptBoth;
           merged = _laidOver(before?.base, merged.copy, held.copy);
-          if (merged.keptBoth || (before?.unsure ?? false)) {
+          final laid =
+              GymLaidOver(mine: mine, held: held, laid: merged.copy);
+          if (laid.asked.isNotEmpty) {
+            // The account says later what to tell the runner of it.
+            over = laid;
+            if (doubled) notice = GymWorkoutNotice.keptBoth;
+          } else if (merged.keptBoth || (before?.unsure ?? false)) {
             notice = GymWorkoutNotice.keptBoth;
           }
         }
@@ -854,6 +939,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         base: base,
         sent: existing.sent,
         creates: existing.creates,
+        over: over,
         restored: existing.restored,
         notice: notice,
         lastModifiedAt: at,
@@ -874,20 +960,49 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   /// What the unsent work in [mine] is an edit of, now that [held] is there.
   /// Null for one of an older app version that kept no record of it.
+  /// [landed] is what the account says of its saves, null when it has not been
+  /// asked or cannot say.
   static ({GymWorkoutCopy? base, bool unsure})? _baseOf(
     StoredGymWorkout mine,
-    GymWorkoutCopy held,
-  ) {
+    GymWorkoutCopy held, {
+    Set<String>? landed,
+  }) {
     if (mine.creates.isNotEmpty) {
-      return landedGymCreate(sent: mine.creates, held: held);
+      return landedGymCreate(sent: mine.creates, held: held, landed: landed);
     }
     final base = mine.base;
     if (base != null) {
-      return sentGymBase(from: base, sent: mine.sent, held: held);
+      return sentGymBase(
+          from: base, sent: mine.sent, held: held, landed: landed);
     }
     // One never sent is here only because it was put back, so [held] is a
     // later version of it.
     return mine._asMade ? (base: mine.copy, unsure: false) : null;
+  }
+
+  /// [w] with the edit it was given on a guess ([StoredGymWorkout.over]) laid
+  /// again by what the account says. What was changed here since stays on top.
+  static StoredGymWorkout _resolved(StoredGymWorkout w, Set<String>? landed) {
+    final over = w.over;
+    if (over == null) return w;
+    final mine = _resolved(over.mine, landed);
+    final held = _resolved(over.held, landed);
+    final before = _baseOf(mine, held.copy, landed: landed);
+    final laid = _laidOver(before?.base, mine.copy, held.copy);
+    final now =
+        mergeGymWorkout(base: over.laid, local: w.copy, server: laid.copy);
+    final doubled = laid.keptBoth ||
+        now.keptBoth ||
+        (before?.unsure ?? false) ||
+        mine.notice == GymWorkoutNotice.keptBoth ||
+        // Not one the runner has put away since.
+        (held.notice != over.held.notice &&
+            held.notice == GymWorkoutNotice.keptBoth);
+    return w._holding(
+      now.copy,
+      over: null,
+      notice: doubled ? GymWorkoutNotice.keptBoth : w.notice,
+    );
   }
 
   /// Throw away the unfinished session [id], read or written last as [from]. A
@@ -1117,30 +1232,46 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             );
     }
 
+    StoredGymWorkout? strippedEntry(StoredGymWorkout w) {
+      final row = stripped(w.row);
+      final base = strippedCopy(w.base);
+      final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
+      final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
+      GymLaidOver? over;
+      if (w.over case final was?) {
+        final mine = strippedEntry(was.mine);
+        final held = strippedEntry(was.held);
+        final laid = strippedCopy(was.laid);
+        if (mine != null || held != null || laid != null) {
+          over = GymLaidOver(
+            mine: mine ?? was.mine,
+            held: held ?? was.held,
+            laid: laid ?? was.laid,
+          );
+        }
+      }
+      if (row == null &&
+          base == null &&
+          over == null &&
+          listEquals(sent, w.sent) &&
+          listEquals(creates, w.creates)) {
+        return null;
+      }
+      return w._with(
+        row: row,
+        base: base,
+        sent: sent,
+        creates: creates,
+        over: over,
+        notice: w.notice,
+      );
+    }
+
     final wipesAtEntry = wipes;
     for (final id in rowsById.keys.toList()) {
       // Signed out between two writes: the rest are the departed account's.
       if (wipesAtEntry != wipes) return;
-      await changeRow(id, (w) {
-        if (w == null) return null;
-        final row = stripped(w.row);
-        final base = strippedCopy(w.base);
-        final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
-        final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
-        if (row == null &&
-            base == null &&
-            listEquals(sent, w.sent) &&
-            listEquals(creates, w.creates)) {
-          return null;
-        }
-        return w._with(
-          row: row,
-          base: base,
-          sent: sent,
-          creates: creates,
-          notice: w.notice,
-        );
-      });
+      await changeRow(id, (w) => w == null ? null : strippedEntry(w));
     }
   }
 
@@ -1627,6 +1758,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             (sent.syncState == SyncState.synced ? sent.copy : sent.base),
         sent: left.sent,
         creates: left.creates.isEmpty ? sent.creates : left.creates,
+        over: left.over,
         restored: left.restored,
         notice: left.notice,
         lastModifiedAt: left.lastModifiedAt,
@@ -1688,6 +1820,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     // Also read first when this edit takes a set away: were its answer lost, a
     // set another device logs like it could not be told from the one taken.
     var held = start == null ||
+            stored.over != null ||
             made.isNotEmpty ||
             stored.sent.isNotEmpty ||
             takesFromGymSets(start.sets, stored.sets)
@@ -1700,13 +1833,20 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     for (var tries = 0; tries < 8; tries++) {
       if (held == null) {
         final read = await api.saveGymWorkoutEdit(stored.id,
-            seen: null, unanswered: idsOf([...made, ...mine.sent]));
+            seen: null,
+            unanswered: [
+              ...idsOf([...made, ...mine.sent]),
+              ...?mine.over?.asked,
+            ]);
         held = read.copy;
         landed = read.landed;
         if (held != null) takesIds = landed != null;
         if (held == null) {
           final base = mine.base;
-          if (base != null && _nothingToKeep(base, mine.copy)) {
+          // What was laid on a guess may hold sets the account never had.
+          if (base != null &&
+              mine.over == null &&
+              _nothingToKeep(base, mine.copy)) {
             return dropIfUnchanged(mine);
           }
           notice = GymWorkoutNotice.broughtBack;
@@ -1724,6 +1864,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             notice,
           );
         }
+      }
+      if (mine.over != null) {
+        final was = mine;
+        final settled = _resolved(was, landed);
+        final taken = await changeRow(was.id,
+            (existing) => identical(existing, was) ? settled : null);
+        // Changed here while the account was read: the next drain has it.
+        if (taken == null) return;
+        mine = settled;
+        if (mine.notice == GymWorkoutNotice.keptBoth) notice = mine.notice;
       }
       final base = mine.base;
       var next = mine.copy;
@@ -1808,6 +1958,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           syncState: SyncState.pendingUpdate,
           base: held,
           sent: [...sent, next],
+          over: was.over,
           notice: notice,
           lastModifiedAt: was.lastModifiedAt,
         );
@@ -1890,7 +2041,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (identical(existing, sent)) return synced;
       final merged = mergeGymWorkout(
           base: sent.copy, local: existing.copy, server: held);
-      if (identicalGymWorkout(held, merged.copy)) return synced;
+      if (existing.over == null && identicalGymWorkout(held, merged.copy)) {
+        return synced;
+      }
       return StoredGymWorkout(
         row: {
           ...held.row,
@@ -1900,6 +2053,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: merged.copy.sets,
         syncState: SyncState.pendingUpdate,
         base: held,
+        over: existing.over,
         notice: merged.keptBoth
             ? GymWorkoutNotice.keptBoth
             : notice ?? existing.notice,

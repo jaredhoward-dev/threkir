@@ -172,6 +172,7 @@ class _Account extends ApiClient {
       put(id!, LocalGymStore.gymSetMaps(sets),
           row: {
             'title': title,
+            'notes': notes,
             'is_public': isPublic,
             'metadata': metadata ?? <String, dynamic>{},
           });
@@ -1121,6 +1122,237 @@ void main() {
       settledOn(['Squat 5x110.0', 'Row 8x50.0']);
       expect(account.rows['w']!['title'], 'Since');
       expect(account.rows['w']!['is_public'], isFalse);
+    });
+
+    // decisions § NUM-GYMEDIT
+    group('saved over another edit that waits too', () {
+      final three = [
+        _in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0), //
+      ];
+
+      /// [sets] saved here and sent with no answer, then a form opened on them,
+      /// a sign-out and back, [web] written by another device, and another edit
+      /// waiting here by the time the form is saved.
+      Future<void> savedOverAnother(
+        List<GymSetInput> sets, {
+        required bool landed,
+        void Function()? web,
+        List<GymSetInput>? form,
+      }) async {
+        await phone.updateLocal('w', sets: sets);
+        landed ? account.loseAnswer = true : account.drop = true;
+        await phone.syncWithServer(account);
+        account
+          ..loseAnswer = false
+          ..drop = false;
+        openIt();
+        await outAndBack();
+        web?.call();
+        await refresh();
+        await phone.updateLocal('w', notes: 'Since');
+        await phone.updateLocal('w',
+            from: from, title: 'Mine', sets: form ?? sets);
+      }
+
+      void keptText() {
+        expect(account.rows['w']!['title'], 'Mine');
+        expect(account.rows['w']!['notes'], 'Since');
+      }
+
+      test('a set stored and then deleted on web stays deleted', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+        keptText();
+      });
+
+      test('a set stored and then changed on web is one set', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w',
+                [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Dip', 9, 0)]));
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 9x0.0']);
+        keptText();
+      });
+
+      test('a set never stored is sent, with nothing to check', () async {
+        await savedOverAnother(three, landed: false);
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0']);
+        keptText();
+      });
+
+      test('a set taken away in a save that never arrived goes, and is not one '
+          'another device logged', () async {
+        await savedOverAnother([_in('Squat', 5, 100)], landed: false);
+        expect(phone.byId('w')!.notice, isNull,
+            reason: 'nothing is said before the account is asked');
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0']);
+        keptText();
+      });
+
+      test('it waits for a connection, over a restart, and what is changed '
+          'meanwhile stays', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        account.offline = true;
+        await phone.syncWithServer(account);
+        phone = await open();
+        await phone.updateLocal('w', sets: [...three, _in('Curl', 10, 10)]);
+        account.offline = false;
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Curl 10x10.0']);
+        keptText();
+      });
+
+      test('an edit made while the account is asked waits for the next drain',
+          () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        late Future<void> edit;
+        account.meanwhile = () => edit = phone.updateLocal('w', durationS: 99);
+        await phone.syncWithServer(account);
+        await edit;
+        expect(phone.hasPending, isTrue);
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+        expect(account.rows['w']!['duration_s'], 99);
+        keptText();
+      });
+
+      test('a second sign-out before it was asked loses none of it', () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        openIt();
+        await outAndBack();
+        await refresh();
+        await phone.updateLocal('w', isPublic: true);
+        await phone.updateLocal('w', from: from, durationS: 99);
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+        expect(account.rows['w']!['is_public'], isTrue);
+        expect(account.rows['w']!['duration_s'], 99);
+        keptText();
+      });
+
+      test('a database that cannot say leaves it judged from the sets',
+          () async {
+        await savedOverAnother(three,
+            landed: true,
+            web: () => account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]));
+        account.older = true;
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0']);
+        keptText();
+      });
+
+      test('deleted elsewhere for good meanwhile, it comes back whole',
+          () async {
+        await savedOverAnother(three, landed: false);
+        account.deleteForGood('w');
+        await phone.syncWithServer(account);
+        settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0'],
+            notice: GymWorkoutNotice.broughtBack);
+        keptText();
+      });
+
+      test('a first save stored and then changed on web is one set', () async {
+        for (final landed in [true, false]) {
+          final id = 'n$landed';
+          await phone.createLocal(
+              mark: phone.accountMark(),
+              id: id,
+              startedAt: DateTime.utc(2026, 6, 2),
+              sets: [_in('Dip', 6, 0)]);
+          account.loseAnswer = landed;
+          account.drop = !landed;
+          await phone.syncWithServer(account);
+          account
+            ..loseAnswer = false
+            ..drop = false;
+          openIt(id);
+          await outAndBack();
+          if (landed) account.put(id, [_s('Dip', 9, 0)]);
+          await refresh();
+          if (landed) await phone.updateLocal(id, notes: 'Since');
+          final sets = [_in('Dip', 6, 0), _in('Curl', 10, 10)];
+          await phone.updateLocal(id, from: from, sets: sets);
+          await phone.updateLocal(id, from: from, title: 'Mine', sets: sets);
+          await phone.syncWithServer(account);
+          expect(_show(account.sets[id]!),
+              [landed ? 'Dip 9x0.0' : 'Dip 6x0.0', 'Curl 10x10.0']);
+          expect(account.rows[id]!['title'], 'Mine');
+          expect(phone.byId(id)!.notice, isNull);
+        }
+      });
+
+      test('a check-in withdrawn goes from what is kept to ask with', () async {
+        account.put('w', [_s('Squat', 5, 100)], row: {
+          'metadata': {'session_checkin': 3, 'routine_id': 'r'},
+        });
+        await refresh();
+        await savedOverAnother(three, landed: false);
+        String onDisk() => File('${dir.path}/w.json').readAsStringSync();
+        expect(onDisk(), contains('session_checkin'));
+        await phone.stripSessionCheckins();
+        expect(onDisk(), isNot(contains('session_checkin')));
+      });
+
+      test('no set typed here is lost, whatever arrived and when', () async {
+        final random = Random(7);
+        for (var round = 0; round < 60; round++) {
+          account
+            ..rows.remove('w')
+            ..put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+          await phone.clear();
+          await refresh();
+          final landed = random.nextBool();
+          account.delayed = !landed && random.nextBool();
+          final form = [...three, if (random.nextBool()) _in('Press', 4, 40)];
+          await savedOverAnother(three,
+              landed: landed,
+              form: form,
+              web: random.nextBool()
+                  ? null
+                  : () => account.put(
+                      'w', [...account.sets['w']!, _s('Web', 1, 1)]));
+          final web = account.sets['w']!.any((s) => s['exercise_name'] == 'Web');
+          if (random.nextBool()) {
+            account.loseAnswer = true;
+            await phone.syncWithServer(account);
+            account.loseAnswer = false;
+          }
+          if (random.nextBool()) phone = await open();
+          await phone.updateLocal('w', sets: [
+            for (final s in phone.byId('w')!.sets)
+              _in(s['exercise_name'] as String, s['reps'] as int,
+                  (s['weight_kg'] as num).toDouble()),
+            _in('Last', 2, 20),
+          ]);
+          await phone.syncWithServer(account);
+          await phone.syncWithServer(account);
+          account.delayed = false;
+          account.takeLate()?.call();
+          expect(
+            _show(account.sets['w']!),
+            unorderedEquals([
+              'Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Last 2x20.0', //
+              if (form.length > 3) 'Press 4x40.0',
+              if (web) 'Web 1x1.0',
+            ]),
+            reason: 'round $round',
+          );
+          expect(phone.hasPending, isFalse);
+          keptText();
+        }
+      });
     });
 
     test('one the account never had is saved, with no word of a delete',
