@@ -12,9 +12,11 @@ import {
 	checkoutBaseProblem,
 	PRO_PACKAGE_IDS,
 	proStorefront,
+	sandboxCheckoutAllowed,
 } from './revenuecat_links';
 
 const BASE = 'https://pay.rev.cat/abc123';
+const SANDBOX_BASE = 'https://pay.rev.cat/sandbox/abc123';
 
 test('appends the user id as the App User ID path segment', () => {
 	assert.equal(buildCheckoutUrl(BASE, 'user-1'), `${BASE}/user-1`);
@@ -163,4 +165,47 @@ test('every URL built from an accepted base ends its path in the encoded user id
 		assert.equal(url.searchParams.get('redirect_url'), 'https://threkir.com/upgrade');
 		assert.equal(url.hash, '');
 	}
+});
+
+test('a sandbox link is refused unless the caller allows it', () => {
+	for (const base of [SANDBOX_BASE, `${SANDBOX_BASE}/`, 'https://pay.rev.cat/sandbox']) {
+		assert.match(checkoutBaseProblem(base) ?? '', /sandbox link/, base);
+		assert.equal(buildCheckoutUrl(base, 'user-1'), null, base);
+	}
+	assert.equal(checkoutBaseProblem(SANDBOX_BASE, { allowSandbox: true }), null);
+});
+
+test('an allowed sandbox link keeps its sandbox segment ahead of the user id', () => {
+	const url = new URL(
+		buildCheckoutUrl(`${SANDBOX_BASE}/`, 'user-1', 'http://localhost:7777/settings/upgrade', '$rc_monthly', {
+			allowSandbox: true,
+		})!,
+	);
+	assert.equal(url.pathname, '/sandbox/abc123/user-1');
+	assert.equal(url.searchParams.get('package_id'), '$rc_monthly');
+});
+
+test('allowing sandbox links does not loosen any other check', () => {
+	for (const bad of [
+		'https://pay.rev.cat/sandbox',
+		'https://pay.rev.cat/sandbox/',
+		'https://pay.rev.cat/sandbox/placeholder',
+		'https://pay.rev.cat/sandbox/abc123/extra',
+		'https://pay.rev.cat/abc123/extra',
+		'https://evil.example/sandbox/abc123',
+		'http://pay.rev.cat/sandbox/abc123',
+		'https://pay.rev.cat/sandbox/abc123?ref=web',
+	]) {
+		assert.notEqual(checkoutBaseProblem(bad, { allowSandbox: true }), null, bad);
+	}
+	assert.equal(checkoutBaseProblem(BASE, { allowSandbox: true }), null);
+});
+
+test('sandbox checkout needs both a dev server and the local database', () => {
+	assert.equal(sandboxCheckoutAllowed(true, 'http://127.0.0.1:24321'), true);
+	assert.equal(sandboxCheckoutAllowed(true, 'http://localhost:24321'), true);
+	assert.equal(sandboxCheckoutAllowed(false, 'http://127.0.0.1:24321'), false);
+	assert.equal(sandboxCheckoutAllowed(true, 'https://abc.supabase.co'), false);
+	assert.equal(sandboxCheckoutAllowed(true, 'https://localhost.evil.example'), false);
+	assert.equal(sandboxCheckoutAllowed(true, ''), false);
 });

@@ -231,6 +231,7 @@ test('rejects a set PUBLIC_REVENUECAT_WEB_CHECKOUT_URL that is not a Web Purchas
 		'http://pay.rev.cat/abc123',
 		'https://pay.rev.cat',
 		'https://pay.rev.cat/placeholder',
+		'https://pay.rev.cat/sandbox/abc123',
 		'https://checkout.stripe.com/c/pay/abc123',
 		'https://pay.rev.cat.evil.example/abc123',
 	]) {
