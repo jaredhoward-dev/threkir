@@ -14,13 +14,14 @@ import 'package:core_models/core_models.dart' show ActivityType;
 import '../preferences.dart' show activeMapStyle;
 import '../map_zoom_step.dart';
 import '../tile_cache.dart';
-import '../course_gates.dart' show CourseGate;
+import '../course_gates.dart' show CourseGate, gateBoxParts;
 import '../course_line_geometry.dart'
     show CourseDistanceMark, CoursePillSize, CoursePoint, seatDistanceMarks;
 import '../gate_crossing.dart' show Gate;
 import 'course_lines_map.dart' show courseGateLayers;
 import 'park_course_map.dart'
     show courseGateBoxLayers, courseStartBoxLayers, courseWalkInLayer;
+import 'course_walk_tag.dart';
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'route_ahead_layer.dart';
@@ -1076,6 +1077,121 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       return const [];
     }
   }
+
+  /// The walk's name, over the course line and under every mark and the dot,
+  /// so it covers none of them.
+  List<Widget> _walkTagLayer(
+      BuildContext context, bool darkBasemap, LatLng? runner) {
+    final walk = _walkIn;
+    if (walk == null) return const [];
+    try {
+      final chrome = MapChromeInsets.of(context);
+      const seat = MapControlSeat.end + 48 + 8;
+      double foot(MapCamera camera) =>
+          math.max(chrome.bottom + widget.bottomPadding,
+              widget.coveredBottom?.call() ?? 0) +
+          mapAttributionHeight(context,
+              camera.nonRotatedSize.width - chrome.left - chrome.right);
+      return [
+        CourseWalkTag(
+          walk: [for (final p in walk) LatLng(p.lat, p.lng)],
+          course: [
+            for (final p in widget.plannedRoute ?? const <Waypoint>[])
+              LatLng(p.lat, p.lng),
+          ],
+          label: AppLocalizations.of(context).parksLegendWalkIn,
+          darkBasemap: darkBasemap,
+          clear: (camera) => EdgeInsets.fromLTRB(
+            chrome.left + 8,
+            chrome.top +
+                (_stack
+                    ? LiveRunMap.controlStackSeatTop(widget.controlStackTop)
+                    // The idle glance's two status chips.
+                    : 12 +
+                        2 * (MediaQuery.textScalerOf(context).scale(14) * 1.5 +
+                            16)),
+            chrome.right + widget.endPadding + (_stack ? seat : 8),
+            foot(camera) + 8,
+          ),
+          avoid: (camera) => _markRects(camera, runner, seat, foot(camera)),
+        ),
+      ];
+    } catch (e) {
+      debugPrint('live run map: course walk tag failed: $e');
+      return const [];
+    }
+  }
+
+  /// Where the marks over the walk's name are on screen: the course's start
+  /// and finish tags, the checkpoints, the route's pins and the dot.
+  List<Rect> _markRects(
+      MapCamera camera, LatLng? runner, double seat, double foot) {
+    final scale = MediaQuery.textScalerOf(context).scale(11) / 11;
+    final grow = math.max(1.0, scale);
+    Offset at(double lat, double lng) =>
+        camera.latLngToScreenOffset(LatLng(lat, lng));
+    final b = widget.courseBoxes;
+    final centreLng = b == null ? 0.0 : _boxesCentreLng(b);
+    final turned = camera.rotation % 360 != 0;
+    final size = camera.nonRotatedSize;
+    // With no height for its column the control stack lies in a row
+    // ([_controls]), across the map rather than down its edge.
+    final count = 2 +
+        (widget.onHeadingUpChanged == null ? 0 : 1) +
+        (widget.followRunner ? 1 : 0) +
+        (widget.onReplay == null ? 0 : 1);
+    final stackFoot = size.height -
+        foot -
+        MapControlSeat.gap -
+        LiveRunMap.controlStackLifted(widget.controlStackLift);
+    final row = _stack &&
+        stackFoot - LiveRunMap.controlStackSeatTop(widget.controlStackTop) <
+            count * LiveRunMap.controlStackRow - 8;
+    return [
+      if (row)
+        Rect.fromLTRB(
+          size.width -
+              MapChromeInsets.of(context).right -
+              widget.endPadding -
+              MapControlSeat.end -
+              count * LiveRunMap.controlStackRow,
+          stackFoot - LiveRunMap.controlStackRow,
+          size.width,
+          size.height,
+        ),
+      if (b != null)
+        for (final mk in gateBoxParts(b.start, b.finish).markers)
+          // The tags turn with the map, so a turned one is given a circle.
+          turned
+              ? Rect.fromCircle(
+                  center: at(mk.at.lat, mk.at.lng), radius: _boxTagWidth)
+              : Rect.fromLTWH(
+                  at(mk.at.lat, mk.at.lng).dx -
+                      (mk.at.lng <= centreLng ? 12 : _boxTagWidth),
+                  at(mk.at.lat, mk.at.lng).dy - 20,
+                  _boxTagWidth + 12,
+                  40,
+                ),
+      for (final m in widget.liveCheckpoints)
+        if (m.lat.isFinite && m.lng.isFinite)
+          Rect.fromCenter(
+            center: at(m.lat, m.lng),
+            width: (30.0 + 8 * '${m.number}'.length) * grow,
+            height: 24 * grow,
+          ),
+      for (final m in widget.courseMarkers)
+        Rect.fromLTWH(at(m.lat, m.lng).dx - 60 * grow,
+            at(m.lat, m.lng).dy - 10, 120 * grow, 24 + 18 * grow),
+      if (runner != null)
+        Rect.fromCircle(
+            center: at(runner.latitude, runner.longitude), radius: 24),
+      if (!widget.interactive)
+        Rect.fromLTRB(size.width - seat, size.height - foot - seat, size.width,
+            size.height),
+    ];
+  }
+
+  static const double _boxTagWidth = 190;
 
   List<Widget> _courseBoxLayers(BuildContext context, bool darkBasemap) {
     final b = widget.courseBoxes;
@@ -2228,6 +2344,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               finish: widget.courseFinishGate,
               darkBasemap: darkBasemap,
             ),
+            ..._walkTagLayer(context, darkBasemap, currentLatLng),
             // L3: boxes that cannot be drawn cost their layers, not the map.
             ..._courseBoxLayers(context, darkBasemap),
 
