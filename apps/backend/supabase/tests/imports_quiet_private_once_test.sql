@@ -1,4 +1,4 @@
--- Pins 20280422170000 (issue #1638, decisions § 3209): an import of old runs
+-- Pins 20280422170000 and 20280817100300 (issue #1638, decisions § 3209, § NUM-SRV2): an import of old runs
 -- earns badges without announcing them, a run brought back from a backup counts
 -- as an import, and what an import must not do that was right already.
 
@@ -130,11 +130,13 @@ select cmp_ok(pg_temp.notices('1c000000-0000-0000-0000-0000000000a3', 'achieveme
 
 delete from notifications;
 delete from achievements where user_id = '1c000000-0000-0000-0000-0000000000a3';
+insert into integrations (user_id, provider, external_id, last_sync_at)
+values ('1c000000-0000-0000-0000-0000000000a3', 'strava', '990001', now() - interval '20 days');
 insert into runs (id, user_id, started_at, duration_s, distance_m, source, metadata)
 values ('1c000000-0000-0000-0000-00000000f105', '1c000000-0000-0000-0000-0000000000a3',
         now() - interval '3 hours', 1500, 5000, 'strava', '{"imported_from":"strava"}');
 select cmp_ok(pg_temp.notices('1c000000-0000-0000-0000-0000000000a3', 'achievement'), '>', 0,
-  'nor is a run synced from Strava today silenced');
+  'nor is a run a linked Strava account delivers today silenced');
 
 select * from finish();
 rollback;

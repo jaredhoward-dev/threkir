@@ -811,15 +811,15 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 
 | Way in | Who can see it | Followers told | Badges, records | Safety contacts, default shoe | Challenges, clubs | Park course boards | Same run by two sources | Same import twice, or resumed |
 |---|---|---|---|---|---|---|---|---|
-| Strava archive, web | Private (V1) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | Only a course the runner picks (P1) | Skipped (D1) | Adds nothing (R1) |
-| Strava archive, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
-| Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4, D7) | Adds nothing (R3) |
+| Strava archive, web | Private (V1) | No (F1) | No (B1, B2) | No (S1) | Counted once (C1) | Only a course the runner picks (P1) | Skipped (D1) | Adds nothing (R1) |
+| Strava archive, phone | Private (V2) | No (F1) | No (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | No (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4, D7) | Adds nothing (R3) |
 | Connected Strava, new activity | V3 | Yes, once each (F2) | Announced (B3) | No (S1) | Counted once (C1) | P1 | Skipped (D5, D7) | Adds nothing (R3) |
-| Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds only a missing map or heart rate (R1, [§ 3399](../architecture/decisions.md), [§ 3507](../architecture/decisions.md)) |
-| Health Connect, HealthKit | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
-| CSV, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
-| Backup restore, web | As it was (V5) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
-| Backup restore, phone | As it was (V5); private when restored before signing in (V6) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
+| Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | No (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds only a missing map or heart rate (R1, [§ 3399](../architecture/decisions.md), [§ 3507](../architecture/decisions.md)) |
+| Health Connect, HealthKit | Private (V2) | No (F1) | No (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| CSV, phone | Private (V2) | No (F1) | No (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
+| Backup restore, web | As it was (V5) | No (F3) | No (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
+| Backup restore, phone | As it was (V5); private when restored before signing in (V6) | No (F3) | No (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
 
 **Who can see it**
 
@@ -839,9 +839,9 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 
 **Badges and records**
 
-- B1: badges are awarded, and announced only when the write holds a run that was recorded here or is under seven days old (`imports_quiet_private_once_test.sql`).
-- B2: a personal record over seven days old is logged and not announced (`personal_record_notifications_test.sql`). One under seven days old is announced by what the account held when its write landed, so the phone sends an import oldest first: newest first, last week's run was announced as a record before the faster older ones arrived (`loadQueuedImports`, `_saveRuns`; `strava_import_service_test.dart`, `save_imported_runs_test.dart`).
-- B3: a run synced on the day it was run is announced like any other.
+- B1: badges are awarded, and announced only when the write holds a run `private.run_is_news` admits: one recorded here, or B3's. Before § NUM-SRV2 an import under seven days old was announced too, so an archive read newest first announced last week's runs one by one (`imports_announce_no_records_test.sql`, `imports_quiet_private_once_test.sql`, and `imports_flood_test.sql` for 160 runs at once).
+- B2: a personal record in an import, or over seven days old, is logged and not announced (`imports_announce_no_records_test.sql`, `personal_record_notifications_test.sql`). The phone also sends an import oldest first, so runs reach the server in the order they were run (`loadQueuedImports`, `_saveRuns`; `strava_import_service_test.dart`, `save_imported_runs_test.dart`).
+- B3: a run from a linked Strava account is announced like one recorded here when it is under seven days old, started after the account's sync last finished (`last_sync_at`), and no later Strava run is held. A first sync and an activity added to Strava late are quiet; a sync that catches up on missed days announces theirs (`imports_announce_no_records_test.sql`).
 
 **Safety contacts, shoes, jobs**
 
