@@ -23,6 +23,7 @@ import '../offline_sync_store.dart' show AccountMark, StoreEra;
 import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
+import '../widgets/destructive_alert_dialog.dart';
 import '../widgets/gym_execution_band.dart';
 import '../widgets/gym_notice_card.dart';
 import '../widgets/top_banner.dart';
@@ -518,7 +519,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final elsewhere = _finishedElsewhere;
     return await showDialog<_LeaveChoice>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => DestructiveAlertDialog(
+            destructive: !elsewhere,
             scrollable: true,
             title: Text(l10n.gymSessionLeaveTitle),
             content: Text(elsewhere

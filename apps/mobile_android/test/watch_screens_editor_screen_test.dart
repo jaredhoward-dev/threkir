@@ -412,8 +412,8 @@ void main() {
       expect(find.text('Remove screen 1?'), findsOneWidget);
       expect(find.text('Its 2 metrics go with it.'), findsOneWidget);
 
-      // Routed through confirmDestructive: cancel first and unstyled, the
-      // confirm carrying the error colour.
+      // Routed through confirmDestructive: cancel first and naming no
+      // colour of its own, the confirm carrying the error colour.
       final actions = tester
           .widgetList<TextButton>(find.descendant(
             of: find.byType(AlertDialog),

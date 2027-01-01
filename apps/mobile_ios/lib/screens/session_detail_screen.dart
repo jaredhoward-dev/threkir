@@ -41,6 +41,7 @@ import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 import '../undo_queue.dart';
+import '../widgets/destructive_alert_dialog.dart';
 import '../widgets/undo_bar.dart';
 import '../widgets/visibility_icon.dart';
 
@@ -1841,7 +1842,7 @@ class _EndDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     const size = Size.fromHeight(48);
-    return AlertDialog(
+    return DestructiveAlertDialog(
       scrollable: true,
       title: Text(l10n.sessionRunEndTitle),
       content: Column(
