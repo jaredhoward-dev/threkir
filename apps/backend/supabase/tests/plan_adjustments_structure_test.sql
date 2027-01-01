@@ -8,7 +8,7 @@
 -- take one without becoming a key session (22023).
 
 begin;
-select plan(66);
+select plan(71);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -541,9 +541,33 @@ select is(pg_temp.steps('05')->'repeats'->>'count', '4', 'so they stay');
 -- Consent withdrawn between the ease and the put back.
 select pg_temp.session('interval', 10000, reps) from padj_steps;
 select pg_temp.ease('interval', 10000, 'interval', 5000);
+select is((select pa.changes->0->'restore'->>'target_hr_max_bpm' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  '165', 'the record holds the heart-rate targets while consent stands');
+create temp table padj_kept on commit drop as
+  select changes #- '{0,restore,target_hr_min_bpm}' #- '{0,restore,target_hr_max_bpm}' as changes
+  from plan_adjustments where occurrence_key = 'w0-eased';
 select withdraw_health_data_consent();
+select is((select string_agg(pa.changes::text, ' ') from plan_adjustments pa
+           where pa.changes::text ~ '_bpm": *[0-9]'), null, 'withdrawing it leaves none in any record');
+select is((select pa.changes #- '{0,restore,target_hr_min_bpm}' #- '{0,restore,target_hr_max_bpm}'
+           from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  (select changes from padj_kept), 'and nothing else of the record changes');
 select is(pg_temp.keep(), 1, 'a session whose heart-rate targets may no longer be stored still goes back');
 select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:---:6-7', 'without them');
+
+-- What a withdrawal before migration 20280816110000 left behind.
+reset role;
+update plan_adjustments set changes = jsonb_set(changes, '{0,restore,target_hr_max_bpm}', '165')
+ where occurrence_key = 'w0-eased';
+select private.erase_values_held_without_consent();
+select is((select string_agg(pa.changes::text, ' ') from plan_adjustments pa
+           where pa.changes::text ~ '_bpm": *[0-9]'), null, 'the clean-up clears a target held without consent');
+update user_profiles set health_data_consent_at = now() where id = 'ad4ad4ad-0000-0000-0000-000000000001';
+update plan_adjustments set changes = jsonb_set(changes, '{0,restore,target_hr_max_bpm}', '165')
+ where occurrence_key = 'w0-eased';
+select private.erase_values_held_without_consent();
+select is((select pa.changes->0->'restore'->>'target_hr_max_bpm' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  '165', 'and keeps one held with it');
 
 select * from finish();
 rollback;
