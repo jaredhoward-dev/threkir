@@ -201,6 +201,17 @@ class _SocialApi extends ApiClient {
   }
 }
 
+class _UnreadApi extends _SocialApi {
+  _UnreadApi() : super(kudosCount: 7, seedComments: [_comment('c1')]);
+  bool offline = true;
+
+  @override
+  Future<List<RunCommentWithAuthor>> fetchRunCommentsWithAuthors(
+    String runId, {
+    int limit = 200,
+  }) async => offline ? throw Exception('offline') : seedComments;
+}
+
 class _MentionApi extends _SocialApi {
   bool failSearch = true;
   final List<String> searches = [];
@@ -306,6 +317,22 @@ void main() {
       expect(find.text('7'), findsOneWidget);
       expect(find.text('great pace'), findsOneWidget);
       expect(find.text('No comments yet.'), findsNothing);
+    });
+
+    testWidgets('a failed read is said, never drawn as no comments and no '
+        'kudos', (tester) async {
+      final api = _UnreadApi();
+      await _pumpApi(tester, api);
+      expect(find.text('No comments yet.'), findsNothing);
+      expect(find.text('0'), findsNothing);
+      expect(find.text("Couldn't load this section."), findsOneWidget);
+
+      api.offline = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('nice run'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.byKey(const Key('run-social-error')), findsNothing);
     });
 
     testWidgets('signed-out viewer (userId == null) hides the composer', (

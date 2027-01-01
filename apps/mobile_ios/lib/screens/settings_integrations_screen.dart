@@ -113,6 +113,9 @@ class SettingsIntegrationsScreen extends StatefulWidget {
 class _SettingsIntegrationsScreenState
     extends State<SettingsIntegrationsScreen> {
   List<IntegrationRow> _integrations = const [];
+  bool _integrationsRead = false;
+  // Nothing was ever read, so the Strava tile cannot say "Connect".
+  bool _integrationsFailed = false;
   bool _stravaBusy = false;
 
   /// A truncated sync is a state of the connection, not a moment. The banner
@@ -180,10 +183,15 @@ class _SettingsIntegrationsScreenState
       if (!mounted) return;
       setState(() {
         _integrations = list;
+        _integrationsRead = true;
+        _integrationsFailed = false;
         if (_strava() != null) _stravaEnd = null;
       });
     } catch (e) {
       debugPrint('settings: integrations refresh failed: $e');
+      if (mounted && !_integrationsRead) {
+        setState(() => _integrationsFailed = true);
+      }
       return;
     }
     if (_strava() == null) {
@@ -318,6 +326,7 @@ class _SettingsIntegrationsScreenState
       }
       setState(() {
         _stravaJustConnected = true;
+        _integrationsRead = false;
         _stravaTrashed = res.trashed;
       });
       // Connecting triggers a 90-day backfill, and Strava can throttle it
@@ -664,6 +673,7 @@ class _SettingsIntegrationsScreenState
     final l10n = AppLocalizations.of(context);
     final s = _strava();
     final connected = s != null;
+    final unread = !connected && _integrationsFailed;
     final last = s?.lastSyncAt;
     final subtitle = !connected
         ? l10n.integrationsStravaConnectSubtitle
@@ -686,7 +696,13 @@ class _SettingsIntegrationsScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (end == null)
+          if (unread)
+            Text(
+              l10n.asyncSwitchLoadFailed,
+              key: const ValueKey('strava-unread'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          else if (end == null)
             Text(subtitle)
           else ...[
             Text(
@@ -777,8 +793,16 @@ class _SettingsIntegrationsScreenState
                     ),
                   ],
                 )
-              : const Icon(Icons.chevron_right),
-      onTap: _stravaBusy ? null : (connected ? _syncStrava : _connectStrava),
+              : unread
+                  ? Icon(Icons.refresh, semanticLabel: l10n.errorStateRetry)
+                  : const Icon(Icons.chevron_right),
+      onTap: _stravaBusy
+          ? null
+          : connected
+              ? _syncStrava
+              : unread
+                  ? _refreshIntegrations
+                  : _connectStrava,
     );
   }
 

@@ -856,6 +856,17 @@ class SettingsService {
 
   Map<String, dynamic> get universal => Map.unmodifiable(_universal);
 
+  /// Whether a universal [key] missing here is known to be unset: the server
+  /// has answered, or the saved copy came from it. A copy with changes still
+  /// queued may hold only those changes, so it cannot say what else is set.
+  bool isUniversalKnown(String key) {
+    if (_serverHydrated || _universal[key] != null) return true;
+    final userId = _client.auth.currentUser?.id;
+    return userId != null &&
+        _cachedBeforeLoad != null &&
+        _cache.readPending(userId, _deviceId).isEmpty;
+  }
+
   /// Whether a change to universal [key] is saved on this device only: its
   /// push failed, or the app closed before it was answered, and it waits in
   /// the queue for the next successful [load]. A change still being sent, or

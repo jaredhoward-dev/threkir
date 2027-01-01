@@ -34,11 +34,14 @@ class _Sync extends SettingsSyncService {
 }
 
 class _Api extends ApiClient {
-  _Api({required this.consented});
+  _Api({required this.consented, this.offline = false});
   final bool consented;
+  final bool offline;
 
   @override
-  Future<UserProfileRow?> fetchMyProfile() async => UserProfileRow(
+  Future<UserProfileRow?> fetchMyProfile() async => offline
+      ? throw Exception('offline')
+      : UserProfileRow(
         id: 'u1',
         profilePrivate: false,
         shadowHidden: false,
@@ -50,7 +53,9 @@ class _Api extends ApiClient {
 }
 
 Future<_Sync> _pump(WidgetTester tester,
-    {required bool gate, required bool consented}) async {
+    {required bool gate,
+    required bool consented,
+    bool offline = false}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   await prefs.init();
@@ -64,7 +69,7 @@ Future<_Sync> _pump(WidgetTester tester,
       supportedLocales: AppLocalizations.supportedLocales,
       home: SettingsPreferencesScreen(
         page: PreferencesPage.training,
-        apiClient: _Api(consented: consented),
+        apiClient: _Api(consented: consented, offline: offline),
         preferences: prefs,
         settingsSync: sync,
         hrPrescription: gate,
@@ -96,6 +101,13 @@ void main() {
         find.text('This is health data, so it needs your health-data consent '
             'first.'),
         findsOneWidget);
+  });
+
+  testWidgets('a consent that could not be read is not called missing',
+      (tester) async {
+    await _pump(tester, gate: true, consented: true, offline: true);
+    expect(find.textContaining('needs your health-data consent'), findsNothing);
+    expect(find.text("Couldn't load this setting. Tap to retry."), findsWidgets);
   });
 
   testWidgets('with consent the switch writes the universal key', (tester) async {

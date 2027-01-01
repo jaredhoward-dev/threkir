@@ -229,6 +229,11 @@ deploy actually has (`ProPerks.webCheckout`). Without that last condition
 an Android build with no `MOBILE_REVENUECAT_API_KEY_ANDROID` sent buyers to
 a web page that, in the `app_only` storefront, can only point at the
 iPhone app ([decisions.md § 1826](../architecture/decisions.md)).
+**A tier that could not be read sells nothing.** When `is_user_pro` fails
+for a signed-in runner and the store reports no entitlement,
+`SettingsProScreen` shows `coachTierLoadFailed` with Retry in place of the
+plans: Pro bought on web is known only to the server, so the storefront
+could sell it twice.
 **Fail-closed:** an unreachable host, a timeout, a non-200, a malformed
 body, a missing field, and a truthy-but-not-boolean field all resolve to
 `ProPerks.none` (and a missing or non-boolean `web_checkout` alone to
