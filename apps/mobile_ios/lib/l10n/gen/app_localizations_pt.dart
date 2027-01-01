@@ -23206,7 +23206,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get workoutKindShortWalkRun => 'C/C';
 
   @override
-  String get workoutKindShortRace => 'Prova';
+  String get workoutKindShortRace => 'Prov';
 
   @override
   String get workoutKindShortRest => 'Desc';
@@ -53306,7 +53306,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get workoutKindShortWalkRun => 'C/C';
 
   @override
-  String get workoutKindShortRace => 'Prova';
+  String get workoutKindShortRace => 'Prov';
 
   @override
   String get workoutKindShortRest => 'Desc';

@@ -6164,7 +6164,7 @@
   "workoutKindShortInterval": "Int",
   "workoutKindShortMarathonPace": "RM",
   "workoutKindShortWalkRun": "C/C",
-  "workoutKindShortRace": "Prova",
+  "workoutKindShortRace": "Prov",
   "workoutKindShortRest": "Desc",
   "planDetailAriaCompletedSuffix": ", concluído",
   "planDetailAriaSkippedSuffix": ", ignorado",
