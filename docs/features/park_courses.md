@@ -3599,8 +3599,9 @@ notice changed.
   the closure lines of the "know before you go" box beside it. For a page
   whose address says closures, detours, alerts or trail status, all of its
   main text. For any other page, only the lines that speak of a closure.
-  Menus, footers, scripts, save dates ("Last updated ..."), tokens, letter
-  case, punctuation and order are ignored; a date inside a notice is not. A
+  Menus, footers, scripts, save dates ("Last updated ..."), a line that is
+  only a temperature, tokens, letter case, punctuation and order are ignored;
+  a date inside a notice is not. A
   notice that a general page splits over several lines is only seen in the
   lines that hold a closure word.
 - **Baseline.** `closure_pages.json` in the park's catalogue folder: per page,

@@ -60,6 +60,8 @@ const STAMP = new RegExp(`(?:(?:this |the )?page )?(?:was )?(?:last )?(?:updated
 const AGO = /\b(?:\d+|an?) (?:second|minute|hour|day|week|month)s? ago\b/gi;
 /** The state of an opening-hours widget at the moment of the request. */
 const HOURS_WIDGET = /^(?:we are |we're |currently |now )?(?:open|closed)(?: now| today)?(?: until \d{1,2}(?::\d{2})? ?[ap]\.?m)?[.!]?$/i;
+/** A weather widget's reading at the moment of the request. */
+const TEMPERATURE = /^[-−]?\d{1,3} ?°(?: ?[CF])?$/i;
 /** Session tokens and cache-busters: a long run with a digit in it. */
 const TOKEN = /\b(?=[a-z0-9_-]*\d)[a-z0-9_-]{24,}\b/gi;
 
@@ -70,7 +72,7 @@ const TOKEN = /\b(?=[a-z0-9_-]*\d)[a-z0-9_-]{24,}\b/gi;
  * @param {string} line
  */
 export function noticeKey(line) {
-	if (HOURS_WIDGET.test(line)) return '';
+	if (HOURS_WIDGET.test(line) || TEMPERATURE.test(line)) return '';
 	return line
 		.replace(STAMP, ' ')
 		.replace(AGO, ' ')
