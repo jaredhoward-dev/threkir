@@ -15266,7 +15266,7 @@
   "@devicesEditOverrides": {
     "description": "Popup-menu item to edit a device's overrides"
   },
-  "devicesEveryKeySet": "Every overridable key is already set; remove one before adding another.",
+  "devicesEveryKeySet": "Every setting is already on this device's list. Remove one before adding another.",
   "@devicesEveryKeySet": {
     "description": "Banner shown when no more override keys are available to add"
   },
@@ -15274,7 +15274,7 @@
   "@devicesOverridesSheetTitle": {
     "description": "Title of the overrides bottom sheet"
   },
-  "devicesOverridesSheetDesc": "These keys override the universal settings on this device only.",
+  "devicesOverridesSheetDesc": "These settings apply on this device only.",
   "@devicesOverridesSheetDesc": {
     "description": "Description on the overrides bottom sheet"
   },
@@ -15286,7 +15286,7 @@
   "@devicesAddOverride": {
     "description": "Button to add a per-device override"
   },
-  "devicesPickKey": "Pick a key",
+  "devicesPickKey": "Pick a setting",
   "@devicesPickKey": {
     "description": "Title of the key-picker step in the add-override sheet"
   },
@@ -15359,7 +15359,7 @@
   "@devicesKeyVoiceFeedbackHint": {
     "description": "Override key hint: voice feedback"
   },
-  "devicesKeyVoiceIntervalLabel": "Voice feedback interval (km)",
+  "devicesKeyVoiceIntervalLabel": "Voice feedback interval",
   "@devicesKeyVoiceIntervalLabel": {
     "description": "Override key label: voice feedback interval"
   },

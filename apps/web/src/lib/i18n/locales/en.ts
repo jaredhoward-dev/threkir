@@ -2619,7 +2619,7 @@ export const en = {
 	"settingsDevices.removeConfirmMessage": "Remove this device and its per-device preferences? This cannot be undone.",
 	"settingsDevices.resetConfirmLabel": "Reset",
 	"settingsDevices.removeConfirmLabel": "Remove",
-	"settingsDevices.fieldKey": "Key",
+	"settingsDevices.fieldKey": "Setting",
 	"settingsDevices.fieldValue": "Value",
 	"settingsDevices.toggleOn": "On",
 	"settingsDevices.toggleOff": "Off",

@@ -17637,7 +17637,7 @@ abstract class AppLocalizations {
   /// Banner shown when no more override keys are available to add
   ///
   /// In en, this message translates to:
-  /// **'Every overridable key is already set; remove one before adding another.'**
+  /// **'Every setting is already on this device\'s list. Remove one before adding another.'**
   String get devicesEveryKeySet;
 
   /// Title of the overrides bottom sheet
@@ -17649,7 +17649,7 @@ abstract class AppLocalizations {
   /// Description on the overrides bottom sheet
   ///
   /// In en, this message translates to:
-  /// **'These keys override the universal settings on this device only.'**
+  /// **'These settings apply on this device only.'**
   String get devicesOverridesSheetDesc;
 
   /// Empty-state text in the overrides sheet
@@ -17667,7 +17667,7 @@ abstract class AppLocalizations {
   /// Title of the key-picker step in the add-override sheet
   ///
   /// In en, this message translates to:
-  /// **'Pick a key'**
+  /// **'Pick a setting'**
   String get devicesPickKey;
 
   /// Validation error for an integer override value
@@ -17769,7 +17769,7 @@ abstract class AppLocalizations {
   /// Override key label: voice feedback interval
   ///
   /// In en, this message translates to:
-  /// **'Voice feedback interval (km)'**
+  /// **'Voice feedback interval'**
   String get devicesKeyVoiceIntervalLabel;
 
   /// Override key hint: voice feedback interval

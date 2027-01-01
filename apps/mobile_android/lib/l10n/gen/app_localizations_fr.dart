@@ -11948,14 +11948,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Toutes les clés surchargeables sont déjà définies ; supprimez-en une avant d\'en ajouter une autre.';
+      'Tous les réglages sont déjà dans la liste. Supprimez-en un avant d\'en ajouter un autre.';
 
   @override
   String get devicesOverridesSheetTitle => 'Surcharges par appareil';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Ces clés remplacent les réglages universels uniquement sur cet appareil.';
+      'Ces réglages s\'appliquent uniquement à cet appareil.';
 
   @override
   String get devicesNoOverrides => 'Aucune surcharge sur cet appareil.';
@@ -11964,7 +11964,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devicesAddOverride => 'Ajouter une surcharge';
 
   @override
-  String get devicesPickKey => 'Choisir une clé';
+  String get devicesPickKey => 'Choisir un réglage';
 
   @override
   String get devicesEnterWholeNumber => 'Saisissez un nombre entier.';
@@ -12027,7 +12027,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Énonce les annonces d\'allure / distance pendant une course.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Intervalle de retour vocal (km)';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalle de retour vocal';
 
   @override
   String get devicesKeyVoiceIntervalHint =>

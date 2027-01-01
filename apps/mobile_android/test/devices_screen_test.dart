@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart'
     show AppMenuButton, EmptyState, ListSkeleton, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/preferences.dart';
 import '../lib/screens/devices_screen.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -64,7 +65,8 @@ class _DevicesApi extends ApiClient {
 
 class _SwitchDevicesApi extends _DevicesApi {
   String? user = 'u';
-  final List<String> written = [];
+  final Map<String, Object?> saved = {};
+  List<String> get written => [...saved.keys];
 
   @override
   String? get userId => user;
@@ -75,7 +77,7 @@ class _SwitchDevicesApi extends _DevicesApi {
     required String key,
     required Object? value,
   }) async =>
-      written.add(key);
+      saved[key] = value;
 }
 
 class _FailingDevicesApi extends ApiClient {
@@ -166,6 +168,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.written, ['preferred_unit']);
   });
+
+  for (final (miles, unit, typed, stored, shown) in [
+    (false, 'km', '0.5', 0.5, '0.50 km'),
+    (true, 'mi', '1', 1.609344, '1.00 mi'),
+  ]) {
+    testWidgets('the voice interval is typed and read in $unit, stored in km',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'use_miles': miles});
+      final prefs = Preferences();
+      await prefs.init();
+      registerActivePreferences(prefs);
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        final plain = Preferences();
+        await plain.init();
+        registerActivePreferences(plain);
+      });
+      final api = _SwitchDevicesApi();
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DevicesScreen(api: api, currentDeviceId: 'this-device-id'),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.byType(AppMenuButton).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.devicesEditOverrides));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.devicesAddOverride));
+      await tester.pumpAndSettle();
+      final interval = find.text('Voice feedback interval');
+      await tester.ensureVisible(interval);
+      await tester.tap(interval);
+      await tester.pumpAndSettle();
+      final shownUnit = find.ancestor(
+          of: find.descendant(
+              of: find.byType(TextField), matching: find.text(unit)),
+          matching: find.byType(AnimatedOpacity));
+      expect(tester.widget<AnimatedOpacity>(shownUnit.first).opacity, 1,
+          reason: 'the unit is hidden until the field is tapped');
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.tap(find.text(l10n.devicesAdd));
+      await tester.pumpAndSettle();
+      expect(find.text(shown), findsOneWidget);
+      await tester.tap(find.text(l10n.devicesSave));
+      await tester.pumpAndSettle();
+      expect(api.saved['voice_feedback_interval_km'],
+          moreOrLessEquals(stored, epsilon: 1e-9));
+    });
+  }
 
   // Issue #1374: a device row is a ListCard.row; a long name, the "this
   // device" pill and the last-seen line fit at the worst case.
@@ -326,7 +379,7 @@ void main() {
     });
 
     test('every spec.kind is one of the editor-supported types', () {
-      const supported = {'bool', 'enum', 'int', 'double'};
+      const supported = {'bool', 'enum', 'int', 'distance'};
       for (final s in overrideKeyRegistry) {
         expect(supported.contains(s.kind), isTrue,
             reason: '${s.key} kind="${s.kind}" must be one of $supported '

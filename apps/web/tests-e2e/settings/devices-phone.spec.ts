@@ -14,7 +14,7 @@ import { USER_A } from '../fixtures/users';
 
 const DEVICE_ID = 'e2e-fixture-device-phone';
 const DEVICE_NAME = 'Phone fixture in the hall';
-const WIDTHS = [320, 390, 412];
+const WIDTHS = [320, 360, 390, 412];
 const TEXT_SIZES = [16, 24, 32];
 const LOCALES = ['en', 'de'];
 

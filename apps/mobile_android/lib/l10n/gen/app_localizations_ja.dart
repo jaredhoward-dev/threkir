@@ -10964,14 +10964,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesEditOverrides => 'オーバーライドを編集…';
 
   @override
-  String get devicesEveryKeySet =>
-      'オーバーライド可能なキーはすべて設定済みです。別のキーを追加する前に1つ削除してください。';
+  String get devicesEveryKeySet => 'すべての設定がすでにリストにあります。別の設定を追加する前に1つ削除してください。';
 
   @override
   String get devicesOverridesSheetTitle => 'デバイスごとのオーバーライド';
 
   @override
-  String get devicesOverridesSheetDesc => 'これらのキーは、このデバイスでのみ共通設定を上書きします。';
+  String get devicesOverridesSheetDesc => 'これらの設定は、このデバイスだけに適用されます。';
 
   @override
   String get devicesNoOverrides => 'このデバイスにオーバーライドはありません。';
@@ -10980,7 +10979,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesAddOverride => 'オーバーライドを追加';
 
   @override
-  String get devicesPickKey => 'キーを選択';
+  String get devicesPickKey => '設定を選択';
 
   @override
   String get devicesEnterWholeNumber => '整数を入力してください。';
@@ -11033,7 +11032,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesKeyVoiceFeedbackHint => 'ラン中にペース・距離のアナウンスを読み上げます。';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => '音声フィードバックの間隔（km）';
+  String get devicesKeyVoiceIntervalLabel => '音声フィードバックの間隔';
 
   @override
   String get devicesKeyVoiceIntervalHint => '読み上げアナウンスの間隔。';

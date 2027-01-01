@@ -2602,7 +2602,7 @@ export const messages = {
 	"settingsDevices.removeConfirmMessage": "Dieses Gerät und seine gerätespezifischen Einstellungen entfernen? Dies kann nicht rückgängig gemacht werden.",
 	"settingsDevices.resetConfirmLabel": "Zurücksetzen",
 	"settingsDevices.removeConfirmLabel": "Entfernen",
-	"settingsDevices.fieldKey": "Schlüssel",
+	"settingsDevices.fieldKey": "Einstellung",
 	"settingsDevices.fieldValue": "Wert",
 	"settingsDevices.toggleOn": "An",
 	"settingsDevices.toggleOff": "Aus",

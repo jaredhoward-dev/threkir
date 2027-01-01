@@ -282,6 +282,9 @@
 	/// value on a single device, so offering to do so would be a lie.
 	interface KeyEditor {
 		key: DevicePref;
+		/// False for a setting nothing reads: one a device already holds still
+		/// reads by name and can be cleared.
+		offered?: false;
 		shape:
 			| { kind: 'bool' }
 			| { kind: 'number'; min?: number; max?: number; step?: number; unit?: string }
@@ -329,6 +332,7 @@
 		},
 		{
 			key: 'units_pace_format',
+			offered: false,
 			shape: {
 				kind: 'enum',
 				options: [
@@ -340,6 +344,8 @@
 			},
 		},
 	]);
+
+	const offeredKeys = $derived(overridableKeys.filter((k) => k.offered !== false));
 
 	let addingForDevice = $state<string | null>(null);
 	let addBusy = $state(false);
@@ -360,8 +366,8 @@
 		// back to the first key if every key is set (the user will
 		// just overwrite).
 		const firstMissing =
-			overridableKeys.find((k) => !(k.key in existing))?.key ??
-			overridableKeys[0].key;
+			offeredKeys.find((k) => !(k.key in existing))?.key ??
+			offeredKeys[0].key;
 		addKey = firstMissing;
 		resetAddValues();
 	}
@@ -610,7 +616,7 @@
 			<label class="field">
 				<span class="field-label">{m('settingsDevices.fieldKey')}</span>
 				<select bind:value={addKey} class="input">
-					{#each overridableKeys as k}
+					{#each offeredKeys as k}
 						<option value={k.key}>{m(DEVICE_PREF_NAMES[k.key])}</option>
 					{/each}
 				</select>
@@ -883,7 +889,7 @@
 		.device-name { grid-column: 1 / -1; }
 		.device-label { margin-block: 0; }
 	}
-	@media (max-width: 22rem) {
+	@media (max-width: 23rem) {
 		.overrides li { grid-template-columns: minmax(0, 1fr); }
 		.override-clear { grid-area: auto; justify-self: start; }
 	}

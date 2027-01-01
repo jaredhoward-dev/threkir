@@ -2597,7 +2597,7 @@ export const messages = {
 	"settingsDevices.removeConfirmMessage": "このデバイスとそのデバイスごとの設定を削除しますか？この操作は取り消せません。",
 	"settingsDevices.resetConfirmLabel": "リセット",
 	"settingsDevices.removeConfirmLabel": "削除",
-	"settingsDevices.fieldKey": "キー",
+	"settingsDevices.fieldKey": "設定",
 	"settingsDevices.fieldValue": "値",
 	"settingsDevices.toggleOn": "オン",
 	"settingsDevices.toggleOff": "オフ",
