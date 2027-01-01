@@ -542,8 +542,24 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
           : l10n.safetyContactOfSmsNoChange);
     } catch (e) {
       debugPrint('safety sms opt-in failed: $e');
-      _banner(l10n.safetyContactOfSmsFailed(friendlyError(l10n, e)),
-          onRetry: () => _setContactOfSms(rel, value));
+      // The server may have saved it and lost the reply (decisions § 3745).
+      final standing = await _readStanding(api, rel.id);
+      final error = friendlyError(l10n, e);
+      final held = _contactOf.where((r) => r.id == rel.id).firstOrNull;
+      switch (standing) {
+        case _Standing.unread:
+          _banner(l10n.safetyAnswerUnread(error),
+              onRetry: () => _setContactOfSms(rel, value));
+        case _Standing.contact when held?.isSmsOptedIn == value:
+          _banner(value
+              ? l10n.safetyContactOfSmsOnToast
+              : l10n.safetyContactOfSmsOffToast);
+        case _Standing.contact:
+          _banner(l10n.safetyContactOfSmsFailed(error),
+              onRetry: () => _setContactOfSms(rel, value));
+        case _Standing.open || _Standing.gone:
+          _banner(l10n.safetyContactOfSmsNoChange);
+      }
     } finally {
       if (mounted) setState(() => _contactOfBusyId = null);
     }

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme, ListSkeleton;
 
+import '../lib/auth_error.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_safety_screen.dart';
@@ -224,6 +225,12 @@ class _ContactOfApi extends ApiClient {
   final bool optInResult;
   bool optedIn = false;
   bool withdrawn = false;
+
+  /// The SMS choice throws: after saving it, or without.
+  bool optInReplyLost = false;
+  bool optInRefused = false;
+  bool readsFail = false;
+  int reads = 0;
   final List<({String id, bool optIn})> optInCalls = [];
   final List<String> declines = [];
   final List<String> removes = [];
@@ -239,22 +246,31 @@ class _ContactOfApi extends ApiClient {
       const [];
 
   @override
-  Future<List<SafetyContactOf>> fetchSafetyContactOf() async => withdrawn
-      ? const []
-      : [
-          SafetyContactOf(
-            id: 'rel-1',
-            ownerId: 'owner-1',
-            ownerName: 'Jordan',
-            hasPhone: hasPhone,
-            smsOptInAt: optedIn ? DateTime.utc(2026, 5, 2) : null,
-            createdAt: DateTime.utc(2026, 5, 1),
-          ),
-        ];
+  Future<List<SafetyContactOf>> fetchSafetyContactOf() async {
+    reads++;
+    if (readsFail) throw Exception('network down');
+    return withdrawn
+        ? const []
+        : [
+            SafetyContactOf(
+              id: 'rel-1',
+              ownerId: 'owner-1',
+              ownerName: 'Jordan',
+              hasPhone: hasPhone,
+              smsOptInAt: optedIn ? DateTime.utc(2026, 5, 2) : null,
+              createdAt: DateTime.utc(2026, 5, 1),
+            ),
+          ];
+  }
 
   @override
   Future<bool> setSafetySmsOptIn(String id, bool optIn) async {
     optInCalls.add((id: id, optIn: optIn));
+    if (optInRefused) throw Exception('network down');
+    if (optInReplyLost) {
+      optedIn = optIn;
+      throw Exception('network down');
+    }
     if (optInResult) optedIn = optIn;
     return optInResult;
   }
@@ -1552,6 +1568,41 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 6));
     });
+
+    for (final (name, saved, readsFail, on) in const [
+      ('saved with its reply lost is shown and said as saved', true, false, true),
+      ('not saved is shown as it was, and said to have failed', false, false,
+        false),
+      ('that cannot be read back is claimed neither way', true, true, false),
+    ]) {
+      testWidgets('an SMS choice $name', (tester) async {
+        final api = await pumpContactOf(tester);
+        api
+          ..optInReplyLost = saved
+          ..optInRefused = !saved
+          ..readsFail = readsFail;
+        final toggle = find.widgetWithText(
+            SwitchListTile, 'Alert me by SMS as well as email');
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final error = friendlyError(l10n, Exception('network down'));
+        final lines = {
+          l10n.safetyContactOfSmsOnToast: saved && !readsFail,
+          l10n.safetyContactOfSmsFailed(error): !saved,
+          l10n.safetyAnswerUnread(error): readsFail,
+        };
+        for (final MapEntry(key: line, value: shown) in lines.entries) {
+          expect(find.text(line), shown ? findsOneWidget : findsNothing);
+        }
+        expect(tester.widget<SwitchListTile>(toggle).value, on);
+        if (!saved) {
+          expect(api.reads, 2, reason: 'the failure is said over a fresh read');
+        }
+        await tester.pump(const Duration(seconds: 7));
+      });
+    }
 
     testWidgets('withdrawing declines, never the owner-scoped remove',
         (tester) async {
