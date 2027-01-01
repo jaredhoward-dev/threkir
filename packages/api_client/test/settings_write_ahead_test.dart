@@ -392,6 +392,7 @@ void main() {
     expect(restarted.isServerHydrated, isFalse);
     expect(restarted.isUniversalKnown('preferred_unit'), isTrue);
     expect(restarted.isUniversalKnown('privacy_zones'), isFalse);
+    expect(restarted.isDeviceKnown('auto_live_share'), isFalse);
 
     final online = await _open(_Server(), cache);
     await online.load();
@@ -401,6 +402,14 @@ void main() {
     await later.load();
     expect(later.isServerHydrated, isFalse);
     expect(later.isUniversalKnown('privacy_zones'), isTrue);
+    expect(later.isDeviceKnown('auto_live_share'), isTrue);
+
+    // A change queued on top of a copy the server gave takes nothing from it.
+    await later.updateUniversal({'default_activity': 'run'});
+    final edited = await _open(dead, cache);
+    await edited.load();
+    expect(edited.isServerHydrated, isFalse);
+    expect(edited.isUniversalKnown('privacy_zones'), isTrue);
   });
 
   test('an id survives storage, and an entry stored without one says so', () {

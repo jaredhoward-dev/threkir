@@ -122,6 +122,8 @@ class _Api extends ApiClient {
     this.failRoutes = false,
     this.tickedParks = const [],
     this.failTicks = false,
+    this.failBookmarks = false,
+    this.failCourses = false,
     this.signedIn = true,
     this.races = const [],
     this.failRaces = false,
@@ -178,6 +180,8 @@ class _Api extends ApiClient {
   int routeReads = 0;
   int nearestReads = 0;
   int tickReads = 0;
+  bool failBookmarks;
+  bool failCourses;
   String? lastFilter;
 
   @override
@@ -195,7 +199,16 @@ class _Api extends ApiClient {
 
   @override
   Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
-      const [];
+      failBookmarks
+          ? throw StateError('offline')
+          : [
+              for (final p in pins)
+                cm.Route(
+                    id: p.id,
+                    name: p.name,
+                    waypoints: _line,
+                    distanceMetres: 5000),
+            ];
 
   @override
   Future<List<cm.DiscoverableRoutePin>> fetchDiscoverableRoutesInBbox({
@@ -218,7 +231,8 @@ class _Api extends ApiClient {
   Future<List<cm.ParkListing>> fetchParks() async => parks;
 
   @override
-  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async => courses;
+  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async =>
+      failCourses ? throw StateError('offline') : courses;
 
   @override
   Future<List<cm.GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
@@ -1351,6 +1365,43 @@ void main() {
     expect(find.byKey(const ValueKey('explore-card-p2')), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-card-done')), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('a saved route is not offered for saving when the saved ones '
+      'were not read', (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')], failBookmarks: true);
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-a')), 'the pin');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _raised(tester);
+    final save = find.byKey(const ValueKey('explore-card-save'));
+    expect(save, findsNothing);
+    expect(find.text('Could not load your bookmarked routes'), findsOneWidget);
+
+    api.failBookmarks = false;
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('explore-card-save-unread')),
+        matching: find.text('Retry')));
+    await _settle(tester, save, 'the save button');
+    expect(tester.widget<IconButton>(save).tooltip, 'Remove from your library');
+    expect(find.byKey(const ValueKey('explore-card-save-unread')), findsNothing);
+  });
+
+  testWidgets('parks whose courses were not read say so, with Retry',
+      (tester) async {
+    final api =
+        _Api(parks: [_park('p1', 'Beaver Lake Park')], failCourses: true);
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    final failed = find.byKey(const ValueKey('explore-load-failed'));
+    await _settle(tester, failed, 'the note');
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+
+    api.failCourses = false;
+    await _raised(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));
+    await tester.tap(find.byKey(const ValueKey('explore-retry')));
+    await pumpUntil(tester, () => failed.evaluate().isEmpty,
+        describe: 'the note gone');
   });
 
   testWidgets('a failed ticks read leaves the parks as they are, with no tick',

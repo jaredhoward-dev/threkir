@@ -107,6 +107,9 @@ safety contacts a "may be overdue" alert with the live link — once.
    U scope, null = off). Fail-closed: no threshold → no scan match → no
    email, even with confirmed contacts. Both prefs surface on the safety
    settings screens next to the contacts they depend on.
+   On the phone, settings that were not read show an error with Retry in
+   place of the controls: "Off" would be a guess, and changing it would
+   write over the account's own window.
 
 ## Design
 

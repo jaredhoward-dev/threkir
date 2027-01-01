@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart'
         SectionHeader;
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../e164.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../off_route_flag.dart';
@@ -102,7 +105,12 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPrefs();
+    if (_prefsKnown) {
+      _loadPrefs();
+    } else {
+      unawaited(_readPrefs());
+    }
+    widget.settingsSync?.addListener(_onSync);
     _load();
     _probeSafetyAudience();
   }
@@ -134,7 +142,46 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   /// or cache-backed offline).
   bool get _prefsEditable => widget.settingsSync?.synced == true;
 
+  // Off is a claim that nobody will be alerted, and a change made from a
+  // guessed value is written over the real one, so until every control here
+  // is known none is drawn.
+  bool _prefsRead = false;
+  bool _prefsFailed = false;
+
+  bool get _prefsKnown {
+    final sync = widget.settingsSync;
+    if (sync == null) return true;
+    final service = sync.service;
+    return service != null &&
+        service.isUniversalKnown(SettingsKeys.safetyOverdueMinutes) &&
+        service.isUniversalKnown(SettingsKeys.safetyOffRouteAlerts) &&
+        service.isDeviceKnown(SettingsKeys.autoLiveShare);
+  }
+
+  Future<void> _readPrefs() async {
+    if (_prefsFailed) setState(() => _prefsFailed = false);
+    try {
+      await widget.settingsSync?.reloadedService().timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('safety settings not read: $e');
+    }
+    if (!mounted || _prefsRead) return;
+    setState(() {
+      if (_prefsKnown) {
+        _loadPrefs();
+      } else {
+        _prefsFailed = true;
+      }
+    });
+  }
+
+  void _onSync() {
+    if (mounted && !_prefsRead && _prefsKnown) setState(_loadPrefs);
+  }
+
   void _loadPrefs() {
+    _prefsRead = true;
+    _prefsFailed = false;
     final service = widget.settingsSync?.service;
     if (service == null) return;
     final overdue = service.effective<num>(SettingsKeys.safetyOverdueMinutes);
@@ -226,6 +273,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
 
   @override
   void dispose() {
+    widget.settingsSync?.removeListener(_onSync);
     _emailCtl.dispose();
     _phoneCtl.dispose();
     super.dispose();
@@ -614,51 +662,64 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),
-                // The window sits under its label, full width: as a trailing
-                // control "Désactivée" at 2x left the label no room on a
-                // 320 dp phone.
-                ListTile(
-                  title: Text(l10n.safetyOverdueLabel),
-                  subtitle: DropdownButton<int?>(
-                    isExpanded: true,
-                    value: _overdueMinutes,
-                    onChanged: _prefsEditable ? (v) => _setOverdueMinutes(v) : null,
-                    items: [
-                      DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text(l10n.safetyOverdueOff),
-                      ),
-                      for (final minutes in _overdueChoices)
+                if (_prefsFailed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: AppErrorState.inline(
+                      key: const ValueKey('safety-settings-unread'),
+                      message: l10n.profileSectionError,
+                      onRetry: _readPrefs,
+                    ),
+                  )
+                else if (!_prefsRead)
+                  ListSkeleton.section(label: l10n.commonLoading, rows: 2)
+                else ...[
+                  // The window sits under its label, full width: as a trailing
+                  // control "Désactivée" at 2x left the label no room on a
+                  // 320 dp phone.
+                  ListTile(
+                    title: Text(l10n.safetyOverdueLabel),
+                    subtitle: DropdownButton<int?>(
+                      isExpanded: true,
+                      value: _overdueMinutes,
+                      onChanged: _prefsEditable ? (v) => _setOverdueMinutes(v) : null,
+                      items: [
                         DropdownMenuItem<int?>(
-                          value: minutes,
-                          child: Text(l10n.safetyOverdueMinutesOption(minutes)),
+                          value: null,
+                          child: Text(l10n.safetyOverdueOff),
                         ),
-                    ],
+                        for (final minutes in _overdueChoices)
+                          DropdownMenuItem<int?>(
+                            value: minutes,
+                            child: Text(l10n.safetyOverdueMinutesOption(minutes)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                ListRow.toggle(
-                  title: l10n.safetyAutoLiveShareTitle,
-                  subtitle: _safetyAudienceEnabled
-                      ? l10n.safetyAutoLiveShareSafetySubtitle
-                      : l10n.safetyAutoLiveShareSubtitle,
-                  value: _autoLiveShare,
-                  onChanged: _prefsEditable ? _setAutoLiveShare : null,
-                ),
-                if (_offRouteEnabled)
                   ListRow.toggle(
-                    title: l10n.safetyOffRouteTitle,
-                    subtitle: l10n.safetyOffRouteSubtitle,
-                    value: _offRouteAlerts,
-                    onChanged: _prefsEditable ? _setOffRouteAlerts : null,
+                    title: l10n.safetyAutoLiveShareTitle,
+                    subtitle: _safetyAudienceEnabled
+                        ? l10n.safetyAutoLiveShareSafetySubtitle
+                        : l10n.safetyAutoLiveShareSubtitle,
+                    value: _autoLiveShare,
+                    onChanged: _prefsEditable ? _setAutoLiveShare : null,
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    l10n.safetyOverdueNote,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  if (_offRouteEnabled)
+                    ListRow.toggle(
+                      title: l10n.safetyOffRouteTitle,
+                      subtitle: l10n.safetyOffRouteSubtitle,
+                      value: _offRouteAlerts,
+                      onChanged: _prefsEditable ? _setOffRouteAlerts : null,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      l10n.safetyOverdueNote,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
                   ),
-                ),
+                ],
                 if (_pendingFailed) ...[
                   const SizedBox(height: 16),
                   const Divider(height: 1),

@@ -63,6 +63,7 @@ import '../run_stats.dart' show haversineMetres;
 import '../screen_names.dart';
 import '../social_service.dart' show SocialService;
 import '../training_service.dart' show TrainingService;
+import '../widgets/error_state.dart';
 import '../widgets/explore_heat.dart';
 import '../widgets/explore_map_chrome.dart'
     show ExploreSelectedCard, showExplorePicker, showExploreSearch;
@@ -407,7 +408,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
 
   (SheetState, bool)? _raisedFor;
 
-  Set<String> _bookmarkedIds = const {};
+  /// Null until read, so no card calls a route unsaved on a guess.
+  Set<String>? _bookmarkedIds;
+  bool _bookmarksFailed = false;
   final Set<String> _bookmarkBusy = {};
   bool _arming = false;
 
@@ -452,7 +455,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   void onAuthUserChanged(String? userId) {
     setState(() {
       _tickedParks = const {};
-      _bookmarkedIds = const {};
+      _bookmarkedIds = null;
+      _bookmarksFailed = false;
     });
     _ticksAsked = false;
     _ensureCatalogues();
@@ -598,12 +602,18 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     final api = widget.apiClient;
     final userId = api?.userId;
     if (api == null || userId == null) return;
+    if (_bookmarksFailed) setState(() => _bookmarksFailed = false);
     try {
-      final saved = await api.fetchBookmarkedRoutes(limit: 1000);
+      final saved = await api
+          .fetchBookmarkedRoutes(limit: 1000)
+          .timeout(kBackendLoadTimeout);
       if (!mounted || api.userId != userId) return;
       setState(() => _bookmarkedIds = {for (final r in saved) r.id});
     } catch (e) {
       debugPrint('fetchBookmarkedRoutes failed: $e');
+      if (mounted && api.userId == userId) {
+        setState(() => _bookmarksFailed = true);
+      }
     }
   }
 
@@ -631,10 +641,13 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     try {
       final parks = await api.fetchParks();
       List<cm.ParkCourseSummary> courses = const [];
+      var coursesFailed = false;
       try {
         courses = await api.fetchAllParkCourses();
       } catch (e) {
-        // L4: a park with a stored centroid still gets its pin.
+        // L4: a park with a stored centroid still gets its pin. One without
+        // is missing, so the map says it did not load everything.
+        coursesFailed = true;
         debugPrint('explore park courses read failed: ${safeErrorLabel(e)}');
       }
       final byPark = <String, List<cm.ParkCourseSummary>>{};
@@ -649,6 +662,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         ];
         _coursesByPark = byPark;
         _parksLoading = false;
+        _parksFailed = coursesFailed;
       });
       _fitAll();
     } catch (e) {
@@ -1380,15 +1394,15 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   /// fails.
   Future<void> _toggleBookmark(ExploreRouteItem item) async {
     final api = widget.apiClient;
-    if (api == null || api.userId == null) return;
+    final saved = _bookmarkedIds;
+    if (api == null || api.userId == null || saved == null) return;
     final id = item.id;
     if (_bookmarkBusy.contains(id)) return;
     final l10n = AppLocalizations.of(context);
-    final wasSaved = _bookmarkedIds.contains(id);
+    final wasSaved = saved.contains(id);
     setState(() {
       _bookmarkBusy.add(id);
-      _bookmarkedIds =
-          wasSaved ? ({..._bookmarkedIds}..remove(id)) : {..._bookmarkedIds, id};
+      _bookmarkedIds = wasSaved ? ({...saved}..remove(id)) : {...saved, id};
     });
     try {
       if (wasSaved) {
@@ -1407,8 +1421,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       if (!mounted) return;
       setState(() {
         _bookmarkedIds = wasSaved
-            ? {..._bookmarkedIds, id}
-            : ({..._bookmarkedIds}..remove(id));
+            ? {...?_bookmarkedIds, id}
+            : ({...?_bookmarkedIds}..remove(id));
       });
       showTopBanner(context, l10n.routeDetailBookmarkFailed(friendlyError(l10n, e)));
     } finally {
@@ -2023,18 +2037,25 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
             icon: const Icon(Icons.directions_run),
             label: Text(l10n.exploreMapRunThisRoute),
           ),
-          if (_signedIn)
+          if (_signedIn && (_bookmarkedIds != null || !_bookmarksFailed))
             IconButton(
               key: const ValueKey('explore-card-save'),
-              onPressed: _bookmarkBusy.contains(item.id)
-                  ? null
-                  : () => _toggleBookmark(item),
-              tooltip: _bookmarkedIds.contains(item.id)
+              onPressed:
+                  _bookmarkedIds == null || _bookmarkBusy.contains(item.id)
+                      ? null
+                      : () => _toggleBookmark(item),
+              tooltip: _bookmarkedIds?.contains(item.id) ?? false
                   ? l10n.exploreRoutesRemoveFromLibrary
                   : l10n.exploreRoutesSaveToLibrary,
-              icon: Icon(_bookmarkedIds.contains(item.id)
+              icon: Icon(_bookmarkedIds?.contains(item.id) ?? false
                   ? Icons.bookmark
                   : Icons.bookmark_border),
+            ),
+          if (_signedIn && _bookmarkedIds == null && _bookmarksFailed)
+            AppErrorState.inline(
+              key: const ValueKey('explore-card-save-unread'),
+              message: l10n.routesBookmarksLoadFailed,
+              onRetry: _loadBookmarkedIds,
             ),
         ],
       ExploreParkItem() => [
