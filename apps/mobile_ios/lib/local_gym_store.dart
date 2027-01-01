@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show TimeoutException, unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -1066,12 +1066,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// § 3684), in the same turn of the write chain, so nothing the next
   /// account does can come between. Emptied whatever becomes of that.
   Future<void> clearForSignOut(String? departing) async {
+    _signOuts++;
     final d = dir;
     if (d == null) return clear();
     await serialiseStoreWrite(d.path, () async {
       try {
         await GymDiscardsOwed.rememberDeletes(d,
-                owner: departing, answered: {..._deletesAnswered})
+                owner: departing, answered: _deletesAnswered)
             .timeout(kGymDeletesNotedWithin);
       } catch (e) {
         debugPrint('$debugLabel: waiting deletes not remembered: $e');
@@ -1079,6 +1080,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       await clear();
     });
   }
+
+  /// Counted as a sign-out begins, before the store is emptied for it.
+  int _signOuts = 0;
 
   /// Deletes the account has answered whose tombstones are still here.
   final Set<String> _deletesAnswered = {};
@@ -1111,9 +1115,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// without the sign-out ([pushDelete]); only an edit made here since drops
   /// it. A read that fails leaves it for the next time. Never throws.
   Future<bool> carryOutDiscards(ApiClient api) async {
+    final d = dir;
+    if (d == null) return false;
+    // A sign-out still being finished is writing down what is owed.
+    await serialiseStoreWrite(d.path, () async {});
+    return _carryOutOwed(api);
+  }
+
+  Future<bool> _carryOutOwed(ApiClient api) async {
     final mark = accountMark();
     final owner = mark.owner;
-    if (owner == null || dir == null) return false;
+    if (owner == null) return false;
     var waiting = false;
     final owed = await GymDiscardsOwed.load(owner);
     for (final MapEntry(key: id, value: delete) in owed.entries) {
@@ -1174,6 +1186,10 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         if (queued == null) continue;
         waiting = true;
         _dropOlderSetsOf(id);
+      } on TimeoutException {
+        // One wait, not one for each: a screen is waiting behind this.
+        debugPrint('$debugLabel: discards not carried out: no answer');
+        break;
       } catch (e) {
         debugPrint('$debugLabel: discard of $id not carried out: $e');
       }
@@ -1300,6 +1316,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// asked about with [ask], by id: one moved to an earlier date is on the
   /// account still (decisions § 3545). Answers the page, or null when the store
   /// was emptied by a sign-out meanwhile and nothing was taken.
+  ///
+  /// The deletes the account is owed are queued first ([carryOutDiscards]), so
+  /// no screen that refreshes shows a deleted workout again.
   Future<
       List<
           ({
@@ -1314,11 +1333,14 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
                     })>>
             Function()
         fetch, {
+    required ApiClient api,
     int? fetchLimit,
     required Future<List<GymServerWorkout>> Function(List<String> ids) ask,
   }) async {
+    var queued = false;
     Future<({List<GymServerWorkout> page, AskedRows<GymServerWorkout>? asked})>
         read() async {
+      queued = await carryOutDiscards(api);
       final page = await fetch();
       if (fetchLimit == null || page.length < fetchLimit) {
         return (page: page, asked: null);
@@ -1345,6 +1367,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       (fresh) => replaceFromServer(fresh.page,
           fetchLimit: fetchLimit, asked: fresh.asked),
     );
+    if (queued) {
+      unawaited(syncWithServer(api).then<void>((_) {}, onError: (Object e) {
+        debugPrint('$debugLabel: deletes owed not sent: $e');
+      }));
+    }
     return fresh?.page;
   }
 
@@ -2071,7 +2098,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// first save of it still on its way is refused (decisions § 3658).
   @override
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
-    final owner = OfflineSyncStore.currentUserIdProvider?.call();
+    String? signedIn() => OfflineSyncStore.currentUserIdProvider?.call();
+    final owner = signedIn();
+    final signOuts = _signOuts;
     final id = stored.id;
     final owed = owner == null ? null : (await GymDiscardsOwed.load(owner))[id];
     // One finished here, deleted, and finished nowhere else is read back from
@@ -2100,6 +2129,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         return;
       }
     }
+    if (signedIn() != owner) {
+      throw StateError('signed out before the delete of $id was sent');
+    }
     final TrashMove answer;
     try {
       answer = await sendDelete(
@@ -2110,12 +2142,24 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         permanently: () => open ? api.discardGymSession(id) : api.deleteGymWorkout(id),
       );
     } on DeleteNotKept {
-      if (owner != null) await GymDiscardsOwed.forget(owner, id);
+      // Signed out meanwhile, nobody has been told: it is asked again then.
+      if (owner != null && signedIn() == owner && signOuts == _signOuts) {
+        await GymDiscardsOwed.forget(owner, id);
+      }
       rethrow;
     }
     noteDeleteAnswer(stored.id, answer);
-    // Signed out while it was out, the answer may be to nobody's request.
-    if (owner != OfflineSyncStore.currentUserIdProvider?.call()) return;
+    // Signed out while it was out, the answer may be to nobody's request. Not
+    // one from Recently deleted, which answers only who is signed in, and
+    // `moved` only to whose workout it is.
+    final now = signedIn();
+    final taken = switch (answer) {
+      TrashMove.moved => true,
+      TrashMove.notFound => now == null || now == owner,
+      _ => now == owner && signOuts == _signOuts,
+    };
+    if (!taken) return;
+    // Before the wait: the sign-out may be writing down what is owed.
     _deletesAnswered.add(id);
     // Now, or one restored from Recently deleted would be deleted again.
     if (owner != null) await GymDiscardsOwed.forget(owner, stored.id);

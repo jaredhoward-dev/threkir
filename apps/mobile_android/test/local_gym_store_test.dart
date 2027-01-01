@@ -1364,12 +1364,12 @@ void main() {
 
         await expectLater(
             store.refreshFromServer(() async => throw Exception('offline'),
-                fetchLimit: kGymFetchLimit, ask: _noAsk),
+                api: _FakeGymApi(), fetchLimit: kGymFetchLimit, ask: _noAsk),
             throwsException);
         expect(store.olderSetsMissing, isTrue);
 
         await store.refreshFromServer(() async => _page(3),
-            fetchLimit: kGymFetchLimit, ask: _noAsk);
+            api: _FakeGymApi(), fetchLimit: kGymFetchLimit, ask: _noAsk);
         expect(store.olderSetsMissing, isFalse);
         expect((await restarted()).olderSetsMissing, isFalse);
       });
@@ -1808,6 +1808,7 @@ void main() {
             await answer.future;
             return _page(count);
           },
+          api: _FakeGymApi(),
           fetchLimit: 3,
           ask: _noAsk,
         );
@@ -1826,7 +1827,7 @@ void main() {
     test('and one with no sign-out is taken and answered', () async {
       final page =
           await store.refreshFromServer(() async => _page(2),
-              fetchLimit: 3, ask: _noAsk);
+              api: _FakeGymApi(), fetchLimit: 3, ask: _noAsk);
       expect(page, hasLength(2));
       expect(store.rowsById, hasLength(2));
     });

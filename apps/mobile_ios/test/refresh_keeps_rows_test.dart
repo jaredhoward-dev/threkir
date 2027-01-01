@@ -323,6 +323,7 @@ void main() {
                 _workout('w1'),
                 _workout('w0', startedAt: DateTime.utc(2026, 5, 1)),
               ],
+          api: _Refusing(),
           fetchLimit: 2,
           ask: (ids) {
             asked.addAll(ids);

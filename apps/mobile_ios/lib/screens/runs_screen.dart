@@ -351,6 +351,7 @@ class _RunsScreenState extends State<RunsScreen>
         () => api
             .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
             .timeout(kBackendLoadTimeout),
+        api: api,
         fetchLimit: kGymFetchLimit,
         ask: api.fetchGymWorkoutsWithSetsByIds,
       );
