@@ -1785,10 +1785,12 @@ now strictly faster than before, or newly filled (`previous_time_s` null). The
 unique key means a run that leaves the cache and returns is not logged again.
 For each run with no earlier row, a start within the last 7 days and
 `private.run_is_news` true it also inserts one `personal_record` notification.
-`private.run_is_news(p_user_id, p_source, p_metadata, p_started_at)`
+`private.run_is_news(p_user_id, p_source, p_metadata, p_started_at, p_external_id)`
 (`20280817100300`, no client EXECUTE) is true for a run that is no import, and
 for a Strava one under 7 days old, not restored, when the runner's `integrations`
-row is live, its `last_sync_at` is before the run, and no later Strava run is held. **RLS:** owner SELECT only
+row is live, no later Strava run is held, and either `webhook_events` holds
+Strava's notice that the activity was created (`webhook_events_strava_activity`)
+or `last_sync_at` is under 7 days old and before the run. **RLS:** owner SELECT only
 (`personal_record_improvements_self_select`); `anon` / `authenticated` hold no
 other privilege. Exported as `personal_record_improvements.json` by both DSAR
 specs; cascades with the run and the account. Index
@@ -2899,7 +2901,7 @@ Add `authenticated` to the revoke list when no client role should hold it at all
 trigger calls). 519 migrations write a function-level `from public, anon` revoke
 today (494 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1224 migrations in version order and fails the PR on
+keeps it — it replays all 1225 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

@@ -3,14 +3,14 @@
 -- still announces the run it delivers as it happens.
 
 begin;
-select plan(15);
+select plan(21);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('1a000000-0000-0000-0000-0000000000a' || n)::uuid, 'authenticated', 'authenticated',
        'news-' || n || '@imports.local', '', now(), now()
-  from generate_series(1, 4) n;
+  from generate_series(1, 7) n;
 insert into user_profiles (id, display_name)
-select ('1a000000-0000-0000-0000-0000000000a' || n)::uuid, 'News ' || n from generate_series(1, 4) n;
+select ('1a000000-0000-0000-0000-0000000000a' || n)::uuid, 'News ' || n from generate_series(1, 7) n;
 select tests.confirm_consent();
 delete from notifications;
 
@@ -86,12 +86,49 @@ select is(pg_temp.told(3), 0, 'an archive added after unlinking announces nothin
 select pg_temp.add(4, 'watch', interval '1 hour', 1500);
 select cmp_ok(pg_temp.told(4), '>=', 2, 'a first run recorded here announces its record and its badges');
 
+-- Strava's own notice of the activity, whatever the sync is doing.
+create function pg_temp.deliver(p_user int, p_activity text, p_ago interval, p_secs int, p_event text default 'create')
+returns void language sql as $$
+  insert into public.webhook_events (provider, event_id)
+  values ('strava', '99000' || p_user || ':' || p_activity || ':' || p_event || ':1790000000');
+  insert into public.runs (user_id, started_at, duration_s, distance_m, source, metadata, external_id)
+  values (('1a000000-0000-0000-0000-0000000000a' || p_user)::uuid, now() - p_ago, p_secs, 5000, 'strava',
+          '{"imported_from":"strava"}', 'strava:' || p_activity);
+$$;
+insert into integrations (user_id, provider, external_id, last_sync_at) values
+  ('1a000000-0000-0000-0000-0000000000a5', 'strava', '990005', now() - interval '30 minutes'),
+  ('1a000000-0000-0000-0000-0000000000a6', 'strava', '990006', null),
+  ('1a000000-0000-0000-0000-0000000000a7', 'strava', '990007', now() - interval '400 days');
+select pg_temp.add(u, 'strava', interval '20 days', 1800, '{"imported_from":"strava"}') from unnest(array[5, 6]) u;
+delete from notifications;
+select pg_temp.deliver(5, '501', interval '1 hour', 1500);
+select is((select count(*)::int from notifications where kind = 'personal_record'
+            and user_id = '1a000000-0000-0000-0000-0000000000a5'), 1,
+  'a record Strava delivers is announced though a sync ended after the run began');
+select pg_temp.deliver(6, '601', interval '2 hours', 1500);
+select is((select count(*)::int from notifications where kind = 'personal_record'
+            and user_id = '1a000000-0000-0000-0000-0000000000a6'), 1,
+  'and though the first sync never ended');
+select pg_temp.deliver(6, '6011', interval '90 minutes', 1400, 'update');
+select pg_temp.add(6, 'strava', interval '80 minutes', 1300, '{"imported_from":"strava"}');
+select is((select count(*)::int from notifications where kind = 'personal_record'
+            and user_id = '1a000000-0000-0000-0000-0000000000a6'), 1,
+  'an edit''s notice, or none, is no delivery');
+select pg_temp.add(7, 'strava', n * interval '1 day', 1500 + n, '{"imported_from":"strava"}')
+  from generate_series(30, 1, -1) n;
+select is(pg_temp.told(7), 0, 'the history of an account linked again after a year announces nothing');
+select is(private.run_is_news('1a000000-0000-0000-0000-0000000000a6', 'strava', '{}', now(), 'strava:60'), false,
+  'another activity whose number begins the same is not this one');
+update integrations set disconnected_at = now() where user_id = '1a000000-0000-0000-0000-0000000000a5';
+select is(private.run_is_news('1a000000-0000-0000-0000-0000000000a5', 'strava', '{}', now(), 'strava:501'), false,
+  'nor does a link that has ended deliver');
+
 set local role authenticated;
 select throws_ok(
-  $$ select private.run_is_news('1a000000-0000-0000-0000-0000000000a1', 'app', '{}', now()) $$,
+  $$ select private.run_is_news('1a000000-0000-0000-0000-0000000000a1', 'app', '{}', now(), null) $$,
   '42501', null, 'no client can ask it');
 reset role;
-select is(private.run_is_news('1a000000-0000-0000-0000-0000000000a1', 'app', null, now()), true,
+select is(private.run_is_news('1a000000-0000-0000-0000-0000000000a1', 'app', null, now(), null), true,
   'a run with no details is one recorded here');
 
 select * from finish();

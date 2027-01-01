@@ -3,17 +3,18 @@
 --
 -- Both announcements went by age: a run under seven days old was news whoever
 -- wrote it. An archive or a health store can arrive newest first, so each of last
--- week's runs was compared with an empty history and announced, in the app, by push and by email, as a record or a
--- first badge the runner had held for years.
+-- week's runs was compared with an empty history and announced, in the app, by
+-- push and by email, as a record or a first badge the runner had held for years.
 --
 -- private.run_is_news says what may be announced: a run that is no import, as
--- before, and one a linked Strava account delivers as it happens. The second
--- is told from the sync that fills the history by three facts the database
--- holds: that sync has been walked to its end at least once (last_sync_at,
--- null until then), the run started after it, and no later Strava run is on the
--- account already, so an activity added to Strava late stays quiet. A sync that
--- catches up on a few missed days still announces their records: it walks oldest
--- first, over a history already held.
+-- before, and one a linked Strava account delivers as it happens. Two facts the
+-- database holds tell the second from a sync that fills the history. Strava's
+-- own notice of the activity leaves a webhook_events row before the run is
+-- written, on both receivers, whatever the sync is doing. And a sync that had
+-- reached its end in the last seven days is only catching up, oldest first, over
+-- a history already held, when a run started after that end. Either way the run
+-- is under seven days old and no later Strava run is on the account, so an
+-- activity added to Strava late stays quiet.
 -- Everything is still earned, logged and counted.
 --
 -- Rejected: a mark in runs.metadata set by the worker, which would announce
@@ -23,7 +24,7 @@
 set search_path = public, extensions;
 
 create or replace function private.run_is_news(
-  p_user_id uuid, p_source text, p_metadata jsonb, p_started_at timestamptz
+  p_user_id uuid, p_source text, p_metadata jsonb, p_started_at timestamptz, p_external_id text
 )
 returns boolean
 language sql
@@ -39,7 +40,16 @@ as $$
          where i.user_id = p_user_id
            and i.provider = 'strava'
            and i.disconnected_at is null
-           and i.last_sync_at < p_started_at
+           and (
+             (i.last_sync_at < p_started_at and i.last_sync_at > now() - interval '7 days')
+             or exists (
+               select 1 from webhook_events w
+                where w.provider = 'strava'
+                  and w.event_id collate "C" > i.external_id || ':' || substr(p_external_id, 8) || ':create:'
+                  and w.event_id collate "C" < i.external_id || ':' || substr(p_external_id, 8) || ':create;'
+                  and p_external_id like 'strava:%'
+             )
+           )
       )
       and not exists (
         select 1 from runs r
@@ -50,11 +60,11 @@ as $$
   end;
 $$;
 
-comment on function private.run_is_news(uuid, text, jsonb, timestamptz) is
+comment on function private.run_is_news(uuid, text, jsonb, timestamptz, text) is
   'Whether a run may be announced as a record or a badge: recorded here, or delivered by a linked Strava account as '
   'it happened. Never an import filling a history. 20280817100300.';
 
-revoke execute on function private.run_is_news(uuid, text, jsonb, timestamptz) from public, anon, authenticated;
+revoke execute on function private.run_is_news(uuid, text, jsonb, timestamptz, text) from public, anon, authenticated;
 
 create or replace function public.trigger_award_achievements_runs()
  RETURNS trigger
@@ -69,7 +79,7 @@ begin
   -- Quiet when the statement holds no run that is news (private.run_is_news).
   if tg_op <> 'DELETE' then
     select coalesce(
-             not bool_or(private.run_is_news(n.user_id, n.source, n.metadata, n.started_at)),
+             not bool_or(private.run_is_news(n.user_id, n.source, n.metadata, n.started_at, n.external_id)),
              false)
       into v_quiet
       from new_runs n;
@@ -135,7 +145,7 @@ begin
   select p_user, 'personal_record', i.run_id, 'run', i.run_id
   from (select distinct run_id from improved where achieved_at >= now() - interval '7 days') i
   join runs r on r.id = i.run_id
-   and private.run_is_news(r.user_id, r.source, r.metadata, r.started_at)
+   and private.run_is_news(r.user_id, r.source, r.metadata, r.started_at, r.external_id)
   -- The CTE's rows are not visible to this scan, so it sees only what was
   -- recorded before this statement.
   where not exists (
