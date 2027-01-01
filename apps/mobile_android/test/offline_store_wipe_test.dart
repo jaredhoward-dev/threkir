@@ -229,7 +229,7 @@ void main() {
       branch,
       contains('gymStore.clearForSignOut(departingUserId)'),
       reason: 'a plain clear loses the deletes waiting to be sent '
-          '(decisions § NUM-GYMDEL)',
+          '(decisions § 3684)',
     );
     expect(
       code,

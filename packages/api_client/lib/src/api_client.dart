@@ -4325,7 +4325,7 @@ class ApiClient {
       });
 
   /// Every row of [table] the signed-in runner owns, each with its [children]
-  /// embedded, newest-modified first (decisions § NUM-PAGES). A phone takes a row
+  /// embedded, newest-modified first (decisions § 3683). A phone takes a row
   /// this leaves out for deleted, so it throws on any failed page, and rather
   /// than answer for nobody or for another account.
   ///

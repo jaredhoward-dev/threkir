@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 /// The saved meals, recipes and routines a phone replaces its own copy with. A
 /// row missing from the answer is dropped there as deleted, so every page is
-/// read or the read throws (decisions § NUM-PAGES). The fake holds [rows] and
+/// read or the read throws (decisions § 3683). The fake holds [rows] and
 /// answers a request as PostgREST would: those after the cursor, in the order
 /// asked for, up to the limit.
 class _FakePostgrest extends http.BaseClient {

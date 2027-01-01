@@ -736,7 +736,7 @@ test('fetchPastEvents: a count that could not be read is null, not 0', async () 
 	assert.equal((await data.fetchPastEvents('club-1'))[0].viewer_rsvp_known, false);
 });
 
-// A runner's and a club's lists: newest first, and every one of them (decisions § NUM-PAGES).
+// A runner's and a club's lists: newest first, and every one of them (decisions § 3683).
 
 const WHOLE_LISTS = [
 	['gym_routines', 'author_id', 'user-1', async () => {

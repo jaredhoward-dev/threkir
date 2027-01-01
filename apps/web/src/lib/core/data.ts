@@ -15956,7 +15956,7 @@ export interface GymRoutineInput {
 /// Every row of a runner's or a club's list, newest-modified first, or the
 /// error and no rows at all. Walked by `id`, which never changes: a row edited
 /// while a walk by `last_modified_at` runs moves ahead of the cursor and is
-/// missed (decisions § NUM-PAGES). The stamps are compared as the server's
+/// missed (decisions § 3683). The stamps are compared as the server's
 /// strings, because `Date` drops the microseconds.
 async function readWholeListNewestFirst<T extends { id: string; last_modified_at: string }>(
 	fetchPage: (after: string | null, limit: number) => PromiseLike<{ data: T[] | null; error: unknown }>,

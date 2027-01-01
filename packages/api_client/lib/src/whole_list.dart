@@ -9,7 +9,7 @@ const _byId = KeysetKey('id', ascending: true, nullsFirst: false);
 ///
 /// Walked by `id`, which never changes: a row edited while a walk by
 /// `last_modified_at` runs moves ahead of the cursor and is missed (decisions
-/// § NUM-PAGES). The stamps are compared as the server's strings, whose order
+/// § 3683). The stamps are compared as the server's strings, whose order
 /// is theirs. Mirrors web's `readWholeListNewestFirst`.
 Future<List<Map<String, dynamic>>> readWholeListNewestFirst(
   PostgrestFilterBuilder<PostgrestList> Function() query, {

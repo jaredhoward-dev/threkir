@@ -890,7 +890,7 @@ void main() {
       expect(phone.rowsById, isEmpty);
     });
 
-    // decisions § NUM-GYMDEL
+    // decisions § 3684
     group('a delete waiting to be sent when its account signs out', () {
       Future<void> signOut() async {
         signedIn = null;
@@ -1124,7 +1124,7 @@ void main() {
       expect(account.rows['w']!['is_public'], isFalse);
     });
 
-    // decisions § NUM-GYMEDIT
+    // decisions § 3685
     group('saved over another edit that waits too', () {
       final three = [
         _in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0), //

@@ -1,5 +1,5 @@
 // A read of the saved meals or recipes is all of them, so one it lacks was
-// deleted elsewhere and leaves the phone (decisions § NUM-PAGES).
+// deleted elsewhere and leaves the phone (decisions § 3683).
 
 import 'dart:io';
 

@@ -69,7 +69,7 @@ const Duration kGymDeletesNotedWithin = Duration(seconds: 3);
 /// Gym deletes that an account has not been sent and that nothing else on the
 /// phone remembers once it is signed out: a session discarded after the
 /// sign-out (decisions § 3540) and a delete the sign-out found waiting
-/// (§ NUM-GYMDEL). Kept per account, as ids, times and flags only, until it is
+/// (§ 3684). Kept per account, as ids, times and flags only, until it is
 /// back: `LocalGymStore.carryOutDiscards`. Never throws.
 class GymDiscardsOwed {
   static const String keyPrefix = 'gym_discards_owed.';

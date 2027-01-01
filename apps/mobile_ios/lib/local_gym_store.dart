@@ -100,7 +100,7 @@ bool isPartialSession(StoredGymWorkout w) {
 /// [mine], unsent work that a sign-out took and the runner has saved again, was
 /// laid over [held], the work waiting here by then, as [laid]. That was done
 /// with no connection, by guessing which saves of [mine] the account has. Kept
-/// until the account is read and can say (decisions § NUM-GYMEDIT).
+/// until the account is read and can say (decisions § 3685).
 class GymLaidOver {
   const GymLaidOver({
     required this.mine,
@@ -1063,7 +1063,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   /// Empties this store for a sign-out of [departing]. The deletes still
   /// waiting to be sent are first remembered for that account (decisions
-  /// § NUM-GYMDEL), in the same turn of the write chain, so nothing the next
+  /// § 3684), in the same turn of the write chain, so nothing the next
   /// account does can come between. Emptied whatever becomes of that.
   Future<void> clearForSignOut(String? departing) async {
     final d = dir;
@@ -1102,7 +1102,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   /// Queue the deletes the signed-in account is owed: of sessions discarded
   /// while it was signed out (decisions § 3540), and those its sign-out found
-  /// unsent (§ NUM-GYMDEL). Answers whether any is waiting to be sent. Asked
+  /// unsent (§ 3684). Answers whether any is waiting to be sent. Asked
   /// before the account's workouts are read, so none of them is shown again.
   ///
   /// A discard is only of a session the account still has unfinished, and as
