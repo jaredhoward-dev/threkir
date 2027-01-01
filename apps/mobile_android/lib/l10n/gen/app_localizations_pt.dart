@@ -6493,7 +6493,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get planChangeSkipped => 'Saltado';
+  String get planChangeSkipped => 'Ignorado';
 
   @override
   String planChangeWeekTarget(int n, String from, String to) {
@@ -36635,7 +36635,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get planChangeSkipped => 'Pulado';
+  String get planChangeSkipped => 'Ignorado';
 
   @override
   String planChangeWeekTarget(int n, String from, String to) {

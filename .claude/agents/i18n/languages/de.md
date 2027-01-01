@@ -114,6 +114,7 @@ other{{count} …}}`; web: `{n, plural, one {# …} other {# …}}`.
 | auto-pause | — | no catalogue string yet; build from "Pause" / "pausieren" ("Lauf pausiert") → "Auto-Pause", and flag it as a new term |
 | kudos | Kudos ("Kudos geben", "Kudos zurücknehmen") | |
 | workout | Training (dominant) / Workout | |
+| skip a workout / skipped | **Überspringen** / **übersprungen** (Einheit, Training, Workout) — un-skip **Überspringen aufheben** | settled 2027-01-01, both surfaces and help; never "ausgelassen" / "auslassen" for the status or the action. "lieber … als ganz auslassen" stays in coaching advice; activities an import leaves out stay "ausgelassen" |
 | warm-up / cool-down / recovery | Aufwärmen / Auslaufen / Erholung | cool-down also "Abwärmen", "Abkühlen" — inconsistency 6 |
 | save / settings / feed | Speichern / Einstellungen / Feed | |
 | chat message | **Chatnachricht** (closed compound, Duden) | settled 2026-10-21; never "Chat-Nachricht" |

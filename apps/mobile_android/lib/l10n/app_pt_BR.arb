@@ -1636,7 +1636,7 @@
   "planChangeMinutes": "{n} min",
   "planChangeIncludeLine": "Incluir esta mudança: {line}",
   "planChangeWeekLabel": "Meta da semana {n}",
-  "planChangeSkipped": "Pulado",
+  "planChangeSkipped": "Ignorado",
   "planChangeWeekTarget": "Meta da semana {n}: {from} → {to}",
   "planChangeUnreadable": "Algumas dessas mudanças não podem mais ser exibidas.",
   "planChangeCoachNote": "Observação do treinador: {note}",

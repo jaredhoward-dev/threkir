@@ -17439,7 +17439,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get coachingAthleteStatusUpcoming => 'Próximo';
 
   @override
-  String get coachingAthleteStatusSkipped => 'Saltado';
+  String get coachingAthleteStatusSkipped => 'Omitido';
 
   @override
   String get coachingAthleteRecentRuns => 'Carreras recientes';
@@ -23684,7 +23684,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get planDetailGoalTimeRepaceHint =>
-      'Cambiarlo recalcula los ritmos objetivo de los entrenamientos que quedan. Los pasados, hechos y saltados conservan los suyos, y un plan creado a partir de un 5K reciente conserva sus ritmos.';
+      'Cambiarlo recalcula los ritmos objetivo de los entrenamientos que quedan. Los pasados, hechos y omitidos conservan los suyos, y un plan creado a partir de un 5K reciente conserva sus ritmos.';
 
   @override
   String get planDetailNotesLabel => 'Notas';
@@ -24126,12 +24126,12 @@ class AppLocalizationsEs extends AppLocalizations {
       other: 'Recuperadas: $restored de $total carreras.',
       one: 'Recuperadas: $restored de 1 carrera.',
     );
-    return '$_temp0 Las demás están hechas, saltadas o cambiadas, o su día ya pasó.';
+    return '$_temp0 Las demás están hechas, omitidas o cambiadas, o su día ya pasó.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'No se pudo recuperar nada. Esas carreras están hechas, saltadas o cambiadas, o su día ya pasó.';
+      'No se pudo recuperar nada. Esas carreras están hechas, omitidas o cambiadas, o su día ya pasó.';
 
   @override
   String get planAdjustCoachTold =>
