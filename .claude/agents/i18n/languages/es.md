@@ -111,6 +111,8 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | auto-pause | — | no catalogue string yet; build from "pausa" ("Carrera en pausa", "Pausar") → "Pausa automática", and flag it as a new term |
 | kudos | kudos ("dar kudos", "quitar/retirar kudos") | |
 | workout / session | Entrenamiento / sesión | |
+| skip a workout / skipped | **Omitir** / **omitido** (entrenamiento), **omitida** (sesión, carrera) — un-skip **Deshacer omisión** | settled 2027-01-01, both surfaces and help; never "saltado" for the status. *Saltarse* stays in prose for a session *missed* ("cuando te saltas una sesión clave") and in coaching advice ("en vez de saltártelo"). Skipping a step, a set or setup is **Saltar** |
+| missed (a planned workout whose day passed) | **Perdido** / **perdidos** ("Perdidos seguidos"), **perdida** (sesión); the plan grid's screen-reader suffix says "no realizado" | settled 2027-01-01, both surfaces; never "omitido", which is the one the runner skipped on purpose |
 | warm-up / cool-down / recovery | Calentamiento / Enfriamiento / Recuperación | |
 | taper (the plan phase and the act) | **Puesta a punto** — phase label `planPhaseTaper` / `planPhase.taper` "Puesta a punto", "Puesta a punto en torno a carreras B/C", "estás en la puesta a punto", "Bien para una puesta a punto o una semana de recuperación", "En puesta a punto: una sesión dura no te hará daño" | settled 2026-11-13; never "afinamiento" / "afinando", "tapering", or "descarga", which is a *deload* / step-back week ("semana de descarga") |
 | challenge | Desafío | web also "reto" (0 / 7) |

@@ -146,12 +146,33 @@ const PAIRS: [web: string, arb: string][] = [
 	['eventEditor.categoryChangeWarning', 'eventEditCategoryChangeWarning'],
 	['runDetail.menu.makePublic', 'runDetailMakePublicDescription'],
 	['runDetail.menu.makePrivate', 'runDetailMakePrivateDescription'],
+	['workoutDetail.skipped', 'workoutSkipped'],
+	['workoutDetail.skip', 'workoutSkip'],
+	['workoutDetail.unskip', 'workoutUnskip'],
+	['planDetail.ariaSkippedSuffix', 'planDetailAriaSkippedSuffix'],
+	['planChange.skipped', 'planChangeSkipped'],
+	['planAppChange.lineSkipped', 'planAppChangeLineSkipped'],
+	['coachingAthlete.statusSkipped', 'coachingAthleteStatusSkipped'],
+	['coachingAthlete.statusMissed', 'coachingAthleteStatusMissed'],
+	['coachingAthlete.missedCount', 'coachingAthleteMissedCount'],
 ];
 
 // The phone sets these headings in capitals; the words are the web's.
 const CAPITALS_ON_PHONE: [web: string, arb: string][] = [
 	['clubEvent.pickOccurrence', 'eventPickOccurrence'],
 	['clubEvent.postUpdateTitle', 'eventPostUpdateLabel'],
+];
+
+// Where a planned workout is skipped. Skipping a step, a set or setup, and
+// coaching advice not to skip, take another word and are left out.
+const SKIPPED_WORKOUT =
+	/^(plan|workoutEditor\.|workoutDetail\.(un)?skip|workout(Uns|S)kip|coachingAthlete|coachPage\.consent|coachConsent|coachAssist|metric\.?missStreak|phoneSurfaceWidget|oauthConsent\.changeTraining$|connectedAppsChangeTraining$)/i;
+const SKIPPED_WORKOUT_NOT: { locale: Locale; words: RegExp; use: string }[] = [
+	{ locale: 'de', words: /ausgelassen|auslass|auslässt/i, use: 'überspringen' },
+	{ locale: 'fr', words: /\bsaut(er|é)|\bsaut de la séance|\bpasser (la|une|cette) séance/i, use: 'ignorer' },
+	{ locale: 'es', words: /\bsalta(r|d[oa]s?)\b|\bse salta\b/i, use: 'omitir' },
+	{ locale: 'pt-PT', words: /\bsalt(ar|ad[oa]s?|ou)\b|\bsalto do treino/i, use: 'ignorar' },
+	{ locale: 'pt-BR', words: /\bpul(ar|ad[oa]s?|ou)\b|\bpulo do treino/i, use: 'ignorar' },
 ];
 
 // Words a language guide (.claude/agents/i18n/languages/) settled against, in
@@ -181,6 +202,10 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	{ locale: 'pt-PT', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição guardada' },
 	{ locale: 'pt-BR', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição salva' },
 	{ locale: 'ja', keys: /^nutrition/, words: /テンプレート/, use: '保存した食事' },
+	...SKIPPED_WORKOUT_NOT.map((r) => ({ ...r, keys: SKIPPED_WORKOUT })),
+	// A missed workout is not a skipped one: the coach's page showed both words
+	// swapped between web and the phone.
+	{ locale: 'es', keys: /^coachingAthlete\.?(statusMissed|missedCount)$/i, words: /omitid/i, use: 'perdido' },
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -221,6 +246,17 @@ for (const { locale, keys, words, use } of SETTLED_AGAINST) {
 				read.filter(([, text]) => words.test(text)),
 				[],
 			);
+		}
+	});
+}
+
+const PLAN_GUIDES = ['adjust-a-plan-with-ai', 'your-plan-adjusts-when-you-miss-a-session'];
+
+for (const { locale, words, use } of SKIPPED_WORKOUT_NOT) {
+	test(`${locale}: the plan help guides say ${use} for a skipped workout`, async () => {
+		for (const id of PLAN_GUIDES) {
+			const { translation } = await import(`../help/translations/${locale}/${id}.ts`);
+			assert.doesNotMatch(JSON.stringify(translation), words, `${locale}/${id}`);
 		}
 	});
 }

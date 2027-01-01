@@ -6513,7 +6513,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get planChangeSkipped => 'Sautée';
+  String get planChangeSkipped => 'Ignorée';
 
   @override
   String planChangeWeekTarget(int n, String from, String to) {

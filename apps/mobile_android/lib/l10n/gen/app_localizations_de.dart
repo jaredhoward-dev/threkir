@@ -6499,7 +6499,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get planChangeSkipped => 'Ausgelassen';
+  String get planChangeSkipped => 'Übersprungen';
 
   @override
   String planChangeWeekTarget(int n, String from, String to) {
@@ -23953,7 +23953,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get phoneSurfaceWidgetDone => 'Erledigt';
 
   @override
-  String get phoneSurfaceWidgetSkipped => 'Ausgelassen';
+  String get phoneSurfaceWidgetSkipped => 'Übersprungen';
 
   @override
   String get dashboardTrainForSomething => 'Für etwas trainieren';
@@ -29112,7 +29112,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String planAppChangeLineSkipped(String line) {
-    return 'Ausgelassen: $line';
+    return 'Übersprungen: $line';
   }
 
   @override
@@ -29448,7 +29448,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder auslassen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
+      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder überspringen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
 
   @override
   String get connectedAppsChangeGoals =>
