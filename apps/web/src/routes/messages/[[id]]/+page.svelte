@@ -1366,14 +1366,17 @@
 		padding: 0 var(--space-lg);
 		margin: 0;
 	}
+	/* Send drops under the box before the box is too narrow to type in. */
 	.composer {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		padding: var(--space-md) var(--space-lg);
 		border-top: 1px solid var(--color-border);
 	}
 	.composer textarea {
-		flex: 1 1 auto;
+		flex: 1 1 8rem;
+		min-width: 0;
 		resize: none;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1386,6 +1389,9 @@
 		flex: 0 0 auto;
 		min-width: 2.75rem;
 	}
+	.composer > :global(:last-child) {
+		margin-inline-start: auto;
+	}
 	.photo-draft {
 		display: flex;
 		align-items: flex-start;
@@ -1397,19 +1403,6 @@
 		max-width: 10rem;
 		border-radius: var(--radius-md);
 		object-fit: cover;
-	}
-	/* Very large text: Send drops under the box, or it is cut off. */
-	@media (max-width: 17rem) {
-		.composer {
-			flex-wrap: wrap;
-		}
-		.composer textarea {
-			flex-basis: 4rem;
-			min-width: 0;
-		}
-		.composer > :global(:last-child) {
-			margin-inline-start: auto;
-		}
 	}
 	/* The layout shows one pane at a time on narrow screens; this is the
 	   way back to the list. */

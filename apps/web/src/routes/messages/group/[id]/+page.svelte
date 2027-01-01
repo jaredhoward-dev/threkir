@@ -1010,14 +1010,17 @@
 		border-top: 1px solid var(--color-border);
 		margin: 0;
 	}
+	/* Send drops under the box before the box is too narrow to type in. */
 	.composer {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		padding: var(--space-md) var(--space-lg);
 		border-top: 1px solid var(--color-border);
 	}
 	.composer textarea {
-		flex: 1 1 auto;
+		flex: 1 1 8rem;
+		min-width: 0;
 		resize: none;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1029,6 +1032,9 @@
 	.composer .attach {
 		flex: 0 0 auto;
 		min-width: 2.75rem;
+	}
+	.composer > :global(:last-child) {
+		margin-inline-start: auto;
 	}
 	.photo-draft {
 		display: flex;
