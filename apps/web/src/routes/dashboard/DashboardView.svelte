@@ -3208,17 +3208,6 @@
 		color: var(--color-success-text);
 		font-weight: 600;
 	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 	.plan-hero-today-arrow {
 		color: var(--color-text-tertiary);
 		flex-shrink: 0;
