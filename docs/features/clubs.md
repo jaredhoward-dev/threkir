@@ -164,7 +164,11 @@ every client update, so its point still follows its run's meeting point.
 issue #1631, decisions § 3312). What a reader does with the club stays a
 button, and only one is filled: **Join club** / **Request to join** for someone
 who is not a member, **New event** for the owner, admins and event organisers.
-Everything about the page is one `ActionMenu`, **Club actions**
+For a plain member, who has neither, it is the feed's **Post**. Every other
+button on the page is tonal or outlined whichever tab is open (Approve, New
+route, Add template, Adopt, the verification card, a picked photo's
+Upload), held by `map_control_stack_guard.test.ts` and, at 390 px, by
+`clubs/club-page-rules.spec.ts`. Everything about the page is one `ActionMenu`, **Club actions**
 (`club-actions`), built by `clubActionItems` in `social/club_actions.ts` from
 the reader's role, whether they are signed in, whether the club is public and
 shareable, whether it has a logo, and whether they run another verified club:

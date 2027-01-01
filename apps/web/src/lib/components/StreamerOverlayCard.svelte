@@ -177,7 +177,7 @@
 		{:else if overlay === null}
 			<button
 				type="button"
-				class="btn btn-primary btn-sm"
+				class="btn btn-secondary btn-sm"
 				onclick={handsFocus(create)}
 				aria-disabled={busy}
 				data-testid="streamer-overlay-create"
@@ -198,7 +198,7 @@
 			<div class="actions">
 				<button
 					type="button"
-					class="btn btn-primary btn-sm"
+					class="btn btn-secondary btn-sm"
 					onclick={copy}
 					data-testid="streamer-overlay-copy"
 				>

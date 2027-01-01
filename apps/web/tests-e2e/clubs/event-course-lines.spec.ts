@@ -4,6 +4,7 @@ import { readCount, readRow } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent, insertRoute } from '../fixtures/simulate';
 import { expectStackSeat } from '../fixtures/map-seat';
+import { expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 import { USER_A } from '../fixtures/users';
 import { openEventActions } from '../fixtures/event-actions';
 
@@ -87,6 +88,9 @@ test.describe('/clubs/[slug]/events/[id] — course start and finish lines', () 
 
 		await expect(editor.getByTestId('course-gate-finish-source')).toHaveText('None');
 		await editor.getByTestId('course-gate-finish-place').click();
+		await expectOnlyStackOverMap(editor.getByTestId('course-gate-map-controls'));
+		await expect(editor.getByTestId('course-gate-apply')).toBeVisible();
+		await expect(page.getByRole('dialog').locator('.btn-primary:visible')).toHaveText([/Save changes/]);
 		await editor.getByTestId('course-gate-lat').fill('37.5407');
 		await editor.getByTestId('course-gate-lng').fill('-77.436');
 		await editor.getByTestId('course-gate-bearing').fill('0');
@@ -165,6 +169,13 @@ test.describe('/clubs/[slug]/events/[id] — course start and finish lines', () 
 			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
 		});
 		const courseId = await insertCourse(eventId, routeId);
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const heroStack = page.getByTestId('event-course-lines-map-controls');
+		await expect(heroStack).toBeVisible({ timeout: 15_000 });
+		await expectStackSeat(heroStack);
+		await expectOnlyStackOverMap(heroStack);
+
 		const editor = await openEditor(page, title);
 
 		await expect(editor.getByTestId('course-gate-start-source')).toHaveText('From the route');

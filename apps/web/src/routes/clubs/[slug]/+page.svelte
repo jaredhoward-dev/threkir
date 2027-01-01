@@ -1397,7 +1397,7 @@
 				<div class="admin-card-title">
 					<span class="material-symbols" aria-hidden="true">error</span>
 					<strong>{tr('clubHome.pendingLoadFailed', { error: pendingError })}</strong>
-					<button class="btn-secondary btn-sm approve-all" type="button" onclick={handsFocus(retryPending, ['.pending-row .btn-primary', '#main-content h1'])} aria-disabled={pendingRetrying}>
+					<button class="btn-secondary btn-sm approve-all" type="button" onclick={handsFocus(retryPending, ['.pending-row .approve-one', '#main-content h1'])} aria-disabled={pendingRetrying}>
 						{tr('clubHome.retry')}
 					</button>
 				</div>
@@ -1426,7 +1426,7 @@
 								<strong>{shownName(p.display_name, p.user_id)}</strong>
 								<span class="when">{tr('clubHome.requestedRelative', { time: fmtRelative(p.joined_at ?? new Date().toISOString()) })}</span>
 							</div>
-							<button class="btn-primary btn-sm" onclick={handsFocusToNext(() => approve(p.user_id), '.pending-row .btn-primary')} aria-disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
+							<button class="btn-secondary btn-sm approve-one" onclick={handsFocusToNext(() => approve(p.user_id), '.pending-row .approve-one')} aria-disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
 							<button class="btn-ghost" onclick={() => (rejectingMemberId = p.user_id)} disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.reject')}</button>
 						</div>
 					{/each}
@@ -1506,7 +1506,7 @@
 		{#snippet sectionFailed(title: string, text: string, read: (clubId: string) => Promise<void>)}
 			<EmptyState icon="cloud_off" tone="danger" headingLevel={3} {title} {text} role="alert" data-testid="club-section-error">
 				{#snippet actions()}
-					<button class="btn btn-primary" type="button" onclick={handsFocus(() => read(club!.id), ['[data-testid="club-section-error"] button', '[role="tab"][aria-selected="true"]'])}>
+					<button class="btn btn-outline" type="button" onclick={handsFocus(() => read(club!.id), ['[data-testid="club-section-error"] button', '[role="tab"][aria-selected="true"]'])}>
 						<span class="material-symbols" aria-hidden="true">refresh</span>
 						{tr('clubHome.retry')}
 					</button>
@@ -1572,7 +1572,7 @@
 						rows="3"
 						{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}
 					></textarea>
-					<button class="btn-primary" type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
+					<button class={canManageEvents ? 'btn-secondary' : 'btn-primary'} type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
 						{postingBusy ? tr('clubHome.posting') : tr('clubHome.post')}
 					</button>
 				</form>
@@ -1594,7 +1594,7 @@
 						{#if isMember}
 							<button
 								type="button"
-								class="btn btn-primary"
+								class="btn btn-secondary"
 								onclick={() => {
 									const ta = document.querySelector<HTMLTextAreaElement>('.post-form textarea');
 									ta?.focus();
@@ -1695,7 +1695,7 @@
 												{@attach charLimit(lengthLimit('club_posts.body'), () => replyDrafts[post.id])}
 											/>
 											<button
-												class="btn-primary btn-sm"
+												class="btn-secondary btn-sm"
 												type="submit"
 												aria-disabled={!replyDrafts[post.id]?.trim() || replyBusyId === post.id}
 											>
@@ -1789,7 +1789,7 @@
 					{#snippet actions()}
 						{#if isAdmin}
 							<button
-								class="btn btn-primary"
+								class="btn btn-secondary"
 								type="button"
 								onclick={() => (showEventModal = true)}
 							>
@@ -1836,7 +1836,7 @@
 		{:else if tab === 'routes'}
 			{#if isAdmin}
 				<div class="routes-actions">
-					<a href="/routes/new?club={club.id}" class="btn btn-primary">
+					<a href="/routes/new?club={club.id}" class="btn btn-secondary">
 						<span class="material-symbols" aria-hidden="true">add</span>
 						{tr('clubHome.newRoute')}
 					</a>
@@ -1857,7 +1857,7 @@
 					data-testid="club-routes-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={handsFocus(retryRoutes, OPEN_TAB)} aria-disabled={sectionRetrying}>
+						<button class="btn btn-outline" type="button" onclick={handsFocus(retryRoutes, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1873,7 +1873,7 @@
 				>
 					{#snippet actions()}
 						{#if isAdmin}
-							<a href="/routes/new?club={clubId}" class="btn btn-primary">
+							<a href="/routes/new?club={clubId}" class="btn btn-secondary">
 								<span class="material-symbols" aria-hidden="true">add</span>
 								{tr('clubHome.buildARoute')}
 							</a>
@@ -1942,7 +1942,7 @@
 		{:else if tab === 'templates'}
 			{#if isAdmin}
 				<div class="templates-toolbar">
-					<a class="btn btn-primary" href="/plans/new?club={club.id}" data-testid="new-template">
+					<a class="btn btn-secondary" href="/plans/new?club={club.id}" data-testid="new-template">
 						<span class="material-symbols" aria-hidden="true">add</span>
 						{tr('clubHome.addTemplate')}
 					</a>
@@ -1960,7 +1960,7 @@
 					data-testid="club-templates-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={handsFocus(retryTemplates, OPEN_TAB)} aria-disabled={sectionRetrying}>
+						<button class="btn btn-outline" type="button" onclick={handsFocus(retryTemplates, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1993,7 +1993,7 @@
 								</a>
 								<div class="template-actions">
 									{#if isMember}
-										<a href="/plans/new?from={t.id}" class="btn btn-primary btn-sm">
+										<a href="/plans/new?from={t.id}" class="btn btn-secondary btn-sm">
 											<span class="material-symbols" aria-hidden="true">content_copy</span>
 											{tr('clubHome.adopt')}
 										</a>
@@ -2037,7 +2037,7 @@
 								<div class="template-actions">
 									{#if isMember}
 										<button
-											class="btn btn-primary btn-sm"
+											class="btn btn-secondary btn-sm"
 											type="button"
 											aria-disabled={adoptingSession !== null}
 											onclick={() => adoptSessionTemplate(s.id)}
@@ -2073,7 +2073,7 @@
 								<div class="template-actions">
 									{#if isMember}
 										<button
-											class="btn btn-primary btn-sm"
+											class="btn btn-secondary btn-sm"
 											type="button"
 											aria-disabled={adoptingRoutine !== null}
 											onclick={() => adoptGymRoutineTemplate(g.id)}
@@ -2748,7 +2748,7 @@
 		outline-offset: 2px;
 	}
 
-	.post-form .btn-primary {
+	.post-form button {
 		align-self: flex-end;
 	}
 
