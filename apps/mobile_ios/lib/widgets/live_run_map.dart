@@ -1119,7 +1119,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                         2 * (MediaQuery.textScalerOf(context).scale(14) * 1.5 +
                             16)),
             chrome.right + widget.endPadding + (_stack ? seat : 8),
-            foot(camera) + 8,
+            foot(camera) +
+                LiveRunMap.controlStackLifted(widget.controlStackLift) +
+                8,
           ),
           avoid: (camera) => _markRects(camera, runner, seat, foot(camera)),
         ),

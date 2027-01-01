@@ -141,6 +141,7 @@ void main() {
       List<LiveCheckpointMark> checkpoints = const [],
       double top = 0,
       double foot = 0,
+      double lift = 0,
       Waypoint? keep = _start,
     }) async {
       tester.view.physicalSize = size;
@@ -174,6 +175,7 @@ void main() {
             controlStack: !still,
             controlStackTop: top,
             bottomPadding: foot,
+            controlStackLift: lift,
             headingUp: false,
             onHeadingUpChanged: still ? null : (_) {},
           ),
@@ -257,6 +259,40 @@ void main() {
         }
       }
       expect(folded, greaterThan(0), reason: 'no folded row was met');
+    });
+
+    testWidgets('it stands clear of the cards over the panel', (tester) async {
+      const size = Size(360, 780);
+      // Down the lower half of the map, where the cards are.
+      const down = [
+        (lat: _lat - 0.0016, lng: _lng - 0.0005),
+        (lat: _lat - 0.0008, lng: _lng - 0.0006),
+        (lat: _lat - 0.0005, lng: _lng - 0.0005),
+      ];
+      var met = 0, shown = 0;
+      for (final scale in const [1.0, 1.5, 2.0]) {
+        for (final line in const [_walk, down]) {
+          await pumpNamed(tester,
+              size: size, scale: scale, still: false, walk: line, foot: 200);
+          if (tag.evaluate().isNotEmpty &&
+              tester.getRect(tag).bottom > 780 - 200 - 200) {
+            met++;
+          }
+          await pumpNamed(tester,
+              size: size,
+              scale: scale,
+              still: false,
+              walk: line,
+              foot: 200,
+              lift: 200);
+          if (tag.evaluate().isEmpty) continue;
+          shown++;
+          expect(tester.getRect(tag).bottom, lessThanOrEqualTo(780 - 200 - 200),
+              reason: '${scale}x');
+        }
+      }
+      expect(met, greaterThan(0), reason: 'no tag stood where the cards go');
+      expect(shown, greaterThan(0), reason: 'no tag was drawn above them');
     });
 
     testWidgets('it stands clear of a checkpoint on its line', (tester) async {
