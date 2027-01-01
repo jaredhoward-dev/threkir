@@ -29,6 +29,13 @@ function changesRows(method: string, pathname: string): boolean {
 const OWN =
 	/^\/rest\/v1\/(notifications|saved_routes|body_metrics|user_settings|user_device_settings|rpc\/(get_my_profile|dm_threads|park_ticks|park_collection_ticks|park_course_records|park_course_month_runners|global_segment_(leaderboard|completions|board_standing)))$/;
 
+/// The same, for a table that also holds public rows: a filter on the runner's
+/// own id asks for theirs, and a visitor's answer would be the public few.
+const OWNER_COLUMNS = ['user_id', 'owner_id'];
+function asksForTheirOwn(params: URLSearchParams, runner: string | null): boolean {
+	return runner !== null && OWNER_COLUMNS.some((c) => params.getAll(c).includes(`eq.${runner}`));
+}
+
 function refusal(status: number, code: string, message: string): Response {
 	return new Response(JSON.stringify({ code, error: code, message }), {
 		status,
@@ -42,10 +49,12 @@ export function visitorFetch(opts: {
 	/// Whether the page on screen may be read as a signed-out visitor
 	/// (`readsAsVisitor`).
 	openToVisitors: () => boolean;
+	/// The runner this page is open for, or null before one is known.
+	runner: () => string | null;
 	send: typeof fetch;
 }): typeof fetch {
 	return async (input, init) => {
-		const { pathname } = new URL(input instanceof Request ? input.url : input);
+		const { pathname, searchParams } = new URL(input instanceof Request ? input.url : input);
 		if (!SERVICES.test(pathname)) return opts.send(input, init);
 
 		const headers = new Headers(init?.headers);
@@ -53,7 +62,8 @@ export function visitorFetch(opts: {
 		if (bearer !== null && bearer !== `Bearer ${opts.anonKey}`) return opts.send(input, init);
 
 		const method = (init?.method ?? 'GET').toUpperCase();
-		if (opts.openToVisitors() && !changesRows(method, pathname) && !OWN.test(pathname)) return opts.send(input, init);
+		const own = OWN.test(pathname) || asksForTheirOwn(searchParams, opts.runner());
+		if (opts.openToVisitors() && !changesRows(method, pathname) && !own) return opts.send(input, init);
 
 		const { session, error } = await opts.readSignIn();
 		// 504 because no answer about the request was reached: readers take a 4xx

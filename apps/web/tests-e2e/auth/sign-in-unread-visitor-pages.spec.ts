@@ -168,7 +168,9 @@ test.describe('a page open to visitors, with a sign-in that cannot be refreshed'
 		expect(await stayed(page)).toBe(true);
 	}
 
-	test('the parks list, by its address', async ({ page, context }) => {
+	// Nothing of the runner's own is asked for here, so this holds what the page
+	// says. That a request is held is for the case in an open app.
+	test('the parks list, by its address, says so', async ({ page, context }) => {
 		const signIn = await expireSignIn(context);
 		await page.goto(listPath);
 		const card = page.getByTestId('park-card').filter({ hasText: parkName });
@@ -262,6 +264,58 @@ test.describe('a page open to visitors, with a sign-in that cannot be refreshed'
 		expect(await stayed(page)).toBe(true);
 	});
 
+	test('while the sign-in is still being checked, nothing is said about the runner', async ({ page, context, mockRoute }) => {
+		// Never answered, so the check lasts as long as the case does.
+		await mockRoute(page, '**/auth/v1/token**', () => {});
+		await expireSignIn(context);
+
+		await page.goto(fuelPath);
+		await expect(page.getByTestId('fuel-totals-loading')).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByTestId('fuel-carbs-source')).toHaveText('Loading…');
+		await expect(page.getByTestId('fuel-fluid-source')).toHaveText('Loading…');
+		await expect(page.getByTestId('fuel-carbs-rate')).toHaveValue('');
+		await expect(page.getByTestId('fuel-weight-hint')).toHaveText('Loading…');
+		await expect(page.getByTestId('fuel-totals')).toHaveCount(0);
+
+		await page.goto(coursePath);
+		await expect(page.getByRole('link', { name: 'Back' })).toBeVisible({ timeout: 20_000 });
+		// Past the 3 s a page waits before it opens as a visitor's.
+		await page.waitForTimeout(4_000);
+		await expect(page.getByText("Sign in to see this course's boards.")).toHaveCount(0);
+
+		await page.goto('/explore?show=heat&heat=mine');
+		await expect(page.getByTestId('explore-note')).toContainText('Loading your runs', { timeout: 20_000 });
+
+		await page.goto('/recap/2026');
+		await expect(page.getByText('Loading your year…')).toBeVisible({ timeout: 20_000 });
+		await page.waitForTimeout(4_000);
+		await expect(page.getByText('Sign in to see your year in running.')).toHaveCount(0);
+	});
+
+	test('a recap, of a year and of a month, never says there are no runs', async ({ page, context }) => {
+		const now = new Date(startedAt);
+		const year = `/recap/${now.getUTCFullYear()}`;
+		const paths = [year, `${year}/${now.getUTCMonth() + 1}`];
+		for (const path of paths) {
+			const signIn = await expireSignIn(context);
+			await page.goto(path);
+			await says(page, "Couldn't load your runs.");
+			await expect(page.getByText('Sign in to see your year in running.')).toHaveCount(0);
+			await comesBack(page, signIn);
+			await expect(page.getByRole('button', { name: 'Publish & copy link' })).toBeVisible({ timeout: 20_000 });
+		}
+		for (const path of paths) {
+			const signIn = await expireSignIn(context);
+			await follow(page, listPath);
+			await expect(page.getByTestId('park-card').filter({ hasText: parkName })).toBeVisible({ timeout: 60_000 });
+			await follow(page, path);
+			await says(page, "Couldn't load your runs.");
+			await expect(page.getByText(/^No runs in/)).toHaveCount(0);
+			await comesBack(page, signIn);
+			await expect(page.getByRole('button', { name: 'Publish & copy link' })).toBeVisible({ timeout: 20_000 });
+		}
+	});
+
 	test('the fuelling plan', async ({ page, context, mockRoute }) => {
 		await mockRoute(page, '**/rest/v1/user_settings?**', (route) =>
 			route.request().method() !== 'GET' || asVisitor(route.request())
@@ -282,6 +336,28 @@ test.describe('a page open to visitors, with a sign-in that cannot be refreshed'
 test.describe('a real visitor', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
+	test('waits for no check, even with the sign-in server out of reach', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/auth/v1/**', () => {}, { neverFires: 'a visitor has no sign-in to check' });
+		await page.addInitScript(() => {
+			const seen = ((window as unknown as { __waited: string[] }).__waited = []) as string[];
+			const look = () => {
+				for (const id of ['fuel-totals-loading', 'fuel-carbs-source', 'fuel-weight-hint', 'park-board-section']) {
+					const text = document.querySelector(`[data-testid="${id}"]`)?.textContent ?? '';
+					if (text.includes('Loading…')) seen.push(id);
+				}
+			};
+			new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+		});
+		const waited = () => page.evaluate(() => (window as unknown as { __waited: string[] }).__waited);
+		await page.goto(fuelPath);
+		await expect(page.getByTestId('fuel-total-carbs')).toHaveText('60 g');
+		await expect(page.getByTestId('fuel-weight-hint')).toContainText('add your weight');
+		expect(await waited()).toEqual([]);
+		await page.goto(coursePath);
+		await expect(page.getByTestId('park-course-sign-in')).toBeVisible({ timeout: 20_000 });
+		expect(await waited()).toEqual([]);
+	});
+
 	test('sees no word about a sign-in, and is asked to sign in for the boards', async ({ page }) => {
 		await page.goto(listPath);
 		await expect(page.getByTestId('park-card').filter({ hasText: parkName })).toBeVisible({ timeout: 20_000 });
@@ -298,5 +374,56 @@ test.describe('a real visitor', () => {
 		await page.goto(fuelPath);
 		await expect(page.getByTestId('fuel-total-carbs')).toHaveText('60 g');
 		await expect(parts(page)).toHaveCount(0);
+	});
+});
+
+test.describe('one read of several refused', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	const refused = { status: 504, json: { code: 'sign_in_unread', message: 'The stored sign-in could not be refreshed' } };
+
+	test('a park page names the month\'s runners alone', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/rpc/park_course_month_runners**', (route) => route.fulfill(refused));
+		await page.goto(parkPath);
+		await expect(parts(page)).toContainText("Couldn't load how many ran each course this month.", { timeout: 20_000 });
+		await expect(parts(page)).not.toContainText('fastest times');
+		await expect(page.getByTestId('park-course-record')).toBeVisible();
+	});
+
+	test('Explore names the saved routes alone', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/saved_routes?**', (route) => route.fulfill(refused));
+		await page.goto('/explore?show=routes,parks');
+		const note = page.getByTestId('explore-note');
+		await expect(note).toContainText("Couldn't load your routes.", { timeout: 20_000 });
+		await expect(note).not.toContainText("Couldn't load your progress.");
+	});
+});
+
+test.describe('park ticks that fail for another reason', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	test('the parks list and the Explore list say so, and Retry brings them', async ({ page, mockRoute }) => {
+		let down = true;
+		await mockRoute(page, '**/rest/v1/rpc/park_ticks**', (route) =>
+			down ? route.fulfill({ status: 500, json: { code: 'XX000', message: 'down' } }) : route.fallback()
+		);
+		await page.goto(listPath);
+		const failed = page.getByTestId('parks-ticks-failed');
+		await expect(failed).toContainText("Couldn't load your progress.", { timeout: 20_000 });
+		await expect(parts(page)).toHaveCount(0);
+		down = false;
+		await failed.getByRole('button', { name: 'Retry' }).click();
+		await expect(failed).toHaveCount(0);
+		const card = page.getByTestId('park-card').filter({ hasText: parkName });
+		await expect(card.getByTestId('park-card-done')).toHaveCount(1);
+
+		down = true;
+		await page.goto('/explore?show=parks&view=list');
+		const listed = page.getByTestId('explore-ticks-failed');
+		await expect(listed).toContainText("Couldn't load your progress.", { timeout: 20_000 });
+		await expect(page.getByTestId('explore-note')).toHaveCount(0);
+		down = false;
+		await listed.getByRole('button', { name: 'Try again' }).click();
+		await expect(listed).toHaveCount(0);
 	});
 });

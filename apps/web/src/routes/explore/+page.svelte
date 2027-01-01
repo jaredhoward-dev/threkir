@@ -4,6 +4,7 @@
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import MapBrowsePage from '#lib/components/MapBrowsePage.svelte';
@@ -92,7 +93,8 @@
 		searchOpening,
 		sheetState,
 		sortBrowseItems,
-		unreadPart,
+		unreadParts,
+		type OwnRead,
 		type MapAt,
 		type MapFacets,
 		type MapLayerId,
@@ -147,7 +149,7 @@
 	const columnView = $derived(listColumnView(wide, tabView));
 	const headed = $derived(columnView !== null);
 	/// "Where you've run" is the signed-in runner's own; signed out, Heat is everyone's.
-	const heatSource = $derived(narrowed.heat === 'mine' && signedIn ? 'mine' : 'popular');
+	const heatSource = $derived(narrowed.heat === 'mine' && (signedIn || auth.checkingSignIn) ? 'mine' : 'popular');
 	const range = $derived(distanceBucketBounds(narrowed.distance, getUnit()));
 	const handedQuery = page.url.searchParams.get('q') ?? '';
 	let query = $state(handedQuery);
@@ -198,29 +200,45 @@
 
 	// --- Data ---------------------------------------------------------------
 
-	// A read of the runner's own failed on a sign-in that could not be refreshed
-	// in an open app. Opened by its address, `auth.signInUnread` says it, and the
-	// layout opens the page afresh when the sign-in comes back.
-	let ownUnread = $state(false);
+	// The reads of the runner's own that failed on a sign-in that could not be
+	// refreshed in an open app. Opened by its address, none of them is sent and
+	// `auth.signInUnread` says so; the layout opens the page afresh when the
+	// sign-in comes back.
+	let ownUnread = $state.raw<ReadonlySet<OwnRead>>(new Set());
+	const NEVER_ASKED: readonly OwnRead[] = ['heat', 'ticks', 'routes'];
+	function settled(part: OwnRead, error: unknown) {
+		const now = new Set(untrack(() => ownUnread));
+		if (isSignInUnread(error)) now.add(part);
+		else now.delete(part);
+		ownUnread = now;
+	}
+	const OWN_MISSING: Record<OwnRead, () => string> = {
+		heat: () => m('personalHeatmap.errorTitle'),
+		ticks: () => m('collections.ticksFailed'),
+		view: () => m('mapBrowse.loadFailed'),
+		routes: () => m('routesPage.loadError'),
+	};
+	// Said in the list only: the map stands without its ticks.
+	let ticksFailed = $state(false);
 	let unreadNoteShown = $state(true);
 	const unreadNote = $derived.by(() => {
-		if (!unreadNoteShown || !(auth.signInUnread || ownUnread)) return null;
-		const body = m('shell.signInUnreadBody');
-		switch (unreadPart(on, narrowed.heat)) {
-			case 'heat':
-				return m('common.sentencePair', { first: m('personalHeatmap.errorTitle'), second: body });
-			case 'ticks':
-				return `${m('collections.ticksFailed')} ${body}`;
-			case 'routes':
-				return `${m('routesPage.loadError')} ${body}`;
-			default:
-				return null;
-		}
+		if (!unreadNoteShown) return null;
+		const unread = auth.signInUnread ? new Set([...ownUnread, ...NEVER_ASKED]) : ownUnread;
+		const parts = unreadParts(on, narrowed.heat, unread);
+		if (parts.length === 0) return null;
+		// The heat's line is a title with no stop of its own.
+		return parts.reduceRight(
+			(rest, part) =>
+				part === 'heat'
+					? m('common.sentencePair', { first: OWN_MISSING.heat(), second: rest })
+					: `${OWN_MISSING[part]()} ${rest}`,
+			m('shell.signInUnreadBody'),
+		);
 	});
 	$effect(() => {
-		if (!auth.user || !untrack(() => ownUnread)) return;
+		if (!auth.user || untrack(() => ownUnread.size) === 0) return;
 		untrack(() => {
-			ownUnread = false;
+			ownUnread = new Set();
 			void loadTicks();
 			void loadSavedIds();
 			if (mineState === 'failed') void loadMine();
@@ -256,12 +274,15 @@
 
 	async function loadTicks() {
 		await auth.ready();
+		ticksFailed = false;
 		if (!auth.loggedIn) return;
 		try {
 			ticked = tickedParkIds(await fetchParkTicks());
+			settled('ticks', null);
 		} catch (e) {
 			console.error('Explore: park ticks failed', e);
-			ownUnread ||= isSignInUnread(e);
+			settled('ticks', e);
+			ticksFailed = !isSignInUnread(e);
 		}
 	}
 
@@ -298,6 +319,7 @@
 		viewLoading = true;
 		const bbox = { minLng: b.west, minLat: b.south, maxLng: b.east, maxLat: b.north };
 		let anyFailed = false;
+		let refused: unknown = null;
 		const jobs: Promise<unknown>[] = [];
 		function guard<T>(job: Promise<T>, take: (v: T) => void) {
 			jobs.push(
@@ -307,7 +329,7 @@
 					},
 					(e) => {
 						anyFailed = true;
-						ownUnread ||= isSignInUnread(e);
+						if (isSignInUnread(e)) refused = e;
 					},
 				),
 			);
@@ -328,6 +350,7 @@
 		await Promise.all(jobs);
 		if (gen === viewGen) {
 			viewFailed = anyFailed;
+			settled('view', refused);
 			viewLoading = false;
 		}
 	}
@@ -355,10 +378,11 @@
 		try {
 			mine = await loadPersonalHeat((done, total) => (mineProgress = { done, total }));
 			mineState = 'ready';
+			settled('heat', null);
 			if (mine.bounds) mapRef?.fitBox(mine.bounds);
 		} catch (e) {
 			console.warn('explore personal heat failed', e);
-			ownUnread ||= isSignInUnread(e);
+			settled('heat', e);
 			mineState = 'failed';
 		}
 	}
@@ -394,9 +418,9 @@
 		if (!auth.loggedIn) return;
 		const { data, error } = await supabase.from('saved_routes').select('route_id').limit(1000);
 		savesUnread = error !== null;
+		settled('routes', error);
 		if (error) {
 			console.warn('[explore] saved routes read failed', error);
-			ownUnread ||= isSignInUnread(error);
 			return;
 		}
 		savedIds = new Set(data.map((r) => r.route_id as string));
@@ -1258,6 +1282,16 @@
 				<option value="name">{m('exploreMap.sortName')}</option>
 			</select>
 		</label>
+		<div class="live-region" role="status">
+			{#if ticksFailed && on.includes('parks')}
+				<p class="ticks-failed" data-testid="explore-ticks-failed">
+					<span>{m('collections.ticksFailed')}</span>
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadTicks, ['[data-testid="explore-ticks-failed"] button', '[data-testid="explore-sort"]'])}>
+						{m('mapBrowse.retry')}
+					</button>
+				</p>
+			{/if}
+		</div>
 		<ExploreRows rows={itemRows(listed, 'explore-row')} cards={headed} testid={headed ? 'explore-cards' : undefined} />
 	{/snippet}
 
@@ -1504,6 +1538,14 @@
 		margin: var(--space-2xs) 0;
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
+	}
+	.ticks-failed {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs) var(--space-sm);
+		margin: var(--space-sm) 0;
+		font-size: 0.85rem;
 	}
 	.sort {
 		display: flex;
