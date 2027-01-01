@@ -3943,6 +3943,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailEditInvalid => 'Insira uma distância e duração válidas';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'A distância e a duração não foram alteradas, porque esta corrida tem agora um trajeto de GPS.';
+
+  @override
   String get runDetailEditFailed =>
       'Não foi possível guardar as suas alterações. Tente novamente.';
 
@@ -34080,6 +34084,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailEditInvalid => 'Insira uma distância e duração válidas';
+
+  @override
+  String get runDetailEditFiguresHaveTrack =>
+      'A distância e a duração não foram alteradas, porque esta corrida agora tem um trajeto de GPS.';
 
   @override
   String get runDetailEditFailed =>

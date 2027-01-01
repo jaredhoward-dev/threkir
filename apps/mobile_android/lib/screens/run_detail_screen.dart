@@ -1381,12 +1381,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     // Only what was changed in the form is written, onto the run as the store
     // has it now: a sync may have brought a crop, or another device's title,
     // while the form stood open.
+    // A typed figure is of a run without a track, so one that has gained a
+    // track meanwhile keeps its own.
+    var figuresRefused = false;
     Run apply(Run stored) {
-      if ((newDistance != null || newDuration != null) &&
+      figuresRefused = (newDistance != null || newDuration != null) &&
           (stored.track.isNotEmpty ||
-              stored.metadata?[MetadataKeys.trackUrl] != trackUrl)) {
-        throw StateError('the run has a track now, which its figures are of');
-      }
+              stored.metadata?[MetadataKeys.trackUrl] != trackUrl);
       final was = stored.metadata ?? const <String, dynamic>{};
       final metadata = applyRunMetadataEdit(
         was,
@@ -1400,8 +1401,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (notesCtl.text == shownNotes) keep(MetadataKeys.notes);
       if (dnf != shownDnf) applyDnfFlag(metadata, dnf);
       return _runWith(stored,
-          duration: newDuration,
-          distanceMetres: newDistance,
+          duration: figuresRefused ? null : newDuration,
+          distanceMetres: figuresRefused ? null : newDistance,
           metadata: metadata);
     }
 
@@ -1416,6 +1417,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (!mounted) return;
       showTopBanner(context, l10n.runDetailEditFailed);
       return;
+    }
+
+    if (figuresRefused && mounted) {
+      showTopBanner(context, l10n.runDetailEditFiguresHaveTrack);
     }
 
     // Push the edit straight away so other clients see it now, not on the

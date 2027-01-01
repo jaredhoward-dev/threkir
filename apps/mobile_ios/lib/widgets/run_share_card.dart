@@ -236,6 +236,7 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
   final MapTileReadiness _tiles = MapTileReadiness();
   final SharePlacementProbe _probe = SharePlacementProbe();
   bool _busy = false;
+  bool _exportMenuOpen = false;
   late RunShareStyle _style = widget.initialStyle;
   RunShareLook _look = const RunShareLook();
   int _prIndex = 0;
@@ -559,12 +560,14 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
     final ok = await ask();
     if (!mounted) return false;
     if (!ok && sheet != null && sheet.isActive) {
-      // A menu can stand open over the sheet, and both go.
       final navigator = Navigator.of(context);
-      while (!sheet.isCurrent) {
+      if (_exportMenuOpen) navigator.pop();
+      // Anything else over the sheet is not its to close.
+      if (sheet.isCurrent) {
         navigator.pop();
+      } else {
+        navigator.removeRoute(sheet);
       }
-      navigator.pop();
     }
     return ok;
   }
@@ -1168,7 +1171,12 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
                   ),
                 PopupMenuButton<String>(
                   enabled: !_busy,
-                  onSelected: _busy ? null : _shareFile,
+                  onOpened: () => _exportMenuOpen = true,
+                  onCanceled: () => _exportMenuOpen = false,
+                  onSelected: (format) {
+                    _exportMenuOpen = false;
+                    if (!_busy) _shareFile(format);
+                  },
                   itemBuilder: (context) => [
                     PopupMenuItem(
                       value: 'gpx',

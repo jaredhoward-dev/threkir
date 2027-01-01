@@ -3940,6 +3940,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runDetailEditInvalid => 'Gib eine gültige Distanz und Dauer ein';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'Distanz und Dauer wurden nicht geändert, weil dieser Lauf jetzt eine GPS-Aufzeichnung hat.';
+
+  @override
   String get runDetailEditFailed =>
       'Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.';
 

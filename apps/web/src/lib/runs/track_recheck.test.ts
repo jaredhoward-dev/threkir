@@ -96,7 +96,10 @@ const ON_THE_PAGE = new Set([
 ]);
 const COMPONENTS_ON_THE_PAGE = new Set(['RunMap', 'button', 'RunRaceResult', 'RunRaceRetime', 'RunSegmentEfforts', 'RouteHistory']);
 /// Each asks as its file is about to go, through the prop named.
-const COMPONENTS_THAT_SEND = new Map([['RunShareImageDialog', 'unchanged'], ['CoursePreviewButton', 'videoUnchanged']]);
+const COMPONENTS_THAT_SEND = new Map([
+	['RunShareImageDialog', /\sunchanged=\{async \(\) => \(await recheckRunTrack\(\)\) === 'unchanged'\}/],
+	['CoursePreviewButton', /\svideoUnchanged=\{ownVideoCheck\}/],
+]);
 const TRACK = /\brun[!?]?\.track\b|\b(?:baseTrack|shareCardLine|ownReplay|altitude|elevationTrack|profileAltitudeTrack|videoTrack)\b/;
 
 function trackReaders(page: string): { unchecked: string[]; seen: Set<string> } {
@@ -123,7 +126,7 @@ function trackReaders(page: string): { unchecked: string[]; seen: Set<string> } 
 		seen.add(name);
 		const asks = COMPONENTS_THAT_SEND.get(name);
 		if (COMPONENTS_ON_THE_PAGE.has(name)) continue;
-		if (!asks || !new RegExp(`\\s${asks}=\\{async \\(\\) => \\(await recheckRunTrack\\(\\)\\) === 'unchanged'`).test(props)) unchecked.push(name);
+		if (!asks?.test(props)) unchecked.push(name);
 	}
 	return { unchecked, seen };
 }
@@ -154,7 +157,7 @@ test('an image and a video ask as they are about to go', () => {
 	assert.match(dialog, /preview\?\.key === key && drawnLine === forLine/, 'another line is drawn again');
 	const preview = read('../components/CoursePreview3D.svelte');
 	const save = preview.slice(preview.indexOf('async function saveVideo('));
-	const videoAsks = save.indexOf('await videoUnchanged()');
+	const videoAsks = save.indexOf('await sendVideo(videoUnchanged, {');
 	assert.ok(videoAsks > 0 && videoAsks < save.indexOf('deliverVideo('));
 	assert.match(read('../components/CoursePreviewButton.svelte'), /\n\t\t\t\{videoUnchanged\}\n/);
 });

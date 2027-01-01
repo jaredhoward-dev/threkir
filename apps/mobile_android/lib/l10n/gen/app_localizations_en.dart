@@ -3888,6 +3888,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailEditInvalid => 'Enter a valid distance and duration';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'The distance and time were not changed, because this run has a GPS track now.';
+
+  @override
   String get runDetailEditFailed =>
       'Couldn\'t save your changes. Please try again.';
 

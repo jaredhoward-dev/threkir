@@ -969,17 +969,40 @@ void main() {
       expect(find.byType(RunShareCard), findsNothing);
     });
 
-    testWidgets('a refusal closes the sheet from under an open menu, and the '
-        'menu is shut while the sheet asks', (tester) async {
+    testWidgets('a refusal closes the sheet and its open menu, and the menu '
+        'is shut while the sheet asks', (tester) async {
+      var saves = 0;
+      final answer = Completer<bool>();
+      await openSheet(tester,
+          save: (_, _) async => saves++, unchanged: () => answer.future);
+      // The menu opens before the sheet has drawn itself busy.
+      await tester.tap(find.text('Save to Photos'));
+      tester
+          .state<PopupMenuButtonState<String>>(
+              find.byType(PopupMenuButton<String>))
+          .showButtonMenu();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('TCX'), findsOneWidget);
+      final menu = tester.widget<PopupMenuButton<String>>(
+          find.byType(PopupMenuButton<String>));
+      expect(menu.enabled, isFalse);
+      answer.complete(false);
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.byType(RunShareCard), findsNothing);
+      expect(find.text('TCX'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('a refusal leaves a dialog that is not the sheet\'s open',
+        (tester) async {
       var saves = 0;
       final answer = Completer<bool>();
       await openSheet(tester,
           save: (_, _) async => saves++, unchanged: () => answer.future);
       await tester.tap(find.text('Save to Photos'));
       await tester.pump();
-      final menu = tester.widget<PopupMenuButton<String>>(
-          find.byType(PopupMenuButton<String>));
-      expect(menu.enabled, isFalse);
       unawaited(showDialog<void>(
         context: tester.element(find.byType(RunShareCard)),
         builder: (_) => const Text('over the sheet'),
@@ -988,9 +1011,8 @@ void main() {
       answer.complete(false);
       await tester.pumpAndSettle();
       expect(saves, 0);
-      expect(find.byType(RunShareCard), findsNothing);
-      expect(find.text('over the sheet'), findsNothing);
-      expect(find.text('open'), findsOneWidget);
+      expect(find.byType(RunShareCard, skipOffstage: false), findsNothing);
+      expect(find.text('over the sheet'), findsOneWidget);
     });
 
     testWidgets(

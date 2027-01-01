@@ -1946,6 +1946,10 @@
 		videoTrack = run.track;
 		return trackPreview(shareCardTrack(run.track, zones), run.source);
 	}
+	async function ownVideoCheck(): Promise<'unchanged' | 'replaced' | 'stopped'> {
+		const check = await recheckRunTrack();
+		return check === 'unchanged' && run?.track !== videoTrack ? 'replaced' : check;
+	}
 	/// `?video=1` is the phone's Video share style handing the export to the
 	/// browser (decisions § 2259); it opens the 3D preview, where the export is.
 	const videoRequested = $derived(page.url.searchParams.get('video') === '1');
@@ -2815,7 +2819,7 @@
 							title={runTitle || formatDate(run.started_at)}
 							replay
 							videoSource={ownVideoSource}
-							videoUnchanged={async () => (await recheckRunTrack()) === 'unchanged' && run?.track === videoTrack}
+							videoUnchanged={ownVideoCheck}
 							videoSummary={`${formatDistance(run.distance_m)} · ${formatDuration(run.duration_s)}`}
 							autoOpen={videoRequested}
 						/>

@@ -3949,6 +3949,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Saisissez une distance et une durée valides';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'La distance et la durée n\'ont pas été modifiées, car cette course a maintenant une trace GPS.';
+
+  @override
   String get runDetailEditFailed =>
       'Impossible d\'enregistrer vos modifications. Veuillez réessayer.';
 
