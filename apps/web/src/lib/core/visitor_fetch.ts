@@ -23,6 +23,12 @@ function changesRows(method: string, pathname: string): boolean {
 	return method !== 'GET' && method !== 'HEAD' && TABLE.test(pathname);
 }
 
+/// What answers only for the runner who is signed in. Asked as a visitor it
+/// reads as none, so it is held on a page open to visitors too, where the rest
+/// of the page goes out as one.
+const OWN =
+	/^\/rest\/v1\/(notifications|saved_routes|body_metrics|user_settings|user_device_settings|rpc\/(get_my_profile|dm_threads|park_ticks|park_collection_ticks|park_course_records|park_course_month_runners|global_segment_(leaderboard|completions|board_standing)))$/;
+
 function refusal(status: number, code: string, message: string): Response {
 	return new Response(JSON.stringify({ code, error: code, message }), {
 		status,
@@ -47,7 +53,7 @@ export function visitorFetch(opts: {
 		if (bearer !== null && bearer !== `Bearer ${opts.anonKey}`) return opts.send(input, init);
 
 		const method = (init?.method ?? 'GET').toUpperCase();
-		if (opts.openToVisitors() && !changesRows(method, pathname)) return opts.send(input, init);
+		if (opts.openToVisitors() && !changesRows(method, pathname) && !OWN.test(pathname)) return opts.send(input, init);
 
 		const { session, error } = await opts.readSignIn();
 		// 504 because no answer about the request was reached: readers take a 4xx

@@ -131,6 +131,14 @@ export function parseFacets(params: Pick<URLSearchParams, 'get'>): MapFacets {
 	};
 }
 
+/** What of the runner's own the map is missing while their sign-in cannot be
+ *  checked, or null when nothing shown is theirs. */
+export function unreadPart(on: readonly MapLayerId[], heat: MapFacets['heat']): 'heat' | 'ticks' | 'routes' | null {
+	if (on.includes('heat') && heat === 'mine') return 'heat';
+	if (on.includes('parks')) return 'ticks';
+	return on.includes('routes') ? 'routes' : null;
+}
+
 /** The list's orders. Nearest is to the map's centre, so it needs no
  *  location grant. */
 export const BROWSE_SORTS: readonly ExploreSort[] = ['nearest', 'most_run', 'name'];

@@ -29,6 +29,7 @@ import {
 	sortBrowseItems,
 	withLayer,
 	type MapLayerId,
+	unreadPart,
 } from './map_browse.ts';
 
 const LABELS: Record<MapLayerId, string> = {
@@ -95,6 +96,15 @@ test('parseFacets reads every facet and ignores unknown values', () => {
 		clubs: true,
 	});
 	assert.deepEqual(parseFacets(new URLSearchParams('distance=far&surface=lava&route_lens=secret&heat=all&clubs=yes')), ANY_FACETS);
+});
+
+test('unreadPart names what of the runner\'s own is missing, and nothing when no layer holds any', () => {
+	assert.equal(unreadPart(['parks', 'heat'], 'mine'), 'heat');
+	assert.equal(unreadPart(['parks', 'heat'], 'popular'), 'ticks');
+	assert.equal(unreadPart(['routes', 'parks'], 'mine'), 'ticks');
+	assert.equal(unreadPart(['routes', 'races'], 'popular'), 'routes');
+	assert.equal(unreadPart(['races', 'events', 'segments', 'heat'], 'popular'), null);
+	assert.equal(unreadPart([], 'mine'), null);
 });
 
 test('browseHref writes only what differs from the defaults and keeps other params', () => {

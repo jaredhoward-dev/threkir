@@ -4863,6 +4863,7 @@ export const messages = {
 	"fuelPlan.sourceLink": "Auf dieser Seite festgelegt",
 	"fuelPlan.sourceSettings": "Aus deinen Einstellungen",
 	"fuelPlan.sourceDefault": "Standardwert der App",
+	"fuelPlan.ratesUnread": "Deine gespeicherten Werte konnten nicht geladen werden. Deshalb gelten die Standardwerte der App.",
 	"fuelPlan.disclaimer": "Planungswerte aus den Mengen oben, keine Verordnung. Probiere deine Verpflegung bei langen Trainingsläufen vor dem Rennen aus.",
 	"fuelPlan.roadbookHint": "Läufst du eine markierte Strecke? Das Roadbook einer Route verteilt diese Summen auf ihre Verpflegungsstellen.",
 	"fuelPlan.openRoutes": "Deine Routen öffnen",

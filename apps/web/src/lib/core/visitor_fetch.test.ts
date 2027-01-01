@@ -118,6 +118,36 @@ test('a page open to visitors reads as one, and holds only a change to rows', as
 	assert.equal(sent.length, 4);
 });
 
+const OWN_TABLES = ['notifications', 'saved_routes', 'body_metrics', 'user_settings', 'user_device_settings'];
+const OWN_RPCS = [
+	'get_my_profile', 'dm_threads', 'park_ticks', 'park_collection_ticks', 'park_course_records',
+	'park_course_month_runners', 'global_segment_leaderboard', 'global_segment_completions', 'global_segment_board_standing',
+];
+
+test('a page open to visitors holds what is the runner\'s own, and reads the rest', async (t) => {
+	for (const page of ['/parks', '/parks/us-va/x/y', '/explore', '/nutrition/fuel']) {
+		const { client, sent } = open(t, 'expired', page);
+		for (const table of OWN_TABLES) {
+			assert.equal((await client.from(table).select('*')).error?.code, SIGN_IN_UNREAD, `${page} ${table}`);
+		}
+		for (const rpc of OWN_RPCS) {
+			assert.equal((await client.rpc(rpc, undefined, { get: true })).error?.code, SIGN_IN_UNREAD, `${page} ${rpc}`);
+		}
+		assert.equal(sent.length, 0);
+		assert.equal((await client.from('parks').select('*')).error, null);
+		assert.equal((await client.rpc('discoverable_routes_in_bbox')).error, null);
+		assert.deepEqual(sent.map((s) => s.bearer), [ANON, ANON]);
+	}
+});
+
+test('a visitor with no sign-in is never held, whatever is asked', async (t) => {
+	const { client, sent, auth } = open(t, 'none', '/parks');
+	for (const table of OWN_TABLES) assert.equal((await client.from(table).select('*')).error, null);
+	for (const rpc of OWN_RPCS) assert.equal((await client.rpc(rpc, undefined, { get: true })).error, null);
+	assert.equal(sent.length, OWN_TABLES.length + OWN_RPCS.length);
+	assert.deepEqual(auth, []);
+});
+
 test('a signed-out visitor reads and calls freely, on any page', async (t) => {
 	for (const page of ['/share/run/1', '/live/1', '/runs']) {
 		const { client, sent, auth } = open(t, 'none', page);

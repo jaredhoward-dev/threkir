@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
@@ -8,6 +9,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { formatDistance, formatElevation } from '#lib/format/units.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import {
@@ -82,6 +84,10 @@
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsLoaded = $state(false);
 	let recordsFailed = $state(false);
+	// Either read of the runner's own view failed on a sign-in that could not be
+	// refreshed. The page loads again when that sign-in comes back.
+	let readUnread = $state(false);
+	const unread = $derived(auth.signInUnread || readUnread);
 	// How many ran each course this month where the park is, an auxiliary
 	// read of its own like the records. A course nobody ran this month has
 	// no entry and no line.
@@ -360,6 +366,7 @@
 		} catch (e) {
 			console.error('park course records read failed', e);
 			recordsFailed = true;
+			readUnread ||= isSignInUnread(e);
 		}
 	}
 
@@ -373,6 +380,7 @@
 			if (seq !== loadSeq) return;
 			console.error('park course month runners read failed', e);
 			monthRunnersFailed = true;
+			readUnread ||= isSignInUnread(e);
 		}
 	}
 
@@ -381,6 +389,7 @@
 		const { region, park: parkSlug } = data;
 		loading = true;
 		loadFailed = false;
+		readUnread = false;
 		let nextPark: Park | null = null;
 		let nextCourses: ParkCourse[] = [];
 		try {
@@ -688,8 +697,11 @@
 							<span data-testid="park-no-times-yet">{m('parks.noTimesYet')}</span>
 						</p>
 					{/if}
+					{#if unread}
+						<SignInUnread missing={m('races.anyTimeFastestFailed')} />
+					{/if}
 					<div class="live-region" role="status">
-						{#if recordsFailed}
+						{#if recordsFailed && !unread}
 							<p class="records-failed" data-testid="park-records-failed">
 								{m('races.anyTimeFastestFailed')}
 								<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="park-records-retry"]', '#park-courses-title'])} data-testid="park-records-retry">
@@ -699,7 +711,7 @@
 						{/if}
 					</div>
 					<div class="live-region" role="status">
-						{#if monthRunnersFailed}
+						{#if monthRunnersFailed && !unread}
 							<p class="records-failed" data-testid="park-month-runners-failed">
 								{m('parks.monthRunnersFailed')}
 								<button

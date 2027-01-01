@@ -11,8 +11,10 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
+	import SignInUnread, { askSignInAgain } from '#lib/components/SignInUnread.svelte';
+	import { currentSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
-	import { dbError } from '#lib/core/supabase_error.ts';
+	import { dbError, isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { fetchLatestWeightKg } from '#lib/core/data.ts';
 	import { healthUseWeightKg } from '#lib/core/health_consent.ts';
@@ -45,6 +47,10 @@
 	// § 1976). Read only for the signed-in runner's own record.
 	let consentedWeightKg = $state<number | null>(null);
 	let weightFailed = $state(false);
+	// The stored sign-in could not be refreshed in an open app, and the saved
+	// rates or the weight were not to hand.
+	let readUnread = $state(false);
+	const unread = $derived(auth.signInUnread || readUnread);
 
 	$effect(() => {
 		if (enabled) void loadPrefs();
@@ -52,11 +58,15 @@
 
 	async function loadPrefs() {
 		await auth.ready();
+		readUnread = false;
 		if (!auth.user) return;
 		try {
 			const settings = await loadSettings(auth.user.id);
 			carbsPrefG = effective<number>(settings, 'carbs_per_hour') ?? null;
 			fluidPrefMl = effective<number>(settings, 'fluid_per_hour') ?? null;
+			// `loadSettings` answers from its copy when the read fails, and from
+			// nothing when it has no copy.
+			if (carbsPrefG == null || fluidPrefMl == null) await currentSession();
 			if (weightFluid) {
 				const [weight, profileRes] = await Promise.all([
 					fetchLatestWeightKg(),
@@ -71,6 +81,7 @@
 			// the totals used, so a failed read is visible rather than silent.
 			console.error('fuel page: settings load failed', e);
 			weightFailed = weightFluid;
+			readUnread ||= isSignInUnread(e);
 		}
 	}
 
@@ -199,6 +210,9 @@
 				/>
 				{m('fuelPlan.heat', { factor: String(HEAT_FLUID_FACTOR) })}
 			</label>
+			{#if unread && (carbs.source === 'fromDefault' || fluid.source === 'fromDefault')}
+				<SignInUnread missing={m('fuelPlan.ratesUnread')} />
+			{/if}
 			{#if weightFluid}
 				<label class="heat-toggle">
 					<input
@@ -212,9 +226,9 @@
 					{m('fuelPlan.weightToggle')}
 				</label>
 				<p class="section-hint" id="fuel-weight-hint" data-testid="fuel-weight-hint">
-					{#if weightFailed}
+					{#if weightFailed || unread}
 						<span role="alert">{m('nutrition.bodyLoadFailed')}</span>
-						<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadPrefs, ['[data-testid="fuel-weight-retry"]', '[data-testid="fuel-weight"]:enabled', '#main-content h1'])} data-testid="fuel-weight-retry">{m('nutrition.retry')}</button>
+						<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(unread ? askSignInAgain : loadPrefs, ['[data-testid="fuel-weight-retry"]', '[data-testid="fuel-weight"]:enabled', '#main-content h1'])} data-testid="fuel-weight-retry">{m('nutrition.retry')}</button>
 					{:else if consentedWeightKg == null}
 						{m('fuelPlan.weightUnavailable')}
 						<a href="/settings/body#body-metrics">{m('settingsLayout.tabBody')}</a>

@@ -4862,6 +4862,7 @@ export const messages = {
 	"fuelPlan.sourceLink": "Definido nesta página",
 	"fuelPlan.sourceSettings": "Das suas configurações",
 	"fuelPlan.sourceDefault": "Padrão do app",
+	"fuelPlan.ratesUnread": "Não foi possível carregar suas quantidades salvas, então os padrões do app estão em uso.",
 	"fuelPlan.disclaimer": "Totais de planejamento a partir das quantidades acima, não uma prescrição. Teste seu abastecimento nos treinos longos antes do dia da prova.",
 	"fuelPlan.roadbookHint": "Vai correr um percurso marcado? O roadbook de uma rota distribui esses totais entre os postos de abastecimento.",
 	"fuelPlan.openRoutes": "Abrir suas rotas",

@@ -12,6 +12,7 @@
 	import ListRow from '#lib/components/ListRow.svelte';
 	import ExploreRows, { type ExploreRow } from '#lib/components/ExploreRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { askSignInAgain } from '#lib/components/SignInUnread.svelte';
 	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import type { MapLayerOption } from '#lib/components/MapLayersSection.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
@@ -39,7 +40,9 @@
 		type ParkCourseSummary,
 		type UpcomingRacePin,
 	} from '#lib/core/data.ts';
+	import { currentSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { tickedParkIds } from '#lib/parks/park_collections.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -89,6 +92,7 @@
 		searchOpening,
 		sheetState,
 		sortBrowseItems,
+		unreadPart,
 		type MapAt,
 		type MapFacets,
 		type MapLayerId,
@@ -194,6 +198,36 @@
 
 	// --- Data ---------------------------------------------------------------
 
+	// A read of the runner's own failed on a sign-in that could not be refreshed
+	// in an open app. Opened by its address, `auth.signInUnread` says it, and the
+	// layout opens the page afresh when the sign-in comes back.
+	let ownUnread = $state(false);
+	let unreadNoteShown = $state(true);
+	const unreadNote = $derived.by(() => {
+		if (!unreadNoteShown || !(auth.signInUnread || ownUnread)) return null;
+		const body = m('shell.signInUnreadBody');
+		switch (unreadPart(on, narrowed.heat)) {
+			case 'heat':
+				return m('common.sentencePair', { first: m('personalHeatmap.errorTitle'), second: body });
+			case 'ticks':
+				return `${m('collections.ticksFailed')} ${body}`;
+			case 'routes':
+				return `${m('routesPage.loadError')} ${body}`;
+			default:
+				return null;
+		}
+	});
+	$effect(() => {
+		if (!auth.user || !untrack(() => ownUnread)) return;
+		untrack(() => {
+			ownUnread = false;
+			void loadTicks();
+			void loadSavedIds();
+			if (mineState === 'failed') void loadMine();
+			if (viewFailed && view) void loadView(view, read);
+		});
+	});
+
 	let parks = $state<Park[]>([]);
 	let ticked = $state<Set<string>>(new Set());
 	let courses = $state<ParkCourseSummary[]>([]);
@@ -220,16 +254,25 @@
 	let mapRef: ReturnType<typeof ParksMap> | undefined = $state();
 	let overlays = $state<ExploreOverlays | null>(null);
 
+	async function loadTicks() {
+		await auth.ready();
+		if (!auth.loggedIn) return;
+		try {
+			ticked = tickedParkIds(await fetchParkTicks());
+		} catch (e) {
+			console.error('Explore: park ticks failed', e);
+			ownUnread ||= isSignInUnread(e);
+		}
+	}
+
 	async function loadCatalogues() {
-		const [p, c, s, t] = await Promise.allSettled([
+		const [p, c, s] = await Promise.allSettled([
 			fetchParks(),
 			fetchAllParkCourses(),
 			fetchGlobalSegmentSummaries(),
-			auth.ready().then(() => (auth.loggedIn ? fetchParkTicks() : [])),
+			loadTicks(),
 		]);
 		if (p.status === 'fulfilled') parks = p.value;
-		if (t.status === 'fulfilled') ticked = tickedParkIds(t.value);
-		else console.error('Explore: park ticks failed', t.reason);
 		if (c.status === 'fulfilled') {
 			courses = c.value;
 			coursesKnown = true;
@@ -262,14 +305,16 @@
 					(v) => {
 						if (gen === viewGen) take(v);
 					},
-					() => {
+					(e) => {
 						anyFailed = true;
+						ownUnread ||= isSignInUnread(e);
 					},
 				),
 			);
 		}
 		if (read.layers.includes('routes'))
-			guard(fetchDiscoverableRoutesInBbox({ ...bbox, limit: ROUTES_CAP, filter: read.lens, range: read.range }), (v) => {
+			// A visitor's answer to the friends lens is no routes at all.
+			guard((read.lens === 'friends' ? currentSession() : Promise.resolve()).then(() => fetchDiscoverableRoutesInBbox({ ...bbox, limit: ROUTES_CAP, filter: read.lens, range: read.range })), (v) => {
 				routes = v;
 				routesFull = routesCapped(v.length);
 				void parkRoutes.check(v.filter((r) => r.is_official).map((r) => r.id));
@@ -313,6 +358,7 @@
 			if (mine.bounds) mapRef?.fitBox(mine.bounds);
 		} catch (e) {
 			console.warn('explore personal heat failed', e);
+			ownUnread ||= isSignInUnread(e);
 			mineState = 'failed';
 		}
 	}
@@ -350,6 +396,7 @@
 		savesUnread = error !== null;
 		if (error) {
 			console.warn('[explore] saved routes read failed', error);
+			ownUnread ||= isSignInUnread(error);
 			return;
 		}
 		savedIds = new Set(data.map((r) => r.route_id as string));
@@ -1024,10 +1071,17 @@
 	onlocate={locate}
 	onzoom={(delta) => mapRef?.zoomBy(delta)}
 	{locating}
-	note={locateNote ?? mineNote}
-	noteAction={!locateNote && mineNote && mineState === 'failed' ? { label: m('mapBrowse.retry'), run: loadMine } : null}
+	note={locateNote ?? unreadNote ?? mineNote}
+	noteAction={locateNote
+		? null
+		: unreadNote
+			? { label: m('mapBrowse.retry'), run: askSignInAgain }
+			: mineNote && mineState === 'failed'
+				? { label: m('mapBrowse.retry'), run: loadMine }
+				: null}
 	ondismissnote={() => {
 		if (locateNote) locateNote = null;
+		else if (unreadNote) unreadNoteShown = false;
 		else mineNoteShown = false;
 	}}
 	{announce}
