@@ -76,7 +76,9 @@
               "Só quando o Threkir o ativar: registar um treino de ginásio ou uma sessão guiada de que lhe fale, e remover o que ela registou se não o tiver alterado desde então.",
               "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar.",
               "Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar ou mudar o nome de um plano; adicionar ou alterar uma prova e o seu tempo-alvo; e adicionar ténis e bicicletas.",
-              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar água, registar uma das suas refeições guardadas ou receitas e criar um plano de nutrição."
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu. Isto não permite à app alterar a água adicionada por si.",
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: registar uma das suas refeições guardadas ou receitas. Isto não permite à app alterar a refeição guardada nem a receita.",
+              "Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: criar um plano de nutrição se não estiver a seguir nenhum. A app não pode alterar nem eliminar um plano de nutrição."
             ]
           }
         ]
@@ -3633,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As corridas de uma exportação do Strava chegam privadas, e pode alterar isso em cada corrida. As outras importações seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
+            "text": "As corridas de uma exportação do Strava ou da Garmin, da Conexão Saúde ou da app Saúde da Apple chegam privadas, e pode alterar isso em cada corrida. As de uma conta do Strava ligada seguem a privacidade predefinida das suas corridas, mas nunca são importadas com uma visibilidade mais ampla do que a que têm no Strava. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
           }
         ]
       }

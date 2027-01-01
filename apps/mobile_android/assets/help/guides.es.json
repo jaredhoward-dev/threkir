@@ -76,7 +76,9 @@
               "Solo cuando Threkir lo active: registrar un entrenamiento de gimnasio o una sesión guiada que le cuentes, y quitar lo que haya registrado si no lo has cambiado desde entonces.",
               "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: guardar un peso corporal que le digas.",
               "Solo cuando Threkir lo active: marcar un entrenamiento planificado como hecho o no hecho; pausar, reanudar o renombrar un plan; añadir o cambiar una prueba y su tiempo objetivo; y añadir zapatillas y bicicletas.",
-              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir agua, registrar una de tus comidas guardadas o recetas y crear un plan de nutrición."
+              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir el agua que le digas que bebiste. Esto no le permite cambiar el agua que has añadido tú.",
+              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: registrar una de tus comidas guardadas o recetas. Esto no le permite cambiar la comida guardada ni la receta.",
+              "Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: crear un plan de nutrición si no sigues ninguno. No puede cambiar ni eliminar un plan de nutrición."
             ]
           }
         ]
@@ -3633,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Las carreras de un archivo de Strava llegan como privadas, y puedes cambiarlo en cada carrera. Las demás importaciones siguen tu privacidad predeterminada de las carreras, así que revísala antes de una importación grande si no quieres que años de carreras aparezcan en público de golpe. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]]."
+            "text": "Las carreras de una exportación de Strava o Garmin, de Salud conectada o de Salud de Apple llegan como privadas, y puedes cambiarlo en cada carrera. Las de una cuenta de Strava conectada siguen tu privacidad predeterminada de las carreras, pero nunca se importan con una visibilidad más amplia que la que tienen en Strava. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]]."
           }
         ]
       }

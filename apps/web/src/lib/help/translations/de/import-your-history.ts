@@ -93,7 +93,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Läufe aus einem Strava-Archiv sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Andere Importe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]].',
+					text: 'Läufe aus einem Strava- oder Garmin-Export, aus Health Connect oder aus Apple Health sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Läufe aus einem verbundenen Strava-Konto folgen deinem Standard-Datenschutz für Läufe, werden aber nie mit einer größeren Sichtbarkeit importiert, als sie auf Strava haben. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]].',
 				},
 			],
 		},
@@ -123,7 +123,7 @@ export const translation: GuideTranslation = {
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
 		's4.b1': '62def7927f0a45bf',
-		's4.b2': '83eb6ad953e627c7',
+		's4.b2': '72e2173f92bfc198',
 		's0.b2': '38746dc95049a57f',
 	},
 };
