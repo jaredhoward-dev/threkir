@@ -599,6 +599,40 @@ class StravaArchiveReader {
     return out;
   }
 
+  /// What [_effortOf] read from a file, by row.
+  final _effortsOfFiles = <int, TimedEffort>{};
+
+  /// A row as it is compared with a run that starts at [near]. One with no
+  /// distance is compared by the figures it would be stored with, its file's
+  /// (decisions § 3657; web's `effortOfFile`). One whose file cannot be read
+  /// matches nothing.
+  _RowEffort _effortOf(_RowEffort r, DateTime near) {
+    final (:index, :effort) = r;
+    if (effort.distanceMetres > 0 ||
+        effort.startedAt.difference(near).abs() > kCrossSourceTimeWindow) {
+      return r;
+    }
+    return (
+      index: index,
+      effort: _effortsOfFiles[index] ??= () {
+        final row = readStravaExportRow(_rows[index], _layout);
+        try {
+          final own = _runFrom(row, _parseTrack(row.filename).file,
+              effort.startedAt, 'strava:${row.id}', '', const []);
+          return (
+            startedAt: effort.startedAt,
+            distanceMetres: own.distanceMetres,
+            duration: own.duration,
+          );
+        } catch (e) {
+          debugPrint('Strava archive: a row without a distance was not '
+              'compared: $e');
+          return effort;
+        }
+      }(),
+    );
+  }
+
   /// The rows still to come that are [run], the row just read, uploaded a
   /// second time, closest first. A row that is also another run's, here
   /// already or as close in this archive, is left to that one.
@@ -612,7 +646,7 @@ class StravaArchiveReader {
     final near = [
       for (var w = at - 2; w <= at + 2; w++)
         for (final r in _rowsByWindow[w] ?? const <_RowEffort>[])
-          if (r.index != _nextRow - 1) r,
+          if (r.index != _nextRow - 1) _effortOf(r, run.startedAt),
     ];
     Duration off(TimedEffort a, TimedEffort b) =>
         a.startedAt.difference(b.startedAt).abs();
@@ -925,9 +959,6 @@ class StravaArchiveReader {
     } catch (e) {
       if (cutShort) return corrupt;
       throw FormatException('Could not parse $path: $e');
-    } finally {
-      // Not `closeSync`: every member shares the archive's one file handle.
-      member.clear();
     }
   }
 }
