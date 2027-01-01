@@ -3,14 +3,17 @@ import 'dart:io';
 
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:ui_kit/ui_kit.dart';
 import '../lib/preferences.dart';
 import '../lib/training.dart' show WorkoutKind;
 import '../lib/training_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/workout_edit_sheet.dart';
+import 'app_font.dart';
 
 class _FakeTraining extends TrainingService {
   ({
@@ -121,6 +124,88 @@ Future<bool?> _pumpSheet(
 }
 
 void main() {
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets(
+        'German labels and errors are shown whole on a small phone at '
+        '${scale}x text', (tester) async {
+      await loadAppFont();
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showWorkoutEditSheet(
+                context,
+                workout: _workout(
+                    kind: 'race',
+                    targetDistanceM: null,
+                    targetPaceSecPerKm: null,
+                    notes: null),
+                training: _FakeTraining(),
+                hrPrescription: true,
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      const fields = [
+        'workoutEditDistance',
+        'workoutEditPace',
+        'workoutEditRpeMin',
+        'workoutEditRpeMax',
+        'workoutEditHrMin',
+        'workoutEditHrMax',
+      ];
+      Future<void> expectWhole(String when) async {
+        for (final name in fields) {
+          final field = find.byKey(Key(name), skipOffstage: false);
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          for (final text in find
+              .descendant(of: field, matching: find.byType(RichText))
+              .evaluate()) {
+            final paragraph = text.renderObject! as RenderParagraph;
+            expect(paragraph.didExceedMaxLines, isFalse,
+                reason: '$name $when: "${paragraph.text.toPlainText()}"');
+          }
+        }
+      }
+
+      await expectWhole('empty');
+      for (final name in ['workoutEditDistance', 'workoutEditPace']) {
+        await tester.enterText(
+            find.byKey(Key(name), skipOffstage: false), 'x');
+      }
+      for (final name in ['workoutEditRpeMin', 'workoutEditHrMin']) {
+        await tester.enterText(
+            find.byKey(Key(name), skipOffstage: false), '999');
+      }
+      final l10n = AppLocalizations.of(tester.element(find.byType(AppBar)));
+      await tester.ensureVisible(find.text(l10n.workoutEditSave));
+      await tester.tap(find.text(l10n.workoutEditSave));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.workoutEditErrPace, skipOffstage: false),
+          findsOneWidget);
+      await expectWhole('refused');
+    });
+  }
+
   group('WorkoutEditSheet', () {
     testWidgets('pre-populates kind, distance, and notes from the workout',
         (tester) async {
