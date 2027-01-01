@@ -610,3 +610,24 @@ test('/settings/safety shows what stands after a refused save, never a choice it
 		assert.doesNotMatch(failed, /(overdueMinutes|offRouteAlerts) = /, name);
 	}
 });
+
+test('/runs/[id] offers Make private only once the named people are read', () => {
+	const source = stripComments(read('src/routes/runs/[id]/+page.svelte'));
+	const item = source.slice(source.indexOf("id: 'make-private'"), source.indexOf("testid: 'run-make-private'"));
+	assert.match(item, /audienceRead\s*\? \(afterPrivate \?\? m\('runDetail\.menu\.makePrivate'\)\)\s*: m\('shell\.loading'\)/);
+	assert.match(item, /disabled: shareBusy \|\| !audienceRead,/);
+	assert.match(source, /function handleVisibilityChip\(\) \{\s*if \(!run \|\| shareBusy \|\| !audienceRead\) return;/);
+	assert.match(
+		loaderBody(source, 'loadAudience'),
+		/audienceRead = false;\s*await readAudience\(\);\s*audienceRead = true;/,
+		'a list changed in the dialog is read again before it is relied on',
+	);
+});
+
+test('/runs/[id] Share on a public run copies, whatever the chip last asked', () => {
+	const source = stripComments(read('src/routes/runs/[id]/+page.svelte'));
+	assert.match(
+		loaderBody(source, 'handleShare'),
+		/if \(run\.is_public\) \{\s*shareConfirmCopiesLink = true;\s*await proceedShare\(\);/,
+	);
+});

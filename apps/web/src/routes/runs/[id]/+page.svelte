@@ -954,6 +954,7 @@
 	/// shared with. Either read failing leaves the run's audience unread, never
 	/// private; the audience dialog is where it can be retried.
 	async function loadAudience() {
+		audienceRead = false;
 		await readAudience();
 		audienceRead = true;
 	}
