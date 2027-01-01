@@ -86,5 +86,29 @@ export function missedIntervalsWeek(index: number): SeedWorkout[] {
 	];
 }
 
+/// Back today from a ten-day pause: the plan's second week begins today and is
+/// eased to 85%. Today's intervals lose repeats, the ones two days on have too
+/// little room and become an easy run.
+export const PAUSE_RETURN_START = -7;
+export const PAUSE_RETURN_DAYS = 10;
+export const SHORT_INTERVALS: WorkoutStructure = {
+	warmup: { distance_m: 2000, pace: 'easy' },
+	repeats: { count: 4, distance_m: 200, pace_sec_per_km: 240, recovery_distance_m: 50, recovery_pace: 'jog' },
+	cooldown: { distance_m: 2000, pace: 'easy' }
+};
+export function pauseReturnWeek(index: number): SeedWorkout[] {
+	const done = index === 0;
+	return [
+		{ day: 0, kind: 'interval', metres: 10000, steps: MISSED_INTERVALS, done },
+		{ day: 2, kind: 'interval', metres: 5000, steps: SHORT_INTERVALS, done },
+		{ day: 4, kind: 'easy', metres: 6000, done }
+	];
+}
+export const PAUSE_RETURN_EXPECTED = [
+	{ day: 0, kind: 'interval', metres: 7200, repeats: 3 },
+	{ day: 2, kind: 'easy', metres: 4200, repeats: null },
+	{ day: 4, kind: 'easy', metres: 5100, repeats: null }
+] as const;
+
 /// What today runs instead: three of the five repeats fit in 8 km.
 export const MISSED_INTERVALS_EXPECTED = { day: 2, before: 8000, after: 7200, repeats: 3 } as const;
