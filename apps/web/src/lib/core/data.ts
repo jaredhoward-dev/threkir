@@ -1599,22 +1599,23 @@ export interface ShareRecipient {
 
 /// Whether the followers level and named-person shares are live (the server's
 /// `private.feature_flags` row, decisions § 1874). The audience control
-/// renders only when this is true. Fail-closed: any read failure is "off", and
-/// is not cached, so a later mount can find out.
-let audienceSharingProbe: Promise<boolean> | null = null;
-export function audienceSharingEnabled(): Promise<boolean> {
+/// is not offered when this is false. Null is a check that failed, which says
+/// nothing about who can open a row; it is not cached, so a later call can
+/// find out.
+let audienceSharingProbe: Promise<boolean | null> | null = null;
+export function audienceSharingEnabled(): Promise<boolean | null> {
 	if (audienceSharingProbe) return audienceSharingProbe;
 	const probe = (async () => {
 		try {
 			const { data, error } = await supabase.rpc('audience_sharing_enabled', undefined, { get: true });
 			if (error) {
 				audienceSharingProbe = null;
-				return false;
+				return null;
 			}
 			return data === true;
 		} catch {
 			audienceSharingProbe = null;
-			return false;
+			return null;
 		}
 	})();
 	audienceSharingProbe = probe;

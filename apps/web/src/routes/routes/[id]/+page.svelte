@@ -298,21 +298,28 @@
 	);
 	/// Audience sharing (followers level + named people, decisions
 	/// § 1874) is server-gated; the owner's audience control and the
-	/// narrower share link render only when the server says it is on.
+	/// narrower share link are left out only when the server says it is off.
 	let audienceSharingOn = $state(false);
 	let shareCount = $state(0);
+	let sharesFailed = $state(false);
 	let showAudience = $state(false);
 	let audienceLevel = $derived(route ? audienceOf(route, shareCount) : 'private');
+	/// Named people could still open a route that reads as private.
+	let audienceUnknown = $derived(sharesFailed && audienceLevel === 'private');
 	/// A viewer who is not the owner reading a route that is not public got
 	/// it through its followers level or a share made to them.
 	let sharedWithMe = $derived(route !== null && !isOwner && route.is_public !== true && !route.club_id);
 
 	async function loadAudience() {
-		audienceSharingOn = await audienceSharingEnabled();
-		if (!audienceSharingOn || !route || !isOwner) return;
+		const enabled = await audienceSharingEnabled();
+		audienceSharingOn = enabled !== false;
+		if (!enabled) sharesFailed = enabled === null;
+		if (!enabled || !route || !isOwner) return;
 		try {
 			shareCount = (await fetchShares('route', route.id)).length;
+			sharesFailed = false;
 		} catch (e) {
+			sharesFailed = true;
 			console.warn('route shares unknown', e);
 		}
 	}
@@ -802,7 +809,7 @@
 	);
 
 	const audienceIcon = $derived(
-		audienceLevel === 'followers' ? 'group' : audienceLevel === 'specific' ? 'person_add' : audienceLevel === 'public' ? 'public' : 'lock',
+		audienceLevel === 'followers' || audienceUnknown ? 'group' : audienceLevel === 'specific' ? 'person_add' : audienceLevel === 'public' ? 'public' : 'lock',
 	);
 	const audienceLabel = $derived(
 		audienceLevel === 'public'
@@ -842,7 +849,7 @@
 			items.push({
 				id: 'audience',
 				label: m('audience.button'),
-				description: audienceLabel,
+				description: audienceUnknown ? m('audience.loadFailed') : audienceLabel,
 				icon: audienceIcon,
 				onSelect: () => (showAudience = true),
 				testid: 'route-audience-btn',

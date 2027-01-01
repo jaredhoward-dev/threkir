@@ -184,6 +184,21 @@ test.describe('/runs/[id] action descriptions', () => {
 		await expect(page.getByText('Stop sharing with everyone?')).toBeVisible();
 	});
 
+	test('a failed check of whether sharing is on is not read as private', async ({ page, mockRoute }) => {
+		await mockRoute(page, SHARING, (r) =>
+			r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' }),
+		);
+		await plant(false);
+		await page.goto(`/runs/${runId}`);
+		const chip = page.getByTestId('run-visibility-chip');
+		await expect(chip).toContainText('Who can see this', { timeout: 15_000 });
+		await expect(chip).not.toContainText('Private');
+		await expect(await runAction(page, 'run-share-btn')).toHaveAccessibleDescription(UNREAD);
+		await page.keyboard.press('Escape');
+		await chip.click();
+		await expect(page.getByTestId('audience-dialog')).toBeVisible();
+	});
+
 	test('Make private says so when who it is shared with could not be read', async ({ page, mockRoute }) => {
 		await mockRoute(page, SHARING, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }));
 		await mockRoute(page, '**/rest/v1/run_shares?*', (r) =>
