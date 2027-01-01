@@ -1536,7 +1536,7 @@ void main() {
       await pumpRunScreen(tester, api: api);
       await showChip(tester);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await pumpUntil(tester, () => find.text(failed).evaluate().isNotEmpty,
           describe: 'the failed-load banner');
       expect(followedName(tester), isNull);
@@ -1562,7 +1562,7 @@ void main() {
       final store = await pumpRunScreen(tester, api: api);
       await showChip(tester);
 
-      await tester.tap(find.byKey(chip));
+      await tester.tap(find.text('Run it'));
       await tester.pump();
       await reachRecording(tester);
       expect(runNotice(tester), isNull);
@@ -1593,7 +1593,7 @@ void main() {
         final store = await pumpRunScreen(tester, api: api);
         await showChip(tester);
 
-        await tester.tap(find.byKey(chip));
+        await tester.tap(find.text('Run it'));
         await tester.pump();
         await reachRecording(tester);
         // Behind the start line, where the chip was offered.
