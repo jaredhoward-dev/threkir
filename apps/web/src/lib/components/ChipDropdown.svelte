@@ -282,7 +282,6 @@
 	}
 	.opt.selected .opt-sub {
 		color: inherit;
-		opacity: 0.7;
 	}
 
 	.material-symbols {

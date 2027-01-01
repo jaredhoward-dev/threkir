@@ -3875,7 +3875,8 @@
 		margin-bottom: var(--space-sm);
 		transition: opacity var(--transition-base);
 	}
-	.week.past { opacity: 0.62; }
+	.week.past { background: var(--color-bg-secondary); }
+	.week.past .week-phase { color: var(--color-text-secondary); }
 	.week.future { opacity: 0.85; }
 	.week.current {
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 35%, transparent);

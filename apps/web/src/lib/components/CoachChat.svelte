@@ -135,10 +135,10 @@
 	let composerEl: HTMLTextAreaElement | null = $state(null);
 	let usageEl: HTMLDivElement | null = $state(null);
 	let composerHeight = $state(0);
-	// Text so large that a log of its own would be a line or two tall: the page
-	// scrolls instead and the composer stays at its foot. The styles below ask
-	// the same query.
-	const pageScrolls = new MediaQuery('(max-width: 17rem)');
+	// A phone, or a window so short that a log of its own would be a few lines
+	// tall: the page scrolls instead and the composer stays at its foot. The
+	// styles below ask the same query.
+	const pageScrolls = new MediaQuery('(max-width: 48rem), (max-height: 38rem)');
 	let showArchiveConfirm = $state(false);
 	let deleteArchiveAt = $state<string | null>(null);
 	let viewingArchiveAt = $state<string | null>(null);
@@ -329,10 +329,27 @@
 		}
 		archiveMessages = (data ?? []) as Msg[];
 		viewingArchiveAt = archivedAt;
+		leaveList();
 		await scrollToBottom({ force: true });
 	}
 
+	/// Where the list sits above the chat it has done its job once a chat is
+	/// chosen; the button that opened it takes the focus it held.
+	function leaveList() {
+		if (!pageScrolls.current || !sidebarOpen) return;
+		toggleEl?.focus({ preventScroll: true });
+		sidebarOpen = false;
+	}
+
+	async function toggleList() {
+		sidebarOpen = !sidebarOpen;
+		if (!sidebarOpen || !pageScrolls.current) return;
+		await tick();
+		sidebarEl?.scrollIntoView({ block: 'start' });
+	}
+
 	async function backToActive() {
+		leaveList();
 		viewingArchiveAt = null;
 		error = null;
 		// The reply being streamed is written into the list a read would replace.
@@ -1305,6 +1322,8 @@
 	// and the chat surface is the priority. Toggle persists through the
 	// session via state, not localStorage (per-session is enough).
 	let sidebarOpen = $state(false);
+	let sidebarEl: HTMLElement | null = $state(null);
+	let toggleEl: HTMLButtonElement | null = $state(null);
 
 	// True when this tab is *itself* mid-request (busy) OR when the
 	// persisted thread ends in a user message with no assistant follow-up.
@@ -1405,7 +1424,12 @@
 <svelte:window onscroll={() => pageScrolls.current && onScroll()} />
 
 <div class="shell" style:--composer-height="{composerHeight}px">
-	<aside class={['sidebar', { collapsed: !sidebarOpen }]} aria-hidden={!sidebarOpen}>
+	<aside
+		bind:this={sidebarEl}
+		class={['sidebar', { collapsed: !sidebarOpen }]}
+		aria-hidden={!sidebarOpen}
+		inert={!sidebarOpen}
+	>
 		<div class="sidebar-header">
 			<button
 				type="button"
@@ -1423,7 +1447,7 @@
 			<button
 				type="button"
 				class={['thread-row', { active: viewingArchiveAt == null }]}
-				onclick={() => viewingArchiveAt && backToActive()}
+				onclick={() => (viewingArchiveAt ? backToActive() : leaveList())}
 			>
 				<span class="thread-title">{activeThreadTitle}</span>
 				<span class="thread-meta">{t('coachChat.active')}{messages.length > 0 ? ` · ${messages.length}` : ''}</span>
@@ -1466,8 +1490,9 @@
 				<h3>
 					<button
 						type="button"
+						bind:this={toggleEl}
 						class="sidebar-toggle"
-						onclick={() => (sidebarOpen = !sidebarOpen)}
+						onclick={toggleList}
 						title={sidebarOpen ? t('coachChat.hideConversations') : t('coachChat.showConversations')}
 						aria-label={sidebarOpen ? t('coachChat.hideConversations') : t('coachChat.showConversations')}
 						aria-expanded={sidebarOpen}
@@ -2132,7 +2157,7 @@
 	}
 	.chip-muted { background: var(--color-bg-tertiary); color: var(--color-text-tertiary); }
 	.chip .material-symbols { font-size: 0.85rem; line-height: 1; }
-	.chip-meta { color: inherit; opacity: 0.75; font-weight: 400; }
+	.chip-meta { font-weight: 400; }
 	/* Settings shortcuts (HR zones, weekly goal) render as anchors so
 	   tapping the chip jumps to /settings/training with the right
 	   anchor. Match .chip styling exactly — no link-default underline,
@@ -2323,29 +2348,43 @@
 	.material-symbols { font-family: 'Material Symbols Outlined'; }
 
 	@media (max-width: 48rem) {
-		.sidebar { flex-basis: 12rem; }
 		.bubble { max-width: 92%; }
 	}
 
 	/* The page scrolls as one (see `pageScrolls`). `clip` keeps the corners
 	   without making a scroller, which the sticky composer would hold to. */
-	@media (max-width: 17rem) {
+	@media (max-width: 48rem), (max-height: 38rem) {
 		.shell {
 			flex-direction: column;
 			height: auto;
 			overflow: clip;
 		}
-		.sidebar { flex-basis: auto; border-inline-end: none; border-bottom: 1px solid var(--color-border); }
-		.sidebar.collapsed { height: 0; border-bottom: none; }
+		.sidebar {
+			flex: none; max-height: min(50vh, 100vh - var(--composer-height)); overflow-y: auto;
+			border-inline-end: none; border-bottom: 1px solid var(--color-border);
+		}
+		.sidebar.collapsed { height: 0; overflow: hidden; border-bottom: none; }
+		.thread-list { flex: none; overflow: visible; }
 		.scroll { overflow: visible; }
 		.scroll :global(:is(a, button)) { scroll-margin-bottom: calc(var(--composer-height) + 0.5rem); }
 		.composer {
 			position: sticky; bottom: 0;
 			background: var(--color-surface);
 		}
+		.composer textarea { max-height: min(10rem, 40vh); }
 		.jump-latest {
 			position: sticky; bottom: calc(var(--composer-height) + 0.5rem); left: auto; transform: none;
 			align-self: center; margin-top: -2.75rem;
 		}
+	}
+	/* Where there is room to spare, the list's button and the plan stay in reach
+	   however long the chat is. Narrower than this the header takes too many lines. */
+	@media (min-width: 21rem) and (max-width: 48rem) and (min-height: 38.01rem) {
+		.chat > header { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
+		.scroll :global(:is(a, button)) { scroll-margin-top: 9rem; }
+	}
+	@media (max-height: 12rem) {
+		.composer { gap: var(--space-xs); padding: var(--space-xs); }
+		.composer textarea { min-height: 0; padding: 0.2rem 0.5rem; }
 	}
 </style>

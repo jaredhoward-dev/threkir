@@ -2573,7 +2573,6 @@
 	}
 	.target-btn-sub {
 		font-size: var(--font-size-section-label);
-		opacity: 0.7;
 	}
 
 	/*

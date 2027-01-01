@@ -4252,42 +4252,44 @@
 								</span>
 								<span class="dist muted">{formatDistance(r.distance_m)}</span>
 							{/if}
-							{#if r.finisher_status === 'finished' && r.organiser_approved}
-								<button
-									type="button"
-									class="btn-link cert"
-									title={m('clubEvent.downloadCertificate')}
-									aria-disabled={certBusy !== null}
-									onclick={() => downloadCertificate(r)}
-								>
-									{certBusy === rowKey(r) ? '…' : m('clubEvent.certificate')}
-								</button>
-							{/if}
-							{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
-							{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
-							{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
-							{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
-								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
-							{/if}
-							{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
-								<button
-									type="button"
-									class="btn-link edit-result"
-									aria-disabled={editBusy || eventGone}
-									onclick={() => openEditResult(r)}
-									data-testid="edit-result"
-								>{m('clubEvent.editResult')}</button>
-							{/if}
-							{#if myUserId && r.user_id === null && !hasMyResult}
-								{#if myClaims.get(r.id) === 'pending'}
-									<span class="claim-pending">{m('clubEvent.claimPending')}</span>
-								{:else}
-									<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
+							<div class="res-actions">
+								{#if r.finisher_status === 'finished' && r.organiser_approved}
+									<button
+										type="button"
+										class="btn-link cert"
+										title={m('clubEvent.downloadCertificate')}
+										aria-disabled={certBusy !== null}
+										onclick={() => downloadCertificate(r)}
+									>
+										{certBusy === rowKey(r) ? '…' : m('clubEvent.certificate')}
+									</button>
 								{/if}
-							{/if}
+								{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
+									<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
+									<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApprove(r.id, r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
+									<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
+								{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
+									<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
+								{/if}
+								{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
+									<button
+										type="button"
+										class="btn-link edit-result"
+										aria-disabled={editBusy || eventGone}
+										onclick={() => openEditResult(r)}
+										data-testid="edit-result"
+									>{m('clubEvent.editResult')}</button>
+								{/if}
+								{#if myUserId && r.user_id === null && !hasMyResult}
+									{#if myClaims.get(r.id) === 'pending'}
+										<span class="claim-pending">{m('clubEvent.claimPending')}</span>
+									{:else}
+										<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null || eventGone} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
+									{/if}
+								{/if}
+							</div>
 						</li>
 					{/each}
 				</ol>
@@ -6047,6 +6049,16 @@
 		text-align: center;
 		font-variant-numeric: tabular-nums;
 	}
+	.res-actions {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.25rem 0.6rem;
+	}
+	.res-actions:not(:has(*)) {
+		display: none;
+	}
 	.res-info {
 		display: flex;
 		align-items: center;
@@ -6278,7 +6290,6 @@
 		margin: 0.4rem 0 0.6rem;
 	}
 	.result.held { border: 1px dashed var(--color-border); }
-	.result.pending { opacity: 0.7; }
 	.result.pending .rank { color: var(--color-text-tertiary); }
 	.pending-tag {
 		background: var(--color-warning-light);

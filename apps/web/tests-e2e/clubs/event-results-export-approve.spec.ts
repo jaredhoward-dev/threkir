@@ -147,6 +147,31 @@ test.describe('/clubs/[slug]/events/[id] — bib-only approval', () => {
 		expect(data.organiser_approved_by).toBe(USER_A.id);
 	});
 
+	test('the buttons on an unapproved result stand clear of each other', async ({ page }) => {
+		for (const width of [1280, 390, 320]) {
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			const row = page.locator('li.result', { hasText: 'Alice Anon' });
+			await expect(row.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 10_000 });
+			const boxes = await row.getByRole('button').evaluateAll((els) =>
+				els.map((el) => {
+					// The words: a button squeezed into a narrow column draws them past its box.
+					const words = document.createRange();
+					words.selectNodeContents(el);
+					const { left, right, top, bottom } = words.getBoundingClientRect();
+					return { left, right, top, bottom };
+				})
+			);
+			expect(boxes.length).toBeGreaterThanOrEqual(3);
+			const over = boxes.flatMap((a, i) =>
+				boxes
+					.slice(i + 1)
+					.filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+			);
+			expect(over, `${width} px`).toEqual([]);
+		}
+	});
+
 	// Double-submit guard: the Approve button must disable itself while the
 	// approval write is in flight so a rapid double-tap can't fire the PATCH
 	// twice (it had no inflight gate, unlike the RSVP / attendance buttons).
