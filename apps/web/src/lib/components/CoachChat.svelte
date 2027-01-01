@@ -135,10 +135,10 @@
 	let composerEl: HTMLTextAreaElement | null = $state(null);
 	let usageEl: HTMLDivElement | null = $state(null);
 	let composerHeight = $state(0);
-	// A phone, or a window so short that a log of its own would be a few lines
-	// tall: the page scrolls instead and the composer stays at its foot. The
-	// styles below ask the same query.
-	const pageScrolls = new MediaQuery('(max-width: 48rem), (max-height: 38rem)');
+	// A chat column too narrow for the list beside it, or a window so short that
+	// a log of its own would be a few lines tall: the page scrolls instead and the
+	// composer stays at its foot. The styles below ask the same query.
+	const pageScrolls = new MediaQuery('(max-width: 75rem), (max-height: 38rem)');
 	let showArchiveConfirm = $state(false);
 	let deleteArchiveAt = $state<string | null>(null);
 	let viewingArchiveAt = $state<string | null>(null);
@@ -1957,15 +1957,9 @@
 	}
 	.shell {
 		display: flex;
-		gap: 0;
 		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
 		overflow: hidden;
-		/* Default height for embedded hosts that don't set a height. The
-		   /coach route overrides this with `height: 100%` via :global so
-		   the chat fills the viewport. */
-		height: 36rem;
+		height: 100%;
 		min-height: 0;
 	}
 	.sidebar {
@@ -2204,7 +2198,7 @@
 	}
 	.bubble.user {
 		background: var(--color-primary-light); color: var(--color-primary-text);
-		align-self: flex-end; white-space: pre-wrap;
+		align-self: flex-end;
 	}
 	.bubble-actions {
 		display: flex; gap: 0.15rem;
@@ -2351,9 +2345,9 @@
 		.bubble { max-width: 92%; }
 	}
 
-	/* The page scrolls as one (see `pageScrolls`). `clip` keeps the corners
-	   without making a scroller, which the sticky composer would hold to. */
-	@media (max-width: 48rem), (max-height: 38rem) {
+	/* The page scrolls as one (see `pageScrolls`). `clip` makes no scroller,
+	   which the sticky composer would hold to. */
+	@media (max-width: 75rem), (max-height: 38rem) {
 		.shell {
 			flex-direction: column;
 			height: auto;
@@ -2379,9 +2373,11 @@
 	}
 	/* Where there is room to spare, the list's button and the plan stay in reach
 	   however long the chat is. Narrower than this the header takes too many lines. */
-	@media (min-width: 21rem) and (max-width: 48rem) and (min-height: 38.01rem) {
-		.chat > header { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
-		.scroll :global(:is(a, button)) { scroll-margin-top: 9rem; }
+	@media (max-width: 75rem) and (min-height: 38.01rem) {
+		@container (min-width: 15.5rem) {
+			.chat > header { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
+			.scroll :global(:is(a, button)) { scroll-margin-top: 9rem; }
+		}
 	}
 	@media (max-height: 12rem) {
 		.composer { gap: var(--space-xs); padding: var(--space-xs); }

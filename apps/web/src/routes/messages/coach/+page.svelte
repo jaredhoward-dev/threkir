@@ -404,12 +404,6 @@
 		min-height: 0;
 		min-width: 0;
 	}
-	/* The pane already draws the frame, so the chat's own goes. */
-	.chat-host > :global(.shell) {
-		height: 100%;
-		border: none;
-		border-radius: 0;
-	}
 	.muted {
 		color: var(--color-text-tertiary);
 		padding: var(--space-lg);
@@ -649,7 +643,7 @@
 	}
 	/* A laptop's browser window: the cards would leave the conversation a
 	   quarter of it, and the link beside the heading leads to all of them. */
-	@media (min-width: 48.01rem) and (min-height: 38.01rem) and (max-height: 47rem) {
+	@media (min-width: 75.01rem) and (min-height: 38.01rem) and (max-height: 47rem) {
 		.guided-eyebrow, .guided-sub, .guided-list { display: none; }
 		.guided-head { align-items: center; }
 	}
@@ -658,11 +652,11 @@
 			flex-wrap: wrap;
 		}
 	}
-	/* A phone, or a short window (CoachChat asks the same query): the heading, the
-	   chat's own header, the composer and the guided runs would leave the
-	   conversation a few lines, so the page scrolls as one and only the composer
-	   stays. Beside it, the inbox keeps to one screen. */
-	@media (max-width: 48rem), (max-height: 38rem) {
+	/* A narrow chat column, or a short window (CoachChat asks the same query):
+	   the heading, the chat's own header, the composer and the guided runs would
+	   leave the conversation a few lines, so the page scrolls as one and only
+	   the composer stays. Beside it, the inbox keeps to one screen. */
+	@media (max-width: 75rem), (max-height: 38rem) {
 		:global(.page:has(> .layout .coach-pane)) {
 			height: auto;
 			padding-inline: var(--page-padding-x);
