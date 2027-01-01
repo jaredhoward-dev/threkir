@@ -21,6 +21,7 @@ import 'segments_rank.dart';
 import 'sent_maps.dart';
 import 'signed_out_writes.dart';
 import 'smoothed_sidecar.dart';
+import 'whole_list.dart';
 
 // Column-level grant lockdowns: see migrations 20260801_001 +
 // 20260818_001 (clubs.invite_token) and 20260723_001 + 20260806_001 +
@@ -4315,23 +4316,20 @@ class ApiClient {
     List<KeysetKey> order,
     PostgrestFilterBuilder<PostgrestList> Function() query, {
     Duration? pageTimeout,
-    int pageSize = kKeysetWalkPageSize,
   }) =>
       walkKeyset(order, (after, limit) async {
         var q = query();
         if (after != null) q = q.or(after);
         final page = _orderBy(q, order).limit(limit);
         return await (pageTimeout == null ? page : page.timeout(pageTimeout));
-      }, pageSize: pageSize);
+      });
 
   /// Every row of [table] the signed-in runner owns, each with its [children]
-  /// embedded, in no useful order (decisions § NUM-PAGES). A phone takes a row
+  /// embedded, newest-modified first (decisions § NUM-PAGES). A phone takes a row
   /// this leaves out for deleted, so it throws on any failed page, and rather
   /// than answer for nobody or for another account.
   ///
-  /// Walked by `id`, which never changes: a row edited during the read moves in
-  /// a `last_modified_at` order and could be passed over. Embedded, so a row
-  /// and its children are one statement's view: one deleted meanwhile is left
+  /// Embedded, so a row and its children are one statement's view: one deleted meanwhile is left
   /// out whole, never answered with its children missing.
   Future<List<Map<String, dynamic>>> _everyOwned(
     String table, {
@@ -4339,11 +4337,9 @@ class ApiClient {
     required String children,
   }) async {
     final uid = _signedInUserId();
-    final rows = await _walk(
-      const [KeysetKey('id', ascending: true, nullsFirst: false)],
+    final rows = await readWholeListNewestFirst(
       () => _client.from(table).select('*, $children').eq(owner, uid),
       pageSize: 100,
-      pageTimeout: const Duration(seconds: 15),
     );
     _sameAccount(uid);
     return rows;
@@ -12585,14 +12581,11 @@ class ApiClient {
   /// 20270109_001). Throws on a failed read, like the session-template fetch.
   Future<List<GymRoutineRow>> fetchClubGymRoutineTemplates(String clubId) async {
     try {
-      final data = await _client
+      final rows = await readWholeListNewestFirst(() => _client
           .from(GymRoutineRow.table)
           .select()
-          .eq(GymRoutineRow.colClubId, clubId)
-          .order(GymRoutineRow.colLastModifiedAt, ascending: false);
-      return (data as List)
-          .map((r) => GymRoutineRow.fromJson(r as Map<String, dynamic>))
-          .toList();
+          .eq(GymRoutineRow.colClubId, clubId));
+      return [for (final r in rows) GymRoutineRow.fromJson(r)];
     } catch (e) {
       debugPrint('fetchClubGymRoutineTemplates failed: ${safeErrorLabel(e)}');
       rethrow;

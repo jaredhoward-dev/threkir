@@ -226,6 +226,12 @@ void main() {
         }
       });
 
+      test('come newest-modified first', () async {
+        hold(150);
+        fake.rows[120]['last_modified_at'] = '2026-07-01T12:00:00+00:00';
+        expect((await kind.read(api)).first.id, _id(120));
+      });
+
       test('an exact number of pages is all of them', () async {
         hold(200);
         expect(await kind.read(api), hasLength(200));
@@ -279,4 +285,27 @@ void main() {
       });
     });
   }
+
+  group('a club\'s routine templates', () {
+    setUp(() => fake.rows = [
+          for (var i = 0; i < 1250; i++) {..._routine(i), 'club_id': 'c1'},
+        ]);
+
+    test('past the server\'s cap are all read, newest first', () async {
+      fake.rows[1200]['last_modified_at'] = '2026-07-01T12:00:00+00:00';
+      final read = await api.fetchClubGymRoutineTemplates('c1');
+      expect(read, hasLength(1250));
+      expect(read.first.id, _id(1200));
+      expect(fake.requests, hasLength(2));
+      for (final r in fake.requests) {
+        expect(r.url.queryParameters['club_id'], 'eq.c1');
+      }
+    });
+
+    test('a refused second page throws', () async {
+      fake.refused = 2;
+      await expectLater(api.fetchClubGymRoutineTemplates('c1'),
+          throwsA(isA<PostgrestException>()));
+    });
+  });
 }
