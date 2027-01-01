@@ -15979,7 +15979,7 @@ export async function fetchGymRoutinesWithError(): Promise<{
 }> {
 	const userId = auth.user?.id;
 	if (!userId) return { routines: [], error: null };
-	const { rows, error } = await readWholeListNewestFirst<GymRoutineSummary>((after, limit) => {
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
 		let q = supabase
 			.from(TABLES.gym_routines)
 			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at')
@@ -16556,7 +16556,7 @@ export async function fetchMealTemplatesWithError(): Promise<{
 }> {
 	const userId = auth.user?.id;
 	if (!userId) return { templates: [], error: null };
-	const { rows, error } = await readWholeListNewestFirst<MealTemplateSummary>((after, limit) => {
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
 		let q = supabase
 			.from(TABLES.meal_templates)
 			.select('id, user_id, name, meal_slot, item_count, last_modified_at, created_at')
@@ -16564,7 +16564,7 @@ export async function fetchMealTemplatesWithError(): Promise<{
 		if (after) q = q.or(after);
 		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
 	});
-	return { templates: rows, error };
+	return { templates: rows as MealTemplateSummary[], error };
 }
 
 /// A single template with its items ordered by `position`. Returns null when
@@ -16789,7 +16789,7 @@ export async function fetchRecipesWithError(): Promise<{
 }> {
 	const userId = auth.user?.id;
 	if (!userId) return { recipes: [], error: null };
-	const { rows, error } = await readWholeListNewestFirst<RecipeSummary>((after, limit) => {
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
 		let q = supabase
 			.from(TABLES.recipes)
 			.select('id, user_id, name, servings, meal_slot, ingredient_count, last_modified_at, created_at')
@@ -16797,7 +16797,7 @@ export async function fetchRecipesWithError(): Promise<{
 		if (after) q = q.or(after);
 		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
 	});
-	return { recipes: rows, error };
+	return { recipes: rows as RecipeSummary[], error };
 }
 
 /// A single recipe with its ingredients ordered by `position`. Returns null
