@@ -25,6 +25,9 @@
 		/** Seconds left on whatever is counting, else null. */
 		remainingS: number | null;
 		canPause?: boolean;
+		/** Doing one movement again from the summary: its last step ends that,
+		    not the session. */
+		catchingUp?: boolean;
 		/** Shows how a movement goes, above its name. The player is laid out to
 		    look right without one. */
 		demonstration?: Snippet<[SessionStep]>;
@@ -43,6 +46,7 @@
 		paused = false,
 		remainingS,
 		canPause = false,
+		catchingUp = false,
 		demonstration,
 		onStart,
 		onDone,
@@ -111,7 +115,7 @@
 
 	// It ends this movement, not the workout, so it says which.
 	const doneLabel = $derived(
-		!next ? m('session.run.finish') : isRest ? m('session.run.endRest') : m('session.run.done')
+		!next && !catchingUp ? m('session.run.finish') : isRest ? m('session.run.endRest') : m('session.run.done')
 	);
 
 	const nextLine = $derived.by(() => {

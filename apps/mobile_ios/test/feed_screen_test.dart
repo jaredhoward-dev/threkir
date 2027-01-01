@@ -631,12 +631,13 @@ void main() {
       expect(find.text('7'), findsNothing);
       expect(find.byIcon(Icons.favorite_border), findsOneWidget);
 
-      // A tap before the read lands writes nothing: whether the viewer has
-      // already given kudos is part of that read.
+      // Whether the viewer has already given kudos is part of that read, so a
+      // tap before it lands gives, which the server counts once.
       await tester.tap(find.byIcon(Icons.favorite_border));
       await tester.pump();
-      expect(api.giveCalls, 0);
+      expect(api.giveCalls, 1);
       expect(api.rescindCalls, 0);
+      expect(find.text('1'), findsNothing);
 
       api.engagementGate.complete();
       await _settle(tester);

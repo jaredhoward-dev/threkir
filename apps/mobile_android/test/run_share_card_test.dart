@@ -9,6 +9,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import '../lib/flyover_video_flag.dart';
 import '../lib/preferences.dart';
 import '../lib/privacy.dart';
@@ -17,7 +20,6 @@ import '../lib/run_share_stats.dart';
 import '../lib/park_courses.dart' show RunParkCourseTime;
 import '../lib/share_look.dart';
 import '../lib/share_placement.dart';
-import '../lib/share_sheet.dart' show XFile;
 import '../lib/widgets/run_share_card.dart';
 import '../lib/widgets/run_share_overlays.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -140,9 +142,30 @@ Future<void> _pumpCanvas(WidgetTester tester, Widget card) async {
   await tester.pump();
 }
 
+class _TempPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _TempPathProvider(this.dir);
+  final Directory dir;
+  @override
+  Future<String?> getTemporaryPath() async => dir.path;
+}
+
+class _SharedFiles extends SharePlatform {
+  final List<String> paths = [];
+  @override
+  Future<ShareResult> share(ShareParams params) async {
+    paths.addAll([for (final f in params.files ?? const <XFile>[]) f.path]);
+    return const ShareResult('recorded', ShareResultStatus.success);
+  }
+}
+
+final _shared = _SharedFiles();
+
 void main() {
   setUpAll(() {
     dotenv.loadFromString(isOptional: true);
+    // SharePlus.instance reads this once, on first use.
+    SharePlatform.instance = _shared;
   });
 
   group('RunShareCard', () {
@@ -1494,6 +1517,50 @@ void main() {
         (tester) async {
       await openSheet(tester, run: _run(track: [_away(1), _away(2), _away(3)]));
       expect(find.text('Video'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a track held back is in no image and no file the sheet makes '
+        '(decisions § 3657)', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('run_share_held_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(dir);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      Run run({required bool held, bool track = true}) => _run(
+            track: track ? _hillTrack : const [],
+            extra: {if (held) MetadataKeys.trackHeldBack: true},
+          );
+      for (final held in [false, true]) {
+        await openSheet(tester, run: run(held: held));
+        expect(find.text('Video'), held ? findsNothing : findsOneWidget);
+        expect(tester.widget<RunShareCard>(find.byType(RunShareCard)).run.track,
+            held ? isEmpty : isNotEmpty);
+        await tapChip(tester, 'Sticker');
+        expect(_hasOutline(tester), !held);
+
+        final want = run(held: held, track: !held);
+        for (final (format, bytes) in [
+          ('GPX', utf8.encode(runToGpx(want, 'Morning run'))),
+          ('TCX', utf8.encode(runToTcx(want, 'Morning run'))),
+          ('FIT', runToFitBytes(want)),
+        ]) {
+          _shared.paths.clear();
+          final menu = find.ancestor(
+              of: find.text('Export'),
+              matching: find.byType(PopupMenuButton<String>));
+          await tester.ensureVisible(menu);
+          tester.state<PopupMenuButtonState<String>>(menu).showButtonMenu();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(format));
+          await pumpUntil(tester, () => _shared.paths.isNotEmpty,
+              describe: 'the shared $format');
+          await tester.pumpAndSettle();
+          expect(File(_shared.paths.single).readAsBytesSync(), bytes,
+              reason: '$format, held: $held');
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets(

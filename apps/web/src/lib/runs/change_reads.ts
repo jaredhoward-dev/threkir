@@ -110,38 +110,72 @@ export class ChangeReads {
 	}
 }
 
+/// One read's place among a page's others. An answer and a told failure are
+/// kept apart: rows are held back only by newer rows, a failure is told only
+/// while no read begun after it has answered, and only a read begun after the
+/// one that failed takes the message back (decisions § 3654).
+export interface ReadTurn {
+	/// Whether the answer is drawn over what is there.
+	lands(what: string): boolean;
+	/// Whether an answer that landed also takes back a failure told of `what`.
+	clears(what: string): boolean;
+	/// Whether the failure is told. Notes it, so an older answer keeps it up.
+	fails(what: string): boolean;
+	/// Whether a read begun after this one has answered already.
+	late(what: string): boolean;
+}
+
 /// Numbers reads as they begin, so an answer is never put over one from a read
 /// that began after it.
 export class ReadOrder {
 	#begun = 0;
 	readonly #landed = new Map<string, number>();
+	readonly #failed = new Map<string, number>();
 
 	begin(): number {
 		return ++this.#begun;
 	}
 
+	late(what: string, turn: number): boolean {
+		return turn < (this.#landed.get(what) ?? 0);
+	}
+
 	/// False when a later read of `what` has landed already.
 	lands(what: string, turn: number): boolean {
-		if (turn < (this.#landed.get(what) ?? 0)) return false;
+		if (this.late(what, turn)) return false;
 		this.#landed.set(what, turn);
 		return true;
 	}
-}
 
-/// Whether the read being answered may still write `what`: false once a read
-/// that began after it has landed there.
-export type TurnLands = (what: string) => boolean;
+	clears(what: string, turn: number): boolean {
+		return turn >= (this.#failed.get(what) ?? 0);
+	}
+
+	fails(what: string, turn: number): boolean {
+		if (this.late(what, turn)) return false;
+		if (this.clears(what, turn)) this.#failed.set(what, turn);
+		return true;
+	}
+
+	at(turn: number): ReadTurn {
+		return {
+			lands: (what) => this.lands(what, turn),
+			clears: (what) => this.clears(what, turn),
+			fails: (what) => this.fails(what, turn),
+			late: (what) => this.late(what, turn)
+		};
+	}
+}
 
 export interface TurnReadsOptions {
 	read: (turn: number) => Promise<void>;
-	onFail: (err: unknown, lands: TurnLands) => void;
+	onFail: (err: unknown, turn: ReadTurn) => void;
 }
 
 /// Gives each read of a `ChangeReads` a turn among the page's other reads,
 /// taken as the read begins, so its failure is ordered with their answers as
-/// its own answer is. A failure told through `lands` is not raised over a
-/// newer read's rows, and keeps an older read from clearing it. `ChangeReads`
-/// reports only its latest read, so one turn is held.
+/// its own answer is. `ChangeReads` reports only its latest read, so one turn
+/// is held.
 export function readsInTurn(reads: ReadOrder, o: TurnReadsOptions): Pick<ChangeReadsOptions, 'read' | 'onFail'> {
 	let turn = 0;
 	return {
@@ -149,23 +183,44 @@ export function readsInTurn(reads: ReadOrder, o: TurnReadsOptions): Pick<ChangeR
 			turn = reads.begin();
 			return o.read(turn);
 		},
-		onFail: (err) => o.onFail(err, (what) => reads.lands(what, turn))
+		onFail: (err) => o.onFail(err, reads.at(turn))
 	};
 }
 
 /// What one read came to: `late` when a read that began after it had landed.
 export type Landed = 'read' | 'failed' | 'late';
 
-/// Writes one read's answer, or its failure where that is told, only when its
-/// turn lands, so whoever asked hears of that read and no other. `answer` is
-/// null for a read that failed.
+/// Writes one read's answer, or its failure, unless a read begun after it has
+/// answered, so whoever asked hears of that read and no other. `answer` is
+/// null for a read that failed; `tell` puts its failure over the rows, and
+/// `clear` takes such a message back. A failure not told holds nothing back.
 export function landRead<T>(
-	lands: boolean,
+	turn: ReadTurn,
+	what: string,
 	answer: { value: T } | null,
-	to: { read: (value: T) => void; failed: () => void }
+	to: { read: (value: T) => void; clear: () => void; failed: () => void; tell?: () => void }
 ): Landed {
-	if (!lands) return 'late';
-	if (answer) to.read(answer.value);
-	else to.failed();
-	return answer ? 'read' : 'failed';
+	if (answer) {
+		if (!turn.lands(what)) return 'late';
+		to.read(answer.value);
+		if (turn.clears(what)) to.clear();
+		return 'read';
+	}
+	if (turn.late(what)) return 'late';
+	to.failed();
+	if (to.tell && turn.fails(what)) to.tell();
+	return 'failed';
+}
+
+/// What a message on the page is about. A poll that restarts has read nothing,
+/// so the message is taken back only when `is` answers true: another date, or
+/// a Retry.
+export class ToldAbout {
+	#key: string | undefined;
+
+	is(key: string): boolean {
+		if (key === this.#key) return false;
+		this.#key = key;
+		return true;
+	}
 }

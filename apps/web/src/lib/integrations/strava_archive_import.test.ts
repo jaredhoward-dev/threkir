@@ -14,6 +14,8 @@ import { gzipSync } from 'node:zlib';
 import JSZip from 'jszip';
 
 import type { FileHeartRate } from '../core/run_heart_rate';
+import { MAX_MEMBER_BYTES } from '../core/unpack_limit';
+import { declaringSize } from './zip_test_sizes';
 import { TrackTooLargeError } from '../core/run_track_attach';
 import { asImportRefusal } from './import_refusal';
 import {
@@ -168,7 +170,7 @@ class Account implements StravaArchiveStore {
 		this.worn.push([runId, shoeId]);
 		return true;
 	};
-	giveHeartRate = async (runId: string, file: FileHeartRate) => {
+	giveHeartRate: StravaArchiveStore['giveHeartRate'] = async (runId, file) => {
 		if (!this.online) throw new Error('Failed to fetch');
 		this.given.push([runId, file]);
 		return true;
@@ -915,6 +917,20 @@ test('a gzip track cut short is a run without a map, wherever the cut falls', as
 	}
 });
 
+test('a track file too large to open leaves its run without a map, named, and the rest import', async () => {
+	const zip = await zipOf({
+		'activities.csv': csv([
+			{ id: '1', name: 'Big', file: 'activities/1.fit.gz' },
+			{ id: '2', date: 'Mar 11, 2019, 1:15:00 AM' },
+		]),
+		'activities/1.fit.gz': gzipSync(TRACK),
+	});
+	const file = declaringSize(new Uint8Array(await zip.arrayBuffer()), 'activities/1.fit.gz', MAX_MEMBER_BYTES + 1);
+	const out = await importStravaZip(new Blob([file]), new Account());
+	assert.deepEqual([out.imported, out.failed], [2, 0]);
+	assert.deepEqual(out.unreadableMaps.items.map((f) => [f.name, f.reason]), [['Big', 'too_large']]);
+});
+
 test('a row with no Activity ID fails alone, and the rest import', async () => {
 	const account = new Account();
 	const out = await importStravaZip(
@@ -1031,7 +1047,7 @@ function fullCsv(rows: FullRow[], header = FULL_HEADER): string {
 
 /// A FIT recorded outdoors: five positions a second apart with the watch's
 /// own distance and heart rate, and a generic running session.
-function gpsFit({ session: withSession = true, points = 5 } = {}): Uint8Array {
+function gpsFit({ session: withSession = true, points = 5, stream = true, sessionM = 44 } = {}): Uint8Array {
 	const chunks: Buffer[] = [];
 	const t0 = 1000000000;
 	const semicircles = (deg: number) => Math.round((deg * 2 ** 31) / 180);
@@ -1047,7 +1063,7 @@ function gpsFit({ session: withSession = true, points = 5 } = {}): Uint8Array {
 		d.writeUInt32LE(t0 + i, 1);
 		d.writeInt32LE(semicircles(51.5 + i * 0.0001), 5);
 		d.writeInt32LE(semicircles(-0.1278), 9);
-		d.writeUInt32LE(i * 1100, 13);
+		d.writeUInt32LE(stream ? i * 1100 : 0xffffffff, 13);
 		d[17] = 140 + i;
 		chunks.push(d);
 	}
@@ -1064,7 +1080,7 @@ function gpsFit({ session: withSession = true, points = 5 } = {}): Uint8Array {
 	session.writeUInt32LE(t0, 1);
 	session[5] = 1;
 	session.writeUInt32LE(4 * 1000, 7);
-	session.writeUInt32LE(44 * 100, 11);
+	session.writeUInt32LE(sessionM * 100, 11);
 	chunks.push(session);
 	return fitFile(chunks);
 }
@@ -1438,4 +1454,115 @@ test('an account in a language read by position, in miles, with day-first dates'
 		[input.duration_s, input.elevation_m, input.metadata.avg_bpm, input.metadata.max_bpm, input.metadata.cadence_spm],
 		[1800, 30, 150, 170, 170],
 	);
+});
+
+test('a row with no distance takes the session total, else the length of the line, as on the phone (decisions § 3657)', async () => {
+	for (const [fit, metres] of [
+		[gpsFit({ stream: false, sessionM: 47 }), 47],
+		[gpsFit({ stream: false, sessionM: 0 }), 44],
+		[gpsFit({ stream: false, session: false }), 44],
+	] as const) {
+		const account = new Account();
+		await importStravaZip(
+			await zipOf({
+				'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 0 }]),
+				'activities/1.fit': fit,
+			}),
+			account,
+		);
+		assert.equal(account.runs[0].input.distance_m, metres);
+	}
+});
+
+test('a row with no distance is compared by its file\'s (decisions § 3657)', async () => {
+	const held = (over: Partial<ExistingRun>): ExistingRun => ({
+		id: 'held', source: 'garmin', started_at: '2019-03-10T01:15:02+00:00', distance_m: 5000, duration_s: 1800,
+		stravaId: null, hasTrack: true, hasAverageHeartRate: true, hasHeartRateSeries: true, pendingPhotos: [], ...over,
+	});
+	for (const [over, counts] of [
+		[{}, [0, 1]],
+		[{ source: 'strava' }, [0, 1]],
+		[{ distance_m: 9000 }, [1, 0]],
+	] as const) {
+		const account = new Account();
+		account.others = [held(over)];
+		const out = await importStravaZip(
+			await zipOf({
+				'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 0 }]),
+				'activities/1.fit': treadmillFit(),
+			}),
+			account,
+		);
+		assert.deepEqual([out.imported, out.skipped], counts, JSON.stringify(over));
+	}
+	const twice = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.fit', metres: 0 },
+				{ id: '2', date: 'Mar 10, 2019, 1:15:20 AM', metres: 5010 },
+			]),
+			'activities/1.fit': treadmillFit(),
+		}),
+		twice,
+	);
+	assert.deepEqual([out.imported, out.skipped], [1, 1]);
+});
+
+test('a run whose map looks lost is offered the archive\'s, with the figures it goes with (decisions § 3657)', async () => {
+	const run: ExistingRun = {
+		id: 'held', source: 'strava', started_at: '2019-03-10T01:15:00+00:00', distance_m: 5000, duration_s: 1800,
+		stravaId: '1', hasTrack: true, hasAverageHeartRate: true, pendingPhotos: [],
+	};
+	const file = await zipOf({
+		'activities.csv': csv([{ id: '1', file: 'activities/1.geojson' }]),
+		'activities/1.geojson': TRACK,
+	});
+	for (const [mapMayBeLost, filled] of [[true, 1], [false, 0]] as const) {
+		const account = new Account();
+		account.others = [{ ...run, mapMayBeLost }];
+		const offered: unknown[] = [];
+		account.attachTrack = async (id, { recorded }) => {
+			offered.push(id, recorded);
+			return true;
+		};
+		const out = await importStravaZip(file, account);
+		assert.equal(out.filledMaps, filled);
+		assert.deepEqual(
+			offered,
+			filled ? ['held', { startedAt: '2019-03-10T01:15:00.000Z', distanceM: 5000, durationS: 1800, elapsedS: 2400 }] : [],
+		);
+	}
+});
+
+test('a map found corrupt while heart rate is given is put back from the same file', async () => {
+	const header = 'Activity ID,Activity Date,Activity Type,Filename,Moving Time,Distance,Average Heart Rate';
+	const file = await zipOf({
+		'activities.csv': `${header}\n1,"Mar 10, 2019, 1:15:00 AM",Run,activities/1.fit,1800,5.00,142.0\n`,
+		'activities/1.fit': gpsFit(),
+	});
+	for (const online of [true, false]) {
+		const account = new Account();
+		account.others = [
+			{
+				id: 'held', source: 'strava', started_at: '2019-03-10T01:15:00+00:00', distance_m: 5000, duration_s: 1800,
+				stravaId: '1', hasTrack: true, hasAverageHeartRate: false, pendingPhotos: [],
+			},
+		];
+		const answers: boolean[] = [];
+		account.attachTrack = async () => {
+			if (!online) throw new Error('Failed to fetch');
+			return true;
+		};
+		account.giveHeartRate = async (_id, _file, putBack) => {
+			answers.push(await putBack());
+			return true;
+		};
+		const out = await importStravaZip(file, account);
+		assert.deepEqual(answers, [online]);
+		assert.deepEqual(
+			[out.filledMaps, out.missingMaps.items.length, out.filledHeartRate],
+			online ? [1, 0, 1] : [0, 1, 1],
+		);
+	}
 });

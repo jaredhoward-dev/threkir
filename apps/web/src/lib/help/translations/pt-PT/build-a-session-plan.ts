@@ -28,7 +28,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Dê-lhe um **Título** que identifique a sequência, como “Fluxo de abertura da anca, 45 min”.',
-						'Abra **Opções** e adicione uma **Disciplina** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.',
+						'Abra **Opções** e adicione uma **Modalidade** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.',
 						'Se quiser, prima **Adicionar bloco** para o dividir em secções como Aquecimento, De pé e Desaquecimento. Um plano sem blocos é executado de seguida, do início ao fim.',
 						'Prima **Adicionar movimento** para cada postura ou exercício e escreva o nome em **Movimento**.',
 						'Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimento cronometrada, ou **Reps.** para um exercício contado. Depois introduza os **Segundos** ou as **Repetições**.',
@@ -71,7 +71,11 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'A app do telemóvel faz o mesmo acompanhamento, lê as indicações em voz alta, mantém o ecrã ligado e continua a contar o tempo se mudar para outra app.',
+					text: 'Saltou alguma coisa? No resumo, prima **Fazer agora** ao lado, antes de guardar. Para continuar mais tarde, prima **Terminar sessão** e escolha **Parar por agora**. A sessão fica neste dispositivo durante 12 horas: abra aí o plano e prima **Retomar** para voltar ao início do passo em que estava. É apagada se começar outra sessão ou sair da conta. Nada é adicionado ao seu registo de ginásio até guardar.',
+				},
+				{
+					type: 'p',
+					text: 'A app do telemóvel faz o mesmo acompanhamento, lê as indicações em voz alta, mantém o ecrã ligado e continua a contar o tempo se mudar para outra app. Na web, prima o altifalante no topo, **Ligar a voz**, para ouvir o que fazer e durante quanto tempo.',
 				},
 			],
 		},
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': '4c67ea01c09f80f8',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': 'a15c92fb040b8db4',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

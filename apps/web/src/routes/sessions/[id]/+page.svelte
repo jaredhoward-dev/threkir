@@ -24,7 +24,7 @@
 		type SessionStepResult,
 		type SessionAdherence
 	} from '#lib/social/session_steps.ts';
-	import { workoutDraftFromSession } from '#lib/social/event_gym_template.ts';
+	import { setsFromSessionResults, workoutDraftFromSession } from '#lib/social/event_gym_template.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
@@ -41,9 +41,11 @@
 	import {
 		hasCompletedMovement,
 		measuredDurationS,
+		recordCatchUp,
 		SESSION_RESUME_TTL_MS,
 		resolveResume,
 		resumeResults,
+		sessionHadEnded,
 		type ResumePlan,
 		type SessionResumeRecord
 	} from '#lib/social/session_resume.ts';
@@ -100,6 +102,7 @@
 		verdict: SessionAdherence['verdict'];
 		durationS: number | null;
 		startedAtMs: number;
+		endedEarly: boolean;
 	} | null>(null);
 	// The id this run's gym workout is logged under, chosen when it starts and
 	// kept in the in-progress record, so a retried save cannot log it twice.
@@ -234,19 +237,19 @@
 		const record = loadSessionResume(uid);
 		if (!record || record.planId !== plan.id) return;
 		const resolved = resolveResume(record, expanded.steps, plan.updated_at, Date.now());
-		if (resolved.mode === 'partial_only' && !hasCompletedMovement(record.results)) {
-			// It can't be resumed and nothing in it was done: there is no
-			// choice to offer.
+		if (resolved.mode !== 'resume' && !hasCompletedMovement(record.results)) {
+			// There is nothing to go back to and nothing in it was done: there
+			// is no choice to offer.
 			forgetRun();
 			return;
 		}
 		resumeOffer = { record, resolved };
 	}
 
-	function onRunnerProgress(progress: RunnerProgress) {
+	function onRunnerProgress(progress: RunnerProgress): boolean {
 		const uid = auth.user?.id;
-		if (!plan || !uid) return;
-		saveSessionResume(uid, {
+		if (!plan || !uid) return false;
+		return saveSessionResume(uid, {
 			v: 1,
 			planId: plan.id,
 			planUpdatedAt: plan.updated_at,
@@ -259,8 +262,24 @@
 			activeMs: progress.activeMs,
 			results: resumeResults(expanded.steps, progress.outcomes),
 			checkin,
-			workoutId
+			workoutId,
+			catchUp: recordCatchUp(expanded.steps, progress.catchUp)
 		});
+	}
+
+	/// Stopped for now: the record already holds the session, so closing the
+	/// player and offering it back is all there is to do. A browser that will
+	/// not store it keeps the player open instead of losing it.
+	async function onRunnerStop(progress: RunnerProgress) {
+		if (!onRunnerProgress(progress)) {
+			showToast(t('session.run.stopFailed'), 'error');
+			return;
+		}
+		running = false;
+		resumeFrom = null;
+		offerResume();
+		await tick();
+		document.querySelector<HTMLElement>('[data-testid="session-resume"]')?.focus();
 	}
 
 	function forgetRun() {
@@ -289,7 +308,8 @@
 			index: offer.resolved.index,
 			outcomes: offer.resolved.outcomes,
 			activeMs: offer.record.activeMs,
-			startedAtMs: offer.record.startedAtMs
+			startedAtMs: offer.record.startedAtMs,
+			catchUp: offer.resolved.catchUp
 		};
 		checkin = offer.record.checkin;
 		workoutId = offer.record.workoutId ?? crypto.randomUUID();
@@ -305,25 +325,25 @@
 	}
 
 	/// Save as partial, or, for a finished run whose save did not land (a
-	/// `done` record), Finish saving with the verdict the run earned; either
-	/// way under the record's workout id.
+	/// `done` record, or a catch-up opened from its end), Finish saving with the
+	/// verdict the run earned; either way under the record's workout id.
 	async function savePartial() {
 		const offer = resumeOffer;
 		if (!offer || savingFinish) return;
-		const finishing = offer.resolved.mode === 'finish';
+		const finishing = sessionHadEnded(offer.record);
 		resumeOffer = null;
 		checkin = offer.record.checkin;
 		workoutId = offer.record.workoutId ?? crypto.randomUUID();
 		const verdict = finishing
 			? computeSessionAdherence(expanded.steps, offer.record.results).verdict
 			: 'partial';
-		const saved = await saveSession(
+		await saveSession(
 			offer.record.results,
 			verdict,
 			measuredDurationS(offer.record.activeMs, expanded.totalS),
-			offer.record.startedAtMs
+			offer.record.startedAtMs,
+			!finishing
 		);
-		if (saved && !finishing) showToast(t('session.resume.partialSaved'), 'success');
 	}
 
 	// Throwing a half-done session away can be undone, so it is held for the
@@ -355,9 +375,7 @@
 		durationS: number | null,
 		startedAtMs: number
 	) {
-		if (await saveSession(results, 'partial', durationS, startedAtMs)) {
-			showToast(t('session.resume.partialSaved'), 'success');
-		}
+		await saveSession(results, 'partial', durationS, startedAtMs, true);
 	}
 
 	function onRunnerCancel() {
@@ -372,18 +390,18 @@
 		durationS: number | null,
 		startedAtMs: number
 	) {
-		await saveSession(results, adherence.verdict, durationS, startedAtMs);
+		await saveSession(results, adherence.verdict, durationS, startedAtMs, false);
 	}
 
 	/// Logs the session. The duration is the time actually spent (start to
-	/// finish minus pauses, session_resume.ts), not the plan's estimate, and a
-	/// set is logged per step reached: every step for a finished run, the
-	/// steps with a result for a partial one.
+	/// finish minus pauses, session_resume.ts), not the plan's estimate, and the
+	/// sets are what was done, whichever way the session ended.
 	async function saveSession(
 		results: SessionStepResult[],
 		verdict: SessionAdherence['verdict'],
 		durationS: number | null,
-		startedAtMs: number
+		startedAtMs: number,
+		endedEarly: boolean
 	): Promise<boolean> {
 		// `failedFinish` only clears on success, so the retry banner stays
 		// mounted for the whole in-flight retry: without this guard a second
@@ -396,28 +414,13 @@
 		}
 		savingFinish = true;
 		const draft = workoutDraftFromSession(expanded, plan.title, plan.discipline);
-		const repsByItem = new Map(expanded.steps.map((s) => [s.itemId, s.reps]));
-		const sets =
-			verdict === 'partial' && results.length < expanded.steps.length
-				? results
-						.filter((r) => r.kind !== 'rest' && r.status === 'completed')
-						.map((r) => ({
-							exercise_name: r.movementName,
-							duration_s: r.targetDurationS,
-							reps: repsByItem.get(r.itemId) ?? null
-						}))
-				: draft.sets;
 		try {
 			await createGymWorkout({
 				id: workoutId ?? undefined,
 				title: draft.title,
 				started_at: new Date(startedAtMs).toISOString(),
 				duration_s: durationS,
-				sets: sets.map((s) => ({
-					exercise_name: s.exercise_name,
-					reps: s.reps,
-					duration_s: s.duration_s
-				})),
+				sets: setsFromSessionResults(expanded.steps, results),
 				metadata: {
 					session_plan_id: plan.id,
 					// snake_case wire shape — must match the Dart writer
@@ -439,16 +442,14 @@
 			});
 			failedFinish = null;
 			forgetRun();
-			if (verdict !== 'partial' || results.length >= expanded.steps.length) {
-				showToast(t('session.run.saved'), 'success');
-			}
+			showToast(t(endedEarly ? 'session.resume.partialSaved' : 'session.run.saved'), 'success');
 			return true;
 		} catch (e) {
 			// Keep the finished session so the user can retry — never silently
 			// drop it. The in-progress record stays too, so a reload before the
 			// retry still offers it.
 			console.error('session run save failed', e);
-			failedFinish = { results, verdict, durationS, startedAtMs };
+			failedFinish = { results, verdict, durationS, startedAtMs, endedEarly };
 			showToast(t('session.run.saveFailed'), 'error');
 			return false;
 		} finally {
@@ -516,7 +517,8 @@
 			failedFinish.results,
 			failedFinish.verdict,
 			failedFinish.durationS,
-			failedFinish.startedAtMs
+			failedFinish.startedAtMs,
+			failedFinish.endedEarly
 		);
 	}
 
@@ -632,11 +634,11 @@
 						class="btn {resumeOffer.resolved.mode === 'resume' ? 'btn-secondary' : 'btn-primary'}"
 						onclick={handsFocus(savePartial, ['[data-testid="session-retry-save"]', '#main-content h1'])}
 						aria-disabled={savingFinish}
-						data-testid={resumeOffer.resolved.mode === 'finish'
+						data-testid={sessionHadEnded(resumeOffer.record)
 							? 'session-resume-finish-saving'
 							: 'session-resume-save-partial'}
 					>
-						{resumeOffer.resolved.mode === 'finish'
+						{sessionHadEnded(resumeOffer.record)
 							? t('session.resume.finishSaving')
 							: t('session.resume.savePartial')}
 					</button>
@@ -820,6 +822,7 @@
 		onprogress={onRunnerProgress}
 		onfinish={onSessionFinish}
 		onendearly={onEndEarly}
+		onstop={onRunnerStop}
 		oncancel={onRunnerCancel}
 	/>
 {/if}

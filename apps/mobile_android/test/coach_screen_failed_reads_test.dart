@@ -120,11 +120,18 @@ TrainingPlanRow _plan(String id) => TrainingPlanRow(
       isPublicTemplate: false,
     );
 
-Widget _screen(_Api api, {_Training? training, String? planId}) => CoachScreen(
+Widget _screen(
+  _Api api, {
+  _Training? training,
+  String? planId,
+  Future<CoachHttpReply> Function(String body)? postTurn,
+}) =>
+    CoachScreen(
       api: api,
       training: training ?? _Training(),
       initialPlanId: planId,
       loadAiPlanAvailable: () async => false,
+      postTurn: postTurn,
     );
 
 final _runsChip = find.byKey(const Key('coach-runs-picker'));
@@ -167,6 +174,52 @@ void main() {
         () => find.text('How should I pace Sunday?').evaluate().isNotEmpty,
         describe: 'the conversation after Retry');
     expect(find.text(_en.messagesThreadLoadError), findsNothing);
+    await drainRealtimeTimers(tester);
+  });
+
+  testWidgets('nothing is sent while the conversation is unread, and what was '
+      'typed is kept until it is', (tester) async {
+    final api = _Api({_Read.thread});
+    final posted = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: _screen(api, postTurn: (body) async {
+        posted.add(body);
+        return CoachHttpReply(
+          statusCode: 503,
+          contentType: 'application/json',
+          body: Stream.value(const [123, 125]),
+        );
+      }),
+    ));
+    await pumpUntil(
+        tester,
+        () => find.text(_en.messagesThreadLoadError).evaluate().isNotEmpty,
+        describe: 'the read that failed');
+    await tester.enterText(find.byType(TextField), 'Should I rest?');
+    await tester.pump();
+    expect(_composer(tester).busy, isTrue);
+    expect(_composer(tester).enabled, isTrue, reason: 'typing is not held');
+    _composer(tester).onSend();
+    await tester.pump();
+    expect(posted, isEmpty);
+    expect(_composer(tester).controller.text, 'Should I rest?');
+    expect(find.text(_en.messagesThreadLoadError), findsOneWidget);
+
+    api.down.clear();
+    await tester.tap(find.text(_en.errorStateRetry));
+    await pumpUntil(
+        tester,
+        () => find.text('How should I pace Sunday?').evaluate().isNotEmpty,
+        describe: 'the conversation after Retry');
+    expect(_composer(tester).busy, isFalse);
+    expect(_composer(tester).controller.text, 'Should I rest?');
+    _composer(tester).onSend();
+    await tester.pump();
+    expect(posted.single, contains('How should I pace Sunday?'));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump(const Duration(seconds: 1));
     await drainRealtimeTimers(tester);
   });
 

@@ -312,6 +312,8 @@ void main() {
     'plan_update': (l) => l.profileNotifPlanUpdate('Ana'),
     'plan_assigned': (l) => l.profileNotifPlanAssigned('Ana'),
     'plan_adjusted': (l) => l.profileNotifPlanAdjusted('Ana'),
+    'plan_adjustment_reverted': (l) =>
+        l.profileNotifPlanAdjustmentReverted('Ana'),
   };
   for (final entry in planCases.entries) {
     testWidgets('tapping a ${entry.key} row opens the plan', (tester) async {

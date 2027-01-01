@@ -1185,7 +1185,11 @@
           },
           {
             "type": "p",
-            "text": "L'app mobile propose le même suivi, lit les indications à voix haute, garde l'écran allumé et continue de compter le temps si vous passez à une autre app."
+            "text": "Vous avez passé un mouvement ? Dans le résumé, appuyez sur **Faire maintenant** à côté, avant d'enregistrer. Pour continuer plus tard, appuyez sur **Arrêter la séance** et choisissez **S'arrêter pour l'instant**. La séance reste sur cet appareil pendant 12 heures : ouvrez-y le plan et appuyez sur **Reprendre** pour repartir du début de l'étape où vous étiez. Commencer une autre séance ou vous déconnecter la supprime. Rien n'est ajouté à votre journal de muscu avant l'enregistrement."
+          },
+          {
+            "type": "p",
+            "text": "L'app mobile propose le même suivi, lit les indications à voix haute, garde l'écran allumé et continue de compter le temps si vous passez à une autre app. Sur le web, appuyez sur le haut-parleur en haut, **Activer la voix**, pour entendre quoi faire et pendant combien de temps."
           }
         ]
       },
@@ -4552,7 +4556,8 @@
               "Vous manquez une séance clé, par exemple une séance au seuil ou de fractionné.",
               "Vous manquez une sortie longue.",
               "Vous manquez plusieurs jours de suite.",
-              "Vous revenez après une pause d'une semaine ou plus et vous choisissez de garder votre plan tel quel."
+              "Vous revenez après une pause d'une semaine ou plus et vous choisissez de garder votre plan tel quel.",
+              "Vous recommencez votre plan après une pause de quatre semaines ou plus."
             ]
           },
           {
@@ -4591,6 +4596,10 @@
           {
             "type": "p",
             "text": "Vous pouvez le faire même après la fin de votre Pro."
+          },
+          {
+            "type": "p",
+            "text": "Si votre coach vous a donné le plan et a déjà vu la modification, Threkir l'informe quand au moins une séance est rétablie."
           }
         ]
       },

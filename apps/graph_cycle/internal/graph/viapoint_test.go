@@ -11,8 +11,7 @@ import (
 	"time"
 )
 
-// The comparison in docs/features/graph_cycle_loop_generation.md § Via-point
-// search was printed by TestViaPointAgainstTheFarPointSearch with
+// TestViaPointAgainstTheFarPointSearch prints a table of both searches with
 // -spike.asks=90 and -spike.tries=200 or 2000. The defaults keep the same test
 // cheap.
 var (
@@ -97,8 +96,17 @@ func spikeAsksFor(k spikeKind, n int) []spikeAsk {
 	return asks
 }
 
+// viaAlone is SearchViaPointAlone with an empty offer in place of nil.
+func viaAlone(g *Graph, lat, lng, targetM float64, tries int) QuietOffer {
+	best, _ := g.SearchViaPointAlone(context.Background(), lat, lng, targetM, ViaPointOptions{Tries: tries})
+	if best == nil {
+		return QuietOffer{}
+	}
+	return *best
+}
+
 func (a spikeAsk) viaPoint(tries int) (*Loop, *StrictReport) {
-	res := a.g.SearchViaPointSpike(context.Background(), a.g.lat[a.src], a.g.lng[a.src], a.targetM, ViaPointOptions{Tries: tries, Seed: 1})
+	res := viaAlone(a.g, a.g.lat[a.src], a.g.lng[a.src], a.targetM, tries)
 	return res.Loop, res.Report
 }
 
@@ -140,14 +148,14 @@ func checkStrictLoop(t *testing.T, g *Graph, src int32, targetM float64, l *Loop
 
 func TestViaPointFindsAKnownLoop(t *testing.T) {
 	g, _ := BuildTestSpurRing(40.0, -77.0, 200, 150)
-	res := g.SearchViaPointSpike(context.Background(), 40.0, -77.0, 1190, ViaPointOptions{Tries: 100})
+	res := viaAlone(g, 40.0, -77.0, 1190, 100)
 	if res.Loop == nil {
 		t.Fatal("no loop found on a 1200 m ring")
 	}
 	src, _ := g.NearestNode(40.0, -77.0)
 	checkStrictLoop(t, g, src, 1190, res.Loop)
-	if math.Abs(res.Loop.DistanceM-1200) > 5 || res.How != "on_target" {
-		t.Fatalf("got %.1f m (%s), want the 1200 m ring, on target for an ask of 1190 m", res.Loop.DistanceM, res.How)
+	if math.Abs(res.Loop.DistanceM-1200) > 5 {
+		t.Fatalf("got %.1f m, want the 1200 m ring for an ask of 1190 m", res.Loop.DistanceM)
 	}
 	if res.Report.RunOnceShare != 1 || res.Report.TurnArounds != 0 {
 		t.Fatalf("the ring is run once with no turn: got share %v, %d turns", res.Report.RunOnceShare, res.Report.TurnArounds)
@@ -156,7 +164,7 @@ func TestViaPointFindsAKnownLoop(t *testing.T) {
 
 func TestViaPointPadsAShortLoopToTheTarget(t *testing.T) {
 	g, _ := BuildTestSpurRing(40.0, -77.0, 200, 150)
-	res := g.SearchViaPointSpike(context.Background(), 40.0, -77.0, 1600, ViaPointOptions{Tries: 100})
+	res := viaAlone(g, 40.0, -77.0, 1600, 100)
 	if res.Loop == nil {
 		t.Fatal("no loop found: the ring and its 200 m dead end make 1600 m")
 	}
@@ -165,8 +173,8 @@ func TestViaPointPadsAShortLoopToTheTarget(t *testing.T) {
 	if math.Abs(res.Loop.DistanceM-1600) > padCloseM {
 		t.Fatalf("got %.1f m, want within %.0f m of 1600", res.Loop.DistanceM, padCloseM)
 	}
-	if res.How != "padded" || res.Report.Padding == nil || res.Report.TurnArounds < 1 {
-		t.Fatalf("got %s with report %+v, want a padded loop with a dead-end turn", res.How, res.Report)
+	if res.Report.Padding == nil || res.Report.TurnArounds < 1 {
+		t.Fatalf("got report %+v, want a padded loop with a dead-end turn", res.Report)
 	}
 }
 
@@ -174,14 +182,14 @@ func TestViaPointPaddedLoopsTurnOnlyAtStreetEnds(t *testing.T) {
 	padded := 0
 	for _, k := range spikeKinds {
 		for _, a := range spikeAsksFor(k, 12) {
-			res := a.g.SearchViaPointSpike(context.Background(), a.g.lat[a.src], a.g.lng[a.src], a.targetM, ViaPointOptions{Tries: 60, Seed: 1})
+			res := viaAlone(a.g, a.g.lat[a.src], a.g.lng[a.src], a.targetM, 60)
 			if res.Loop == nil {
 				continue
 			}
 			checkStrictLoop(t, a.g, a.src, a.targetM, res.Loop)
-			if res.How == "padded" {
+			if res.Report.Padding != nil {
 				padded++
-				if res.Report.Padding == nil || res.Report.Padding.Spurs != res.Report.TurnArounds {
+				if res.Report.Padding.Spurs != res.Report.TurnArounds {
 					t.Fatalf("a padded loop reports %+v for %d turn-arounds", res.Report.Padding, res.Report.TurnArounds)
 				}
 			}
@@ -194,7 +202,7 @@ func TestViaPointPaddedLoopsTurnOnlyAtStreetEnds(t *testing.T) {
 
 func TestViaPointFindsNothingOnADeadEndStreet(t *testing.T) {
 	g := lineGraph(40, 100, 40.0, -77.0)
-	res := g.SearchViaPointSpike(context.Background(), g.lat[20], g.lng[20], 2000, ViaPointOptions{Tries: 100})
+	res := viaAlone(g, g.lat[20], g.lng[20], 2000, 100)
 	if res.Loop != nil {
 		t.Fatalf("a street with no loop gave one of %.0f m", res.Loop.DistanceM)
 	}
@@ -223,7 +231,7 @@ func (s *spikeTally) add(l *Loop, r *StrictReport, targetM float64, took time.Du
 	s.asks++
 	s.wall += took
 	s.worst = max(s.worst, took)
-	if l == nil {
+	if r == nil {
 		return
 	}
 	s.served++
@@ -231,7 +239,7 @@ func (s *spikeTally) add(l *Loop, r *StrictReport, targetM float64, took time.Du
 	s.crossings += float64(len(r.Crossings))
 	s.turns += float64(r.TurnArounds)
 	s.offPct += 100 * math.Abs(l.DistanceM-targetM) / targetM
-	if l.DistanceM >= targetM && l.DistanceM <= targetM+viaOverM {
+	if l.DistanceM >= targetM && l.DistanceM <= targetM+40 {
 		s.onTarget++
 	}
 }
@@ -254,7 +262,7 @@ func TestViaPointAgainstTheFarPointSearch(t *testing.T) {
 	t.Log("| town | search | served | served alone | run once | run once, both served | crossings | turn-arounds | distance off % | within 40 m over | mean ms | worst ms |")
 	servedByVia := 0
 	for _, k := range spikeKinds {
-		var via, far spikeTally
+		var via, far, both spikeTally
 		for _, a := range spikeAsksFor(k, *spikeAsks) {
 			began := time.Now()
 			vl, vr := a.viaPoint(*spikeTries)
@@ -263,6 +271,9 @@ func TestViaPointAgainstTheFarPointSearch(t *testing.T) {
 			fl, fr := a.farPoint()
 			farTook := time.Since(began)
 
+			began = time.Now()
+			on := bothAt(a, ViaPointOptions{Tries: *spikeTries})
+			both.add(on.Best, on.Strict, a.targetM, time.Since(began))
 			via.add(vl, vr, a.targetM, viaTook)
 			far.add(fl, fr, a.targetM, farTook)
 			if vl != nil {
@@ -283,8 +294,9 @@ func TestViaPointAgainstTheFarPointSearch(t *testing.T) {
 				far.only++
 			}
 		}
-		t.Log(far.row(k.name, "far-point (served today)"))
-		t.Log(via.row(k.name, "via-point (spike)"))
+		t.Log(both.row(k.name, "both (switch on)"))
+		t.Log(far.row(k.name, "far-point (switch off)"))
+		t.Log(via.row(k.name, "via-point alone"))
 	}
 	if servedByVia == 0 {
 		t.Fatal("the via-point search served no ask of any kind")

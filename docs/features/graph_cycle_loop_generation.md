@@ -110,6 +110,27 @@ truly round loop there needs ~12.8 km — exactly the data the deferred loop-poo
 probe wanted, surfaced for free as `largestClean`. Per-request latency (82–537 ms
 on a 14 M-node graph) sits comfortably inside the few-seconds budget.
 
+### An answer belongs to the choices it was asked for (2026-12-31)
+
+On `/routes/new` a request carries the start, the end, the distance, the
+preference and the allowed streets. If the runner changes one of them before the
+answer lands, the page stops the generation, says so under the button and offers
+Generate again. The surface only says what is saved, so changing it stops
+nothing
+([decisions § 3665](../architecture/decisions.md)). It never asks again by
+itself. `generateInputsKey` (`generate_inputs.ts`) says whether two sets of
+choices are the same request; the page draws every loop through `generateWith`,
+and a new input needs a place in that key. `RouteBuilder`'s `stopGeneration`
+aborts the POST, puts the earlier route back as it was drawn, with no routing
+request, and frees the builder at once. A failed run leaves the earlier route
+too. What an answer offers (a shorter quiet loop, the best loop nearby, the
+distance the roads allow) is withdrawn as soon as the choices differ from the
+ones it was for.
+Cancel, Clear, any edit of the line and leaving the page go through the same
+path or abort the request. The abort ends the browser's
+wait only: the server does not pass it on, so its search may still finish and
+the request still counts against the rate limit.
+
 ### Loop-poor 3-way choice — BUILT (2026-06-13)
 
 The largest-achievable-loop probe + the explicit 3-way choice (the original v2
@@ -620,7 +641,7 @@ measured on a real extract.**
 node the start snaps to. `crossing_cap`: a second strict search with crossings
 free finds a clean loop within 15% of the length. `distance`: it does not, which
 includes a start with no quiet loop at all. `undetermined`: there was no time to
-tell those two apart. The second search runs only when the cap turned the first
+finish every strict search, or to tell those two apart (§ 3664). The second search runs only when the cap turned the first
 one back, after the plain loop is in hand, and stops 5 s into the request: the
 server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
 0.8 times as long as the plain search before it (0.4 s against 0.5 s at
@@ -815,7 +836,166 @@ busy road, or stops at a busy road's kerb is never used),
 same. More strict asks come back unserved with `largestQuietLoop`, which both
 already show.
 
-### Via-point search — SPIKE, measured, not served (2026-12-25, sidecar)
+### Via-point search, first when switched on — BUILT, off by default (2026-12-31, sidecar)
+
+[Decisions § 3664](../architecture/decisions.md), issue #1646. With
+`GRAPH_CYCLE_VIA_POINT=on`, a `quiet_strict` ask runs the via-point search
+(`internal/graph/viapoint.go`) first. When that has a loop within 5% of the
+length asked for, padding included, its best is served and nothing else runs.
+Otherwise the far-point search, the searches for a shorter loop and the padding
+run too, and one function picks from all of it (`strictOrder`,
+`internal/graph/judge.go`). Only when no strict loop fits is the plain loop looked
+for, and it is served with the reason and the shorter loop as before
+(`searchViaPointFirst`, `internal/graph/strict_via.go`). Unset,
+the answers are the ones served before it: `strict_pin_test.go` holds 27
+synthetic asks to a digest taken from the code before the change.
+
+**The rule** (the owner's), over loops that already keep every strict rule and
+the 15% band:
+
+1. A loop within 5% of the length asked for, the edge included, beats one that
+   is not.
+2. Among those within 5%, the highest share run once wins.
+3. When none is within 5%, the nearest to the length wins.
+4. What is still level goes to the other of those two, then fewer crossings,
+   fewer turn-arounds, the rounder loop, and last the path itself, so the pick
+   does not depend on the order loops were found in.
+
+**Padding.** Unless a loop within 5% runs no street twice, the short loops of
+both searches (the eight with the most street run once) are padded with
+dead-end spurs and judged with the rest. The spur floor on shape applies to
+every loop before padding, whichever search made it. The spike below did not
+apply it to its own, which is why it served more loop-poor asks than this does.
+
+**Not guaranteed:** the switch can serve a loop a little worse by the rule than
+the far-point search would have, when the via-point one is within 5% and the
+other was never asked, or when the other's padding would have started from the
+searches for a shorter loop. That happened on 2 of 270 synthetic asks at 1,000
+tries, and no ask served with the switch off was lost.
+
+**Bounds.** The via-point search gets `GRAPH_CYCLE_VIA_POINT_TRIES` tries (1,000)
+and `GRAPH_CYCLE_VIA_POINT_BUDGET_MS` (1,000) of clock. Tries may use two thirds
+of it and padding has the rest; padding the far-point loops, when that search
+runs, gets the same again. The clock is checked inside every leg, and a leg cut short is dropped; what was
+found by then is judged. The seed is fixed, so an ask gets the same loop each time
+unless the clock cuts it short. A setting the service does not recognise leaves
+the search off and logs an error.
+
+**No ask outlasts the web route,** which gives up on the sidecar at 8 s. Every
+strict search stops 2.5 s into the request and the plain one at 7 s, and a strict
+search cut short gives what it had. A plain search cut short serves its best only
+when that is in the 15% band. With a loop of some other length, or none, the
+answer is a 503 and the web route falls back: where a search had got to is neither
+"no loop here" nor the nearest one there is.
+
+**The reason** is `distance` only when every strict search and the padding ran to
+its end. If the clock stopped any of them, the via-point tries included, it is
+`undetermined`; a crossing cap that lifting it proves to be in the way still
+stands, unless the far-point search was itself cut. The same holds with the switch
+off, at that path's own 5 s limit, and is the one thing about it that changed.
+
+**Memory.** At most `GRAPH_CYCLE_VIA_POINT_CONCURRENT` asks (2) run their strict
+searches at once. One that gets no slot inside its 2.5 s goes to the plain loop
+with `undetermined`. The via-point search takes in at most 500,000 map nodes round
+the start, nearest first. A lattice with a junction at every node, the worst case,
+peaked at about 260 MB there and held 109 MB. The plain search is not limited by
+either.
+
+With the switch off there is no such limit, and the loops and times are the old
+ones.
+
+**Speed.** Plain nodes between two junctions are folded into one edge and each leg
+is aimed at its end (A*), so the search works on junctions rather than on every
+bend in a street.
+
+**What can be seen.** Each strict ask with the switch on logs `strict search` with
+`generator` (`far_point`, `via_point` or `none`), `far_point_run`, `tries`,
+`via_point_ms`, `out_of_time` (the tries), `far_point_out_of_time`,
+`plain_out_of_time`, `no_slot`, `reason` and `answered`, a refused ask included. Nothing in it says where or how far. The response has no new field.
+
+**Measured on Virginia** (2026-12-31, Apple M3 Pro, 36 GB, Go 1.27.5;
+`cmd/measure_strict`, 1,000 tries, 1,000 ms budget). 40 random residential starts,
+20 each from seeds 2 and 3, run as two processes side by side on a busy machine
+(load 12 to 32), so read the times as high. Another 70 starts drawn were passed
+over for having under 25 km of quiet street in reach, so "served" is not a rate
+for the whole state. Time columns give seed 2 / seed 3.
+
+| km | Search | Served strict, of 40 | Plain loop instead | Within 5% | p50 ms | p95 ms | Worst ms | Far-point run | Plain search cut |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | switch off | 20 | 18 | 9 | 141 / 401 | 788 / 1,452 | 918 / 2,501 | 40 | no limit |
+| 10 | via-point alone | 20 | | 19 | 56 / 38 | 441 / 677 | 680 / 740 | 0 | |
+| 10 | switch on | 21 | 17 | 19 | 195 / 508 | 683 / 1,507 | 794 / 3,358 | 21 | 0 |
+| 21.1 | switch off | 9 | 30 | 6 | 1,088 / 1,854 | 5,778 / 6,169 | 9,086 / 6,994 | 40 | no limit |
+| 21.1 | via-point alone | 14 | | 12 | 96 / 91 | 674 / 673 | 753 / 734 | 0 | |
+| 21.1 | switch on | 14 | 25 | 12 | 709 / 1,487 | 7,001 / 7,001 | 7,001 / 7,001 | 28 | 5 |
+
+| km | Search | Median distance off | Run once | Crossings |
+|---|---|---|---|---|
+| 10 | switch off | 5.22% / 7.85% | 0.764 / 0.764 | 0.77 / 1.14 |
+| 10 | switch on | 0.98% / 1.18% | 0.771 / 0.816 | 0.64 / 0.86 |
+| 21.1 | switch off | 5.13% / 0.08% | 0.781 / 0.632 | 0.00 / 0.00 |
+| 21.1 | switch on | 1.14% / 3.46% | 0.750 / 0.761 | 0.56 / 0.80 |
+
+- **Measured before three later changes,** and not run again as the extract is
+  gone. The five 21.1 km asks and two 42.2 km ones whose plain search was cut were
+  served what it had; one outside the 15% band is now a 503, so "Plain loop
+  instead" with the switch on is at most the figure shown. Some reasons are now
+  `undetermined`. The 500,000-node limit could only touch a start with more quiet
+  streets than that in reach, which was not recorded. The asks ran one at a time,
+  so the slot limit changes nothing here.
+- **The limit holds.** No ask took over 7.0 s, and every ask that got a loop with
+  the switch off got one with it on. At 42.2 km (10 starts, seed 2) the worst was
+  7.0 s against 19.3 s with the switch off, 3 strict against 1, and all 10 got a
+  loop. No far-point search was cut.
+- **The plain search is the slow part, not the far-point one.** Timed alone on the
+  20 starts of seed 2 at 21.1 km, the far-point search took 16 ms at the median
+  and 174 ms at worst; the plain search took 859 ms and 8.0 s. With the switch off
+  the plain search runs before the searches for a shorter loop and the padding, so
+  it eats their 5 s. That is why the served count with the switch off moves
+  with the load on the machine (9 to 11 of 40 at 21.1 km over three runs), and why
+  strict work now comes first.
+- **Why via-point goes first.** With its loops judged after the far-point ones (56
+  starts, seeds 1 to 3, 1,000 tries, 1,500 ms) half marathons served were 12 with
+  the switch off, 17 from the via-point search alone and 16 from both. Alone it
+  finds more loops within 5%, and when it does nothing else has to run.
+- **1,000 tries:** against 200 in those runs, via-point alone served 31 of 56
+  against 28 at 10 km and 17 against 14 at 21.1 km, for tens of milliseconds more
+  at the median. **1,000 ms:** against 1,500 on these 40 starts it lost one 10 km
+  loop from the via-point search alone, which the far-point search then found.
+- The far-point search and what follows it added one served loop in 80 asks (10
+  km, seed 3), and the 10 km median went up by 54 to 107 ms.
+- **Graph:** 431 MB extract, 14.45 M nodes, 29.9 M directed edges, built in 22 to
+  37 s. About 3.9 to 4.1 GB resident as the build ends, of which 771 MB is live
+  heap; the rest is the build's garbage, and the searches did not raise the peak.
+  `fly.toml` gives the machine 4 GB, which is no margin for this extract.
+
+The command prints no coordinates unless given `-print-starts`, and stops asking
+after `-max-time` (4 minutes):
+
+```bash
+cd apps/graph_cycle
+go run ./cmd/measure_strict -pbf data/region.osm.pbf -tries 1000 -starts 20 -seed 2
+```
+
+**Synthetic comparison,** the same 90 asks a kind of town as the spike below,
+1,000 tries, no time budget (`go test ./internal/graph -run AgainstTheFar -v
+-spike.asks=90 -spike.tries=1000`):
+
+| Town | Search | Served, of 90 | Run once | Crossings | Dead-end turns | Distance off | Mean ms | Worst ms |
+|---|---|---|---|---|---|---|---|---|
+| Dense grid | switch off | 65 | 0.979 | 1.54 | 0.05 | 8.86% | 7.0 | 51.5 |
+| Dense grid | switch on | 77 | 0.989 | 1.40 | 0.01 | 1.52% | 85.7 | 238.7 |
+| Medium suburb | switch off | 79 | 0.865 | 1.52 | 0.73 | 7.24% | 4.9 | 18.0 |
+| Medium suburb | switch on | 82 | 0.907 | 1.49 | 0.59 | 1.49% | 50.7 | 176.8 |
+| Loop-poor | switch off | 61 | 0.745 | 1.21 | 0.62 | 6.42% | 5.8 | 73.1 |
+| Loop-poor | switch on | 68 | 0.762 | 1.21 | 0.59 | 2.47% | 17.7 | 110.2 |
+
+Means are over the asks each row served.
+
+### Via-point search — the spike (2026-12-25, sidecar)
+
+> Kept as the record of why the search was adopted. `SearchViaPointSpike` is
+> gone: the search is now the one described above.
 
 The "Spike: port the via-point search and spur padding" line of issue #1646,
 [decisions § 3329](../architecture/decisions.md),

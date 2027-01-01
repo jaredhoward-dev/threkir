@@ -9,7 +9,10 @@
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 import { createClient } from '@supabase/supabase-js';
+
+import { MAX_MEMBER_BYTES, ZipTooLargeError } from './unpack_limit';
 
 interface Row {
 	metadata: Record<string, unknown>;
@@ -18,6 +21,10 @@ interface Row {
 	fastest_5k_s?: number | null;
 	fastest_10k_s?: number | null;
 	is_public?: boolean;
+	source?: string;
+	started_at?: string;
+	duration_s?: number;
+	distance_m?: number;
 	followers_only?: boolean;
 }
 
@@ -29,6 +36,9 @@ const account = {
 	/// What Storage answers a download with, and the files its list has.
 	download: { status: 400, body: { statusCode: '404', error: 'not_found', message: 'Object not found' } as unknown },
 	files: [] as string[],
+	/// The bytes a download answers with instead, and the size the list states.
+	map: null as Uint8Array | null,
+	mapSize: null as number | null,
 	uploads: [] as string[],
 };
 
@@ -39,8 +49,11 @@ async function answer(input: string | URL | Request, init?: RequestInit): Promis
 	if (url.pathname.endsWith('/rpc/get_my_profile')) {
 		return Response.json([{ health_data_consent_at: account.consent ? '2026-01-01T00:00:00Z' : null }]);
 	}
-	if (url.pathname.includes('/object/list/')) return Response.json(account.files.map((name) => ({ name })));
+	if (url.pathname.includes('/object/list/')) {
+		return Response.json(account.files.map((name) => ({ name, updated_at: 'then', metadata: { size: account.mapSize } })));
+	}
 	if (url.pathname.includes('/storage/') && method === 'GET') {
+		if (account.map) return new Response(account.map as BodyInit, { headers: { 'content-type': 'application/gzip' } });
 		return Response.json(account.download.body, { status: account.download.status });
 	}
 	if (url.pathname.includes('/storage/')) {
@@ -90,7 +103,7 @@ registerHooks({
 	},
 });
 
-const { attachRunTrack, fillRunHeartRate, forgetHealthDataConsent } = await import('./data.ts');
+const { attachRunTrack, fetchStoredMapIds, fillRunHeartRate, forgetHealthDataConsent } = await import('./data.ts');
 
 const none = (): Row => ({ metadata: { title: 'Morning' }, hr_series_url: null });
 
@@ -163,4 +176,138 @@ test('a map given to a run other people can see is told apart (decisions § 3523
 		assert.equal(await attachRunTrack('f', { track }), expected);
 		assert.equal(await attachRunTrack('f', { track }), false);
 	}
+});
+
+const whole = (points: unknown) => new Uint8Array(gzipSync(JSON.stringify(points)));
+const recorded = { startedAt: '2026-06-01T07:00:00Z', distanceM: 5000, durationS: 1800 };
+const lostMap = (id: string): Row => ({
+	...none(),
+	track_url: `user-1/${id}.json.gz`,
+	source: 'strava',
+	started_at: '2026-06-01T07:00:00+00:00',
+	duration_s: 1800,
+	distance_m: 5000,
+	fastest_5k_s: null,
+});
+
+test('a map that is gone or corrupt is put back from the archive, and any other is left (decisions § 3657)', async () => {
+	account.consent = true;
+	forgetHealthDataConsent();
+	const track = [
+		{ lat: 1, lng: 2, bpm: 140, ts: '2026-06-01T07:00:00Z' },
+		{ lat: 1.1, lng: 2, bpm: 141, ts: '2026-06-01T07:30:00Z' },
+	];
+	const attach = (figures: typeof recorded | undefined = recorded) =>
+		attachRunTrack('g', { track, embedded_bests: { fastest_5k_s: 1500 }, recorded: figures });
+	const set = (over: Partial<typeof account>, run: Partial<Row> = {}) => {
+		account.runs = { g: { ...lostMap('g'), ...run } };
+		Object.assign(account, { map: null, files: [], uploads: [], writes: [], mapSize: null }, over);
+	};
+	const missing = { status: 400, body: { statusCode: '404', error: 'not_found', message: 'Object not found' } };
+	const broken = new Uint8Array([31, 139, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+	const notTrack = whole({ not: 'a track' });
+
+	set({ download: missing });
+	assert.equal(await attach(), true);
+	assert.deepEqual(account.uploads.map((p) => p.split('/').at(-1)), ['g.json.gz']);
+	assert.equal(account.runs.g.fastest_5k_s, 1500);
+
+	for (const map of [broken, notTrack]) {
+		set({ map, files: ['g.json.gz'], mapSize: map.byteLength }, { is_public: true });
+		assert.equal(await attach(), 'shown');
+		assert.equal(account.uploads.length, 1);
+	}
+
+	const untouched = async (what: string, figures?: typeof recorded) => {
+		await attach(figures).then((given) => assert.equal(given, false, what), () => {});
+		assert.deepEqual([account.uploads, account.writes], [[], []], what);
+	};
+	set({ map: broken, files: ['g.json.gz'], mapSize: broken.byteLength + 1 });
+	await untouched('a download cut short');
+	const good = whole([{ lat: 1, lng: 2 }]);
+	set({ map: good, files: ['g.json.gz'], mapSize: good.byteLength });
+	await untouched('a good map');
+	for (const status of [403, 500]) {
+		set({ download: { status, body: { statusCode: String(status), message: 'no' } } });
+		await untouched(`a ${status}`);
+	}
+	set({ download: missing }, { duration_s: 1700 });
+	await untouched('a run that was cropped');
+	set({ download: missing }, { track_url: 'user-2/g.json.gz' });
+	await untouched('a file in another folder');
+	set({ download: missing });
+	assert.equal(await attachRunTrack('g', { track }), false, 'an import that does not say whose map it is');
+	assert.deepEqual(account.uploads, []);
+
+	// A run with no map at all is asked the same.
+	set({}, { track_url: null, duration_s: 1700 });
+	await untouched('a cropped run without a map');
+	set({}, { track_url: null });
+	assert.equal(await attachRunTrack('g', { track: [{ ...track[0], ts: '2026-06-01T06:59:00Z' }, track[1]] }), false);
+	assert.deepEqual(account.uploads, []);
+	assert.equal(await attach(), true);
+	assert.equal(account.uploads.length, 1);
+});
+
+test('a map that did not unpack for want of memory or by a limit is not a corrupt one', async () => {
+	const good = whole([{ lat: 1, lng: 2 }]);
+	const file = { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] };
+	class OverTheLimit extends Error {}
+	const parse = JSON.parse;
+	for (const reason of [new RangeError('Array buffer allocation failed'), new OverTheLimit('too large')]) {
+		account.runs = { h: lostMap('h') };
+		Object.assign(account, { map: good, files: ['h.json.gz'], mapSize: good.byteLength, uploads: [], writes: [] });
+		JSON.parse = (text: string, ...rest) => {
+			if (text === '[{"lat":1,"lng":2}]') throw reason;
+			return parse(text, ...rest);
+		};
+		let asked = false;
+		try {
+			await assert.rejects(fillRunHeartRate('h', file, async () => (asked = true)), reason);
+		} finally {
+			JSON.parse = parse;
+		}
+		assert.equal(asked, false);
+		assert.deepEqual([account.uploads, account.writes], [[], []]);
+	}
+});
+
+test('a map too large to unpack is not a corrupt one, and is left as it is', async () => {
+	const huge = new Uint8Array(gzipSync(Buffer.alloc(MAX_MEMBER_BYTES + 1, ' '), { level: 1 }));
+	account.runs = { g: lostMap('g') };
+	Object.assign(account, { map: huge, files: ['g.json.gz'], mapSize: huge.byteLength, uploads: [], writes: [] });
+	const track = [
+		{ lat: 1, lng: 2, ts: '2026-06-01T07:00:00Z' },
+		{ lat: 1.1, lng: 2, ts: '2026-06-01T07:30:00Z' },
+	];
+	await assert.rejects(attachRunTrack('g', { track, recorded }), ZipTooLargeError);
+	await assert.rejects(fillRunHeartRate('g', { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] }, async () => true), ZipTooLargeError);
+	assert.deepEqual([account.uploads, account.writes], [[], []]);
+	account.map = null;
+});
+
+test('a corrupt map holds no heart rate back, and one put back with heart rate needs no series', async () => {
+	const file = { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] };
+	const broken = new Uint8Array(30);
+	for (const [putBack, url] of [
+		[undefined, 'user-1/h.hr.json.gz'],
+		[async () => false, 'user-1/h.hr.json.gz'],
+		[async () => true, null],
+	] as const) {
+		account.runs = { h: lostMap('h') };
+		Object.assign(account, { map: broken, files: ['h.json.gz'], mapSize: 30, uploads: [], writes: [] });
+		assert.equal(await fillRunHeartRate('h', file, putBack), true);
+		assert.deepEqual([account.runs.h.hr_series_url, account.runs.h.metadata.avg_bpm], [url, 150]);
+	}
+	account.runs = { h: lostMap('h') };
+	Object.assign(account, { mapSize: 31, uploads: [], writes: [] });
+	await assert.rejects(fillRunHeartRate('h', file), 'a download cut short is one to try again');
+	assert.deepEqual([account.uploads, account.writes], [[], []]);
+});
+
+test('the maps an import need not look at are those in the folder that are big enough to be one', async () => {
+	Object.assign(account, { files: ['a.json.gz', 'a.hr.json.gz', 'b.matched.json.gz'], mapSize: 400 });
+	assert.deepEqual([...(await fetchStoredMapIds())!], ['a']);
+	account.mapSize = 20;
+	assert.deepEqual([...(await fetchStoredMapIds())!], []);
 });

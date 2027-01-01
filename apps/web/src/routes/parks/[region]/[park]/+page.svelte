@@ -1,7 +1,8 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -249,19 +250,67 @@
 	// On a phone the card floats over the foot of the screen, so a picked
 	// course's map is brought into the space above it. The page's foot is
 	// cleared first: a short park has nowhere to scroll to without it.
+	const floats = new MediaQuery('(max-width: 63.99rem)');
+	const turned = new MediaQuery('(max-width: 63.99rem) and (min-width: 480px) and (min-width: 17.01rem) and (max-height: 448px)');
 	async function revealMap() {
 		const card = previewHeading?.closest<HTMLElement>('.preview');
-		if (!mapFrame || !card || !window.matchMedia('(max-width: 63.99rem)').matches) return;
+		if (!mapFrame || !card || !floats.current) return;
 		previewHeight = card.offsetHeight;
 		await tick();
+		// Turned, the rail can take a new width, and the page slides beside it.
+		await Promise.allSettled(mapFrame.closest('main')?.getAnimations().map((a) => a.finished) ?? []);
+		if (!mapFrame || !card.isConnected) return;
 		const box = mapFrame.getBoundingClientRect();
-		if (box.top >= 0 && box.bottom <= card.getBoundingClientRect().top + 1) return;
-		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+		const over = card.getBoundingClientRect();
+		// On a phone on its side the card stands beside the map, not over the foot.
+		const foot = over.left >= box.right || over.right <= box.left ? window.innerHeight : over.top;
+		if (box.top >= 0 && box.bottom <= foot + 1) return;
+		glideTo(mapFrame);
 	}
+
+	// A smooth scroll keeps the place it set out for, so the heading taking
+	// another line on the way leaves the map short of it, its foot under the
+	// card. It is aimed again until it lands or the reader takes over.
+	const TAKES_OVER = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+	const GLIDE_MS = 1000;
+	let stopGlide = () => {};
+	function glideTo(frame: HTMLElement) {
+		stopGlide();
+		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const place = () => frame.getBoundingClientRect().top + window.scrollY;
+		let aimed = place();
+		const go = () => frame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+		go();
+		const page = frame.closest('main');
+		if (!page || typeof ResizeObserver === 'undefined') return;
+		const follow = () => {
+			if (Math.abs(place() - aimed) < 1) return false;
+			aimed = place();
+			go();
+			return true;
+		};
+		const moved = new ResizeObserver(follow);
+		const landed = () => void (follow() || stopGlide());
+		const timer = setTimeout(() => stopGlide(), GLIDE_MS);
+		stopGlide = () => {
+			moved.disconnect();
+			clearTimeout(timer);
+			document.removeEventListener('scrollend', landed);
+			for (const type of TAKES_OVER) window.removeEventListener(type, stopGlide);
+			stopGlide = () => {};
+		};
+		for (const type of TAKES_OVER) window.addEventListener(type, stopGlide, { passive: true });
+		document.addEventListener('scrollend', landed);
+		moved.observe(page);
+	}
+	onDestroy(() => stopGlide());
 
 	$effect(() => {
 		void mapShown;
+		// Again when the card changes place (the phone was turned), never on a
+		// plain resize: an address bar folding away must not scroll the page.
+		void floats.current;
+		void turned.current;
 		if (selected?.slug && mapFrame) void tick().then(revealMap);
 	});
 
@@ -417,7 +466,7 @@
 			<EmptyState icon="route" title={m('parks.noCourses')} data-testid="park-no-courses" />
 		{:else}
 			<div class={['park-layout', { 'with-map': hasLines }]}>
-				<div class="side">
+				<div class={['side', { picked: selected && hasLines }]}>
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
 							<div class="live-region" role="status">
@@ -463,81 +512,83 @@
 							data-testid="park-course-preview"
 							bind:offsetHeight={previewHeight}
 						>
-							<div class="preview-head">
-								<span class="preview-strip" style:background={colourOf.get(selected.id)} style:box-shadow={courseSwatchEdge(darkBasemap)} aria-hidden="true"></span>
-								<!-- The name opens the course: no third button for it (issue #1631 rule 4). -->
-								<a
-									class="preview-title-link"
-									href={courseHref(selected.slug)}
-									title={m('parks.courseDetails')}
-									data-testid="park-course-preview-open"
-								>
-									<h2 id="park-preview-title" class="preview-title" tabindex="-1" bind:this={previewHeading}>{name}</h2>
-									<span class="material-symbols" aria-hidden="true">chevron_right</span>
-								</a>
-								{#if statusKey}
-									<span class={['status-pill', { closed }]} data-testid="park-course-preview-status">{m(statusKey)}</span>
-								{/if}
-								<button
-									type="button"
-									class="preview-close"
-									aria-label={m('parks.previewClose')}
-									onclick={() => void closePreview()}
-									data-testid="park-course-preview-close"
-								>
-									<span class="material-symbols" aria-hidden="true">close</span>
-								</button>
-							</div>
-							{#if closed}
-								<p class="preview-closed" data-testid="park-course-preview-closed">
-									{selectedClosure.text || m('parks.closedBanner')}
-									{#if selectedClosure.source}<ClosureSourceLink source={selectedClosure.source} />{/if}
-								</p>
-							{/if}
-							<dl class="preview-facts">
-								<div>
-									<dt>{m('parks.statDistance')}</dt>
-									<dd data-testid="park-course-preview-distance">{fmtCourseDistance(selected.segment.distance_m)}</dd>
+							<div class="preview-body">
+								<div class="preview-head">
+									<span class="preview-strip" style:background={colourOf.get(selected.id)} style:box-shadow={courseSwatchEdge(darkBasemap)} aria-hidden="true"></span>
+									<!-- The name opens the course: no third button for it (issue #1631 rule 4). -->
+									<a
+										class="preview-title-link"
+										href={courseHref(selected.slug)}
+										title={m('parks.courseDetails')}
+										data-testid="park-course-preview-open"
+									>
+										<h2 id="park-preview-title" class="preview-title" tabindex="-1" bind:this={previewHeading}>{name}</h2>
+										<span class="material-symbols" aria-hidden="true">chevron_right</span>
+									</a>
+									{#if statusKey}
+										<span class={['status-pill', { closed }]} data-testid="park-course-preview-status">{m(statusKey)}</span>
+									{/if}
+									<button
+										type="button"
+										class="preview-close"
+										aria-label={m('parks.previewClose')}
+										onclick={() => void closePreview()}
+										data-testid="park-course-preview-close"
+									>
+										<span class="material-symbols" aria-hidden="true">close</span>
+									</button>
 								</div>
-								{#if Number.isFinite(gain) && gain > 0}
-									<div>
-										<dt>{m('parks.statElevation')}</dt>
-										<dd>{formatElevation(gain)}</dd>
-									</div>
+								{#if closed}
+									<p class="preview-closed" data-testid="park-course-preview-closed">
+										{selectedClosure.text || m('parks.closedBanner')}
+										{#if selectedClosure.source}<ClosureSourceLink source={selectedClosure.source} />{/if}
+									</p>
 								{/if}
-								{#if laps}
+								<dl class="preview-facts">
 									<div>
-										<dt>{m('parks.statLaps')}</dt>
-										<dd data-testid="park-course-preview-laps">
-											{m('parks.lapsOf', { n: laps, distance: fmtCourseDistance(Number(selected.segment.distance_m) / laps) })}
-										</dd>
+										<dt>{m('parks.statDistance')}</dt>
+										<dd data-testid="park-course-preview-distance">{fmtCourseDistance(selected.segment.distance_m)}</dd>
 									</div>
+									{#if Number.isFinite(gain) && gain > 0}
+										<div>
+											<dt>{m('parks.statElevation')}</dt>
+											<dd>{formatElevation(gain)}</dd>
+										</div>
+									{/if}
+									{#if laps}
+										<div>
+											<dt>{m('parks.statLaps')}</dt>
+											<dd data-testid="park-course-preview-laps">
+												{m('parks.lapsOf', { n: laps, distance: fmtCourseDistance(Number(selected.segment.distance_m) / laps) })}
+											</dd>
+										</div>
+									{/if}
+									{#if shapeKey}
+										<div>
+											<dt>{m('parks.statShape')}</dt>
+											<dd data-testid="park-course-preview-shape">{m(shapeKey)}</dd>
+										</div>
+									{/if}
+									{#if difficultyKey}
+										<div>
+											<dt>{m('parks.statDifficulty')}</dt>
+											<dd>{m(difficultyKey)}</dd>
+										</div>
+									{/if}
+								</dl>
+								{#if record}
+									<p class="preview-record" data-testid="park-course-preview-record">
+										<span class="material-symbols" aria-hidden="true">emoji_events</span>
+										{record}
+									</p>
 								{/if}
-								{#if shapeKey}
-									<div>
-										<dt>{m('parks.statShape')}</dt>
-										<dd data-testid="park-course-preview-shape">{m(shapeKey)}</dd>
-									</div>
+								{#if selectedStart && !closed}
+									<p class="preview-start">
+										<span class="material-symbols" aria-hidden="true">place</span>
+										<span lang={selectedStart.lang ?? undefined} data-testid="park-course-preview-start">{selectedStart.text}</span>
+									</p>
 								{/if}
-								{#if difficultyKey}
-									<div>
-										<dt>{m('parks.statDifficulty')}</dt>
-										<dd>{m(difficultyKey)}</dd>
-									</div>
-								{/if}
-							</dl>
-							{#if record}
-								<p class="preview-record" data-testid="park-course-preview-record">
-									<span class="material-symbols" aria-hidden="true">emoji_events</span>
-									{record}
-								</p>
-							{/if}
-							{#if selectedStart && !closed}
-								<p class="preview-start">
-									<span class="material-symbols" aria-hidden="true">place</span>
-									<span lang={selectedStart.lang ?? undefined} data-testid="park-course-preview-start">{selectedStart.text}</span>
-								</p>
-							{/if}
+							</div>
 							<div class="preview-actions">
 								{#if directions}
 									<a
@@ -547,8 +598,10 @@
 										rel="noopener noreferrer"
 										data-testid="park-course-preview-directions"
 									>
-										<span class="material-symbols" aria-hidden="true">directions</span>
-										{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
+										<span>
+											<span class="material-symbols" aria-hidden="true">directions</span>
+											{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
+										</span>
 									</a>
 								{/if}
 							</div>
@@ -935,7 +988,9 @@
 	}
 	/* Below 64rem the preview floats over the foot of the screen: the list
 	   stays where it was and a tap on another card swaps the course. It is
-	   as tall as the screen less the map, and scrolls inside past that. */
+	   as tall as the screen less the map; past that its words scroll and its
+	   button stays in sight under them. It stands beside the rail, whose links
+	   keep focus and would keep it under the card (WCAG 2.4.11). */
 	@media (max-width: 63.99rem) {
 		:global(html) {
 			--park-preview-space: 0px;
@@ -943,7 +998,8 @@
 		}
 		.preview {
 			position: fixed;
-			inset: auto 0 0 0;
+			inset-block: auto 0;
+			inset-inline: var(--main-offset) 0;
 			z-index: var(--z-modal);
 			max-height: max(50dvh, calc(100dvh - var(--park-map-height)));
 			overflow-y: auto;
@@ -952,12 +1008,59 @@
 			box-shadow: var(--shadow-lg);
 		}
 	}
+	/* A phone on its side is too short for a card under the map: the card takes
+	   the start half of what the rail leaves and the page the other half, so
+	   nothing of the map or the rail is under it. In px: it is the screen that
+	   is short, whatever the text size. Under 17rem the rail is a row over the
+	   page, with no side to stand beside. The same query is `turned`. */
+	@media (max-width: 63.99rem) and (min-width: 480px) and (min-width: 17.01rem) and (max-height: 448px) {
+		:global(html:has(.side.picked)) {
+			scroll-padding-bottom: 0;
+		}
+		.page:has(.side.picked) {
+			margin-inline-start: calc((100vw - var(--main-offset)) / 2);
+			padding: var(--page-padding-y) 8px;
+		}
+		.side.picked .map-frame {
+			--park-map-height: max(224px, 100dvh - 2 * var(--space-md));
+			scroll-margin-top: var(--space-md);
+		}
+		.side.picked .preview {
+			inset-block: 0;
+			inset-inline: var(--main-offset) auto;
+			z-index: 1;
+			width: calc((100vw - var(--main-offset)) / 2);
+			padding: 16px;
+			max-height: none;
+			margin-top: 0;
+			border-radius: 0;
+			border-start-end-radius: var(--radius-lg);
+			border-end-end-radius: var(--radius-lg);
+		}
+	}
+	/* The words scroll before the card does; the least of them kept over the
+	   button is the name. The gutter gives the close button and focus rings
+	   their room inside the scroller. */
+	.preview-body {
+		flex: 0 1 auto;
+		min-height: 96px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		margin: calc(var(--space-sm) * -1) calc(var(--space-sm) * -1) 0;
+		padding: var(--space-sm) var(--space-sm) 0;
+	}
+	.preview-body > * {
+		flex-shrink: 0;
+	}
 	.preview-closed {
 		margin: 0;
 		color: var(--color-danger-text);
 		line-height: 1.45;
 	}
 	.preview-actions {
+		flex-shrink: 0;
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-sm);
@@ -1068,12 +1171,20 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: var(--space-xs);
 		min-height: var(--tap-target-min);
+		text-align: center;
 	}
-	@media (max-width: 40rem) {
+	/* In the line of words, so a long label wraps around it on a narrow card. */
+	.preview-action .material-symbols {
+		margin-inline-end: var(--space-xs);
+		vertical-align: middle;
+	}
+	@media (max-width: 63.99rem) {
 		.preview-action {
 			flex: 1 1 100%;
+			min-width: 0;
+			overflow-wrap: anywhere;
+			padding-inline: var(--space-sm);
 		}
 	}
 </style>

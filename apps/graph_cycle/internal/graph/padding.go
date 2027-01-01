@@ -100,6 +100,7 @@ func (g *Graph) withoutUTurns(candidates []*Loop) []*Loop {
 		if l == nil || l.AreaEfficiency < spurFloor {
 			continue
 		}
+		l.viaPoint = c.viaPoint
 		if !slices.ContainsFunc(out, func(o *Loop) bool { return slices.Equal(o.path, l.path) }) {
 			out = append(out, l)
 		}
@@ -109,9 +110,30 @@ func (g *Graph) withoutUTurns(candidates []*Loop) []*Loop {
 
 // padLoops adds spurs to loops that turn round nowhere but at street ends. fits is the best result within
 // distanceBand of targetM; when there is none, short is the longest below it.
-// The loops with the most street run once are tried first: that is what limits
-// how far a loop can be padded, and what is left of it in the end.
 func (g *Graph) padLoops(ctx context.Context, loops []*Loop, targetM float64) (fits, short *QuietOffer) {
+	bestScore := math.Inf(-1)
+	for _, p := range g.paddedLoops(ctx, loops, targetM) {
+		if !inDistanceBand(p.Loop.DistanceM, targetM) {
+			if short == nil || p.Loop.DistanceM > short.Loop.DistanceM {
+				short = p
+			}
+			continue
+		}
+		if score := p.Report.RunOnceShare - padSpurScore*float64(p.Report.TurnArounds); score > bestScore {
+			fits, bestScore = p, score
+		}
+	}
+	if fits != nil {
+		return fits, nil
+	}
+	return nil, short
+}
+
+// paddedLoops is what became of each loop below the band that could take a spur,
+// whether or not that brought it into the band. The loops with the most street
+// run once are tried first: that is what limits how far a loop can be padded, and
+// what is left of it in the end.
+func (g *Graph) paddedLoops(ctx context.Context, loops []*Loop, targetM float64) []*QuietOffer {
 	type base struct {
 		*Loop
 		once float64
@@ -124,7 +146,7 @@ func (g *Graph) padLoops(ctx context.Context, loops []*Loop, targetM float64) (f
 	}
 	slices.SortStableFunc(bases, func(a, b base) int { return cmp.Compare(b.once, a.once) })
 
-	bestScore := math.Inf(-1)
+	var out []*QuietOffer
 	for _, b := range bases[:min(len(bases), padMaxLoops)] {
 		if ctx.Err() != nil {
 			break
@@ -133,22 +155,12 @@ func (g *Graph) padLoops(ctx context.Context, loops []*Loop, targetM float64) (f
 		if loop == nil {
 			continue
 		}
+		loop.viaPoint = b.viaPoint
 		report := g.strictReport(loop.path)
 		report.Padding = &Padding{Spurs: report.TurnArounds, RunTwiceM: loop.DistanceM * (1 - report.RunOnceShare) / 2}
-		if !inDistanceBand(loop.DistanceM, targetM) {
-			if short == nil || loop.DistanceM > short.Loop.DistanceM {
-				short = &QuietOffer{Loop: loop, Report: report}
-			}
-			continue
-		}
-		if score := report.RunOnceShare - padSpurScore*float64(report.TurnArounds); score > bestScore {
-			fits, bestScore = &QuietOffer{Loop: loop, Report: report}, score
-		}
+		out = append(out, &QuietOffer{Loop: loop, Report: report})
 	}
-	if fits != nil {
-		return fits, nil
-	}
-	return nil, short
+	return out
 }
 
 // loopFromPath measures a closed path and counts its crossings, or is nil when

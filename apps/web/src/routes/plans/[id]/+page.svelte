@@ -1598,16 +1598,23 @@
 		waitingPreview = null;
 		if (action === 'open') open();
 	}
-	let planAdjustPause = $derived(
-		plan
+	function planPause(resumed: ReturnType<typeof storedPause>) {
+		return plan
 			? autoAdjustPause({
 					planId: plan.id,
 					breakOfferQuiet: planBreakQuiet,
 					dismissedPref: breakContext?.dismissedPref,
-					resumed: storedPause(plan, formatISO)
+					resumed,
+					plan: {
+						startIso: plan.start_date,
+						todayIso: today,
+						trainingDaysIso: workouts.filter((w) => w.kind !== 'rest').map((w) => w.scheduled_date)
+					}
 				})
-			: null
-	);
+			: null;
+	}
+	let planAdjustPause = $derived(planPause(plan ? storedPause(plan, formatISO) : null));
+	let planAdjustPauseIfSpent = $derived(planPause(null));
 	let missedPromptShown = $derived(missedPromptOpen && !planAdjustCovers);
 
 	let todayWorkout = $derived(
@@ -2214,7 +2221,9 @@
 			active={planAdjustActive}
 			weeks={buildReplanInput}
 			answeredIds={planAdjustAnswered}
+			structures={() => Object.fromEntries(workouts.map((w) => [w.id, w.structure]))}
 			pause={planAdjustPause}
+			pauseIfSpent={planAdjustPauseIfSpent}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}
 			coachId={isOwner ? plan.assigned_by_coach_id : null}
@@ -3379,7 +3388,8 @@
 		color: var(--color-primary);
 		font-size: 0.8rem;
 		font-weight: 600;
-		white-space: nowrap;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.relation-pill.race-today {
 		background: var(--color-primary);

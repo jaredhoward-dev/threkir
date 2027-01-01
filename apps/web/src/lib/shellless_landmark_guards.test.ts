@@ -163,6 +163,9 @@ function shellLessPages(): string[] {
 
 const PAGES = shellLessPages();
 
+/** Components a page draws in place of itself when a read failed. */
+const STANDS_IN = ['SignInUnread', 'ShareUnread'];
+
 test('the shell-less family is a real, non-empty population', () => {
 	// § 534: a guard that asserts over an empty set passes vacuously. Both
 	// halves of the predicate must have contributed.
@@ -210,7 +213,9 @@ test('a landmark in one branch of an if-chain appears in all of them', () => {
 	const offenders: string[] = [];
 	for (const p of PAGES) {
 		for (const branches of topLevelIfChains(markup(p))) {
-			const withMain = branches.filter((b) => b.includes('<main') || b.includes('<SignInUnread')).length;
+			const withMain = branches.filter(
+				(b) => b.includes('<main') || STANDS_IN.some((name) => b.includes(`<${name}`)),
+			).length;
 			if (withMain > 0 && withMain < branches.length) {
 				offenders.push(
 					`${p.slice(routesDir.length + 1)} (${withMain}/${branches.length} branches)`,
@@ -226,10 +231,12 @@ test('a landmark in one branch of an if-chain appears in all of them', () => {
 	);
 });
 
-test('the page that stands in for one with an unread sign-in owns the landmark', () => {
-	// The branch check above takes `<SignInUnread>` for a <main>.
-	const src = markup(resolve(webRoot, 'src', 'lib', 'components', 'SignInUnread.svelte'));
-	assert.equal((src.match(/<main\b[^>]*id="main-content"/g) ?? []).length, 1);
+test('a component that stands in for a whole page owns the landmark', () => {
+	// The branch check above takes each of these for a <main>.
+	for (const name of STANDS_IN) {
+		const src = markup(resolve(webRoot, 'src', 'lib', 'components', `${name}.svelte`));
+		assert.equal((src.match(/<main\b[^>]*id="main-content"/g) ?? []).length, 1, name);
+	}
 });
 
 test('every <main> on a shell-less page is the skip-link target', () => {

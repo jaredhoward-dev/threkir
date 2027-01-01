@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ZipTooLargeError } from './unpack_limit';
 import { HEART_RATE_METADATA_KEYS, hasHeartRate, stripHeartRate, trackBytesWithoutBpm } from './heart_rate_consent';
 
 // Twin of packages/core_models/test/heart_rate_consent_test.dart
@@ -70,4 +71,10 @@ test('trackBytesWithoutBpm: a track without bpm is uploaded byte for byte', asyn
 
 test('trackBytesWithoutBpm: bytes that are not a track are refused', async () => {
 	await assert.rejects(trackBytesWithoutBpm(await gz('{"lat":1}')));
+});
+
+test('trackBytesWithoutBpm: a track that unpacks past the limit is refused', async () => {
+	const track = JSON.stringify([{ lat: 1, lng: 2, note: 'x'.repeat(50_000) }]);
+	await assert.rejects(trackBytesWithoutBpm(await gz(track), 50_000), ZipTooLargeError);
+	assert.ok(await trackBytesWithoutBpm(await gz(track), 60_000));
 });

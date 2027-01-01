@@ -20,5 +20,5 @@ export const load: PageLoad = async ({ params }) => {
 			: null,
 	);
 	const siteUrl = siteOrigin(PUBLIC_SITE_URL);
-	return { id: params.id, race: lookup.race, siteUrl };
+	return { id: params.id, race: lookup.race, unread: lookup.unread, siteUrl };
 };

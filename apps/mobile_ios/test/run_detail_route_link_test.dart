@@ -23,6 +23,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/widgets/capture_png.dart';
+import '../lib/widgets/run_race_section.dart';
 import 'pump_until.dart';
 
 const double _mPerDegLat = 111320.0;
@@ -51,6 +52,7 @@ Run _run(String id,
         {required double metres,
         required int seconds,
         String? routeId,
+        Map<String, dynamic>? metadata,
         List<Waypoint> track = const []}) =>
     Run(
       id: id,
@@ -59,6 +61,7 @@ Run _run(String id,
       distanceMetres: metres,
       source: RunSource.app,
       routeId: routeId,
+      metadata: metadata,
       track: track,
     );
 
@@ -69,6 +72,7 @@ class _RouteApi extends ApiClient {
   final Map<String, RouteAttempt>? attempts;
   final bool attemptsFail;
   final List<(String, String)> linked = [];
+  int candidateReads = 0;
   int attemptReads = 0;
 
   @override
@@ -84,8 +88,10 @@ class _RouteApi extends ApiClient {
   Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
     int maxResults = 5,
-  }) async =>
-      candidates;
+  }) async {
+    candidateReads++;
+    return candidates;
+  }
 
   @override
   Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
@@ -406,6 +412,29 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   }
+
+  testWidgets(
+      'a track held back is sent neither to the route match nor to the race '
+      'match (decisions § 3657)', (tester) async {
+    for (final heldBack in [false, true]) {
+      final api = _RouteApi(candidates: [elsewhere, whole]);
+      await _pump(
+          tester,
+          _run('run-$heldBack',
+              metres: 1200,
+              seconds: 600,
+              track: _north(1200),
+              metadata: {if (heldBack) MetadataKeys.trackHeldBack: true}),
+          api: api);
+      final race = find.byType(RunRaceSection);
+      await tester.scrollUntilVisible(race, 300,
+          scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<RunRaceSection>(race).track,
+          heldBack ? isEmpty : hasLength(61));
+      expect(api.candidateReads, heldBack ? 0 : 1);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 
   testWidgets('a run that fits one saved route keeps the one-tap link',
       (tester) async {

@@ -32,6 +32,7 @@ for (const loc of SUPPORTED_LOCALES) {
 		assert.deepEqual(Object.keys(dict).sort(), enKeys, `${loc} key set differs from en`);
 		for (const key of enKeys) {
 			assert.ok(dict[key].trim().length > 0, `${loc}.${key} is empty`);
+			assert.doesNotMatch(dict[key], /\\u[0-9a-f]{4}/i, `${loc}.${key} shows a reader its own escape code`);
 			assert.deepEqual(
 				placeholders(dict[key]),
 				placeholders(enRecord[key]),

@@ -80,7 +80,7 @@
 		font-size: 0.85rem;
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.list-card {
 			flex-wrap: wrap;
 		}

@@ -71,7 +71,11 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'O app do celular executa o mesmo acompanhamento, lê as indicações em voz alta, mantém a tela ligada e continua contando o tempo se você mudar para outro app.',
+					text: 'Pulou alguma coisa? No resumo, clique em **Fazer agora** ao lado, antes de salvar. Para continuar mais tarde, clique em **Encerrar sessão** e escolha **Parar por enquanto**. A sessão fica neste dispositivo por 12 horas: abra ali o plano e clique em **Retomar** para voltar ao início da etapa em que estava. Ela é apagada se você começar outra sessão ou sair da conta. Nada é adicionado ao seu registro de academia até você salvar.',
+				},
+				{
+					type: 'p',
+					text: 'O app do celular executa o mesmo acompanhamento, lê as indicações em voz alta, mantém a tela ligada e continua contando o tempo se você mudar para outro app. Na web, clique no alto-falante no topo, **Ligar a voz**, para ouvir o que fazer e por quanto tempo.',
 				},
 			],
 		},
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': '4c67ea01c09f80f8',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': 'a15c92fb040b8db4',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

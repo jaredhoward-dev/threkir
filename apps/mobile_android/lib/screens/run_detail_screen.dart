@@ -316,6 +316,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// from `user_profiles.gender`. Null when unset → calorie
   /// estimate uses the unmodified (male-derived) curve.
   CalorieGender _viewerGender;
+  bool _sexUnread = false;
+  bool _dobUnread = false;
 
   void _resetStatsCacheIfStale() {
     if (_statsCacheRunId == run.id &&
@@ -353,7 +355,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _maybeFetchHrSeries();
     _maybeFetchMatchedTrack();
     _maybeSuggestRoute();
-    _loadViewerGender();
+    _loadViewerInputs();
     _loadRunRecords();
     _loadVisibility();
     unawaited(recentlyDeletedRunsSwitch.ask(widget.apiClient));
@@ -549,9 +551,33 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
-  Future<void> _loadViewerGender() async {
-    final gender = await fetchViewerGender(widget.apiClient);
-    if (mounted && gender != null) setState(() => _viewerGender = gender);
+  /// The sex and date of birth the age grade needs, and the sex the calorie
+  /// estimate is calibrated by.
+  Future<void> _loadViewerInputs() async {
+    final sex = await fetchViewerGender(widget.apiClient);
+    final dobUnread = !await _readSettingsBag();
+    if (!mounted) return;
+    setState(() {
+      _viewerGender = sex.gender;
+      _sexUnread = sex.failed;
+      _dobUnread = dobUnread;
+    });
+  }
+
+  /// False when neither the server nor this phone's saved copy has given the
+  /// settings the date of birth is kept in.
+  Future<bool> _readSettingsBag() async {
+    final sync = widget.settingsSync;
+    if (sync == null || widget.apiClient?.userId == null) return true;
+    bool known(SettingsService? s) =>
+        s != null && (s.isServerHydrated || s.universalBeforeLoad != null);
+    if (known(sync.service)) return true;
+    try {
+      return known(await sync.reloadedService());
+    } catch (e) {
+      debugPrint('run detail: settings read failed: $e');
+      return false;
+    }
   }
 
   /// Auto-link discovery. Skips the round-trip when the run already has a
@@ -563,7 +589,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api == null) return;
     if (run.routeId != null) return;
-    if (_line.length < 2) return;
+    if (runLeavingPhone(run).track.length < 2 || _line.length < 2) return;
     try {
       final candidates = await api.fetchRouteLinkCandidates(_line);
       final fits = routesTheRunFits(
@@ -1856,6 +1882,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 16),
           child: StatGrid(cells: secondaryStats),
         ),
+      if (_ageGradeFailed)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter, 0, AppInsets.gutter, 16),
+          child: AppErrorState.inline(
+            key: const Key('runDetailAgeGradeError'),
+            message: l10n.dashboardAgeGradesLoadFailed,
+            onRetry: _loadViewerInputs,
+          ),
+        ),
 
       const Divider(),
 
@@ -1971,7 +2007,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           runId: run.id,
           startedAt: run.startedAt.toUtc().toIso8601String(),
           distanceM: run.distanceMetres,
-          track: run.track,
+          track: runLeavingPhone(run).track,
         ),
         RunParkCourseChips(
           api: widget.apiClient!,
@@ -2432,17 +2468,32 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   String? get _ageGrade {
     final v = run.metadata?[MetadataKeys.ageGrade];
     if (v is String && v.trim().isNotEmpty) return v.trim();
-    final dob =
-        widget.settingsSync?.service?.effective<String>(SettingsKeys.dateOfBirth);
     final result = ageGradeForRun(
+      activityType: run.metadata?[MetadataKeys.activityType] as String?,
       distanceM: run.distanceMetres,
       durationSec: run.duration.inSeconds.toDouble(),
-      dobIso: dob,
+      dobIso: _viewerDob,
       runStartIso: run.startedAt.toIso8601String(),
       sex: _viewerGender,
     );
     return result != null ? formatAgeGradePercent(result.percent) : null;
   }
+
+  String? get _viewerDob =>
+      widget.settingsSync?.service?.effective<String>(SettingsKeys.dateOfBirth);
+
+  bool get _ageGradeFailed =>
+      _ageGrade == null &&
+      ageGradeUnread(
+        activityType: run.metadata?[MetadataKeys.activityType] as String?,
+        distanceM: run.distanceMetres,
+        durationSec: run.duration.inSeconds.toDouble(),
+        dobIso: _viewerDob,
+        dobUnread: _dobUnread,
+        runStartIso: run.startedAt.toIso8601String(),
+        sex: _viewerGender,
+        sexUnread: _sexUnread,
+      );
 
   static const _bestEffortDistances = <String, double>{
     '1 km': 1000,
@@ -3275,7 +3326,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// Ramer–Douglas–Peucker so the saved route isn't noisy.
   Future<void> _saveAsRoute() async {
     final l10n = AppLocalizations.of(context);
-    if (run.track.length < 2) {
+    if (runLeavingPhone(run).track.length < 2) {
       showTopBanner(context, l10n.runDetailNoTrackToSave);
       return;
     }

@@ -140,27 +140,23 @@ void main() {
     await file.writeAsBytes(png);
   }
 
-  /// Every image one tile shows, in order, until [count] have arrived or it
-  /// fails.
-  Future<List<ui.Image>> shown(String routeId, TileCoordinates tile,
-      {int count = 1}) {
+  /// Every image one tile shows, in order, or the error it fails with.
+  Stream<ui.Image> showing(String routeId, TileCoordinates tile) {
     final layer = basemapTileLayer(
         urlTemplate: 'http://localhost/{z}/{x}/{y}.png',
         offlinePackRouteId: routeId);
-    final images = <ui.Image>[];
-    final done = Completer<List<ui.Image>>();
+    final images = StreamController<ui.Image>();
     layer.tileProvider
         .getImageWithCancelLoadingSupport(
             tile, layer, Completer<void>().future)
         .resolve(ImageConfiguration.empty)
-        .addListener(ImageStreamListener((info, _) {
-      images.add(info.image);
-      if (images.length == count) done.complete(images);
-    }, onError: (e, st) {
-      if (!done.isCompleted) done.completeError(e, st);
-    }));
-    return done.future.timeout(const Duration(seconds: 10));
+        .addListener(ImageStreamListener((info, _) => images.add(info.image),
+            onError: images.addError));
+    return images.stream.timeout(const Duration(seconds: 10));
   }
+
+  Future<ui.Image> shown(String routeId, TileCoordinates tile) =>
+      showing(routeId, tile).first;
 
   testWidgets(
       'the recording map at its default zoom draws the pack with no signal',
@@ -221,9 +217,8 @@ void main() {
 
     for (final z in [17, 18, 19]) {
       final up = 19 - z;
-      final image = (await shown('cut',
-              TileCoordinates(_x19 >> up, _y19 >> up, z)))
-          .single;
+      final image = await shown(
+          'cut', TileCoordinates(_x19 >> up, _y19 >> up, z));
       // The middle of the one zoom 19 patch in question, as a fraction of the
       // tile it falls in.
       final across = 1 << up;
@@ -244,7 +239,7 @@ void main() {
     await store('hung', 16, 32750, 21800, await _patchwork());
 
     final image =
-        (await shown('hung', const TileCoordinates(_x19, _y19, 19))).single;
+        await shown('hung', const TileCoordinates(_x19, _y19, 19));
 
     final (r, g) = _patch(_x19, _y19);
     expect(await _pixel(image, 0.5, 0.5), _colour((r, g, 200)));
@@ -256,11 +251,17 @@ void main() {
     TileCache.debugTileProviderOverride = _Network(() => arrives.future);
     await store('slow', 16, 32750, 21800, await _patchwork());
 
-    final both = shown('slow', const TileCoordinates(_x19, _y19, 19), count: 2);
-    await shown('slow', const TileCoordinates(_x19, _y19, 19));
-    arrives.complete(await _solid(const Color(0xFFFF8000)));
+    final images = StreamIterator(
+        showing('slow', const TileCoordinates(_x19, _y19, 19)));
+    addTearDown(images.cancel);
 
-    expect(await _pixel((await both).last, 0.5, 0.5), _colour((255, 128, 0)));
+    expect(await images.moveNext(), isTrue);
+    final (r, g) = _patch(_x19, _y19);
+    expect(await _pixel(images.current, 0.5, 0.5), _colour((r, g, 200)));
+
+    arrives.complete(await _solid(const Color(0xFFFF8000)));
+    expect(await images.moveNext(), isTrue);
+    expect(await _pixel(images.current, 0.5, 0.5), _colour((255, 128, 0)));
   });
 
   test('a prompt network tile is shown without an enlarged one first',
@@ -270,7 +271,7 @@ void main() {
     await store('prompt', 16, 32750, 21800, await _patchwork());
 
     final image =
-        (await shown('prompt', const TileCoordinates(_x19, _y19, 19))).single;
+        await shown('prompt', const TileCoordinates(_x19, _y19, 19));
 
     expect(await _pixel(image, 0.5, 0.5), _colour((255, 128, 0)));
   });
@@ -281,7 +282,7 @@ void main() {
     await store('corrupt', 16, 32750, 21800, await _patchwork());
 
     final image =
-        (await shown('corrupt', const TileCoordinates(_x19, _y19, 19))).single;
+        await shown('corrupt', const TileCoordinates(_x19, _y19, 19));
 
     final (r, g) = _patch(_x19, _y19);
     expect(await _pixel(image, 0.5, 0.5), _colour((r, g, 200)));

@@ -164,3 +164,64 @@ export function planChangeRaceLines(race: unknown): PlanAppChangeLines | null {
 	const nothing = read.goal === null && read.lines.length === 0;
 	return read.unreadable === 0 && (goalUnread || nothing) ? { ...read, unreadable: 1 } : read;
 }
+
+/// One warning the coach is shown before approving (decisions § 3662). Dates
+/// are plan days, `YYYY-MM-DD`.
+export type PlanChangeWarning =
+	| { kind: 'week_high' | 'week_elevated' | 'race_week' | 'near_race'; date: string }
+	| { kind: 'hard_days'; first: string; second: string }
+	| { kind: 'history_short' }
+	| { kind: 'other' };
+
+export interface PlanChangeWarnings {
+	/// False when there was no check, which is not the same as no warning.
+	checked: boolean;
+	/// Some days are done or past, so an approval cannot include them and the
+	/// check covers the rest.
+	leftOut: boolean;
+	warnings: PlanChangeWarning[];
+}
+
+export const PLAN_CHANGE_UNCHECKED: PlanChangeWarnings = { checked: false, leftOut: false, warnings: [] };
+
+function planDay(v: unknown): string | null {
+	return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+}
+
+function readWarning(raw: unknown): PlanChangeWarning {
+	const r = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+	const week = planDay(r.week_start);
+	const date = planDay(r.date);
+	const dates = Array.isArray(r.dates) ? r.dates.map(planDay) : [];
+	switch (r.code) {
+		case 'week_load_high':
+			return week ? { kind: 'week_high', date: week } : { kind: 'other' };
+		case 'week_load_elevated':
+			return week ? { kind: 'week_elevated', date: week } : { kind: 'other' };
+		case 'race_week_load':
+			return week ? { kind: 'race_week', date: week } : { kind: 'other' };
+		case 'more_near_race':
+			return date ? { kind: 'near_race', date } : { kind: 'other' };
+		case 'hard_days_adjacent':
+			return dates[0] && dates[1] ? { kind: 'hard_days', first: dates[0], second: dates[1] } : { kind: 'other' };
+		case 'history_too_short':
+			return { kind: 'history_short' };
+		default:
+			return { kind: 'other' };
+	}
+}
+
+/// `plan_change_request_warnings`' answer. One this version cannot read is no
+/// check, and a warning it has no words for is still counted, once.
+export function planChangeWarnings(raw: unknown): PlanChangeWarnings {
+	if (raw === null || typeof raw !== 'object') return PLAN_CHANGE_UNCHECKED;
+	const { checked, left_out, reasons } = raw as { checked?: unknown; left_out?: unknown; reasons?: unknown };
+	if (checked !== true || !Array.isArray(reasons)) return PLAN_CHANGE_UNCHECKED;
+	const all = reasons.map(readWarning);
+	const known = all.filter((w) => w.kind !== 'other');
+	return {
+		checked: true,
+		leftOut: left_out === true,
+		warnings: known.length < all.length ? [...known, { kind: 'other' }] : known,
+	};
+}

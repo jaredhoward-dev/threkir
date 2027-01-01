@@ -51,6 +51,9 @@ class _Api extends ApiClient {
       threadDown ? throw Exception('down') : [...thread];
 
   @override
+  Future<void> archiveCoachThread({String? planId}) async => thread.clear();
+
+  @override
   Future<List<DateTime>> listCoachArchives({String? planId}) async => [
     _archivedAt,
   ];
@@ -93,6 +96,7 @@ class _Endpoint {
   final posted = <Map<String, dynamic>>[];
 
   List<String> get modes => [for (final p in posted) p['mode'] as String];
+  List<String> get turnIds => [for (final p in posted) p['turn_id'] as String];
 
   Future<CoachHttpReply> call(String body) {
     posted.add(jsonDecode(body) as Map<String, dynamic>);
@@ -100,10 +104,11 @@ class _Endpoint {
   }
 }
 
-CoachHttpReply _status(int code) => CoachHttpReply(
+CoachHttpReply _status(int code, [Map<String, Object?> body = const {}]) =>
+    CoachHttpReply(
   statusCode: code,
   contentType: 'application/json',
-  body: Stream.value(utf8.encode('{}')),
+  body: Stream.value(utf8.encode(jsonEncode(body))),
 );
 
 List<int> _event(String event, Map<String, Object?> data) =>
@@ -161,6 +166,16 @@ Future<void> _ask(WidgetTester tester, [String text = _question]) async {
   await _settle(tester);
 }
 
+Future<void> _archive(WidgetTester tester) async {
+  // The failure banner covers the button until it goes.
+  await tester.pump(const Duration(seconds: 7));
+  await _settle(tester);
+  await tester.tap(find.byIcon(Icons.add_comment_outlined));
+  await _settle(tester);
+  await tester.tap(find.text(_en.coachArchiveConfirm));
+  await _settle(tester);
+}
+
 /// Lets a failure banner go before the tree does.
 Future<void> _finish(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 10));
@@ -201,6 +216,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('message-send')));
     await _settle(tester);
     expect(endpoint.modes, ['send', 'send']);
+    expect(endpoint.turnIds.toSet(), hasLength(1));
     expect(_box(tester), isEmpty);
     expect(find.text('Cut a third.'), findsOneWidget);
     await _finish(tester);
@@ -234,6 +250,254 @@ void main() {
     });
     expect(find.text('Cut a third.'), findsOneWidget);
     expect(_cut, findsNothing);
+    await _finish(tester);
+  });
+
+  testWidgets('a retry while the first request is still answering waits for '
+      'that answer', (tester) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        throw Exception('connection lost');
+      },
+      () async => _status(409, {'code': 'coach_turn_answering'}),
+      () async => _answer('Easy.', 'm6'),
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    await tester.tap(
+      find.descendant(of: _cut, matching: find.text(_en.errorStateRetry)),
+    );
+    await _settle(tester);
+    expect(endpoint.modes, ['send', 'regenerate']);
+    expect(endpoint.turnIds.toSet(), hasLength(1));
+    expect(_cut, findsNothing, reason: 'it is still on its way');
+
+    api.thread.add(_row('m4', 'assistant', 'Cut a third.'));
+    await tester.pump(const Duration(seconds: 3));
+    await _settle(tester);
+    expect(find.text('Cut a third.'), findsOneWidget);
+    expect(find.text(_question), findsOneWidget);
+    expect(_cut, findsNothing);
+    expect(find.text(_en.coachUnavailable), findsNothing);
+    expect(endpoint.posted, hasLength(2));
+
+    await _ask(tester);
+    expect(endpoint.turnIds.toSet(), hasLength(2),
+        reason: 'the same words again are a new question');
+    await _finish(tester);
+  });
+
+  testWidgets('an answer that never comes is offered again under the same id', (
+    tester,
+  ) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        throw Exception('connection lost');
+      },
+      () async => _status(409, {'code': 'coach_turn_answering'}),
+      () async => _answer('Cut a third.', 'm4'),
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    final retry = find.descendant(
+      of: _cut,
+      matching: find.text(_en.errorStateRetry),
+    );
+    await tester.tap(retry);
+    await _settle(tester);
+    for (var i = 0; i < 17; i++) {
+      await tester.pump(const Duration(seconds: 3));
+    }
+    await _settle(tester);
+    expect(_cut, findsOneWidget);
+    await tester.tap(retry);
+    await _settle(tester);
+    expect(find.text('Cut a third.'), findsOneWidget);
+    expect(endpoint.modes, ['send', 'regenerate', 'regenerate']);
+    expect(endpoint.turnIds.toSet(), hasLength(1));
+    await _finish(tester);
+  });
+
+  testWidgets('a retry of a question already answered shows the answer', (
+    tester,
+  ) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async => throw Exception('connection lost'),
+      () async {
+        api.thread
+          ..add(_row('m3', 'user', _question))
+          ..add(_row('m4', 'assistant', 'Cut a third.'));
+        return _status(409, {'code': 'coach_turn_answered'});
+      },
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    expect(_box(tester), _question);
+    await tester.tap(find.byKey(const ValueKey('message-send')));
+    await _settle(tester);
+    expect(endpoint.modes, ['send', 'send']);
+    expect(endpoint.turnIds.toSet(), hasLength(1));
+    expect(find.text('Cut a third.'), findsOneWidget);
+    expect(find.text(_question), findsOneWidget);
+    expect(_box(tester), isEmpty);
+    await _finish(tester);
+  });
+
+  testWidgets('a question answered out of sight is asked again under a new '
+      'id', (tester) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        throw Exception('connection lost');
+      },
+      () async => _status(409, {'code': 'coach_turn_answered'}),
+      () async => _answer('Cut a third.', 'm4'),
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    final retry = find.descendant(
+      of: _cut,
+      matching: find.text(_en.errorStateRetry),
+    );
+    await tester.tap(retry);
+    await _settle(tester);
+    expect(_cut, findsOneWidget);
+    await tester.tap(retry);
+    await _settle(tester);
+    expect(endpoint.modes, ['send', 'regenerate', 'regenerate']);
+    expect(endpoint.turnIds[1], endpoint.turnIds[0]);
+    expect(endpoint.turnIds[2], isNot(endpoint.turnIds[0]));
+    expect(find.text('Cut a third.'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('the same words after a live answer are a new question', (
+    tester,
+  ) async {
+    final endpoint = _Endpoint([
+      () async => _status(503),
+      () async => _answer('Easy.', 'm6'),
+    ]);
+    await _open(tester, _Api(), endpoint);
+    await _ask(tester);
+    _live(tester, 'm3', 'user', _question);
+    _live(tester, 'm4', 'assistant', 'Cut a third.');
+    await tester.pump();
+    await _ask(tester);
+    expect(endpoint.modes, ['send', 'send']);
+    expect(endpoint.turnIds.toSet(), hasLength(2));
+    expect(find.text(_question), findsNWidgets(2));
+    await _finish(tester);
+  });
+
+  testWidgets('a question asked again in a new conversation is a new one', (
+    tester,
+  ) async {
+    final endpoint = _Endpoint([
+      () async => _status(503),
+      () async => _answer('Cut a third.', 'm4'),
+    ]);
+    await _open(tester, _Api(), endpoint);
+    await _ask(tester);
+    expect(_box(tester), _question);
+    await _archive(tester);
+    expect(find.text('An easy 5k.'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('message-send')));
+    await _settle(tester);
+    expect(endpoint.modes, ['send', 'send']);
+    expect(endpoint.turnIds.toSet(), hasLength(2));
+    expect(find.text('Cut a third.'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('the cut question typed again asks for its answer only', (
+    tester,
+  ) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        return _status(502);
+      },
+      () async => _answer('Cut a third.', 'm4'),
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    expect(_cut, findsOneWidget);
+    await _ask(tester);
+    expect(endpoint.modes, ['send', 'regenerate']);
+    expect(endpoint.turnIds.toSet(), hasLength(1));
+    expect(find.text(_question), findsOneWidget);
+    expect(find.text('Cut a third.'), findsOneWidget);
+    expect(_box(tester), isEmpty);
+    await _finish(tester);
+  });
+
+  testWidgets('a cut question that has since gone is sent when typed again', (
+    tester,
+  ) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        return _status(502);
+      },
+      () async => _answer('Cut a third.', 'm4'),
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    api.thread.clear();
+    await _ask(tester);
+    expect(endpoint.modes, ['send', 'send']);
+    expect(endpoint.turnIds.toSet(), hasLength(2));
+    expect(find.text(_question), findsOneWidget);
+    expect(find.text('Cut a third.'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('the cut question typed again comes back when another was asked '
+      'since', (tester) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        return _status(502);
+      },
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    api.thread
+      ..add(_row('m4', 'assistant', 'Cut a third.'))
+      ..add(_row('m5', 'user', 'And the week after?'))
+      ..add(_row('m6', 'assistant', 'Race.'));
+    await _ask(tester);
+    expect(endpoint.posted, hasLength(1));
+    expect(_box(tester), _question);
+    await _finish(tester);
+  });
+
+  testWidgets('the cut question typed again comes back when the conversation '
+      'cannot be read', (tester) async {
+    final api = _Api();
+    final endpoint = _Endpoint([
+      () async {
+        api.thread.add(_row('m3', 'user', _question));
+        return _status(502);
+      },
+    ]);
+    await _open(tester, api, endpoint);
+    await _ask(tester);
+    api.threadDown = true;
+    await _ask(tester);
+    expect(endpoint.posted, hasLength(1));
+    expect(_box(tester), _question);
     await _finish(tester);
   });
 

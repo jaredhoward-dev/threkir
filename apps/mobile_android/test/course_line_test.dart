@@ -1,4 +1,6 @@
+import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
@@ -75,5 +77,112 @@ void main() {
     await _pump(tester, _lineEnding(45), drawEnds: false);
     expect(find.byKey(const ValueKey('course-line')), findsOneWidget);
     expect(find.byType(CourseEndMarker), findsNothing);
+  });
+
+  group('the distance marks at the reader\'s text size', () {
+    // A 6 km square loop, 1.5 km a side.
+    const side = 1500 / _mPerDegLat;
+    const east = side / 0.7944;
+    const loop = [
+      LatLng(_lat, _lng),
+      LatLng(_lat + side, _lng),
+      LatLng(_lat + side, _lng + east),
+      LatLng(_lat, _lng + east),
+      LatLng(_lat, _lng),
+    ];
+
+    Future<MapController> pumpLoop(WidgetTester tester, double scale,
+        [MapController? open]) async {
+      final controller = open ?? MapController();
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 360,
+              child: FlutterMap(
+                mapController: controller,
+                options: MapOptions(
+                  initialCameraFit: CameraFit.coordinates(
+                    coordinates: loop,
+                    padding: const EdgeInsets.all(28),
+                  ),
+                ),
+                children: const [
+                  CourseLine(
+                    points: loop,
+                    colour: Colors.blue,
+                    darkBasemap: false,
+                    unit: DistanceUnit.km,
+                    keyPrefix: 'course',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      return controller;
+    }
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('at ${scale}x every figure is whole and no pill covers '
+          'another${scale > 1 ? ' or the line' : ''}', (tester) async {
+        final controller = await pumpLoop(tester, scale);
+        final pills = find.byType(CourseDistancePill);
+        expect(pills, findsAtLeastNWidgets(2));
+        final map = tester.getRect(find.byType(FlutterMap));
+        final rects = <Rect>[];
+        for (final e in pills.evaluate()) {
+          final pill = find.byWidget(e.widget);
+          final rect = tester.getRect(pill);
+          rects.add(rect);
+          final text = tester.renderObject<RenderParagraph>(
+              find.descendant(of: pill, matching: find.byType(RichText)));
+          expect(text.size.width,
+              greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity)),
+              reason: 'the figure has its width');
+          expect(text.size.height,
+              greaterThanOrEqualTo(text.getMaxIntrinsicHeight(text.size.width)),
+              reason: 'the figure has its height');
+          expect(rect.height, greaterThanOrEqualTo(text.size.height));
+          expect(map.expandToInclude(rect), map, reason: 'the map cuts $rect');
+        }
+        for (var i = 0; i < rects.length; i++) {
+          for (var j = i + 1; j < rects.length; j++) {
+            expect(rects[i].overlaps(rects[j]), isFalse);
+          }
+        }
+        final corners = [
+          for (final p in loop)
+            controller.camera.latLngToScreenOffset(p) + map.topLeft,
+        ];
+        final onLine = [
+          for (final rect in rects)
+            for (var i = 1; i < corners.length; i++)
+              for (var t = 0; t <= 400; t++)
+                if (rect.contains(
+                    Offset.lerp(corners[i - 1], corners[i], t / 400)!))
+                  rect,
+        ];
+        if (scale > 1) {
+          expect(onLine, isEmpty, reason: 'a pill covers the line');
+        } else {
+          expect(onLine.toSet(), hasLength(rects.length),
+              reason: 'at ordinary text a pill sits on the line');
+        }
+      });
+    }
+
+    testWidgets('a text size changed while the map is open re-seats them',
+        (tester) async {
+      final open = await pumpLoop(tester, 1);
+      final before = tester.getSize(find.byType(CourseDistancePill).first);
+      await pumpLoop(tester, 2, open);
+      final after = tester.getSize(find.byType(CourseDistancePill).first);
+      expect(after.height, greaterThan(before.height * 1.7));
+    });
   });
 }

@@ -239,4 +239,55 @@ test.describe('/clubs/[slug] — reply double-submit guard', () => {
 			await admin.from('club_posts').delete().eq('id', parentId);
 		}
 	});
+
+	test('a posted reply whose re-read fails is said as a failed read, and Retry shows it', async ({
+		browser,
+		mockRoute
+	}) => {
+		const parentBody = `e2e-reply-unread ${Date.now()}`;
+		const replyBody = `e2e-reply-posted ${Date.now()}`;
+		const admin = getAdminClient();
+		const { data: planted, error } = await admin
+			.from('club_posts')
+			.insert({ club_id: SYDNEY_RUN_CLUB_ID, author_id: USER_A.id, body: parentBody })
+			.select('id')
+			.single();
+		expect(error).toBeNull();
+		const parentId = (planted as { id: string }).id;
+		const ctx = await browser.newContext({ storageState: USER_B.storageStatePath });
+		try {
+			const page = await ctx.newPage();
+			let fail = false;
+			await mockRoute(page, `**/rest/v1/club_posts*parent_post_id=eq.${parentId}*`, (route) =>
+				fail && route.request().method() === 'GET'
+					? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+					: route.fallback()
+			);
+			await page.goto('/clubs/richmond-run-club');
+			const parent = page.locator('article.post', { hasText: parentBody });
+			await parent.getByRole('button', { name: 'Reply' }).click({ timeout: 15_000 });
+			const input = parent.locator('.reply-form input[type="text"]');
+			await input.fill(replyBody);
+			fail = true;
+			await parent.locator('.reply-form button[type="submit"]').click();
+
+			const unread = parent.getByTestId('club-replies-error');
+			await expect(unread).toContainText('load the replies', { timeout: 10_000 });
+			await expect(input).toHaveValue('');
+			await expect(page.getByText('post your reply')).toHaveCount(0);
+
+			fail = false;
+			await unread.getByRole('button', { name: 'Retry' }).click();
+			await expect(parent.locator('.reply', { hasText: replyBody })).toHaveCount(1, { timeout: 10_000 });
+			await expect(unread).toHaveCount(0);
+			const rows = await readRows(
+				'club_posts by parent_post_id',
+				admin.from('club_posts').select('id').eq('parent_post_id', parentId)
+			);
+			expect(rows.length).toBe(1);
+		} finally {
+			await admin.from('club_posts').delete().eq('id', parentId);
+			await ctx.close();
+		}
+	});
 });

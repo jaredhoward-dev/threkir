@@ -60,6 +60,14 @@
 // the grant confers no reach -- the point is that it be STATED rather than
 // inherited from an image that may change.
 //
+// A client tree also holds server code (`apps/web/src/lib/coach/handler.ts`)
+// that calls some routines on a client built with the Supabase secret key.
+// Those calls arrive as `service_role`, and demanding `authenticated` for one
+// would push a service-only routine onto every runner. `serviceClients` reads
+// such a client from its own declaration in the same file; anything it cannot
+// prove stays `authenticated`, so a mistake there fails the PR rather than
+// passing it.
+//
 // -- What it deliberately does not catch -------------------------------------
 // A routine is keyed by its schema-qualified NAME, so two overloads of one name
 // would share a verdict; there are none in `public` or `private` today
@@ -354,20 +362,65 @@ function literalAt(source, at) {
 }
 
 /**
+ * Whether the name at `at` is used in a way that cannot give it a new value: a
+ * member access, a `??` operand, or a test that it is there.
+ * @param {string} code comments and strings blanked
+ * @param {number} at
+ * @param {number} length
+ * @returns {boolean}
+ */
+function onlyReads(code, at, length) {
+  const after = code.slice(at + length);
+  if (/^\s*(?:\?\?|\??\.\s*[A-Za-z_$])/.test(after)) return true;
+  return /^\s*(?:\)|&&)/.test(after) && /(?:!|&&|\bif\s*\()\s*$/.test(code.slice(0, at));
+}
+
+/**
+ * The names in a TypeScript file that can only be a client built with the
+ * Supabase secret key: one `const`, whose initializer builds one client, with
+ * `supabaseSecretKey` or `SUPABASE_SECRET_KEY` as its key argument, and falls
+ * back to nothing but `null`. Every other use of the name in the file must be
+ * one that cannot bind it, so a parameter, a second declaration or an import of
+ * the same name rules it out.
+ * @param {string} source comment-blanked
+ * @returns {Set<string>}
+ */
+export function serviceClients(source) {
+  /** @type {Set<string>} */
+  const found = new Set();
+  const built =
+    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(?:[\w$.]*(?:supabaseSecretKey|SUPABASE_SECRET_KEY)\s*\?\s*)?(?:makeClient|createClient)(?:<[^>()]*>)?\(\s*[\w$.]+\s*,\s*(?:[\w$]+\.)*(?:supabaseSecretKey|SUPABASE_SECRET_KEY)\s*(?:,\s*\{(?:(?!Client\()[^;])*?\}\s*,?\s*)?\)\s*(?::\s*null\s*)?;/g;
+  const code = source.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, (s) => ' '.repeat(s.length));
+  for (const hit of source.matchAll(built)) {
+    const name = hit[1];
+    // Headers can carry a user's token, which PostgREST runs the call as.
+    if (/headers|authorization/i.test(hit[0])) continue;
+    const declaredAt = hit.index + hit[0].indexOf(name, 'const'.length);
+    const uses = code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`, 'g'));
+    if ([...uses].every((use) => use.index === declaredAt || onlyReads(code, use.index, name.length))) found.add(name);
+  }
+  return found;
+}
+
+/**
  * Every RPC name a source file names, plus every call site whose callee it
  * could not read. A call whose name is not a literal is reported, never
  * skipped -- an unreadable callee is a routine this guard would otherwise vouch
- * for without having seen it.
+ * for without having seen it. `serviceNames` are the ones called on a client
+ * `serviceClients` proves, and are not in `names`.
  * @param {string} rawSource
  * @param {'ts' | 'dart' | 'go'} kind
- * @returns {{ names: string[], unreadable: string[] }}
+ * @returns {{ names: string[], serviceNames: string[], unreadable: string[] }}
  */
 export function readCallSites(rawSource, kind) {
   const source = blankComments(rawSource);
   /** @type {string[]} */
   const names = [];
   /** @type {string[]} */
+  const serviceNames = [];
+  /** @type {string[]} */
   const unreadable = [];
+  const service = kind === 'ts' ? serviceClients(source) : new Set();
 
   // The only two ways a name reaches PostgREST from the Go worker: the
   // `SupabaseClient.rpc` helper, and a literal `/rest/v1/rpc/<name>` URL.
@@ -375,8 +428,10 @@ export function readCallSites(rawSource, kind) {
   for (const hit of source.matchAll(opener)) {
     const at = (hit.index ?? 0) + hit[0].length;
     const name = literalAt(source, at);
-    if (name !== null) names.push(name);
-    else {
+    const receiver = /(?<![\w$.)\]?])([A-Za-z_$][\w$]*)\s*$/.exec(source.slice(0, hit.index));
+    if (name !== null) {
+      (receiver !== null && service.has(receiver[1]) ? serviceNames : names).push(name);
+    } else {
       unreadable.push(
         rawSource
           .slice(hit.index ?? 0, (hit.index ?? 0) + 80)
@@ -388,7 +443,7 @@ export function readCallSites(rawSource, kind) {
   if (kind === 'go') {
     for (const url of source.matchAll(/\/rest\/v1\/rpc\/([a-z_0-9]+)/g)) names.push(url[1]);
   }
-  return { names, unreadable };
+  return { names, serviceNames, unreadable };
 }
 
 /**
@@ -447,9 +502,13 @@ export function scanCallers(root, trees) {
       const read = readCallSites(readFileSync(file, 'utf8'), tree.kind);
       const shown = relative(root, file).split(sep).join('/');
       for (const snippet of read.unreadable) unreadable.push({ file: shown, snippet });
-      for (const name of read.names) {
-        const key = `${qualify(name)} ${tree.role}`;
-        const seen = demands.get(key) ?? { role: tree.role, sites: [] };
+      const calls = [
+        ...read.names.map((name) => ({ name, role: tree.role })),
+        ...read.serviceNames.map((name) => ({ name, role: 'service_role' })),
+      ];
+      for (const { name, role } of calls) {
+        const key = `${qualify(name)} ${role}`;
+        const seen = demands.get(key) ?? { role, sites: [] };
         if (!seen.sites.includes(shown)) seen.sites.push(shown);
         demands.set(key, seen);
       }

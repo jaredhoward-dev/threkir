@@ -121,4 +121,32 @@ void main() {
     api.onRunsRead = () => api.user = 'user-2';
     expect(await heartRateIn(api), isEmpty);
   });
+
+  test('a track held back is not archived, and its run is (decisions § 3657)',
+      () async {
+    profiles = [profile()];
+    for (final heldBack in [false, true]) {
+      final id = 'run-$heldBack';
+      await store.save(Run(
+        id: id,
+        startedAt: DateTime.utc(2026, 5, 10, 8),
+        duration: const Duration(minutes: 25),
+        distanceMetres: 5000,
+        track: const [Waypoint(lat: 1, lng: 1), Waypoint(lat: 1.01, lng: 1)],
+        source: RunSource.strava,
+        externalId: 'strava:$id',
+        metadata: {if (heldBack) MetadataKeys.trackHeldBack: true},
+      ));
+    }
+    final out = File('${dir.path}/backup.zip');
+    await BackupService(api: _Api())
+        .createBackup(outputFile: out, runStore: store);
+    final archive = ZipDecoder().decodeBytes(out.readAsBytesSync());
+    expect(utf8.decode(archive.findFile('runs.json')!.content as List<int>),
+        allOf(contains('run-false'), contains('run-true')));
+    expect([
+      for (final f in archive.files)
+        if (f.name.startsWith('tracks/')) f.name,
+    ], ['tracks/run-false.json.gz']);
+  });
 }

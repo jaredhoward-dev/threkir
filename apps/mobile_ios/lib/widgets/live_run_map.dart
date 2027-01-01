@@ -1453,6 +1453,23 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     _easeController.forward(from: 0);
   }
 
+  /// A frame is fitted to the map's size, so a map that gets shorter (a row
+  /// of the page landing above it) would leave the runner or the place kept
+  /// in view past its edge.
+  void _onMapEvent(MapEvent event) {
+    if (event is! MapEventNonRotatedSizeChange || widget.keepInView == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.followRunner || _userPanned) return;
+      final here = widget.currentPosition;
+      final pos = _animatedLatLng ??
+          (here == null ? null : LatLng(here.lat, here.lng));
+      if (pos == null) return;
+      _easeTo == null ? _moveCamera(pos) : _easeCamera(pos);
+    });
+  }
+
   void _stopEase() {
     _easeController.stop();
     _easeFrom = _easeTo = null;
@@ -1953,6 +1970,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                   ? InteractiveFlag.all & ~InteractiveFlag.rotate
                   : InteractiveFlag.all,
             ),
+            onMapEvent: _onMapEvent,
             onMapReady: () {
               _mapReady = true;
               // Apply the bottom-padding offset once we know the viewport.

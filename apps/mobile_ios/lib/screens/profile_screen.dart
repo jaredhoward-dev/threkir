@@ -621,6 +621,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     setState(() => _blockBusy = true);
     try {
       await widget.api.blockUser(widget.userId);
+      FollowState.instance
+          .put(widget.api.userId, widget.userId, following: false);
       if (!mounted) return;
       // Block subsumes unfollow on both sides — the RPC drains
       // existing follow rows, so the local follow state must reflect
@@ -1711,6 +1713,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             kind == 'plan_assigned' ||
             kind == 'plan_ai_edit' ||
             kind == 'plan_adjusted' ||
+            kind == 'plan_adjustment_reverted' ||
             kind == 'plan_change_request' ||
             kind == 'plan_change_decision' ||
             kind == 'workout_reminder') &&
@@ -1978,6 +1981,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifPlanAiEdit(name);
       case 'plan_adjusted':
         return l10n.profileNotifPlanAdjusted(name);
+      case 'plan_adjustment_reverted':
+        return l10n.profileNotifPlanAdjustmentReverted(name);
       case 'plan_change_request':
         return l10n.profileNotifPlanChangeRequest(name);
       case 'plan_change_decision':

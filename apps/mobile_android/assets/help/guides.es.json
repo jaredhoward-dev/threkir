@@ -1185,7 +1185,11 @@
           },
           {
             "type": "p",
-            "text": "La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app."
+            "text": "¿Has saltado algo? En el resumen, antes de guardar, pulsa **Hacer ahora** junto a ese movimiento. Para seguir más tarde, pulsa **Terminar sesión** y elige **Parar por ahora**. La sesión se conserva en este dispositivo durante 12 horas: abre ahí el plan y pulsa **Reanudar** para volver al principio del paso en el que estabas. Se borra si empiezas otra sesión o sales de tu cuenta. No se añade nada a tu registro de gimnasio hasta que guardas."
+          },
+          {
+            "type": "p",
+            "text": "La app móvil reproduce la misma sesión guiada, lee las indicaciones en voz alta, mantiene la pantalla encendida y sigue contando el tiempo si cambias a otra app. En la web, pulsa el altavoz de arriba, **Activar la voz**, para oír qué hacer y durante cuánto tiempo."
           }
         ]
       },
@@ -4552,7 +4556,8 @@
               "Te saltas una sesión clave, como un ritmo tempo o unas series.",
               "Te saltas una tirada larga.",
               "Te saltas varios días seguidos.",
-              "Vuelves tras un descanso de una semana o más y eliges dejar tu plan como está."
+              "Vuelves tras un descanso de una semana o más y eliges dejar tu plan como está.",
+              "Vuelves a empezar tu plan tras un descanso de cuatro semanas o más."
             ]
           },
           {
@@ -4591,6 +4596,10 @@
           {
             "type": "p",
             "text": "Puedes hacerlo incluso después de que termine tu Pro."
+          },
+          {
+            "type": "p",
+            "text": "Si tu entrenador te dio el plan y ya vio el cambio, Threkir le avisa cuando al menos una sesión vuelve a como estaba."
           }
         ]
       },

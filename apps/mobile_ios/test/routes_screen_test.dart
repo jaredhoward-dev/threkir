@@ -1209,6 +1209,7 @@ void main() {
       expect(api.deleted, [all[0].id]);
       expect(store.routes, isEmpty);
       await tester.pump(const Duration(seconds: 10));
+      await tester.runAsync(store.debugWritesSettled);
     });
 
     testWidgets('one it does not show is said to be gone from the phone only',
@@ -1231,6 +1232,7 @@ void main() {
       expect(api.deleted, isEmpty);
       expect(store.routes, isEmpty);
       await tester.pump(const Duration(seconds: 10));
+      await tester.runAsync(store.debugWritesSettled);
     });
 
     testWidgets('one nobody could ask about stays, and is counted as failed',
@@ -1253,6 +1255,7 @@ void main() {
       expect(store.routes.map((r) => r.id), [all[1].id]);
       expect(store.pendingRemoteDeletesForUser('u'), isEmpty);
       await tester.pump(const Duration(seconds: 10));
+      await tester.runAsync(store.debugWritesSettled);
     });
 
     testWidgets('a note above the list asks about one it cannot place',

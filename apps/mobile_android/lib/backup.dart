@@ -29,6 +29,7 @@ import 'offline_sync_store.dart'
 import 'restore_columns.dart';
 import 'restore_warning.dart';
 import 'row_file.dart';
+import 'zip_member.dart';
 
 export 'restore_warning.dart' show RestoreWarning, RestoreWarningKind;
 
@@ -179,8 +180,12 @@ bool isManifestlessGpxDownload(Archive archive) {
     if (!file.isFile || !_gpxDownloadMember.hasMatch(_slashed(file.name))) {
       continue;
     }
-    if (file.size > kGpxProbeMaxMemberBytes) return false;
-    final bytes = file.readBytes();
+    final Uint8List? bytes;
+    try {
+      bytes = readZipMember(file, maxBytes: kGpxProbeMaxMemberBytes);
+    } on ZipMemberTooLarge {
+      return false;
+    }
     if (bytes == null) return false;
     final head = bytes.length > kGpxProbeHeadBytes
         ? Uint8List.sublistView(bytes, 0, kGpxProbeHeadBytes)
@@ -190,6 +195,10 @@ bool isManifestlessGpxDownload(Archive archive) {
   }
   return false;
 }
+
+/// A member's bytes, none when the archive holds nothing for it.
+Uint8List _bytesOf(ArchiveFile file) =>
+    readZipMember(file, maxBytes: kMaxBackupMemberBytes) ?? Uint8List(0);
 
 final _membersByBackupPath = Expando<Map<String, ArchiveFile>>();
 
@@ -371,8 +380,10 @@ class BackupService {
       return copy;
     }).toList();
     final localTracks = <String, Uint8List>{};
-    for (final run in localOnly) {
-      if (serverIds.contains(run.id)) continue;
+    for (final local in localOnly) {
+      if (serverIds.contains(local.id)) continue;
+      // A restore uploads what the archive holds.
+      final run = cm.runLeavingPhone(local);
       runsOut.add(rawRunRowForBackup(run));
       if (run.track.isEmpty) continue;
       localTracks[run.id] =
@@ -1093,7 +1104,7 @@ class BackupService {
           final trackFile = _member(archive, 'tracks/$origId.json.gz');
           if (trackFile != null && !has.contains(cm.RunRow.colTrackUrl)) {
             try {
-              final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
+              final trackBytes = _bytesOf(trackFile);
               await apiNonNull.uploadTrackBytes(
                 userId: uid,
                 runId: newId,
@@ -1116,7 +1127,7 @@ class BackupService {
               consented &&
               !has.contains(cm.RunRow.colHrSeriesUrl)) {
             try {
-              final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
+              final hrBytes = _bytesOf(hrFile);
               await apiNonNull.uploadHrSeriesBytes(
                 userId: uid,
                 runId: newId,
@@ -1373,7 +1384,7 @@ class BackupService {
           _member(ZipDecoder().decodeStream(stream), 'manifest.json');
       return manifest != null &&
           isFromAnotherAccount(
-              jsonDecode(utf8.decode(manifest.content as List<int>)), uid);
+              jsonDecode(utf8.decode(_bytesOf(manifest))), uid);
     } catch (e) {
       debugPrint('backup owner unread: ${loggableMessage('$e')}');
       return false;
@@ -1716,7 +1727,7 @@ class BackupService {
             continue;
           }
 
-          final track = _decodeTrack(archive, origId);
+          final track = _decodeTrack(archive, origId, result);
 
           try {
             final run = cm.Run(
@@ -1757,7 +1768,7 @@ class BackupService {
             final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
             if (hrFile != null) {
               final kept = await runStore.keepImportedHeartRate(
-                  newId, Uint8List.fromList(hrFile.content as List<int>));
+                  newId, _bytesOf(hrFile));
               if (!kept) {
                 result.warn(RestoreWarning(RestoreWarningKind.heartRate,
                     itemId: origId));
@@ -1863,16 +1874,19 @@ class BackupService {
         ..remove('user_id')
         ..remove('track_url');
 
-  List<cm.Waypoint> _decodeTrack(Archive archive, String runId) {
+  List<cm.Waypoint> _decodeTrack(
+      Archive archive, String runId, RestoreResult result) {
     final file = _member(archive, 'tracks/$runId.json.gz');
     if (file == null) return const [];
     try {
-      return ApiClient.decodeTrackBlob(file.content as List<int>);
+      return ApiClient.decodeTrackBlob(_bytesOf(file));
     } catch (e) {
       // The type only: a decode failure's message quotes the blob it choked
       // on, which is the archive's own bytes (GPS points), and debugPrint
       // reaches Sentry as a breadcrumb.
       debugPrint('[backup._decodeTrack] ${e.runtimeType}');
+      result.warn(
+          RestoreWarning(RestoreWarningKind.track, itemId: runId, error: e));
       return const [];
     }
   }
@@ -1912,7 +1926,7 @@ class BackupService {
   static dynamic _readJson(Archive archive, String path) {
     final file = _member(archive, path);
     if (file == null) return null;
-    final body = utf8.decode(file.content as List<int>);
+    final body = utf8.decode(_bytesOf(file));
     return jsonDecode(body);
   }
 

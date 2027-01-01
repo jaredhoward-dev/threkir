@@ -470,7 +470,10 @@ share_<x>_lookup (anon-readable rows only)
 No per-entity `og:image` PNG — the OG image is the branded `og-default.png`
 (events/races/sessions/workouts) or the entity's avatar URL (profiles/clubs) —
 so the Lambda needs no native rasteriser and runs at 256 MB. Fail-open: a private /
-missing / deleted entity returns **404 HTML with `noindex`**, never a 5xx.
+missing / deleted entity returns **404 HTML with `noindex`**, never a 5xx. An
+entity whose read failed is told apart from one that is not there: every share
+Lambda answers the plain shell at **503**, `no-store`, with no `noindex`, and its
+preview image `no-store` ([decisions § 3672](../architecture/decisions.md)).
 
 **What a crawler actually receives is the distribution's answer, not the
 Lambda's.** `custom_error_response` is modelled per DISTRIBUTION on CloudFront,

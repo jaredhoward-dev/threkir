@@ -2061,7 +2061,7 @@ test('every exercise write and read decides blankness on the key the column is s
 	const source = stripComments(read('src/lib/core/data.ts'));
 	const fns = [
 		'createCustomExercise',
-		'replaceGymSets',
+		'gymSetRows',
 		'createGymRoutine',
 		'fetchExerciseSetHistoryBatch',
 	];
@@ -2075,15 +2075,15 @@ test('every exercise write and read decides blankness on the key the column is s
 });
 
 test('a dropped blank set does not leave a hole in the set numbering', () => {
-	// Reason: `replaceGymSets` stamped `set_index` from the map index and then
+	// Reason: the set rows stamped `set_index` from the map index and then
 	// filtered, so a blank in the middle of a composed workout shipped 0, 2, 3
 	// — the surviving sets claiming positions that were never their order in
 	// the saved workout, on the column every read orders and every planned-vs-
 	// actual match keys on. Filtering first is what makes the index contiguous.
-	const body = functionBody(stripComments(read('src/lib/core/data.ts')), 'replaceGymSets');
+	const body = functionBody(stripComments(read('src/lib/core/data.ts')), 'gymSetRows');
 	const filterAt = body.indexOf('.filter(');
 	const mapAt = body.indexOf('.map(');
-	assert.ok(filterAt >= 0 && mapAt >= 0, 'replaceGymSets no longer filters and maps — re-anchor');
+	assert.ok(filterAt >= 0 && mapAt >= 0, 'gymSetRows no longer filters and maps — re-anchor');
 	assert.ok(
 		filterAt < mapAt,
 		'the drop must precede the map, or set_index counts rows that never ship',
@@ -2470,7 +2470,6 @@ test('a sentence the data layer throws for the reader is an AppError, not Englis
 		'route_delete_impact returned no row',
 		'run count missing from the answer',
 		'race photos could not be signed',
-		'track is not a list',
 		'DNF needs a user_id or a bib',
 		'dm_threads failed: ${error.message}',
 		'fetchDmThread failed: ${error.message}',

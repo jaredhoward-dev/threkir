@@ -1,11 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
+import { callAsApp, connectApp } from '../fixtures/connected-app';
 import { noonOnBrowserDay } from '../fixtures/dates';
 import { readRow, readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
-import { getAdminClient, loadSupabaseEnv } from '../fixtures/local-supabase';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { insertRun, setUserSetting } from '../fixtures/simulate';
 import { expect, test } from '../fixtures/test';
@@ -28,13 +29,11 @@ import { expect, test } from '../fixtures/test';
  * "6.21 mi" (units.svelte.ts).
  */
 
-const CALLBACK = 'https://connector.example/callback';
 const APP = `Setting helper ${randomBytes(3).toString('hex')}`;
 const KM = '10.00 km';
 const MI = '6.21 mi';
 
 const admin = getAdminClient();
-const b64url = (b: Buffer) => b.toString('base64url');
 
 /// Lost by any document load, so its presence says the page was not reloaded.
 const MARK = '__settingRequestSpecSamePage';
@@ -45,80 +44,6 @@ let user: SagaUser;
 let runId: string;
 let token: string;
 
-async function registerClient(): Promise<string> {
-	const { url, anonKey } = loadSupabaseEnv();
-	const res = await fetch(`${url}/auth/v1/oauth/clients/register`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', apikey: anonKey },
-		body: JSON.stringify({
-			client_name: APP,
-			redirect_uris: [CALLBACK],
-			grant_types: ['authorization_code', 'refresh_token'],
-			response_types: ['code'],
-			token_endpoint_auth_method: 'none',
-		}),
-	});
-	expect(res.status, 'dynamic client registration').toBe(201);
-	return ((await res.json()) as { client_id: string }).client_id;
-}
-
-/// Connects the app as the runner would: the consent page in a browser, then
-/// the code for a token. Nothing of the token is printed on a failure.
-async function connectApp(browser: Browser): Promise<string> {
-	const { url, anonKey } = loadSupabaseEnv();
-	const clientId = await registerClient();
-	const verifier = b64url(randomBytes(32));
-	const q = new URLSearchParams({
-		response_type: 'code',
-		client_id: clientId,
-		redirect_uri: CALLBACK,
-		code_challenge: b64url(createHash('sha256').update(verifier).digest()),
-		code_challenge_method: 'S256',
-		state: b64url(randomBytes(16)),
-		scope: 'openid',
-	});
-	const started = await fetch(`${url}/auth/v1/oauth/authorize?${q}`, { headers: { apikey: anonKey }, redirect: 'manual' });
-	const location = started.headers.get('location');
-	expect(location, `authorize answered ${started.status}`).toBeTruthy();
-	const authorizationId = new URL(location!, url).searchParams.get('authorization_id');
-	expect(authorizationId, 'authorize redirects to the consent path with an authorization_id').toBeTruthy();
-
-	const ctx = await browser.newContext({ storageState: user.storageStatePath });
-	await acceptCookieConsent(ctx);
-	const page = await ctx.newPage();
-	const seen: { code: string | null } = { code: null };
-	await page.route(`${CALLBACK}**`, async (route) => {
-		seen.code = new URL(route.request().url()).searchParams.get('code');
-		await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
-	});
-	await page.goto(`/oauth/consent?authorization_id=${authorizationId}`);
-	await page.getByTestId('connector-level-edit').check();
-	await page.getByTestId('oauth-consent-approve').click();
-	await page.waitForURL(`${CALLBACK}**`);
-	await ctx.close();
-	expect(seen.code, 'approval returns a code').toBeTruthy();
-
-	const metadata = await fetch(`${url}/auth/v1/.well-known/oauth-authorization-server`);
-	expect(metadata.status, 'authorization server metadata').toBe(200);
-	const { token_endpoint: tokenEndpoint } = (await metadata.json()) as { token_endpoint: string };
-	const exchanged = await fetch(tokenEndpoint, {
-		method: 'POST',
-		headers: { 'content-type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({
-			grant_type: 'authorization_code',
-			code: seen.code!,
-			redirect_uri: CALLBACK,
-			client_id: clientId,
-			code_verifier: verifier,
-			resource: `${url}/functions/v1/mcp`,
-		}).toString(),
-	});
-	expect(exchanged.status, 'the code is exchanged for a token').toBe(200);
-	const body = (await exchanged.json()) as { access_token?: string };
-	expect(typeof body.access_token, 'the exchange answers an access token').toBe('string');
-	return body.access_token!;
-}
-
 interface Asked {
 	status: number;
 	body: { change_id?: string; status?: string; setting?: string; code?: string; message?: string };
@@ -126,13 +51,9 @@ interface Asked {
 
 /// What the connector's request_setting_change sends, with the app's token.
 async function ask(setting: unknown, value: unknown): Promise<Asked> {
-	const { url, anonKey } = loadSupabaseEnv();
-	const res = await fetch(`${url}/rest/v1/rpc/mcp_request_setting_change`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', apikey: anonKey, authorization: `Bearer ${token}` },
-		body: JSON.stringify({ payload: { request_id: `e2e-setting-${crypto.randomUUID()}`, setting, value } }),
+	return callAsApp<Asked['body']>(token, 'mcp_request_setting_change', {
+		payload: { request_id: `e2e-setting-${crypto.randomUUID()}`, setting, value },
 	});
-	return { status: res.status, body: (await res.json()) as Asked['body'] };
 }
 
 async function savedPrefs(): Promise<Record<string, unknown>> {
@@ -166,7 +87,7 @@ test.describe('a setting a connected app asked to change, with a real request', 
 			distance_m: 10_000,
 			is_public: false,
 		});
-		token = await connectApp(browser);
+		token = await connectApp(browser, { storageStatePath: user.storageStatePath, appName: APP });
 	});
 
 	test.afterAll(async () => {

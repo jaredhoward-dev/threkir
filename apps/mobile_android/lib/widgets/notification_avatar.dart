@@ -12,6 +12,7 @@ IconData notificationKindIcon(String kind) => switch (kind) {
       'plan_assigned' ||
       'plan_ai_edit' ||
       'plan_adjusted' ||
+      'plan_adjustment_reverted' ||
       'plan_change_request' ||
       'plan_change_decision' =>
         Icons.event_note,

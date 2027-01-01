@@ -59,6 +59,9 @@ type Server struct {
 	// SearchTimeout bounds one /cycle or /route search. Zero uses
 	// defaultSearchTimeout; tests set it small to prove the bound exists.
 	SearchTimeout time.Duration
+
+	// ViaPoint switches on the second strict search. The zero value is off.
+	ViaPoint graph.ViaPointOptions
 }
 
 func (s *Server) searchTimeout() time.Duration {
@@ -280,9 +283,12 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	pref := graph.ParsePreference(req.Preference)
 	strict := pref == graph.PrefQuietStrict
 	if strict {
-		res = s.g.SearchQuietStrict(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, req.AllowedStreets)
+		res = s.g.SearchQuietStrict(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, req.AllowedStreets, s.ViaPoint)
 	} else {
 		res = s.g.SearchCycle(ctx, req.Start.Lat, req.Start.Lng, req.TargetDistanceM, pref)
+	}
+	if res.ViaPoint != nil {
+		s.logStrict(res)
 	}
 	// An abandoned search must NOT come back as found=false. That flag is a
 	// product claim — "this neighbourhood has no loop", which the client turns
@@ -292,6 +298,11 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	// round_trip either way, but with the reason intact.
 	if ctx.Err() != nil {
 		s.abandoned(ctx, w, "cycle")
+		return
+	}
+	if res.Unfinished {
+		s.log.Warn("search ran out of its own time with no loop near the length", "route", "cycle")
+		http.Error(w, "search timed out", http.StatusServiceUnavailable)
 		return
 	}
 	// found=false is a first-class loop-poor signal, NOT an error: the web
@@ -352,6 +363,21 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// logStrict says how a strict ask went, whatever it is answered with. It names no
+// place and no distance.
+func (s *Server) logStrict(res graph.CycleResult) {
+	v, generator := res.ViaPoint, "none"
+	if res.Strict != nil {
+		generator = "far_point"
+		if v.Won {
+			generator = "via_point"
+		}
+	}
+	s.log.Info("strict search", "generator", generator, "answered", res.Best != nil, "reason", res.StrictFallback.String(),
+		"tries", v.Tries, "via_point_ms", v.Took.Milliseconds(), "out_of_time", v.OutOfTime, "no_slot", v.NoSlot,
+		"far_point_run", v.FarPointRun, "far_point_out_of_time", v.FarPointOutOfTime, "plain_out_of_time", v.PlainOutOfTime)
 }
 
 // abandoned answers a search that did not finish. A server-side deadline is a

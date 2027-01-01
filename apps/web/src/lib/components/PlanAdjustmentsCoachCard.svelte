@@ -9,7 +9,8 @@
 	import {
 		coachAdjustmentViews,
 		coachCardState,
-		type CoachAdjustmentView
+		type CoachAdjustmentView,
+		type CoachRevert
 	} from '#lib/training/plan_adjust_coach_view.ts';
 	import { listPlanAdjustments } from '#lib/training/plan_adjustments_client.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
@@ -82,6 +83,18 @@
 		}
 	}
 
+	function revertText(revert: CoachRevert): string {
+		switch (revert.outcome) {
+			case 'some':
+				return m('planAdjust.coachRevertedSome', { n: revert.restored, total: revert.total });
+			case 'none':
+				return m('planAdjust.coachRevertedNone');
+			case 'all':
+			case 'unknown':
+				return m('planAdjust.coachReverted');
+		}
+	}
+
 	function dayText(ms: number): string {
 		const d = new Date(ms);
 		const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -123,7 +136,7 @@
 			<p class="coach-adjust-note">{m('planAdjust.coachIntro')}</p>
 			<ol class="coach-adjust-list">
 				{#each views as view (view.id)}
-					<li class={['coach-adjust-item', { reverted: view.reverted }]} data-testid="coach-adjust-item">
+					<li class={['coach-adjust-item', { reverted: view.revert !== null }]} data-testid="coach-adjust-item">
 						<p class="coach-adjust-when">{dayText(view.createdAtMs)}</p>
 						<p data-testid="coach-adjust-why">{whyText(view.trigger)}</p>
 						<ul class="coach-adjust-lines" aria-label={m('planAdjust.changesLabel')}>
@@ -136,9 +149,9 @@
 								</li>
 							{/each}
 						</ul>
-						{#if view.reverted}
+						{#if view.revert}
 							<p class="coach-adjust-reverted" data-testid="coach-adjust-reverted">
-								{m('planAdjust.coachReverted')}
+								{revertText(view.revert)}
 							</p>
 						{/if}
 					</li>

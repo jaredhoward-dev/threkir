@@ -231,6 +231,8 @@
 		if (!distanceM) return null;
 		const sex = viewerGender === 'male' || viewerGender === 'female' ? viewerGender : null;
 		const res = ageGradeForRun({
+			// Records never hold a ride.
+			activityType: 'run',
 			distanceM,
 			durationSec: pr.time_s,
 			dobIso: viewerDobIso,
@@ -4626,7 +4628,7 @@
 		.bar-label { font-size: 0.6rem; }
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.stat-grid {
 			grid-template-columns: minmax(0, 1fr);
 		}

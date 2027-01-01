@@ -1229,8 +1229,9 @@ class LocalRunStore extends ChangeNotifier {
   /// rewrite every run file of a long history (decisions § 3107, § 3124).
   /// Any other copy is replaced by the server row outright. Either way a
   /// local track survives a pulled row that carries none (tracks live in
-  /// Storage and are lazy-loaded); an out-of-window copy is hydrated for it
-  /// and stays out of the window.
+  /// Storage and are lazy-loaded), unless the account has another
+  /// ([_underPulled]); an out-of-window copy is hydrated for it and stays
+  /// out of the window.
   Future<({Run merged, bool windowedOut})?> _mergeRemote(Run run) async {
     final existing = _runs.where((r) => r.id == run.id).firstOrNull;
     final known = existing != null || _summaries.any((s) => s.id == run.id);
@@ -1241,6 +1242,9 @@ class LocalRunStore extends ChangeNotifier {
     if (local == null && known && (pending != null || run.track.isEmpty)) {
       local = await _runByIdRaw(run.id);
     }
+    final moved = local != null &&
+        _trackWasReplaced(local, run, pending?.fields ?? const {});
+    if (local != null) local = _underPulled(local, run, moved: moved);
     final now = DateTime.now();
     if (pending != null && local != null) {
       _pendingEdits[run.id] = PendingRunEdit(
@@ -1249,20 +1253,73 @@ class LocalRunStore extends ChangeNotifier {
       );
       return (
         merged: _withLastModified(
-            applyRunEditFields(
-                local: local, server: run, fields: pending.fields),
+            _heldBackAs(
+                local,
+                applyRunEditFields(
+                    local: local, server: run, fields: pending.fields)),
             now),
         windowedOut: windowedOut,
       );
     }
-    if (local != null && pulledChangesOnlyClimb(local: local, pulled: run)) {
+    if (local != null &&
+        !moved &&
+        pulledChangesOnlyClimb(local: local, pulled: run)) {
       return null;
     }
     final merged = (run.track.isEmpty && local != null && local.track.isNotEmpty)
-        ? _withTrack(run, local.track)
+        ? _heldBackAs(local, _withTrack(run, local.track))
         : run;
     return (merged: _withLastModified(merged, now), windowedOut: windowedOut);
   }
+
+  /// Whether the track [local] holds may be the one from before a crop on
+  /// Strava. The crop rewrites the stored track and the run's figures
+  /// (decisions § 3412), and a pulled row brings only the figures, so the copy
+  /// here would go on holding what the runner took off (decisions § 3657). A
+  /// figure in [edited] was changed here and does not say. Neither does a track
+  /// that starts before its run: some files do, crop or not.
+  static bool _trackWasReplaced(Run local, Run pulled, Set<String> edited) {
+    if (pulled.source != RunSource.strava ||
+        pulled.track.isNotEmpty ||
+        local.track.isEmpty) {
+      return false;
+    }
+    final recorded = pulled.metadata?[MetadataKeys.distanceRecordedM];
+    bool same(num metres) =>
+        (metres - local.distanceMetres).abs() <= kRunFiguresToleranceMetres;
+    return local.startedAt.difference(pulled.startedAt).abs() >=
+            const Duration(seconds: 1) ||
+        !edited.contains(RunEditField.durationS) &&
+            (local.duration - pulled.duration).abs() >
+                const Duration(seconds: 1) ||
+        !edited.contains(RunEditField.distanceM) &&
+            !same(pulled.distanceMetres) &&
+            !(recorded is num && same(recorded));
+  }
+
+  /// [local] as it goes under the row [pulled]. When the figures [moved] and
+  /// the account names a map, that one is the run's and the track here goes; it
+  /// is read again when the run is opened. When the account names none, the
+  /// track here may be the only one there is, so it stays, marked
+  /// [MetadataKeys.trackHeldBack] so that no upload or backup takes it, until
+  /// the account has a map.
+  static Run _underPulled(Run local, Run pulled, {required bool moved}) {
+    if (local.track.isEmpty || pulled.track.isNotEmpty) return local;
+    if (!moved && !_isHeldBack(local)) return local;
+    final map = pulled.metadata?[MetadataKeys.trackUrl];
+    return map is String && map.isNotEmpty
+        ? _withTrack(local, const [])
+        : _withMetadata(local, {MetadataKeys.trackHeldBack: true});
+  }
+
+  static bool _isHeldBack(Run run) =>
+      run.metadata?[MetadataKeys.trackHeldBack] == true;
+
+  /// [run], which takes its track from [local], with [local]'s mark.
+  static Run _heldBackAs(Run local, Run run) =>
+      local.track.isNotEmpty && run.track.isNotEmpty && _isHeldBack(local)
+          ? _withMetadata(run, {MetadataKeys.trackHeldBack: true})
+          : run;
 
   static Run _withTrack(Run run, List<Waypoint> track) => Run(
         id: run.id,
@@ -1407,6 +1464,7 @@ class LocalRunStore extends ChangeNotifier {
     final file = _files.of(updated.id);
 
     final previous = await _runByIdRaw(updated.id);
+    if (previous != null) updated = _heldBackAs(previous, updated);
     // A copy that cannot be read cannot say what changed, so it takes the
     // whole-row path, which needs no diff.
     final asFieldEdit = previous != null && _syncedIds.contains(updated.id);
@@ -1684,11 +1742,14 @@ class LocalRunStore extends ChangeNotifier {
       }
       _clearedPendingEdits.add(id);
     }
-    final local = await _runByIdRaw(id);
+    var local = await _runByIdRaw(id);
     if (local == null) {
       if (_clearPendingEditsInMemory([id])) await _persistPendingEdits();
       return;
     }
+    local = _underPulled(local, server,
+        moved: _trackWasReplaced(
+            local, server, {...?current?.fields, ...?landed?.fields}));
     final pending = _pendingEdits[id];
     final Run adopted;
     if (pending != null) {
@@ -1696,11 +1757,13 @@ class LocalRunStore extends ChangeNotifier {
         fields: pending.fields,
         baseUpdatedAt: serverUpdatedAtOf(server),
       );
-      adopted = applyRunEditFields(
-          local: local, server: server, fields: pending.fields);
+      adopted = _heldBackAs(
+          local,
+          applyRunEditFields(
+              local: local, server: server, fields: pending.fields));
     } else {
       adopted = server.track.isEmpty && local.track.isNotEmpty
-          ? _withTrack(server, local.track)
+          ? _heldBackAs(local, _withTrack(server, local.track))
           : server;
     }
     final merged = _withLastModified(adopted, DateTime.now());

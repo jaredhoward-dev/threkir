@@ -4,10 +4,11 @@ import {
 	parseGymTemplate,
 	gymTemplateFromInputs,
 	workoutDraftFromTemplate,
+	setsFromSessionResults,
 	workoutDraftFromSession,
 	workoutDraftFromRoutine
 } from './event_gym_template';
-import type { SessionStep } from './session_steps';
+import type { SessionStep, SessionStepResult } from './session_steps';
 
 function step(over: Partial<SessionStep>): SessionStep {
 	return {
@@ -269,4 +270,68 @@ test('workoutDraftFromRoutine: empty routine has no sets; a set-less exercise ke
 		null
 	);
 	assert.deepEqual(draft.sets, [{ exercise_name: 'Burpee', reps: null, weight_kg: null, rpe: null }]);
+});
+
+const move = (itemId: string, kind: SessionStep['kind'], durationS: number | null, reps: number | null) =>
+	({ itemId, movementName: itemId, kind, durationS, reps }) as SessionStep;
+
+const did = (
+	itemId: string,
+	kind: SessionStep['kind'],
+	status: SessionStepResult['status'],
+	actualDurationS: number | null,
+	round = 1,
+	side: SessionStepResult['side'] = null
+): SessionStepResult => ({
+	itemId,
+	movementName: itemId,
+	kind,
+	side,
+	round,
+	targetDurationS: kind === 'reps' ? null : 30,
+	actualDurationS,
+	status
+});
+
+test('setsFromSessionResults: a skipped movement logs no set', () => {
+	const steps = [move('Plank', 'hold', 30, null), move('Squat', 'reps', null, 10)];
+	assert.deepEqual(
+		setsFromSessionResults(steps, [did('Plank', 'hold', 'skipped', 4), did('Squat', 'reps', 'completed', null)]),
+		[{ exercise_name: 'Squat', duration_s: null, reps: 10 }]
+	);
+});
+
+test('setsFromSessionResults: a hold cut short logs the time it was held', () => {
+	assert.deepEqual(
+		setsFromSessionResults([move('Plank', 'hold', 30, null)], [did('Plank', 'hold', 'completed', 12)]),
+		[{ exercise_name: 'Plank', duration_s: 12, reps: null }]
+	);
+});
+
+test('setsFromSessionResults: a movement partly done logs only its done sides and rounds', () => {
+	const steps = [move('Lunge', 'hold', 30, null)];
+	const results = [
+		did('Lunge', 'hold', 'completed', 30, 1, 'left'),
+		did('Lunge', 'hold', 'skipped', 0, 1, 'right'),
+		did('Lunge', 'hold', 'completed', 21, 2, 'left')
+	];
+	assert.deepEqual(
+		setsFromSessionResults(steps, results).map((s) => s.duration_s),
+		[30, 21]
+	);
+});
+
+test('setsFromSessionResults: a step never reached and a rest log none', () => {
+	const steps = [move('Plank', 'hold', 30, null), move('b:rest', 'rest', 30, null), move('Squat', 'reps', null, 10)];
+	const results = [did('Plank', 'hold', 'completed', 30), did('b:rest', 'rest', 'completed', 30)];
+	assert.deepEqual(
+		setsFromSessionResults(steps, results).map((s) => s.exercise_name),
+		['Plank']
+	);
+});
+
+test('setsFromSessionResults: everything skipped logs nothing', () => {
+	const steps = [move('Plank', 'hold', 30, null), move('Squat', 'reps', null, 10)];
+	const results = [did('Plank', 'hold', 'skipped', 0), did('Squat', 'reps', 'skipped', null)];
+	assert.deepEqual(setsFromSessionResults(steps, results), []);
 });

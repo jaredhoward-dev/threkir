@@ -151,10 +151,12 @@ void main() {
       recentRunsLimit: 20,
       mode: 'send',
       anchorMessageId: null,
+      turnId: 'turn-1',
     );
     expect(body['plan_id'], 'plan-1');
     expect(body['plan_scope'], 'season');
     expect(body['recent_runs_limit'], 20);
+    expect(body['turn_id'], 'turn-1');
   });
 
   testWidgets(

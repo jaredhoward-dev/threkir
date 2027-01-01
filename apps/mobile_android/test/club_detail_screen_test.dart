@@ -406,6 +406,59 @@ class _ReplySocial extends SocialService {
       Supabase.instance.client.channel('test-$clubId');
 }
 
+/// [_ReplySocial] with no gate, whose post or read of the thread can fail.
+class _ThreadSocial extends _ReplySocial {
+  bool readFails = false;
+  bool postFails = false;
+  int reads = 0;
+  final List<String> posted = [];
+
+  /// When set, holds the next read's answer, which is of the thread as that
+  /// read began.
+  Completer<void>? hold;
+
+  @override
+  Future<List<ClubPostView>> fetchPostReplies(
+    String parentId, {
+    int limit = 200,
+  }) async {
+    reads++;
+    final asked = List.of(posted);
+    final fails = readFails;
+    final held = hold;
+    hold = null;
+    if (held != null) await held.future;
+    if (fails) throw Exception('read failed');
+    return [
+      for (final body in asked)
+        ClubPostView(
+          row: ClubPostRow(
+            id: 'reply-$body',
+            clubId: 'club-1',
+            authorId: 'me',
+            body: body,
+            parentPostId: parentId,
+            createdAt: DateTime.utc(2026, 5, 2),
+          ),
+          authorName: 'Kim',
+          replyCount: 0,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> createPost({
+    required String clubId,
+    required String body,
+    String? parentPostId,
+    String? eventId,
+    DateTime? eventInstanceStart,
+  }) async {
+    if (postFails) throw Exception('refused');
+    posted.add(body);
+  }
+}
+
 /// Member club with an empty feed and a gated createPost so the in-flight
 /// window stays open while the test taps the compose Post button again.
 class _ComposeSocial extends SocialService {
@@ -1348,6 +1401,121 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       },
     );
+  });
+
+  group('ClubDetailScreen — a thread that cannot be read', () {
+    Future<_ThreadSocial> open(WidgetTester tester,
+        {bool readFails = false}) async {
+      final social = _ThreadSocial()..readFails = readFails;
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ClubDetailScreen(
+            social: social, training: _FakeTraining(), slug: 'track-club'),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Reply'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return social;
+    }
+
+    Future<void> tap(WidgetTester tester, Finder button) async {
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> send(WidgetTester tester) async {
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Write a reply…'), 'On for 7am');
+      await tester.pump();
+      await tap(tester, find.widgetWithText(FilledButton, 'Send'));
+    }
+
+    final unread = find.text("Couldn't load this conversation.");
+    final typed = find.widgetWithText(TextField, 'On for 7am');
+
+    realtimeWidgetTest(
+        'a posted reply is not told as failed, and Retry reads without posting',
+        (tester) async {
+      final social = await open(tester);
+      social.readFails = true;
+      await send(tester);
+      expect(social.posted, ['On for 7am']);
+      expect(find.textContaining('Could not post reply'), findsNothing);
+      expect(typed, findsNothing);
+      expect(unread, findsOneWidget);
+
+      social.readFails = false;
+      await tap(tester, find.text('Retry'));
+      expect(social.posted, ['On for 7am']);
+      expect(unread, findsNothing);
+      expect(find.text('On for 7am'), findsOneWidget);
+    });
+
+    realtimeWidgetTest('a slow Retry does not take back a reply posted after it',
+        (tester) async {
+      final social = await open(tester);
+      social.readFails = true;
+      await send(tester);
+      social.readFails = false;
+      final slow = social.hold = Completer<void>();
+      social.posted.clear();
+      await tap(tester, find.text('Retry'));
+      await send(tester);
+      expect(find.text('On for 7am'), findsOneWidget);
+      slow.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('On for 7am'), findsOneWidget);
+      expect(unread, findsNothing);
+    });
+
+    realtimeWidgetTest('a slow read does not open a thread closed since',
+        (tester) async {
+      final social = await open(tester);
+      social.readFails = true;
+      await send(tester);
+      social.readFails = false;
+      final slow = social.hold = Completer<void>();
+      await tap(tester, find.text('Retry'));
+      await tap(tester, find.text('Reply'));
+      expect(find.widgetWithText(FilledButton, 'Send'), findsNothing);
+      slow.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.widgetWithText(FilledButton, 'Send'), findsNothing);
+    });
+
+    realtimeWidgetTest('a reply that was refused is told and stays in the box',
+        (tester) async {
+      final social = await open(tester);
+      social.postFails = true;
+      final reads = social.reads;
+      await send(tester);
+      expect(find.textContaining('Could not post reply'), findsOneWidget);
+      expect(typed, findsOneWidget);
+      expect(unread, findsNothing);
+      expect(social.reads, reads);
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    realtimeWidgetTest('a thread that does not open says so, with Retry',
+        (tester) async {
+      final social = await open(tester, readFails: true);
+      expect(tester.takeException(), isNull);
+      expect(unread, findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Send'), findsNothing);
+      social.readFails = false;
+      await tap(tester, find.text('Retry'));
+      expect(unread, findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Send'), findsOneWidget);
+    });
   });
 
   realtimeWidgetTest('a reply past the limit is refused and kept',

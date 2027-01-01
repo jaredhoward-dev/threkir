@@ -316,16 +316,20 @@
 			} else {
 				const local = edited();
 				const at = new Date().toISOString();
-				const again = trail.created.push({ ...local, at }) > 1;
+				const again = trail.created.length > 0;
 				let keptBoth = false;
 				try {
-					await createGymWorkout({
-						id: newId,
-						title: title.trim() || null,
-						is_public: isPublic,
-						sets,
-						last_modified_at: at,
-					});
+					const { sendGymCreate } = await import('#lib/gym/gym_workout_save.ts');
+					await sendGymCreate(trail, { ...local, at }, (save_id) =>
+						createGymWorkout({
+							id: newId,
+							save_id,
+							title: title.trim() || null,
+							is_public: isPublic,
+							sets,
+							last_modified_at: at,
+						}),
+					);
 				} catch (e) {
 					// An earlier try landed and was deleted on another device.
 					if (!again || (e as { code?: unknown }).code !== 'PGRST116') throw e;

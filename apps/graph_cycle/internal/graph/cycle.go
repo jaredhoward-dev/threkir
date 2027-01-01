@@ -40,6 +40,7 @@ type Loop struct {
 	share     float64 // fraction of DistanceM on the active preference's edges
 	stubM     float64 // credited cul-de-sac stub length, 0 outside that mode
 	crossings int     // busy-road crossings, counted in strict mode only
+	viaPoint  bool    // the via-point search made it, padded since or not
 }
 
 // CycleResult is what SearchCycle returns. Best is the chosen loop under the
@@ -68,6 +69,14 @@ type CycleResult struct {
 	// time to measure it. QuietOffer is set only when strict was not served.
 	QuietNetwork *QuietNetwork
 	QuietOffer   *QuietOffer
+
+	// ViaPoint is how the via-point search went, and is nil when it was off or
+	// never reached.
+	ViaPoint *ViaPointStats
+
+	// Unfinished is set when the search ran out of its own time with no loop near
+	// the length asked for, which says nothing about whether there is one.
+	Unfinished bool
 
 	// AllowedUsed is the allowed busier streets a served strict loop travels,
 	// in running order. AllowedNotFound is the allowed names no busy road within

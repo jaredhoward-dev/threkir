@@ -11,7 +11,9 @@ import {
 	resolveResume,
 	resumePacing,
 	resumeResults,
+	recordCatchUp,
 	serializeResume,
+	sessionHadEnded,
 	sessionIdleSinceMs,
 	type SessionResumeRecord
 } from './session_resume';
@@ -60,6 +62,7 @@ function record(over: Partial<SessionResumeRecord> = {}): SessionResumeRecord {
 		results: resumeResults(plan.steps, [{ status: 'completed', actualS: 30 }]),
 		checkin: null,
 		workoutId: 'w1',
+		catchUp: null,
 		...over
 	};
 }
@@ -125,6 +128,7 @@ test('an unchanged plan resumes at the recorded step with its outcomes', () => {
 	if (out.mode !== 'resume') return;
 	assert.equal(out.index, 1);
 	assert.deepEqual(out.outcomes, [{ status: 'completed', actualS: 30 }, null, null, null]);
+	assert.equal(out.catchUp, null);
 });
 
 test('an expired record offers Save as partial only', () => {
@@ -249,4 +253,61 @@ test('the measured duration is bounded at twice the estimate plus the margin', (
 	assert.equal(measuredDurationS(10_000_000, 600), 2 * 600 + 1800);
 	assert.equal(measuredDurationS(900_000, 600), 900);
 	assert.equal(measuredDurationS(10_000_000, 0), 10_000);
+});
+
+test('a record the released version wrote, with no catch-up, still loads and resumes', () => {
+	const released =
+		'{"v":1,"planId":"p1","planUpdatedAt":"2026-12-18T10:00:00Z","planTitle":"Morning flow",' +
+		'"stepIndex":1,"stepKey":"b:1","phase":"running","startedAtMs":1000,"savedAtMs":61000,' +
+		'"activeMs":45000,"results":[{"key":"a:1","itemId":"a","movementName":"Plank","kind":"hold",' +
+		'"side":null,"round":1,"targetDurationS":30,"actualDurationS":30,"status":"completed"}],' +
+		'"checkin":null,"workoutId":"w1"}';
+	const r = parseResume(released);
+	assert.deepEqual(r, record());
+	const out = resolveResume(r!, plan.steps, r!.planUpdatedAt, r!.savedAtMs);
+	assert.equal(out.mode === 'resume' && out.index, 1);
+});
+
+test('a catch-up round-trips by step key and resumes inside it', () => {
+	const catchUp = recordCatchUp(plan.steps, { order: [2, 3], returnIndex: 1 });
+	assert.deepEqual(catchUp, { stepKeys: ['c:1:left', 'c:1:right'], returnKey: 'b:1' });
+	const r = record({ stepIndex: 3, stepKey: 'c:1:right', catchUp });
+	assert.deepEqual(parseResume(serializeResume(r)), r);
+	const out = resolveResume(r, plan.steps, r.planUpdatedAt, r.savedAtMs);
+	assert.equal(out.mode, 'resume');
+	if (out.mode !== 'resume') return;
+	assert.equal(out.index, 3);
+	assert.deepEqual(out.catchUp, { order: [2, 3], returnIndex: 1 });
+	assert.equal(sessionHadEnded(r), false);
+});
+
+test('a catch-up opened from a finished session goes back to its end, or finishes when it cannot resume', () => {
+	const catchUp = recordCatchUp(plan.steps, { order: [1], returnIndex: 4 });
+	assert.deepEqual(catchUp, { stepKeys: ['b:1'], returnKey: null });
+	const r = record({ catchUp });
+	assert.equal(sessionHadEnded(r), true);
+	const out = resolveResume(r, plan.steps, r.planUpdatedAt, r.savedAtMs);
+	assert.deepEqual(out.mode === 'resume' && out.catchUp, { order: [1], returnIndex: 4 });
+	const late = r.savedAtMs + SESSION_RESUME_TTL_MS + 1;
+	assert.deepEqual(resolveResume(r, plan.steps, r.planUpdatedAt, late), { mode: 'finish' });
+	const without = plan.steps.filter((s) => s.itemId !== 'b');
+	assert.deepEqual(resolveResume(r, without, 'changed', r.savedAtMs), { mode: 'finish' });
+});
+
+test('a catch-up whose steps the plan no longer has offers Save as partial only', () => {
+	const catchUp = { stepKeys: ['c:1:left', 'gone:1'], returnKey: 'b:1' };
+	const r = record({ stepIndex: 2, stepKey: 'c:1:left', catchUp });
+	assert.deepEqual(resolveResume(r, plan.steps, r.planUpdatedAt, r.savedAtMs), {
+		mode: 'partial_only'
+	});
+	const moved = { ...r, catchUp: { stepKeys: ['c:1:left'], returnKey: 'gone:1' } };
+	assert.deepEqual(resolveResume(moved, plan.steps, r.planUpdatedAt, r.savedAtMs), {
+		mode: 'partial_only'
+	});
+});
+
+test('a malformed catch-up fails the record rather than losing the place', () => {
+	for (const catchUp of [7, {}, { stepKeys: [], returnKey: null }, { stepKeys: [1], returnKey: null }, { stepKeys: ['a:1'], returnKey: 3 }, { stepKeys: ['a:1'] }]) {
+		assert.equal(parseResume(JSON.stringify({ ...record(), catchUp })), null);
+	}
 });

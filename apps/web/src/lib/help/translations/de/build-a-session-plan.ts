@@ -67,11 +67,15 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Öffne den Plan und drücke **Einheit starten**. Drücke bei jeder Bewegung auf Zeit **Start**, außer du hast **Zwischen den Schritten auf mich warten** ausgeschaltet. Bei Wiederholungen drückst du **Bewegung abschließen**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen** oder einen Schritt **Überspringen**. Willst du früher aufhören, drücke **Einheit beenden** und wähle **Ansehen und speichern**. Dann, oder nach der letzten Bewegung, siehst du eine Übersicht, was du geschafft und übersprungen hast. Drücke dort **Einheit speichern**, um sie als Training in dein Gym-Log aufzunehmen.',
+					text: 'Öffne den Plan und drücke **Einheit starten**. Drücke bei jeder Bewegung auf Zeit **Start**, außer du hast **Zwischen den Schritten auf mich warten** ausgeschaltet. Bei Wiederholungen drückst du **Bewegung abschließen**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen** oder einen Schritt **Überspringen**. Willst du früher aufhören, drücke **Einheit beenden** und wähle **Ansehen und speichern**. Dann, oder nach der letzten Bewegung, siehst du eine Zusammenfassung, was du geschafft und übersprungen hast. Drücke dort **Einheit speichern**, um sie als Training in dein Gym-Log aufzunehmen.',
 				},
 				{
 					type: 'p',
-					text: 'Die Handy-App spielt dieselbe Mitmach-Einheit ab, liest die Hinweise vor, hält den Bildschirm wach und läuft weiter, wenn du zu einer anderen App wechselst.',
+					text: 'Etwas übersprungen? Drücke in der Zusammenfassung daneben auf **Jetzt machen**, bevor du speicherst. Willst du später weitermachen, drücke **Einheit beenden** und wähle **Vorerst aufhören**. Die Einheit bleibt 12 Stunden lang auf diesem Gerät, und wenn du den Plan dort öffnest, kannst du sie **Fortsetzen**, vom Anfang des Schritts, bei dem du warst. Startest du eine andere Einheit oder meldest du dich ab, ist sie weg. In dein Gym-Log kommt erst etwas, wenn du speicherst.',
+				},
+				{
+					type: 'p',
+					text: 'Die Handy-App spielt dieselbe Mitmach-Einheit ab, liest die Hinweise vor, hält den Bildschirm wach und läuft weiter, wenn du zu einer anderen App wechselst. Im Web drückst du oben auf den Lautsprecher, **Sprachausgabe einschalten**, um zu hören, was zu tun ist und wie lange.',
 				},
 			],
 		},
@@ -113,7 +117,8 @@ export const translation: GuideTranslation = {
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
 		's3.b0': '88903c7e919a48da',
-		's3.b1': '4c67ea01c09f80f8',
+		's3.b1': 'eb52c9ffe948e7d3',
+		's3.b2': 'a15c92fb040b8db4',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': 'f1319aa8413cafdc',
 		's4.b0.i1': '21ced8342dc5228c',

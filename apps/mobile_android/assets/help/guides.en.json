@@ -1185,7 +1185,11 @@
           },
           {
             "type": "p",
-            "text": "The phone app runs the same follow-along, reads the cues aloud, keeps the screen awake, and keeps time if you switch to another app."
+            "text": "Skipped something? Press **Do it now** beside it in the summary, before you save. To carry on later, press **End session** and choose **Stop for now**. The session stays on this device for 12 hours, and opening the plan there offers **Resume**, from the start of the step you were on. Starting another session or signing out removes it. Nothing is added to your gym log until you save."
+          },
+          {
+            "type": "p",
+            "text": "The phone app runs the same follow-along, reads the cues aloud, keeps the screen awake, and keeps time if you switch to another app. On the web, press the speaker at the top of the player, **Turn on the voice**, to hear what to do and for how long."
           }
         ]
       },
@@ -4552,7 +4556,8 @@
               "You miss a key session, such as a tempo or interval run.",
               "You miss a long run.",
               "You miss several days in a row.",
-              "You come back after a break of a week or more and choose to keep your plan as it is."
+              "You come back after a break of a week or more and choose to keep your plan as it is.",
+              "You restart your plan after four weeks or more away."
             ]
           },
           {
@@ -4591,6 +4596,10 @@
           {
             "type": "p",
             "text": "You can do this even after your Pro has ended."
+          },
+          {
+            "type": "p",
+            "text": "If your coach gave you the plan and has already seen the change, Threkir tells them when at least one session goes back."
           }
         ]
       },

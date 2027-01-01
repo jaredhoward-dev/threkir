@@ -34,6 +34,7 @@ export const guide: Guide = {
 						'You miss a long run.',
 						'You miss several days in a row.',
 						'You come back after a break of a week or more and choose to keep your plan as it is.',
+						'You restart your plan after four weeks or more away.',
 					],
 				},
 				{
@@ -72,6 +73,10 @@ export const guide: Guide = {
 				{
 					type: 'p',
 					text: 'You can do this even after your Pro has ended.',
+				},
+				{
+					type: 'p',
+					text: 'If your coach gave you the plan and has already seen the change, Threkir tells them when at least one session goes back.',
 				},
 			],
 		},

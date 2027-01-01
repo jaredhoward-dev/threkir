@@ -153,7 +153,7 @@
 		color: var(--color-text-secondary);
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.split-values,
 		.split-metric {
 			flex-wrap: wrap;

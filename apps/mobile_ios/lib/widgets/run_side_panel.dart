@@ -15,7 +15,8 @@ const double _minMap = 240;
 /// How wide the recording screen's stats panel is when it stands at the end
 /// of the map rather than along its foot, or 0 where it belongs at the foot.
 /// A phone on its side is too short for the panel under the map: it left the
-/// top band (the next turn, "to go", every warning) no height at all.
+/// top band (the next turn, "to go", every warning) no height at all. The park
+/// page's course sheet stands beside its map on the same screens.
 double runSidePanelWidth(BoxConstraints screen) {
   final width = screen.maxWidth, height = screen.maxHeight;
   if (!width.isFinite || height >= _shortScreen || width <= height) return 0;

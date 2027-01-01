@@ -22,11 +22,11 @@ const appHtml = readFileSync(resolve(webRoot, 'src', 'app.html'), 'utf-8');
 
 test('the shell offsets the main content with a logical property', () => {
 	assert.ok(
-		layout.includes('margin-inline-start: var(--sidebar-width)'),
+		/--main-offset: var\(--sidebar-width\);\s*margin-inline-start: var\(--main-offset\);/.test(layout),
 		'.main-content must offset the sidebar with margin-inline-start (RTL-aware).',
 	);
 	assert.ok(
-		!/margin-left:\s*var\(--sidebar-width\)/.test(layout),
+		!/margin-left:\s*var\(--(sidebar-width|main-offset)\)/.test(layout),
 		'.main-content must not use physical margin-left for the sidebar offset — ' +
 			'it overlaps content in RTL. Use margin-inline-start.',
 	);

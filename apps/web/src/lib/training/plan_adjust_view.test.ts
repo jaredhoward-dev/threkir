@@ -16,13 +16,22 @@ import {
 	latestAdjustment,
 	occurrenceHandled,
 	parseAdjustTrigger,
+	pauseInReach,
 	previewLinkAction,
 	resultAdjustmentLines,
+	returnForEngine,
 	storedAdjustmentLines,
 	storedPause,
 	type AdjustmentRow,
+	type PlanStart,
 } from './plan_adjust_view';
+import { shiftIsoDate } from './plan_bulk_ops';
 import { autoAdjustChangesJson, autoAdjustKey, type AutoAdjustResult } from './plan_auto_adjust';
+
+/// A plan that began before any pause here.
+const UNDER_WAY: PlanStart = { startIso: '2026-01-05', todayIso: '2026-03-20', trainingDaysIso: [] };
+const pauseUnderWay = (input: Omit<Parameters<typeof autoAdjustPause>[0], 'plan'>) =>
+	autoAdjustPause({ ...input, plan: UNDER_WAY });
 
 const NOW = Date.parse('2026-03-20T12:00:00Z');
 const DAY = 86_400_000;
@@ -245,20 +254,20 @@ const PREF = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12', answe
 
 test('a break the runner kept the plan through is the pause', () => {
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: null }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: null }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
 	);
 });
 
 test('no pause is passed while the break offer shows or loads', () => {
 	const resumed = { planId: 'plan-1', fromIso: '2026-03-01', untilIso: '2026-03-12' };
-	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: false, dismissedPref: PREF, resumed }), null);
+	assert.equal(pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: false, dismissedPref: PREF, resumed }), null);
 });
 
 test('a resume outranks an older answered break', () => {
 	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
 		{ fromIso: '2026-03-14', untilIso: '2026-03-20' },
 	);
 });
@@ -266,12 +275,12 @@ test('a resume outranks an older answered break', () => {
 test('a break kept after the resume outranks it, and the resume wins a tie', () => {
 	const older = { planId: 'plan-1', fromIso: '2026-02-01', untilIso: '2026-02-20' };
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: older }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: older }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
 	);
 	const sameDay = { planId: 'plan-1', fromIso: '2026-03-05', untilIso: '2026-03-12' };
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: sameDay }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: sameDay }),
 		{ fromIso: '2026-03-05', untilIso: '2026-03-12' },
 	);
 });
@@ -279,7 +288,7 @@ test('a break kept after the resume outranks it, and the resume wins a tie', () 
 test('a resume that reads wrong leaves the kept break as the pause', () => {
 	const backwards = { planId: 'plan-1', fromIso: '2026-03-20', untilIso: '2026-03-14' };
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: backwards }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed: backwards }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
 	);
 });
@@ -300,7 +309,7 @@ test('the plan row gives the pause it was last resumed from, on any device', () 
 		untilIso: '2026-03-01',
 	});
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed: stored }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed: stored }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
 	);
 });
@@ -338,7 +347,7 @@ test('a plan never resumed, or one whose dates do not read, has no stored pause'
 
 test("another plan's break is not this plan's pause", () => {
 	assert.equal(
-		autoAdjustPause({
+		pauseUnderWay({
 			planId: 'plan-1',
 			breakOfferQuiet: true,
 			dismissedPref: { ...PREF, plan_id: 'plan-2' },
@@ -350,9 +359,9 @@ test("another plan's break is not this plan's pause", () => {
 
 test("web only: another plan's resume is not this plan's pause", () => {
 	const resumed = { planId: 'plan-2', fromIso: '2026-03-14', untilIso: '2026-03-20' };
-	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed }), null);
+	assert.equal(pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed }), null);
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: PREF, resumed }),
 		{ fromIso: '2026-03-01', untilIso: '2026-03-12' },
 	);
 });
@@ -361,7 +370,7 @@ test('the engine gets the later of the resume and the kept break', () => {
 	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
 	const kept = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-10', answer: 'kept' };
 	const pick = (r: typeof resumed | null, k: unknown, quiet = true) =>
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: quiet, dismissedPref: k, resumed: r });
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: quiet, dismissedPref: k, resumed: r });
 	const resumedWindow = { fromIso: '2026-03-14', untilIso: '2026-03-20' };
 	assert.deepEqual(pick(resumed, kept), resumedWindow);
 	assert.deepEqual(
@@ -378,7 +387,7 @@ test('the engine gets the later of the resume and the kept break', () => {
 
 test('a pause that reads wrong is no pause', () => {
 	for (const pref of [null, 'x', [], { ...PREF, from: 'March' }, { ...PREF, until: 12 }, { ...PREF, from: '2026-03-13' }]) {
-		assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: pref, resumed: null }), null);
+		assert.equal(pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: pref, resumed: null }), null);
 	}
 });
 
@@ -400,14 +409,14 @@ test('an accepted break change, or a pref from before the mark, is no pause', ()
 	assert.equal(breakKeptAsIs({ ...accepted, answer: 'changed' }), false);
 	assert.equal(breakKeptAsIs(PREF), true);
 	for (const bad of [null, 'kept', ['kept']]) assert.equal(breakKeptAsIs(bad), false);
-	assert.equal(autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: accepted, resumed: null }), null);
+	assert.equal(pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: accepted, resumed: null }), null);
 });
 
 test('a resume is still the pause when the last break was accepted', () => {
 	const accepted = { plan_id: 'plan-1', from: '2026-03-01', until: '2026-03-12' };
 	const resumed = { planId: 'plan-1', fromIso: '2026-03-14', untilIso: '2026-03-20' };
 	assert.deepEqual(
-		autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: accepted, resumed }),
+		pauseUnderWay({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: accepted, resumed }),
 		{ fromIso: '2026-03-14', untilIso: '2026-03-20' },
 	);
 });
@@ -484,4 +493,116 @@ test('stored distances written as 2 dp numerics read as numbers', () => {
 	]);
 	assert.equal(lines[0].before.targetDistanceM, 6000);
 	assert.equal(lines[0].after.targetDistanceM, 4200.5);
+});
+
+/// A plan of three sessions a week from `startIso`, whose first day is a
+/// rest day, read on its first day unless `todayIso` says otherwise.
+function startedOver(startIso: string, over: Partial<PlanStart> = {}): PlanStart {
+	const day = (n: number) => shiftIsoDate(startIso, n);
+	return { startIso, todayIso: startIso, trainingDaysIso: [day(5), day(1), day(3), day(8)], ...over };
+}
+
+type Window = { fromIso: string; untilIso: string };
+const fromResume = (w: Window, plan: PlanStart) =>
+	autoAdjustPause({ planId: 'plan-1', breakOfferQuiet: true, dismissedPref: null, resumed: { planId: 'plan-1', ...w }, plan });
+const fromKept = (w: Window, plan: PlanStart) =>
+	autoAdjustPause({
+		planId: 'plan-1',
+		breakOfferQuiet: true,
+		dismissedPref: { plan_id: 'plan-1', from: w.fromIso, until: w.untilIso, answer: 'kept' },
+		resumed: null,
+		plan,
+	});
+
+const DAYS_28 = { fromIso: '2026-02-01', untilIso: '2026-03-01' };
+const DAYS_27 = { fromIso: '2026-02-02', untilIso: '2026-03-01' };
+
+test('a plan started over after 28 days away is back on its first session', () => {
+	for (const startIso of ['2026-03-01', '2026-03-09', '2026-04-20']) {
+		const back = { fromIso: '2026-02-01', untilIso: shiftIsoDate(startIso, 1) };
+		assert.deepEqual(fromResume(DAYS_28, startedOver(startIso)), back, startIso);
+	}
+});
+
+test('a kept break counts for a plan under way, and through the plan row once it is started over', () => {
+	for (const kept of [DAYS_27, DAYS_28]) assert.equal(fromKept(kept, startedOver('2026-03-01')), null);
+	assert.deepEqual(fromKept(DAYS_27, startedOver('2026-02-28')), DAYS_27);
+	assert.deepEqual(fromKept(DAYS_28, startedOver('2026-02-28')), DAYS_28);
+});
+
+test('a resume the plan row still holds is kept as it is under 28 days', () => {
+	assert.deepEqual(fromResume(DAYS_27, startedOver('2026-03-01')), DAYS_27);
+	assert.deepEqual(fromResume(DAYS_28, startedOver('2026-02-28')), DAYS_28);
+});
+
+test('the return after a start weeks away waits for the week before its first session', () => {
+	const read = (todayIso: string) => fromResume(DAYS_28, startedOver('2026-03-30', { todayIso }));
+	assert.equal(read('2026-03-23'), null);
+	assert.deepEqual(read('2026-03-24'), { fromIso: '2026-02-01', untilIso: '2026-03-31' });
+	assert.deepEqual(read('2026-04-02'), read('2026-03-24'));
+});
+
+test('the server is asked about a pause while its week back is ahead or under way', () => {
+	assert.equal(pauseInReach(null, '2026-03-01'), false);
+	assert.equal(pauseInReach(DAYS_28, '2026-02-20'), true);
+	assert.equal(pauseInReach(DAYS_28, '2026-03-07'), true);
+	assert.equal(pauseInReach(DAYS_28, '2026-03-08'), false);
+});
+
+test('a resume and a kept break of one layoff give a plan started over one return', () => {
+	const pause = autoAdjustPause({
+		planId: 'plan-1',
+		breakOfferQuiet: true,
+		dismissedPref: { plan_id: 'plan-1', from: '2026-01-30', until: '2026-03-03', answer: 'kept' },
+		resumed: { planId: 'plan-1', ...DAYS_28 },
+		plan: startedOver('2026-03-09'),
+	});
+	assert.deepEqual(pause, { fromIso: '2026-02-01', untilIso: '2026-03-10' });
+});
+
+test('a plan started over with no session left has nothing to ease', () => {
+	assert.equal(fromResume(DAYS_28, startedOver('2026-03-09', { trainingDaysIso: ['2026-03-02'] })), null);
+});
+
+test('a spent layoff does not cancel a break kept since', async () => {
+	const plan = startedOver('2026-03-01');
+	const kept = { plan_id: 'p1', from: '2026-06-01', until: '2026-06-10', answer: 'kept' };
+	const choose = (resumed: typeof DAYS_28 | null) =>
+		autoAdjustPause({
+			planId: 'p1',
+			breakOfferQuiet: true,
+			dismissedPref: kept,
+			resumed: resumed && { planId: 'p1', ...resumed },
+			plan: { ...plan, todayIso: '2026-06-10' },
+		});
+	const back = await returnForEngine({
+		pause: choose(DAYS_28),
+		pauseIfSpent: choose(null),
+		todayIso: '2026-06-10',
+		ask: async () => ({ spent: true, easedIds: ['w1'] }),
+		onError: (e) => assert.fail(String(e)),
+	});
+	assert.deepEqual(back, {
+		pause: { fromIso: '2026-06-01', untilIso: '2026-06-10' },
+		easeReturn: true,
+		easedIds: ['w1'],
+	});
+});
+
+test('a server that does not answer stops the easing and nothing else', async () => {
+	const errors: unknown[] = [];
+	const ask = () => Promise.reject(new Error('not deployed'));
+	const input = { pause: DAYS_28, pauseIfSpent: null, ask, onError: (e: unknown) => void errors.push(e) };
+	assert.deepEqual(await returnForEngine({ ...input, todayIso: '2026-03-01' }), {
+		pause: DAYS_28,
+		easeReturn: false,
+		easedIds: [],
+	});
+	assert.equal(errors.length, 1);
+	assert.deepEqual(await returnForEngine({ ...input, todayIso: '2026-03-08' }), {
+		pause: DAYS_28,
+		easeReturn: true,
+		easedIds: [],
+	});
+	assert.equal(errors.length, 1, 'a pause out of reach is not asked about');
 });

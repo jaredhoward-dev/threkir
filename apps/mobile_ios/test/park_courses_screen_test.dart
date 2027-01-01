@@ -22,7 +22,13 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:ui_kit/ui_kit.dart'
-    show DetailHero, DetailPage, MapControlSeat, MapRoundButton, PageBarTitle;
+    show
+        AppTheme,
+        DetailHero,
+        DetailPage,
+        MapControlSeat,
+        MapRoundButton,
+        PageBarTitle;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
@@ -41,6 +47,7 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
+import 'app_font.dart';
 import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'pump_until.dart';
@@ -523,7 +530,9 @@ class _MemoryCache extends ParkCourseCache {
   ) async => routes[routeId];
 }
 
-Widget _host(Widget child, {double textScale = 1}) => MaterialApp(
+Widget _host(Widget child, {double textScale = 1, ThemeData? theme}) =>
+    MaterialApp(
+  theme: theme,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: (context, inner) => MediaQuery(
@@ -2513,6 +2522,202 @@ void main() {
       // A shell with an api hydrates Today's caches from it on mount.
       await pumpUntilStoreWritesSettle(tester);
       await _unmount(tester);
+    });
+
+    group('the picked card on a small or turned phone (#1631)', () {
+      setUpAll(loadAppFont);
+
+      void view(WidgetTester tester, Size size, EdgeInsets bars) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final insets = FakeViewPadding(
+          left: bars.left,
+          top: bars.top,
+          right: bars.right,
+          bottom: bars.bottom,
+        );
+        tester.view.padding = insets;
+        tester.view.viewPadding = insets;
+        addTearDown(tester.view.reset);
+      }
+
+      Widget page(double textScale) => _host(
+        ParkScreen(
+          api: _ParksApi(
+            courses: [
+              _course(
+                id: 'a',
+                name: 'Footbridge and Lake Shore Loop',
+                distanceM: 10000,
+                routeId: 'route-1',
+              ),
+              _course(id: 'b', name: 'Bluff', distanceM: 14000),
+            ],
+            records: const {
+              'a': ParkCourseRecord(season: 2026, timeSeconds: 2500),
+            },
+          ),
+          listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+        ),
+        textScale: textScale,
+        theme: AppTheme.light,
+      );
+
+      Future<void> pick(WidgetTester tester) async {
+        final card = find.byKey(const ValueKey('park-course-a'));
+        // Reaching the card raises the sheet over most of the map first.
+        await _scrollSheetTo(tester, card);
+        await tester.ensureVisible(card);
+        await tester.pump();
+        await tester.tap(card);
+        await _settle(tester);
+        await _settleMotion(tester);
+        await _settleMotion(tester);
+      }
+
+      /// The map the sheet leaves, holding the picked line and the stack.
+      Rect expectCourseInSight(WidgetTester tester) {
+        final map = tester.getRect(find.byType(FlutterMap));
+        final sheet = tester.getRect(_sheetSurface());
+        final covered = sheet.intersect(map);
+        expect(
+          covered.width * covered.height,
+          lessThanOrEqualTo(map.width * map.height * 0.505),
+          reason: 'the card hides at most half of the map',
+        );
+        final free = sheet.width < map.width
+            ? Rect.fromLTRB(sheet.right, map.top, map.right, map.bottom)
+            : Rect.fromLTRB(map.left, map.top, map.right, sheet.top);
+        final camera = _parkMap(tester).camera;
+        for (final w in _loop()) {
+          final at = camera.latLngToScreenOffset(
+                LatLng(w['lat'] as double, w['lng'] as double),
+              ) +
+              map.topLeft;
+          expect(free.contains(at), isTrue, reason: '$at outside $free');
+        }
+        for (final key in const [
+          'park-map-where-i-am',
+          'park-map-zoom-in',
+          'park-map-zoom-out',
+        ]) {
+          final button = find.byKey(Key(key));
+          expect(button.hitTestable(), findsOneWidget, reason: key);
+          final at = tester.getRect(button);
+          expect(free.contains(at.topLeft), isTrue, reason: '$key $at $free');
+          expect(
+            free.contains(at.bottomRight),
+            isTrue,
+            reason: '$key $at $free',
+          );
+        }
+        return free;
+      }
+
+      for (final (size, bars) in const [
+        (Size(360, 640), EdgeInsets.fromLTRB(0, 24, 0, 48)),
+        (Size(390, 844), EdgeInsets.fromLTRB(0, 47, 0, 34)),
+        (Size(320, 568), EdgeInsets.fromLTRB(0, 20, 0, 48)),
+        (Size(640, 360), EdgeInsets.fromLTRB(0, 24, 48, 0)),
+        (Size(844, 390), EdgeInsets.fromLTRB(47, 0, 47, 21)),
+      ]) {
+        for (final textScale in const [1.0, 1.5, 2.0]) {
+          testWidgets('${size.width.toInt()}x${size.height.toInt()} at '
+              '${textScale}x text: half the map at most, the line and the '
+              'stack in sight, the card at its name and both buttons reached '
+              'inside the card', (tester) async {
+            view(tester, size, bars);
+            await tester.pumpWidget(page(textScale));
+            await _settle(tester);
+            await pick(tester);
+
+            expectCourseInSight(tester);
+            if (bars.bottom > 0) expectMapPageSeat(tester);
+            final sheet = tester.getRect(_sheetSurface());
+            final name = tester.getRect(
+              find.byKey(const Key('park-picked-name')),
+            );
+            expect(name.top, inInclusiveRange(sheet.top, sheet.top + 48));
+
+            // A swipe up scrolls the card; it does not raise it over the map.
+            await tester.drag(
+              find.byKey(const Key('park-picked-name')),
+              const Offset(0, -300),
+            );
+            await _settle(tester);
+            await _settleMotion(tester);
+            expectCourseInSight(tester);
+
+            for (final key in const [
+              'park-picked-run',
+              'park-picked-directions',
+            ]) {
+              final button = find.byKey(Key(key));
+              await tester.scrollUntilVisible(
+                button,
+                40,
+                scrollable: _parkSheet(),
+              );
+              await tester.pump();
+              expect(button.hitTestable(), findsOneWidget, reason: key);
+              expect(
+                tester.getRect(button).bottom,
+                lessThanOrEqualTo(size.height - bars.bottom + 0.5),
+                reason: key,
+              );
+            }
+            expectCourseInSight(tester);
+            expect(tester.takeException(), isNull);
+            await _unmount(tester);
+          });
+        }
+      }
+
+      testWidgets('at large text the buttons come before the facts, at '
+          'ordinary text after them', (tester) async {
+        for (final (textScale, first) in const [(1.0, false), (1.5, true)]) {
+          view(
+            tester,
+            const Size(390, 844),
+            const EdgeInsets.fromLTRB(0, 47, 0, 34),
+          );
+          await tester.pumpWidget(page(textScale));
+          await _settle(tester);
+          await pick(tester);
+          expect(
+            tester.getRect(find.byKey(const Key('park-picked-run'))).top <
+                tester.getRect(find.byKey(const Key('park-picked-stats'))).top,
+            first,
+            reason: '${textScale}x',
+          );
+          await _unmount(tester);
+        }
+      });
+
+      testWidgets('turning the phone with a course picked frames it again '
+          'beside the card, and back above it', (tester) async {
+        const upright = EdgeInsets.fromLTRB(0, 47, 0, 34);
+        const onItsSide = EdgeInsets.fromLTRB(47, 0, 47, 21);
+        view(tester, const Size(390, 844), upright);
+        await tester.pumpWidget(page(1));
+        await _settle(tester);
+        await pick(tester);
+        final before = expectCourseInSight(tester);
+
+        view(tester, const Size(844, 390), onItsSide);
+        await _settle(tester);
+        await _settleMotion(tester);
+        expect(tester.getRect(_sheetSurface()).width, 422);
+        expectCourseInSight(tester);
+        expectMapPageSeat(tester);
+
+        view(tester, const Size(390, 844), upright);
+        await _settle(tester);
+        await _settleMotion(tester);
+        expect(expectCourseInSight(tester), before);
+        expectMapPageSeat(tester);
+        await _unmount(tester);
+      });
     });
 
     testWidgets('fits a 320x640 phone at 2x text with a course picked', (

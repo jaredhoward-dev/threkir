@@ -128,6 +128,9 @@ test('the player takes every phase from session_pacing and shows Start only whil
 	for (const write of writes) {
 		assert.match(write, /^(tickPacing|tapPacing)\(|^\{ \.\.\.pacing, lastTapMs: null \}$/, write);
 	}
+	const legs = [...runner.matchAll(/\n\t+play\(([^;]+)\);/g)].map((w) => w[1]);
+	assert.equal(legs.length, 2, 'a leg is started or ended somewhere new: read it');
+	for (const leg of legs) assert.match(leg, /^(beginCatchUp|endCatchUp)\(/, leg);
 	assert.match(runner, /waitBetweenSteps: plan\.wait_between_steps/);
 	assert.match(band, /const waiting = \$derived\(phase === 'waiting'\);/);
 	assert.match(band, /\(waiting \? onStart : onDone\)\(\);/);
