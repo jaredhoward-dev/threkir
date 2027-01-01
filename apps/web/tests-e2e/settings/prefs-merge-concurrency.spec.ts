@@ -90,4 +90,27 @@ test.describe('prefs bag — concurrent merges', () => {
 		);
 		for (const [i, k] of keys.entries()) expect(row.prefs[k]).toBe(i);
 	});
+
+	test('a change that arrives after a newer one of the same key does not replace it', async () => {
+		const client = await getUserClient({ email: user.email, password: user.password });
+		const clock = await client.rpc('settings_clock_us');
+		expect(clock.error).toBeNull();
+		const now = Number(clock.data);
+		const send = (changes: Record<string, string>, id: string, secondsAgo: number) =>
+			client.rpc('merge_my_settings_in_order', {
+				p_changes: changes,
+				p_change_id: id,
+				p_made_us: now - secondsAgo * 1_000_000,
+				p_sent_us: now,
+			});
+		// The fixture's own write is newer than both, so the key is one it did not set.
+		const newer = await send({ merge_probe: 'private' }, 'newer', 10);
+		expect(newer.error).toBeNull();
+		const late = await send({ merge_probe: 'public', merge_probe_other: 'kept' }, 'late', 60);
+		expect(late.error).toBeNull();
+		expect((late.data as { prefs: Record<string, unknown> }).prefs).toMatchObject({
+			merge_probe: 'private',
+			merge_probe_other: 'kept',
+		});
+	});
 });

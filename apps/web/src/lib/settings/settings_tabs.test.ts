@@ -12,7 +12,9 @@ import { settingsQueueLockName, underSettingsLock } from './settings_lock';
 type Answer = { data: unknown; error: { message: string; code?: string } | null };
 const offline: Answer = { data: null, error: { message: 'Failed to fetch' } };
 
+type MergeParams = { p_changes: PrefsBag; p_change_id: string; p_made_us: number; p_sent_us: number };
 let merges: PrefsBag[] = [];
+let sends: MergeParams[] = [];
 let serverPrefs: PrefsBag = {};
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
 
@@ -35,15 +37,22 @@ const read = {
 (globalThis as { __settingsTestSupabase?: unknown }).__settingsTestSupabase = {
 	from: () => read,
 	auth: { getSession: () => getSession() },
-	rpc: (_name: string, params: { p_changes: PrefsBag }) => {
+	rpc: (name: string, params: MergeParams) => {
+		let bearer = '';
 		const request = {
 			setHeader: (_name: string, value: string) => {
-				bearers.push(value);
+				bearer = value;
 				return request;
 			},
 			abortSignal: async () => {
+				if (name === 'settings_clock_us') return { data: Date.now() * 1000, error: null };
+				bearers.push(bearer);
 				merges.push(params.p_changes);
-				return onMerge(merges.length, params.p_changes);
+				sends.push(params);
+				const answer = await onMerge(merges.length, params.p_changes);
+				return answer.data === null
+					? answer
+					: { ...answer, data: { clock_us: Date.now() * 1000, prefs: answer.data } };
 			},
 		};
 		return request;
@@ -127,6 +136,7 @@ beforeEach(() => {
 	locks = new FakeLocks();
 	installLocks(locks);
 	merges = [];
+	sends = [];
 	bearers = [];
 	signedInAs = user;
 	getSession = readSignIn;
@@ -300,6 +310,10 @@ const stores: InstanceType<typeof LocalStoragePrefsCache>[] = [];
 function sharedStorage(hooks: { afterGet?: () => void }): Map<string, string> {
 	const items = new Map<string, string>();
 	const storage = {
+		get length() {
+			return items.size;
+		},
+		key: (i: number) => [...items.keys()][i] ?? null,
 		getItem: (k: string) => {
 			const value = items.get(k) ?? null;
 			hooks.afterGet?.();

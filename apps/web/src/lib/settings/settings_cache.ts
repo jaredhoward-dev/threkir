@@ -68,8 +68,8 @@ export interface PrefsCache {
 	readPending(userId: string, deviceId: string): PendingChange[];
 	appendPending(userId: string, deviceId: string, change: PendingChange): void;
 	clearPending(userId: string, deviceId: string): void;
-	/// Replace the queue with `change` of it, in one write. `change` runs again
-	/// when another tab appended in the meantime, so it must not have effects.
+	/// Replace the queue with `change` of it. An entry another tab adds in the
+	/// meantime is not touched: it has a storage key of its own.
 	updatePending(userId: string, deviceId: string, change: QueueChange): void;
 	/// Ids of changes that need no send any more: the server stored them, or a
 	/// newer stored change replaced every key they held. Oldest first.
@@ -80,12 +80,11 @@ export interface PrefsCache {
 
 const K_UNIVERSAL = 'settings_cache_universal_';
 const K_DEVICE = 'settings_cache_device_';
+const K_CHANGE = 'settings_cache_change_';
+/// The whole queue under one key, as it was kept before each change had its
+/// own. Only read, to move what it holds (`adopt`).
 const K_PENDING = 'settings_cache_pending_';
 const K_SENT = 'settings_cache_sent_';
-
-/// How often a rewrite starts over because another tab wrote the queue while
-/// it was being computed, before it writes anyway.
-const REWRITE_TRIES = 5;
 
 function universalKey(userId: string): string {
 	return `${K_UNIVERSAL}${userId}`;
@@ -97,6 +96,40 @@ function deviceKey(userId: string, deviceId: string): string {
 
 function pendingKey(userId: string, deviceId: string): string {
 	return `${K_PENDING}${userId}_${deviceId}`;
+}
+
+function changePrefix(userId: string, deviceId: string): string {
+	return `${K_CHANGE}${userId}_${deviceId}_`;
+}
+
+/// The last part of a change's storage key. Without an underscore, so a device
+/// id that begins with another cannot claim its changes.
+function changeName(id: string): string {
+	return encodeURIComponent(id).replaceAll('_', '%5F');
+}
+
+let unnamed = 0;
+
+/// One queued change as `localStorage` holds it. `place` orders the queue.
+interface KeptChange {
+	key: string;
+	place: number;
+	change: PendingChange;
+}
+
+function decodeChange(key: string, raw: string | null): KeptChange | null {
+	const kept = decodeMap(raw);
+	if (!kept || typeof kept.place !== 'number') return null;
+	const [change] = entriesOf([kept]);
+	return change ? { key, place: kept.place, change } : null;
+}
+
+/// The same text gives the same letters, so moving one old entry twice writes
+/// one key.
+function textMark(text: string): string {
+	let h = 0;
+	for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) >>> 0;
+	return h.toString(36);
 }
 
 function sentKey(userId: string, deviceId: string): string {
@@ -120,17 +153,20 @@ function decodeMap(raw: string | null): PrefsBag | null {
 function decodeQueue(raw: string | null): PendingChange[] {
 	if (!raw) return [];
 	try {
-		const decoded = JSON.parse(raw);
-		if (!Array.isArray(decoded)) return [];
-		return decoded
-			.filter(
-				(e): e is PendingChange =>
-					!!e && typeof e === 'object' && typeof e.isDevice === 'boolean' && !!e.changes,
-			)
-			.map(stored);
+		const decoded: unknown = JSON.parse(raw);
+		return Array.isArray(decoded) ? entriesOf(decoded) : [];
 	} catch {
 		return [];
 	}
+}
+
+function entriesOf(decoded: readonly unknown[]): PendingChange[] {
+	return decoded
+		.filter((e): e is PendingChange => {
+			const entry = e as Partial<PendingChange> | null;
+			return !!entry && typeof entry === 'object' && typeof entry.isDevice === 'boolean' && !!entry.changes;
+		})
+		.map(stored);
 }
 
 /// Production cache backed by `window.localStorage`. Storage
@@ -175,51 +211,109 @@ export class LocalStoragePrefsCache implements PrefsCache {
 	}
 
 	readPending(userId: string, deviceId: string): PendingChange[] {
+		return this.kept(userId, deviceId).map((k) => k.change);
+	}
+
+	appendPending(userId: string, deviceId: string, change: PendingChange): void {
+		const last = this.kept(userId, deviceId).at(-1);
+		this.keep(this.keyFor(userId, deviceId, change), (last?.place ?? 0) + 1, change);
+	}
+
+	clearPending(userId: string, deviceId: string): void {
+		this.updatePending(userId, deviceId, () => []);
+	}
+
+	updatePending(userId: string, deviceId: string, change: QueueChange): void {
+		const before = this.kept(userId, deviceId);
+		const next = change(before.map((k) => k.change));
+		const of = (c: PendingChange): KeptChange | undefined =>
+			before.find((k) => (c.id === undefined ? k.change === c : k.change.id === c.id));
+		const held = next.map(of);
+		let wrote = true;
+		let place = 0;
+		next.forEach((c, i) => {
+			const was = held[i];
+			if (was && was.place > place) {
+				place = was.place;
+				if (JSON.stringify(stored(c)) !== JSON.stringify(was.change)) {
+					wrote = this.keep(was.key, place, c) && wrote;
+				}
+				return;
+			}
+			const after = held.slice(i + 1).find((k) => k !== undefined && k.place > place);
+			place = after ? (place + after.place) / 2 : place + 1;
+			wrote = this.keep(was?.key ?? this.keyFor(userId, deviceId, c), place, c) && wrote;
+		});
+		// Written first: a tab closed in between leaves an entry twice, not none.
+		for (const k of before) {
+			if (held.includes(k) || (k.change.id === undefined && !wrote)) continue;
+			this.drop(k.key);
+		}
+	}
+
+	private keyFor(userId: string, deviceId: string, change: PendingChange): string {
+		const name =
+			change.id ?? `unnamed-${Date.now().toString(36)}-${unnamed++}-${Math.random().toString(36).slice(2)}`;
+		return `${changePrefix(userId, deviceId)}${changeName(name)}`;
+	}
+
+	private keep(key: string, place: number, change: PendingChange): boolean {
 		try {
-			return decodeQueue(this.store?.getItem(pendingKey(userId, deviceId)) ?? null);
+			this.store?.setItem(key, JSON.stringify({ ...stored(change), place }));
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	private drop(key: string): void {
+		try {
+			this.store?.removeItem(key);
+		} catch {
+			// silent
+		}
+	}
+
+	/// The queue in order. Two tabs can give two changes the same place by
+	/// appending at once; the ids, which begin with the time, then decide.
+	private kept(userId: string, deviceId: string): KeptChange[] {
+		const store = this.store;
+		if (!store) return [];
+		try {
+			const left = this.adopt(store, userId, deviceId);
+			const prefix = changePrefix(userId, deviceId);
+			const out: KeptChange[] = [];
+			for (let i = 0; i < store.length; i++) {
+				const key = store.key(i);
+				if (!key?.startsWith(prefix) || key.slice(prefix.length).includes('_')) continue;
+				const entry = decodeChange(key, store.getItem(key));
+				if (entry) out.push(entry);
+			}
+			out.sort((a, b) => a.place - b.place || (a.key < b.key ? -1 : 1));
+			const ids = new Set(out.map((k) => k.change.id));
+			return [...left.filter((k) => k.change.id === undefined || !ids.has(k.change.id)), ...out];
 		} catch {
 			return [];
 		}
 	}
 
-	appendPending(userId: string, deviceId: string, change: PendingChange): void {
-		try {
-			const queue = this.readPending(userId, deviceId);
-			queue.push(stored(change));
-			this.store?.setItem(pendingKey(userId, deviceId), JSON.stringify(queue));
-		} catch {
-			// silent
+	/// Moves what an earlier version, or a tab still running one, left under the
+	/// one key into a key per change, ahead of everything queued since. What
+	/// could not be written stays where it was and is returned.
+	private adopt(store: Storage, userId: string, deviceId: string): KeptChange[] {
+		const old = pendingKey(userId, deviceId);
+		const raw = store.getItem(old);
+		if (raw === null) return [];
+		const prefix = changePrefix(userId, deviceId);
+		const queue = decodeQueue(raw).map((change, i): KeptChange => {
+			const name = change.id ?? `old-${i}-${textMark(JSON.stringify(change))}`;
+			return { key: `${prefix}${changeName(name)}`, place: (i + 1) / 1_000_000, change };
+		});
+		if (queue.every((k) => store.getItem(k.key) !== null || this.keep(k.key, k.place, k.change))) {
+			this.drop(old);
+			return [];
 		}
-	}
-
-	clearPending(userId: string, deviceId: string): void {
-		try {
-			this.store?.removeItem(pendingKey(userId, deviceId));
-		} catch {
-			// silent
-		}
-	}
-
-	updatePending(userId: string, deviceId: string, change: QueueChange): void {
-		const store = this.store;
-		if (!store) return;
-		const key = pendingKey(userId, deviceId);
-		try {
-			let raw = store.getItem(key);
-			for (let tries = 1; ; tries++) {
-				const next = JSON.stringify(change(decodeQueue(raw)).map(stored));
-				const now = store.getItem(key);
-				if (now !== raw && tries < REWRITE_TRIES) {
-					raw = now;
-					continue;
-				}
-				if (next === '[]') store.removeItem(key);
-				else if (next !== now) store.setItem(key, next);
-				return;
-			}
-		} catch {
-			// silent
-		}
+		return queue;
 	}
 
 	readSent(userId: string, deviceId: string): string[] {
@@ -248,17 +342,18 @@ export class LocalStoragePrefsCache implements PrefsCache {
 			// Boundary match matters: a `startsWith` sweep against
 			// `settings_cache_universal_a` would also catch
 			// `settings_cache_universal_ab`. Universal is a single
-			// key per user, so match exactly; device, pending + sent always
+			// key per user, so match exactly; the others always
 			// carry a `_<deviceId>` suffix, so anchor on the trailing
 			// underscore.
 			const exactUniversal = `${K_UNIVERSAL}${userId}`;
 			const devicePrefix = `${K_DEVICE}${userId}_`;
 			const pendingPrefix = `${K_PENDING}${userId}_`;
+			const ownChanges = `${K_CHANGE}${userId}_`;
 			const sentPrefix = `${K_SENT}${userId}_`;
 			for (let i = 0; i < store.length; i++) {
 				const k = store.key(i);
 				if (!k) continue;
-				if (k === exactUniversal || [devicePrefix, pendingPrefix, sentPrefix].some((p) => k.startsWith(p))) {
+				if (k === exactUniversal || [devicePrefix, pendingPrefix, ownChanges, sentPrefix].some((p) => k.startsWith(p))) {
 					stale.push(k);
 				}
 			}

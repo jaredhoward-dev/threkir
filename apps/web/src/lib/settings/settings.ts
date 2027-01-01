@@ -25,6 +25,7 @@ import {
 	pushOrQueue,
 	pushWithoutRefusedHealthPrefs,
 } from './settings_write';
+import { SettingsClock } from './settings_clock';
 import { settingsPing } from './settings_ping';
 import { underSettingsLock } from './settings_lock';
 import { settingsSaved } from './settings_refresh';
@@ -135,10 +136,22 @@ const sending = new Set<string>();
 const settledWrites = new Map<string, number>();
 
 let made = 0;
+let lastMade = 0;
 
-function newId(): string {
+/// This device's time for a change made now, later than the one before it even
+/// within one millisecond. A clock that was moved back is followed.
+function nextMade(): number {
+	const now = Date.now();
+	lastMade = now <= lastMade && lastMade - now < 1000 ? lastMade + 1 : now;
+	return lastMade;
+}
+
+/// The id holds when the change was made (`madeAt`), which is what the server
+/// orders it by, so an id given to an entry that had none says 0: older than
+/// anything dated.
+function newId(at: number = nextMade()): string {
 	const random = Math.floor(Math.random() * 0x100000000).toString(36);
-	return `${Date.now().toString(36)}-${(made++).toString(36)}-${random}`;
+	return `${at.toString(36)}-${(made++).toString(36)}-${random}`;
 }
 
 /// The change takes its place in the queue before it is sent, so one still
@@ -230,12 +243,13 @@ function isBag(value: unknown): value is PrefsBag {
 /// becomes. An older entry that clears the whole `run_goals` key cannot be
 /// trimmed to spare the newer goals, so it is kept and the stored goals are
 /// queued again behind it: the replay clears, then puts back what was written
-/// after the clear. Mirrors `withoutSupersededSettings` in
+/// after the clear, dated as the change that stored them (`storedId`). Mirrors `withoutSupersededSettings` in
 /// `packages/api_client/lib/src/settings_service.dart`.
 export function withoutSuperseded(
 	queue: readonly PendingChange[],
 	isDevice: boolean,
 	stored: PrefsBag,
+	storedId?: string,
 ): PendingChange[] {
 	const kept: PendingChange[] = [];
 	let clearedBefore = false;
@@ -268,7 +282,7 @@ export function withoutSuperseded(
 	if (clearedBefore && isBag(newer)) {
 		const again = Object.entries(newer).filter(([, goal]) => goal !== null && goal !== undefined);
 		if (again.length > 0) {
-			kept.push({ id: newId(), isDevice, changes: { run_goals: Object.fromEntries(again) } });
+			kept.push({ id: newId(madeAt(storedId) || undefined), isDevice, changes: { run_goals: Object.fromEntries(again) } });
 		}
 	}
 	return kept;
@@ -303,7 +317,7 @@ function landed(
 		const at = placeIn(queue, waiting.change);
 		// Everything ahead of this change in the queue was made before it.
 		const newer = queue.slice(at).filter((c) => c.id !== id);
-		return [...withoutSuperseded(queue.slice(0, at), isDevice, sent), ...newer];
+		return [...withoutSuperseded(queue.slice(0, at), isDevice, sent, id), ...newer];
 	};
 	// Recorded before the entries go, so no tab can find one missing and unsent.
 	const queue = cache.readPending(userId, deviceId);
@@ -512,7 +526,7 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 		if (left === null) return settle(waiting);
 		await pushOrQueue({
 			push: async () =>
-				landed(cache, userId, deviceId, waiting, left, await pushUniversal(cache, userId, left)),
+				landed(cache, userId, deviceId, waiting, left, await pushUniversal(cache, userId, waiting.change.id, left)),
 			// The change stays in the queue, verbatim, so a future
 			// `loadSettings` drains it against a fresh server bag. Storing the
 			// *changes* (not the merged result) means a concurrent write from
@@ -550,7 +564,7 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 					deviceId,
 					waiting,
 					left,
-					await pushDevice(cache, userId, deviceId, left),
+					await pushDevice(cache, userId, deviceId, waiting.change.id, left),
 				),
 			queue: () => keepQueued(cache, userId, deviceId, waiting, left),
 			rollback: () =>
@@ -624,19 +638,72 @@ async function sendAs<T>(
 	}
 }
 
-/// The merge runs server-side in one statement (`merge_my_settings`, issue
-/// #1212). A read-merge-write here lost updates: two writers in flight —
+const serverClock = new SettingsClock();
+
+/// How many times one send may be answered "your clock is wrong" before it is
+/// left queued for a later load.
+const CLOCK_TRIES = 3;
+
+interface MergeAnswer {
+	data: unknown;
+	error: { message: string; code?: string } | null;
+	status?: number;
+}
+
+/// One merge, dated by the server's clock (decisions § NUM-SETTINGS). A change
+/// the server already holds a newer value for is not applied there, and the bag
+/// it answers with says so. An answer without a bag means our idea of the clock
+/// was off and nothing was applied: the answer corrects it and the send is made
+/// again. Resolves with the bag as `data`.
+async function mergeInOrder(
+	id: string,
+	authorization: string,
+	signal: AbortSignal,
+	merge: (madeUs: number, sentUs: number) => PromiseLike<MergeAnswer>,
+): Promise<MergeAnswer> {
+	for (let tries = 1; tries <= CLOCK_TRIES; tries++) {
+		signal.throwIfAborted();
+		if (serverClock.at(0) === null) {
+			const asked = Date.now();
+			const read = await supabase.rpc('settings_clock_us').setHeader('Authorization', authorization).abortSignal(signal);
+			serverClock.heard(read.data, asked, Date.now());
+			signal.throwIfAborted();
+		}
+		const sent = Date.now();
+		const sentUs = serverClock.at(sent);
+		if (sentUs === null) break;
+		const at = madeAt(id);
+		const madeUs = at > 0 ? (serverClock.at(at) ?? 0) : 0;
+		const res = await merge(madeUs, sentUs);
+		if (res.error) return res;
+		const answer = asBag(res.data);
+		serverClock.heard(answer?.clock_us, sent, Date.now());
+		if (answer && 'prefs' in answer) return { ...res, data: answer.prefs };
+	}
+	// Nothing was stored, and nothing is wrong with the change: it stays queued.
+	return { data: null, error: { message: "The server's clock could not be read" } };
+}
+
+/// The merge runs server-side in one statement (`merge_my_settings_in_order`,
+/// issue #1212). A read-merge-write here lost updates: two writers in flight —
 /// the layout's `time_zone` sync, a page's `locale` stamp, the page's own
 /// save — each read the bag before the other's write landed, and the later
 /// write put the earlier one's key back. The RPC is also an upsert, so a
 /// missing client-provisioned row is created rather than 0-row no-op'd
 /// (#234).
-async function pushUniversal(cache: PrefsCache, userId: string, changes: PrefsBag): Promise<boolean> {
+async function pushUniversal(cache: PrefsCache, userId: string, id: string, changes: PrefsBag): Promise<boolean> {
 	const res = await sendAs(userId, (authorization, signal) =>
-		supabase
-			.rpc('merge_my_settings', { p_changes: wireDelta(changes) })
-			.setHeader('Authorization', authorization)
-			.abortSignal(signal),
+		mergeInOrder(id, authorization, signal, (madeUs, sentUs) =>
+			supabase
+				.rpc('merge_my_settings_in_order', {
+					p_changes: wireDelta(changes),
+					p_change_id: id,
+					p_made_us: madeUs,
+					p_sent_us: sentUs,
+				})
+				.setHeader('Authorization', authorization)
+				.abortSignal(signal),
+		),
 	);
 	if (res.error) throw new SettingsWriteError(res);
 	// Stamp the cache with the server's union, so a device with a stale
@@ -652,6 +719,7 @@ async function pushDevice(
 	cache: PrefsCache,
 	userId: string,
 	deviceId: string,
+	id: string,
 	changes: PrefsBag,
 ): Promise<boolean> {
 	// The RPC upserts, so sending would create the row this browser must not have.
@@ -659,15 +727,20 @@ async function pushDevice(
 	// Same atomic merge as pushUniversal; the insert arm needs platform
 	// (NOT NULL) + label, matching the auto-provision row.
 	const res = await sendAs(userId, (authorization, signal) =>
-		supabase
-			.rpc('merge_my_device_settings', {
-				p_device_id: deviceId,
-				p_changes: wireDelta(changes),
-				p_platform: detectPlatform(),
-				p_label: deviceLabel(),
-			})
-			.setHeader('Authorization', authorization)
-			.abortSignal(signal),
+		mergeInOrder(id, authorization, signal, (madeUs, sentUs) =>
+			supabase
+				.rpc('merge_my_device_settings_in_order', {
+					p_device_id: deviceId,
+					p_changes: wireDelta(changes),
+					p_platform: detectPlatform(),
+					p_label: deviceLabel(),
+					p_change_id: id,
+					p_made_us: madeUs,
+					p_sent_us: sentUs,
+				})
+				.setHeader('Authorization', authorization)
+				.abortSignal(signal),
+		),
 	);
 	if (res.error) throw new SettingsWriteError(res);
 	const merged = asBag(res.data);
@@ -689,7 +762,7 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 	// Ids given here must be the ones the next read finds.
 	if (cache.readPending(userId, deviceId).some((c) => c.id === undefined)) {
 		cache.updatePending(userId, deviceId, (stored) =>
-			stored.map((c) => (c.id === undefined ? { ...c, id: newId() } : c)),
+			stored.map((c) => (c.id === undefined ? { ...c, id: newId(0) } : c)),
 		);
 	}
 	const queue = toDrain(cache, userId, deviceId);
@@ -698,12 +771,13 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 	const sent = new Set<string>();
 	const unsent = await drainQueue(queue, async (change) => {
 		let whole = true;
+		const id = change.id ?? newId(0);
 		if (change.isDevice) {
-			if (await pushDevice(cache, userId, deviceId, change.changes)) answered.device = true;
+			if (await pushDevice(cache, userId, deviceId, id, change.changes)) answered.device = true;
 		} else {
 			await pushWithoutRefusedHealthPrefs(change.changes, async (c) => {
 				whole = c === change.changes;
-				if (await pushUniversal(cache, userId, c)) answered.universal = true;
+				if (await pushUniversal(cache, userId, id, c)) answered.universal = true;
 			});
 		}
 		// Only what was stored in full: a tab still waiting on a change that was

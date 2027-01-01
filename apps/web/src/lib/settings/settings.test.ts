@@ -12,7 +12,13 @@ import type { PrefsBag } from './settings_overlay';
 type Answer = { data: unknown; error: { message: string; code?: string } | null; status?: number };
 const offline: Answer = { data: null, error: { message: 'Failed to fetch' } };
 
+type MergeParams = { p_changes: PrefsBag; p_change_id: string; p_made_us: number; p_sent_us: number };
 let merges: PrefsBag[] = [];
+let sends: (MergeParams & { name: string })[] = [];
+/// How far the server's clock is ahead of this device's.
+let serverAheadMs = 0;
+const serverNow = (): number => (Date.now() + serverAheadMs) * 1000;
+let readClock = (): Answer => ({ data: serverNow(), error: null });
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
 let serverPrefs: PrefsBag = {};
 let afterRead: () => Promise<void> = async () => {};
@@ -39,14 +45,20 @@ const read = {
 (globalThis as { __settingsTestSupabase?: unknown }).__settingsTestSupabase = {
 	from: () => read,
 	auth: { getSession: () => getSession() },
-	rpc: (_name: string, params: { p_changes: PrefsBag }) => {
+	rpc: (name: string, params: MergeParams) => {
 		const request = {
 			setHeader: () => {
 				return request;
 			},
 			abortSignal: async () => {
+				if (name === 'settings_clock_us') return readClock();
+				sends.push({ name, ...params });
+				if (Math.abs(serverNow() - params.p_sent_us) > 30_000_000) {
+					return { data: { clock_us: serverNow() }, error: null };
+				}
 				merges.push(params.p_changes);
-				return onMerge(merges.length, params.p_changes);
+				const answer = await onMerge(merges.length, params.p_changes);
+				return answer.data === null ? answer : { ...answer, data: { clock_us: serverNow(), prefs: answer.data } };
 			},
 		};
 		return request;
@@ -91,6 +103,9 @@ beforeEach(() => {
 	settings.__setCacheForTests(cache);
 	deviceId = settings.getDeviceId();
 	merges = [];
+	sends = [];
+	serverAheadMs = 0;
+	readClock = () => ({ data: serverNow(), error: null });
 	signedInAs = user;
 	getSession = readSignIn;
 	serverPrefs = {};
@@ -395,4 +410,76 @@ test('a sign-in that could not be refreshed keeps the change queued', async () =
 	await updateUniversal(user, { locale: 'fr' });
 	assert.deepEqual(merges, []);
 	assert.deepEqual(inQueue(), [{ locale: 'fr' }]);
+});
+
+const near = (us: number, ms: number): void => assert.ok(Math.abs(us - ms * 1000) < 2_000_000, `${us} is not near ${ms}`);
+
+test('a change is sent with its id and the time it was made, on the server\'s clock', async () => {
+	serverAheadMs = 3 * 86_400_000;
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	// The page may think it knows the clock: the answer that applies nothing
+	// corrects it, and the same change goes out again.
+	await updateUniversal(user, { locale: 'de' });
+	assert.deepEqual(merges, [{ locale: 'de' }], 'applied once');
+	const sent = sends.at(-1);
+	assert.equal(sent?.name, 'merge_my_settings_in_order');
+	near(sent?.p_made_us ?? 0, Date.now() + serverAheadMs);
+	assert.ok(new Set(sends.map((c) => c.p_change_id)).size === 1);
+
+	serverAheadMs = -86_400_000;
+	await updateUniversal(user, { map_style: 'dark' });
+	near(sends.at(-1)?.p_made_us ?? 0, Date.now() + serverAheadMs);
+	assert.deepEqual(inQueue(), []);
+});
+
+test('a change queued an hour ago is dated an hour ago, and one with no time as older than all', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	const hourAgo = Date.now() - 3_600_000;
+	cache.appendPending(user, deviceId, { isDevice: false, changes: { map_style: 'dark' } });
+	cache.appendPending(user, deviceId, { id: `${hourAgo.toString(36)}-0-abc`, isDevice: false, changes: { locale: 'de' } });
+	await loadSettings(user);
+	const applied = sends.slice(-2);
+	assert.equal(applied[0].p_made_us, 0);
+	near(applied[1].p_made_us, hourAgo);
+});
+
+test('two changes made in one millisecond keep their order', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await Promise.all([1, 2, 3, 4].map((n) => updateUniversal(user, { week_start_day: n })));
+	const times = sends.slice(-4).map((c) => c.p_made_us);
+	assert.deepEqual(times, [...new Set(times)].sort((a, b) => a - b));
+	assert.deepEqual(merges.at(-1), { week_start_day: 4 });
+});
+
+test('a change the server holds a newer value for shows the newer one', async () => {
+	onMerge = () => ({ data: { privacy_default: 'private' }, error: null });
+	await updateUniversal(user, { privacy_default: 'public' });
+	assert.equal(cache.readUniversal(user)?.privacy_default, 'private');
+	assert.deepEqual(inQueue(), []);
+});
+
+test('a server whose clock never agrees leaves the change queued', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	const drift = (): number => (serverAheadMs += 86_400_000);
+	const own = Object.getOwnPropertyDescriptor(Date, 'now');
+	const realNow = Date.now.bind(Date);
+	Date.now = () => realNow() + drift();
+	try {
+		await updateUniversal(user, { locale: 'fr' });
+	} finally {
+		if (own) Object.defineProperty(Date, 'now', own);
+	}
+	assert.deepEqual(merges, []);
+	assert.deepEqual(inQueue(), [{ locale: 'fr' }]);
+});
+
+test('goals queued again behind a clear carry the time of the change that stored them', () => {
+	const at = 1_700_000_000_000;
+	const kept = withoutSuperseded(
+		[{ id: 'a', isDevice: false, changes: { run_goals: null } }],
+		false,
+		{ run_goals: { g1: { distance_m: 1 } } },
+		`${at.toString(36)}-4-xyz`,
+	);
+	assert.equal(parseInt(kept[1].id ?? '', 36), at);
 });
