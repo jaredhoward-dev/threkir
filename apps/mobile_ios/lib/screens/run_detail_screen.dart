@@ -970,20 +970,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// the track it replaces aside.
   void _showRunNow(Run now) {
     setState(() {
-      run = now.routeId != null || run.routeId == null
-          ? now
-          : Run(
-              id: now.id,
-              startedAt: now.startedAt,
-              duration: now.duration,
-              distanceMetres: now.distanceMetres,
-              track: now.track,
-              routeId: run.routeId,
-              source: now.source,
-              externalId: now.externalId,
-              metadata: now.metadata,
-              createdAt: now.createdAt,
-            );
+      run = _asOnPage(now, now.track);
       _statsCacheRunId = null;
       _trackEmpty = false;
       _trackFetchFailed = false;
@@ -997,8 +984,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   /// Read the run again before its track leaves this page, by a share, an
   /// export or a route made of it (decisions § 3697). Held back now, or
-  /// not to be had, the page says so, with [noTrack] when given. An account or a phone that does not
-  /// answer changes nothing, so offline the runner's own line still goes.
+  /// not to be had, the page says so, with [noTrack] when given. An account or
+  /// a phone that does not answer changes nothing, so offline the runner's own
+  /// line still goes.
   Future<_TrackCheck> _recheckTrack({String? noTrack}) async {
     if (runLeavingPhone(run).track.isEmpty) return _TrackCheck.unchanged;
     final now = await _runNow(askAccount: true);
@@ -1018,14 +1006,49 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     return _TrackCheck.heldBack;
   }
 
-  /// Before an edit, which is saved over the stored run whole: a page opened
-  /// before a crop would put the old figures and the old track back.
+  /// [now] with [track], keeping a route linked from this page that the store
+  /// has not heard of.
+  Run _asOnPage(Run now, List<Waypoint> track) =>
+      _runWith(now, track: track, routeId: now.routeId ?? run.routeId);
+
+  static Run _runWith(
+    Run from, {
+    Duration? duration,
+    double? distanceMetres,
+    List<Waypoint>? track,
+    String? routeId,
+    Map<String, dynamic>? metadata,
+  }) =>
+      Run(
+        id: from.id,
+        startedAt: from.startedAt,
+        duration: duration ?? from.duration,
+        distanceMetres: distanceMetres ?? from.distanceMetres,
+        track: track ?? from.track,
+        routeId: routeId ?? from.routeId,
+        source: from.source,
+        externalId: from.externalId,
+        metadata: metadata ?? from.metadata,
+        createdAt: from.createdAt,
+      );
+
+  /// Show the run as the store has it, with the page's own track while that is
+  /// [still] the run's.
+  void _takeStored(Run now, {required bool still}) {
+    if (run.track.isNotEmpty && !still) {
+      _showRunNow(now);
+    } else {
+      setState(() => run =
+          _asOnPage(now, run.track.isNotEmpty ? run.track : now.track));
+    }
+    if (!_loadingTrack && !_trackEmpty) unawaited(_maybeFetchTrack());
+  }
+
+  /// Before an edit, so the form opens on the run as this phone has it now.
   Future<void> _catchUpBeforeEdit() async {
-    if (run.track.isEmpty) return;
     final now = await _runNow(askAccount: false);
-    if (!mounted || now == null || _trackIsStill(now)) return;
-    _showRunNow(now);
-    unawaited(_maybeFetchTrack());
+    if (!mounted || now == null) return;
+    _takeStored(now, still: _trackIsStill(now));
   }
 
   /// Open the share sheet with [open], and again on the run's new track when
@@ -1035,10 +1058,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     var again = true;
     while (again && mounted) {
       again = false;
+      final drawn = runLeavingPhone(run).track;
       await open(() async {
         final check = await _recheckTrack();
-        again = check == _TrackCheck.replaced;
-        return check == _TrackCheck.unchanged;
+        // A check refused before left the page without that track, or with
+        // another, so the next one has nothing to compare.
+        final same = check == _TrackCheck.unchanged &&
+            (drawn.isEmpty || identical(drawn, runLeavingPhone(run).track));
+        again = !same && runLeavingPhone(run).track.length >= 2;
+        return same;
       });
     }
   }
@@ -1180,18 +1208,26 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final unit = widget.preferences.unit;
-    final titleCtl = TextEditingController(text: _title);
-    final notesCtl = TextEditingController(text: _notes);
-    var dnf = _isDnf;
+    final shownTitle = _title;
+    final shownNotes = _notes;
+    final shownDnf = _isDnf;
+    final titleCtl = TextEditingController(text: shownTitle);
+    final notesCtl = TextEditingController(text: shownNotes);
+    var dnf = shownDnf;
 
     // Distance + duration are editable only when there's no GPS track to
     // contradict the typed values. Recorded runs derive these from the
     // waypoints and editing them here would desync the map, splits, and
     // the fastest-5k PB from the headline numbers.
-    final canEditStats = run.track.isEmpty;
+    // A track not on this phone yet contradicts them as much.
+    final trackUrl = run.metadata?[MetadataKeys.trackUrl];
+    final canEditStats =
+        run.track.isEmpty && (trackUrl == null || _trackEmpty);
     final distanceCtl = TextEditingController(
       text: canEditStats ? _distanceToInput(run.distanceMetres, unit) : '',
     );
+    final shownDistance = distanceCtl.text;
+    final shownSeconds = run.duration.inSeconds;
     final hoursCtl = TextEditingController(
       text: canEditStats ? run.duration.inHours.toString() : '',
     );
@@ -1296,8 +1332,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
     if (ok != true) return;
 
-    double newDistance = run.distanceMetres;
-    Duration newDuration = run.duration;
+    double? newDistance;
+    Duration? newDuration;
     if (canEditStats) {
       final parsedDistance = _parseDistanceMetres(distanceCtl.text, unit);
       final parsedDuration = validateManualDuration(
@@ -1318,8 +1354,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       final seconds = parsedDuration.seconds!;
       // Only a figure just typed: an older run past the bound keeps its other
       // fields editable.
-      final statsEdited = seconds != run.duration.inSeconds ||
-          distanceCtl.text != _distanceToInput(run.distanceMetres, unit);
+      final distanceEdited = distanceCtl.text != shownDistance;
+      final durationEdited = seconds != shownSeconds;
+      final statsEdited = distanceEdited || durationEdited;
       if (statsEdited &&
           isImpossiblyFast(_activityType.name, seconds, parsedDistance)) {
         showTopBanner(context, l10n.manualDurationImpossiblyFast);
@@ -1329,8 +1366,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           !await confirmImplausiblySlowDuration(context)) {
         return;
       }
-      newDistance = parsedDistance;
-      newDuration = Duration(seconds: seconds);
+      if (distanceEdited) newDistance = parsedDistance;
+      if (durationEdited) newDuration = Duration(seconds: seconds);
     }
 
     // Match the new web normalisation in `updateRunMetadata` — trim,
@@ -1340,38 +1377,46 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     // when-present UI on both platforms stays consistent. Logic is
     // in the pure `applyRunMetadataEdit` helper at the bottom of
     // this file so it can be unit-tested.
-    final metadata = applyRunMetadataEdit(
-      run.metadata,
-      title: titleCtl.text,
-      notes: notesCtl.text,
-    );
-    applyDnfFlag(metadata, dnf);
+    //
+    // Only what was changed in the form is written, onto the run as the store
+    // has it now: a sync may have brought a crop, or another device's title,
+    // while the form stood open.
+    Run apply(Run stored) {
+      if ((newDistance != null || newDuration != null) &&
+          (stored.track.isNotEmpty ||
+              stored.metadata?[MetadataKeys.trackUrl] != trackUrl)) {
+        throw StateError('the run has a track now, which its figures are of');
+      }
+      final was = stored.metadata ?? const <String, dynamic>{};
+      final metadata = applyRunMetadataEdit(
+        was,
+        title: titleCtl.text,
+        notes: notesCtl.text,
+      );
+      void keep(String key) => was.containsKey(key)
+          ? metadata[key] = was[key]
+          : metadata.remove(key);
+      if (titleCtl.text == shownTitle) keep(MetadataKeys.title);
+      if (notesCtl.text == shownNotes) keep(MetadataKeys.notes);
+      if (dnf != shownDnf) applyDnfFlag(metadata, dnf);
+      return _runWith(stored,
+          duration: newDuration,
+          distanceMetres: newDistance,
+          metadata: metadata);
+    }
 
-    final updated = Run(
-      id: run.id,
-      startedAt: run.startedAt,
-      duration: newDuration,
-      distanceMetres: newDistance,
-      track: run.track,
-      routeId: run.routeId,
-      source: run.source,
-      externalId: run.externalId,
-      metadata: metadata,
-      createdAt: run.createdAt,
-    );
     // Fail-closed: if the local write fails, surface it and do NOT push to the
     // server — a phantom server update while the local copy stays stale would
     // leave mobile and server disagreeing.
+    final Run saved;
     try {
-      await _saveEdit(updated);
+      saved = await _saveEdit(apply);
     } catch (e) {
       debugPrint('run update failed for ${run.id}: $e');
       if (!mounted) return;
       showTopBanner(context, l10n.runDetailEditFailed);
       return;
     }
-    if (!mounted) return;
-    setState(() => run = updated);
 
     // Push the edit straight away so other clients see it now, not on the
     // next sync cycle: a compare-and-swap of only the changed columns, which
@@ -1381,7 +1426,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     // the next sync.
     final api = widget.apiClient;
     if (api != null) {
-      await pushPendingRunEdit(api, widget.runStore, updated.id);
+      await pushPendingRunEdit(api, widget.runStore, saved.id);
     }
   }
 
@@ -1411,13 +1456,19 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ),
       );
 
-  /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
-  /// happens when this page stayed open while the run was deleted elsewhere. The
-  /// runner is told the edit was not saved rather than shown it as if it was.
-  Future<void> _saveEdit(Run updated) async {
-    if (!await widget.runStore.update(updated)) {
-      throw StateError('the run is no longer on this phone');
-    }
+  /// Save [change] and show the run as it was stored. [LocalRunStore.edit]
+  /// writes nothing for a run it no longer holds, which happens when this page
+  /// stayed open while the run was deleted elsewhere. The runner is told the
+  /// edit was not saved rather than shown it as if it was.
+  Future<Run> _saveEdit(Run Function(Run stored) change) async {
+    var still = true;
+    final saved = await widget.runStore.edit(run, (stored) {
+      still = _trackIsStill(stored);
+      return change(stored);
+    });
+    if (saved == null) throw StateError('the run is no longer on this phone');
+    if (mounted) _takeStored(saved, still: still);
+    return saved;
   }
 
   /// The later of the run's end and its arrival on the server, so a run
@@ -1437,32 +1488,19 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// The server's re-score trigger on activity_type queues the run's segment
   /// match again. True when the local copy was saved.
   Future<bool> _changeActivityType(String type) async {
-    await _catchUpBeforeEdit();
-    final metadata = Map<String, dynamic>.from(run.metadata ?? const {});
-    metadata[MetadataKeys.activityType] = type;
-    final updated = Run(
-      id: run.id,
-      startedAt: run.startedAt,
-      duration: run.duration,
-      distanceMetres: run.distanceMetres,
-      track: run.track,
-      routeId: run.routeId,
-      source: run.source,
-      externalId: run.externalId,
-      metadata: metadata,
-      createdAt: run.createdAt,
-    );
+    final Run saved;
     try {
-      await _saveEdit(updated);
+      saved = await _saveEdit((stored) => _runWith(stored, metadata: {
+            ...?stored.metadata,
+            MetadataKeys.activityType: type,
+          }));
     } catch (e) {
       debugPrint('activity type change failed for ${run.id}: $e');
       return false;
     }
-    if (!mounted) return true;
-    setState(() => run = updated);
     final api = widget.apiClient;
     if (api != null) {
-      await pushPendingRunEdit(api, widget.runStore, updated.id);
+      await pushPendingRunEdit(api, widget.runStore, saved.id);
     }
     return true;
   }

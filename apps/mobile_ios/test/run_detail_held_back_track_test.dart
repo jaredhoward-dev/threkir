@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
@@ -38,6 +41,7 @@ Run _run({
   List<Waypoint> track = const [],
   String? url,
   String? title = 'Morning Tempo',
+  String? notes,
 }) =>
     Run(
       id: 'run-1',
@@ -49,6 +53,7 @@ Run _run({
       track: track,
       metadata: {
         'title': ?title,
+        MetadataKeys.notes: ?notes,
         MetadataKeys.activityType: 'run',
         MetadataKeys.trackUrl: ?url,
         MetadataKeys.serverUpdatedAt: '2026-04-15T09:00:00Z',
@@ -62,9 +67,10 @@ class _Api extends ApiClient {
   /// The stored track, or null when it cannot be read.
   List<Waypoint>? stored;
   int asked = 0;
+  bool signedIn = true;
 
   @override
-  String? get userId => 'user-1';
+  String? get userId => signedIn ? 'user-1' : null;
 
   @override
   Future<Run?> fetchRunById(String runId) async {
@@ -102,7 +108,7 @@ late Directory _dir;
 
 /// The page over a run this phone holds with the track from before a crop.
 Future<void> _open(WidgetTester tester, _Api api,
-    {RunPushBlockReason? blocked}) async {
+    {RunPushBlockReason? blocked, Run? opened}) async {
   tester.view.physicalSize = const Size(1200, 3300);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -115,7 +121,7 @@ Future<void> _open(WidgetTester tester, _Api api,
   _dir = Directory.systemTemp.createTempSync('run_detail_held_back_');
   _store = LocalRunStore();
   _routes = _Routes();
-  final run = _run(track: _uncropped, url: _url);
+  final run = opened ?? _run(track: _uncropped, url: _url);
   await tester.runAsync(() async {
     await prefs.init();
     await _store.init(overrideDirectory: _dir);
@@ -311,5 +317,142 @@ void main() {
     expect(_store.runs.single.distanceMetres, 4000);
     expect(runLeavingPhone(_store.runs.single).track, isEmpty);
     await _letBannerGo(tester);
+  });
+
+  Future<void> openEdit(WidgetTester tester) async {
+    await tester.runAsync(() => tester.tap(find.byTooltip('Edit run')));
+    await _see(tester, _save);
+  }
+
+  Future<void> saveEdit(WidgetTester tester, bool Function(Run) saved) async {
+    await tester.runAsync(() => tester.tap(_save));
+    await pumpUntil(tester, () => saved(_store.runs.single),
+        describe: 'the edit');
+    await pumpUntilStoreWritesSettle(tester);
+  }
+
+  testWidgets('a crop pulled while the form is open is kept by Save',
+      (tester) async {
+    await _open(tester, _Api());
+    await openEdit(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Morning Tempo'), 'Evening Tempo');
+    await _pull(tester, _run(metres: 4000));
+    await saveEdit(
+        tester, (r) => r.metadata?[MetadataKeys.title] == 'Evening Tempo');
+    expect(_store.runs.single.distanceMetres, 4000);
+    expect(runLeavingPhone(_store.runs.single).track, isEmpty);
+    await _menu(tester, 'Save as route');
+    await _see(tester, _nothingToSave);
+    await _letBannerGo(tester);
+  });
+
+  testWidgets('Edit writes only what was changed in it', (tester) async {
+    await _open(tester, _Api());
+    await openEdit(tester);
+    await _pull(
+        tester,
+        _run(
+            track: _uncropped,
+            url: _url,
+            title: 'Named elsewhere',
+            notes: 'Written elsewhere'));
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await saveEdit(tester, (r) => r.metadata?[MetadataKeys.isDnf] == true);
+    final metadata = _store.runs.single.metadata!;
+    expect(metadata[MetadataKeys.title], 'Named elsewhere');
+    expect(metadata[MetadataKeys.notes], 'Written elsewhere');
+    await _letBannerGo(tester);
+  });
+
+  testWidgets('a track still in the account is not taken for a typed run',
+      (tester) async {
+    await _open(tester, _Api());
+    await _pull(tester, _run(metres: 4321.7, url: _url));
+    await openEdit(tester);
+    expect(find.text('Duration'), findsNothing);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Morning Tempo'), 'Evening Tempo');
+    await saveEdit(
+        tester, (r) => r.metadata?[MetadataKeys.title] == 'Evening Tempo');
+    expect(_store.runs.single.distanceMetres, 4321.7);
+    await _letBannerGo(tester);
+  });
+
+  testWidgets('a typed run keeps the exact distance a title edit left alone',
+      (tester) async {
+    await _open(tester, _Api(), opened: _run(metres: 4321.7));
+    await openEdit(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Morning Tempo'), 'Evening Tempo');
+    await saveEdit(
+        tester, (r) => r.metadata?[MetadataKeys.title] == 'Evening Tempo');
+    expect(_store.runs.single.distanceMetres, 4321.7);
+    await _letBannerGo(tester);
+  });
+
+  testWidgets('a share sheet refused once is refused again', (tester) async {
+    await _open(tester, _Api()..signedIn = false);
+    await tester.runAsync(
+        () => tester.tap(find.widgetWithIcon(IconButton, Icons.share_outlined)));
+    final sheet = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_ShareRunSheet');
+    await _see(tester, sheet);
+    final unchanged = (tester.widget(sheet) as dynamic).unchanged
+        as Future<bool> Function();
+    Future<bool> ask() async {
+      bool? answer;
+      unawaited(unchanged().then((v) => answer = v));
+      await pumpUntil(tester, () => answer != null, describe: 'the check');
+      return answer!;
+    }
+
+    expect(await ask(), isTrue);
+    await _pull(tester, _run(metres: 4000));
+    expect(await ask(), isFalse);
+    expect(await ask(), isFalse, reason: 'the page has no track to compare');
+    await _letBannerGo(tester);
+  });
+
+  /// The page's async members that read the track and do not ask first, and
+  /// why they may. One that is not listed has to ask, so a new export, share
+  /// or upload fails here until it does.
+  const onThePage = {
+    '_maybeSuggestRoute': 'asks which saved routes the line fits',
+    '_linkRoute': 'keeps the track on the page',
+    '_loadRouteAttempts': 'decides whether a question is worth asking',
+    '_maybeFetchTrack': 'reads the track',
+    '_maybeMergeLocalSidecar': 'draws the line',
+    '_maybeFetchHrSeries': 'decides whether a read is needed',
+    '_editDetails': 'writes the changed fields onto the stored run',
+    '_keepDeletedElsewhere': 'reads the store itself before it keeps',
+    '_confirmMakePublic': 'words a dialog that sends no track',
+  };
+
+  test('everything in the run page that takes the track off it asks first', () {
+    final track = RegExp(r'\brun\.track\b|\brun: run\b|\b_line\b|'
+        '_recordedTrack|runLeavingPhone');
+    final unit = parseString(
+      content: File('lib/screens/run_detail_screen.dart').readAsStringSync(),
+      throwIfDiagnostics: false,
+    ).unit;
+    final reads = <String>{};
+    final pending = <AstNode>[unit];
+    while (pending.isNotEmpty) {
+      final node = pending.removeLast();
+      if (node is MethodDeclaration) {
+        final source = node.toSource();
+        if (node.body.isAsynchronous &&
+            track.hasMatch(source) &&
+            node.name.lexeme != '_recheckTrack' &&
+            !source.contains('await _recheckTrack(')) {
+          reads.add(node.name.lexeme);
+        }
+        continue;
+      }
+      pending.addAll(node.childEntities.whereType<AstNode>());
+    }
+    expect(reads, onThePage.keys.toSet());
   });
 }
