@@ -90,6 +90,7 @@ import '../widgets/run_park_course_attempts.dart';
 import '../widgets/run_park_course_chips.dart';
 import '../widgets/run_photos.dart';
 import '../widgets/section_scroll_view.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/run_segment_efforts.dart';
 import '../widgets/audience_sheet.dart';
 import '../audience_level.dart';
@@ -275,6 +276,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// before the server has scored it. Null when it was not judged here.
   bool? _coversRouteHere;
   bool _sharing = false;
+  final _editFlight = SingleFlight();
+  final _routeFlight = SingleFlight();
 
   /// Linked-cursor index — fed by `ElevationChart.onHoverIdx`,
   /// consumed by `LiveRunMap.hoverIdx`. Null when the chart pointer
@@ -1515,7 +1518,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         AppBarAction(
           icon: const Icon(Icons.edit_outlined),
           label: l10n.runDetailEditTooltip,
-          onPressed: _editDetails,
+          onPressed: () => _editFlight.openOnce(() => _editDetails()),
         ),
         AppBarAction(
           icon: const Icon(Icons.share_outlined),
@@ -1534,7 +1537,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           icon: const Icon(Icons.add_road),
           label: l10n.runDetailSaveAsRoute,
           description: l10n.runDetailSaveAsRouteDescription,
-          onPressed: _saveAsRoute,
+          onPressed: () => _routeFlight.openOnce(() => _saveAsRoute()),
         ),
         if (signedIn && _isPublic == false)
           AppBarAction(
@@ -1887,7 +1890,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             onRetry: _retryAlreadyInAccount,
             onOpenDeleted: _openRecentlyDeleted,
             onDelete: () => _confirmDelete(context),
-            onEdit: run.track.isEmpty ? _editDetails : null,
+            onEdit: run.track.isEmpty
+                ? () => _editFlight.openOnce(() => _editDetails())
+                : null,
           ),
         ),
 

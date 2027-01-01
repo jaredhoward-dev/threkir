@@ -248,6 +248,18 @@ void main() {
     await _letBannerGo(tester);
   });
 
+  testWidgets('two taps on Edit open one form', (tester) async {
+    await _open(tester, _Api());
+    final edit = find.byTooltip('Edit run');
+    await tester.runAsync(() async {
+      await tester.tap(edit);
+      await tester.tap(edit);
+    });
+    await _see(tester, _save);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_save, findsOneWidget);
+  });
+
   testWidgets('a track held back since the page opened is not shared',
       (tester) async {
     await _open(tester, _Api());
