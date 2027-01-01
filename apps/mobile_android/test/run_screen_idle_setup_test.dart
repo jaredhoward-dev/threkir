@@ -39,6 +39,7 @@ import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
 import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
 import 'run_idle_options.dart';
+import 'screen_rules.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -551,6 +552,62 @@ void main() {
     }
     tester.takeException();
   }
+
+  // Issue #1631: the sheets the idle Run page opens. The route picker, the
+  // limits list and the course picker are measured in their own suites.
+  worstCaseTestWidgets('The idle Run page\'s sheets end above the bar',
+      (tester, locale) async {
+    await pumpRunScreen(tester, worstCaseLocale: locale);
+    final l10n = lookupAppLocalizations(locale);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> close() async {
+      await tester.binding.handlePopRoute();
+      await settle();
+      expect(find.byType(BottomSheet), findsNothing);
+    }
+
+    await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
+    await settle();
+    await expectSheetClearsNavBar(tester, 'the activity picker');
+    await close();
+
+    Future<void> openOptions() async {
+      await tester.tap(find.byTooltip(l10n.runIdleOptions));
+      await settle();
+    }
+
+    await openOptions();
+    await expectSheetClearsNavBar(tester, 'Options');
+
+    Future<void> choose(String option) async {
+      final row = find.byKey(ValueKey('run-idle-option-$option'));
+      await tester.ensureVisible(row);
+      await tester.pump();
+      await tester.tap(row);
+      await settle();
+    }
+
+    await choose('guided');
+    await expectSheetClearsNavBar(tester, 'the guided run picker');
+    await close();
+
+    await openOptions();
+    await choose('strategy');
+    await expectSheetClearsNavBar(tester, 'the race strategy', filled: 1);
+    final preset = find.text(l10n.runStrategyEven);
+    await tester.ensureVisible(preset);
+    await tester.pump();
+    await tester.tap(preset);
+    await settle();
+    expect(find.byKey(const ValueKey('race-strategy-goal')), findsOneWidget);
+    await expectSheetClearsNavBar(tester, 'the race strategy with its fields',
+        filled: 1);
+    await unmount(tester);
+  });
 
   group('a loaded plan workout', () {
     testWidgets('is spent by the run it was loaded for, so the next run '
