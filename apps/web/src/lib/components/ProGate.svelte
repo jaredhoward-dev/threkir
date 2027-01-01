@@ -62,7 +62,7 @@
 	.pro-badge {
 		display: inline-block;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		font-size: var(--font-size-section-label);
 		font-weight: 800;
 		letter-spacing: 0.08em;
@@ -79,7 +79,7 @@
 		gap: 0.4rem;
 		padding: 0.5rem 1.2rem;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: var(--radius-md);
 		font-size: 0.88rem;
