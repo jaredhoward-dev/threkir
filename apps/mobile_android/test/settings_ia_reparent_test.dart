@@ -26,6 +26,7 @@ import '../lib/preferences.dart';
 import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/screens/settings_account_screen.dart';
 import '../lib/screens/settings_preferences_screen.dart';
+import '../lib/screens/sign_in_screen.dart';
 import '../lib/settings_sync.dart';
 
 class _FakeSettingsSync extends SettingsSyncService {
@@ -45,6 +46,11 @@ class _SignedInApi extends ApiClient {
   String? get userEmail => 'runner@test.com';
 }
 
+class _GuestApi extends ApiClient {
+  @override
+  String? get userId => null;
+}
+
 Future<Preferences> _prefs() async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
@@ -52,12 +58,14 @@ Future<Preferences> _prefs() async {
   return prefs;
 }
 
-Future<void> _pumpPreferences(WidgetTester tester, Preferences prefs) async {
+Future<void> _pumpPreferences(WidgetTester tester, Preferences prefs,
+    {ApiClient? api}) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: SettingsPreferencesScreen(
       page: PreferencesPage.privacy,
+      apiClient: api ?? _SignedInApi(),
       preferences: prefs,
       settingsSync: _FakeSettingsSync(prefs),
     ),
@@ -102,6 +110,24 @@ void main() {
       await _scrollTo(tester, row);
       await tester.tap(row);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+    });
+
+    testWidgets('a guest signs in before it opens', (tester) async {
+      final prefs = await _prefs();
+      await _pumpPreferences(tester, prefs, api: _GuestApi());
+      final row = find.byKey(const ValueKey('prefs-privacy-zones'));
+      await _scrollTo(tester, row);
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
+      expect(find.byType(SignInScreen), findsOneWidget);
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(PrivacyZonesScreen), findsOneWidget);
     });
