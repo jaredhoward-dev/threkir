@@ -32,7 +32,7 @@ export function referrerBack(fallback: BackTarget): {
 	const savedBack = () => (isBackTarget(page.state.back?.target) ? page.state.back : undefined);
 
 	// The layout mounts a page only once the sign-in is read, which can be after
-	// the navigation that opened it was announced; no other follows.
+	// the navigation that opened it was announced.
 	const mounted = savedBack();
 	let target = $state<BackTarget>(mounted?.target ?? fallback);
 	let pop = mounted?.pop === true;
