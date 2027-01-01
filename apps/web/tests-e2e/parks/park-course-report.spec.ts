@@ -4,6 +4,7 @@ import type { Browser, BrowserContext } from '@playwright/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { readRow, readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openCourseReport } from '../fixtures/course-actions';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 
 /**
@@ -127,11 +128,10 @@ test.describe.serial('report a problem with a park course', () => {
 		try {
 			const page = await ctx.newPage();
 			await page.goto(`/parks/us-va/${PARK_SLUG}/${COURSES[0].slug}`);
-			const open = page.getByTestId('park-course-report');
-			await expect(open).toBeVisible({ timeout: 15_000 });
-			// It sits with the notices, not beside the primary action.
-			await expect(page.getByTestId('park-course-notices').locator('..').getByTestId('park-course-report')).toBeVisible();
-			await open.click();
+			await expect(page.getByTestId('park-course-notices')).toBeVisible({ timeout: 15_000 });
+			// An action about the page is a row of its menu, never a button on it.
+			await expect(page.getByTestId('park-course-report')).toHaveCount(0);
+			await openCourseReport(page);
 
 			const dialog = page.getByTestId('park-course-report-dialog');
 			await expect(dialog).toBeVisible();
@@ -177,7 +177,7 @@ test.describe.serial('report a problem with a park course', () => {
 		try {
 			const page = await ctx.newPage();
 			await page.goto(`/parks/us-va/${PARK_SLUG}/${COURSES[1].slug}`);
-			await page.getByTestId('park-course-report').click();
+			await openCourseReport(page);
 			const dialog = page.getByTestId('park-course-report-dialog');
 			await dialog.getByTestId('park-course-report-reason-course_hazard').check();
 			await dialog.getByTestId('park-course-report-notes').fill('A tree is down across the trail at the second bridge.');
@@ -185,7 +185,7 @@ test.describe.serial('report a problem with a park course', () => {
 			await expect(page.getByText('Thanks. Your report is with the Threkir team.')).toBeVisible({ timeout: 10_000 });
 
 			// A second report from the same runner while the first is open is refused.
-			await page.getByTestId('park-course-report').click();
+			await openCourseReport(page);
 			await dialog.getByTestId('park-course-report-notes').fill('Still down.');
 			await dialog.getByTestId('park-course-report-submit').click();
 			await expect(dialog.getByTestId('park-course-report-error')).toHaveText(
@@ -211,7 +211,7 @@ test.describe.serial('report a problem with a park course', () => {
 		try {
 			const page = await ctx.newPage();
 			await page.goto(`/parks/us-va/${PARK_SLUG}/${COURSES[2].slug}`);
-			await page.getByTestId('park-course-report').click();
+			await openCourseReport(page);
 			const dialog = page.getByTestId('park-course-report-dialog');
 			await dialog.getByTestId('park-course-report-reason-rights_holder_request').check();
 			await expect(dialog).toContainText('We acknowledge your request within two business days.');

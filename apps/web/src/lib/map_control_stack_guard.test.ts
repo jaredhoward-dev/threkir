@@ -98,7 +98,7 @@ const READS_THE_INSET_ITSELF: Record<string, string> = {};
 const RECORDED_TRACK =
 	"a recorded track drawn by RunMap, which keeps MapLibre's group and has no stack to seat (KEEPS_NAVIGATION_CONTROL)";
 const EVENT_EDITOR =
-	'the course lines editor inside EventEditor; the same component is measured on /clubs/[slug]/events/[id] (clubs/event-course-lines.spec.ts)';
+	'no map is ever drawn here: EventEditor shows the course lines editor for a saved event only, and this page opens it on a new one (clubs/club-page-rules.spec.ts sees none); a saved one is measured on /clubs/[slug]/events/[id]';
 const PREVIEW_SEAT = { spec: 'routes/preview-dialog-seat.spec.ts', stack: 'course-preview-controls' };
 
 type MapPage = {
@@ -146,8 +146,7 @@ const MAP_PAGES: Record<string, MapPage> = {
 	},
 	'routes/events/[id]/+page.svelte': {
 		hosts: ['lib/components/MapPointPicker.svelte'],
-		unmeasured:
-			"a group run's edit form, the GroupRunForm measured on /group-runs/new (social/group-runs.spec.ts); no spec opens the edit form's map",
+		seat: { spec: 'social/group-runs.spec.ts', stack: 'group-run-pin-controls' },
 	},
 	'routes/clubs/[slug]/events/[id]/+page.svelte': {
 		hosts: ['lib/components/CourseLinesMap.svelte'],
@@ -1028,6 +1027,55 @@ function inPageFills(source: string, markup: string, atLeast: number): string[] 
 	}
 	return fills.sort();
 }
+
+test('a page listed as opening the event editor on a new event does, and the editor draws its map for a saved one only', () => {
+	const editor = byPath.get('lib/components/EventEditor.svelte');
+	assert.ok(editor);
+	assert.equal(editor.match(/<CourseGateEditor\b/g)?.length, 1);
+	assert.match(editor, /\{#if existing && !coursesLoadFailed && storedCourses\.length > 0\}\s*<section class="timing-lines"[\s\S]*?<CourseGateEditor\b/);
+	const pages = Object.entries(MAP_PAGES).filter(([, page]) => page.unmeasured === EVENT_EDITOR);
+	assert.equal(pages.length, 2);
+	for (const [path] of pages) {
+		const uses = byPath.get(path)!.match(/<EventEditor\b[\s\S]*?\/>/g) ?? [];
+		assert.ok(uses.length > 0, `${path} no longer opens the event editor`);
+		for (const use of uses) assert.doesNotMatch(use, /\bexisting\b/, `${path} edits a saved event now, so it draws the course lines map: measure its seat`);
+	}
+});
+
+test('the course lines editor fills no button: the dialog it stands in fills its own Save (rule 6)', () => {
+	assert.doesNotMatch(byPath.get('lib/components/CourseGateEditor.svelte')!, /btn-primary/);
+});
+
+test("the club page fills one button: Join for a visitor, New event for who runs events, else a member's Post (rule 6)", () => {
+	const source = byPath.get('routes/clubs/[slug]/+page.svelte');
+	assert.ok(source);
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
+	const markup = all.slice(0, all.indexOf('\n<ConfirmDialog'));
+	assert.equal(markup.match(/btn-primary/g)?.length, 3, 'a fourth button on the club page is filled');
+	assert.match(markup, /\{:else if !club\.viewer_role\}[\s\S]*?class="btn-primary"\s+onclick=\{handsFocus\(join,/);
+	assert.match(markup, /\{#if canManageEvents\}\s*<button class="btn-primary"[^\n]*showEventModal = true/);
+	assert.match(markup, /\{#if isMember\}\s*<form class="post-form"[\s\S]*?class=\{canManageEvents \? 'btn-secondary' : 'btn-primary'\} type="submit"/);
+	assert.deepEqual(inPageFills(source, markup, 8), []);
+});
+
+test("the privacy page fills Add a zone alone (rule 6)", () => {
+	const source = byPath.get('routes/settings/privacy/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('\n<Modal'));
+	assert.equal(markup.match(/btn-primary/g)?.length, 1);
+	assert.match(markup, /class="btn btn-primary" type="button" onclick=\{openZonePicker\}/);
+	assert.deepEqual(inPageFills(source, markup, 3), []);
+});
+
+test("a course page's report is a row of its menu, never a button among its notices (rule 5)", () => {
+	const source = byPath.get('routes/parks/[region]/[park]/[course]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style'));
+	const heading = markup.slice(markup.indexOf('<header class="detail-header">'), markup.indexOf('</header>'));
+	assert.match(heading, /<ActionMenu items=\{pageActions\}[^>]*\bmenuOnly\b[^>]*testid="park-course-actions"/);
+	assert.match(source, /const pageActions = [\s\S]*?id: 'report',[\s\S]*?showReport = true/);
+	assert.doesNotMatch(markup, /showReport = true/);
+});
 
 /// A component the route page draws in the page itself that still fills a
 /// button, and who answers for it. Everything else it imports fills nothing.

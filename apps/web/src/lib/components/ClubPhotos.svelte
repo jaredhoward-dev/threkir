@@ -179,7 +179,7 @@
 					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(cancelPending, '[data-testid="club-photos-heading"]')} disabled={uploading}>
 						{m('clubPhotos.cancel')}
 					</button>
-					<button class="btn btn-primary btn-sm" type="button" onclick={handsFocus(uploadPending, '[data-testid="club-photos-heading"]')} aria-disabled={uploading}>
+					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(uploadPending, '[data-testid="club-photos-heading"]')} aria-disabled={uploading}>
 						{uploading ? m('clubPhotos.uploading') : m('clubPhotos.upload')}
 					</button>
 				</div>

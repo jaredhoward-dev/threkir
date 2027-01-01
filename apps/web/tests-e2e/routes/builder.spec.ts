@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 import type { Page } from '@playwright/test';
 
 import { resetRateLimit } from '../fixtures/local-supabase';
@@ -392,6 +393,17 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(page.locator('aside.sidebar').getByTestId('route-builder-empty')).toBeVisible();
 		await expect(page.locator('.map-area .canvas-empty')).toHaveCount(0);
 		await expect(card).toHaveCSS('position', 'static');
+	});
+
+	test('only the search and the stack stand over the map, and Save Route is the one filled button (issue #1631 rules 3, 5, 6)', async ({
+		page,
+	}) => {
+		await page.goto('/routes/new');
+		await waitForRouteBuilder(page);
+		await expectOnlyStackOverMap(page.getByTestId('route-builder-controls'), { allow: ['.map-search-bar'] });
+		await expectFilled(page, [/Save Route/], 'the builder');
+		const actions = page.locator('aside.sidebar .primary-actions');
+		await expect(actions.getByRole('button')).toHaveText([/Save Route/, 'GPX', 'KML']);
 	});
 
 	test('OSRM total failure → amber warning, straight lines, Save still enabled', async ({

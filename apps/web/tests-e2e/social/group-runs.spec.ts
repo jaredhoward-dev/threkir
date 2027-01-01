@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { expectStackSeat } from '../fixtures/map-seat';
+import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { readRow, readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -77,6 +78,8 @@ test.describe.serial('posting a group run without a club', () => {
 				'Anyone can see this meeting point, signed in or not.',
 			);
 			await fillRun(page, title);
+			await expectOnlyStackOverMap(page.getByTestId('group-run-pin-controls'));
+			await expectFilled(page, [/Post/], 'the posting form');
 
 			const submit = page.getByTestId('group-run-submit');
 			await expect(submit).toBeDisabled();
@@ -100,6 +103,8 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(hostMenu.getByTestId('group-run-delete')).toHaveAccessibleName('Delete run');
 			await expect(hostMenu.getByTestId('report-event')).toHaveCount(0);
 			await page.keyboard.press('Escape');
+			const hostGoing = (await page.getByTestId('group-run-going').getAttribute('aria-pressed')) === 'true';
+			await expectFilled(page, hostGoing ? [] : [/I'm going/], "the run's page");
 
 			const row = await readRow(
 				'group run event',
@@ -173,6 +178,10 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(form).toBeVisible();
 			await expect(form.getByTestId('group-run-ack')).toHaveCount(0);
 			await expect(form.getByTestId('group-run-meet-public-hint')).toBeVisible();
+			await expectStackSeat(form.getByTestId('group-run-pin-controls'));
+			await expectOnlyStackOverMap(form.getByTestId('group-run-pin-controls'));
+			await expect(page.getByRole('dialog').locator('.btn-primary:visible')).toHaveCount(1);
+			await expect(form.getByTestId('group-run-submit')).toHaveClass(/btn-primary/);
 			await form.getByTestId('group-run-title').fill(`${title} edited`);
 			await form.getByTestId('group-run-submit').click();
 			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);

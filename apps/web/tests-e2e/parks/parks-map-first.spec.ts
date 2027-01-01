@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
@@ -497,6 +498,16 @@ test.describe('park courses on a phone', () => {
 			.toBeGreaterThanOrEqual(0);
 		expect(stackBox.y + stackBox.height, 'never mid-map').toBeGreaterThan(frameBox.y + frameBox.height * 0.5);
 		expect(!overlaps(stackBox, previewBox!), 'the preview covers the stack').toBe(true);
+		await expectOnlyStackOverMap(stack);
+		await expectFilled(page, [/Directions to the start/], 'the park page with a course picked');
+		// The card floats at the viewport's foot, so its last line clears the
+		// system bar (rule 1), which a browser tab reports as nothing.
+		const underButton = () =>
+			preview.evaluate((el) => el.getBoundingClientRect().bottom - el.querySelector('.btn')!.getBoundingClientRect().bottom);
+		const plain = await underButton();
+		await page.evaluate(() => document.documentElement.style.setProperty('--safe-area-bottom', '34px'));
+		await expect.poll(underButton, { message: 'the card pads the system bar' }).toBeGreaterThanOrEqual(plain + 33);
+		await page.evaluate(() => document.documentElement.style.removeProperty('--safe-area-bottom'));
 		// Only round buttons over the map: Whole course joins the stack once
 		// the reader has moved the map, and leaves once it is back.
 		await expect(page.getByTestId('park-overview-map-whole')).toHaveCount(0);
