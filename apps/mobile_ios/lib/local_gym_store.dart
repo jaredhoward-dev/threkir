@@ -895,10 +895,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// to delete what it was sent of it: now when the same person is back, else
   /// once they are ([carryOutDiscards]). One that was finished meanwhile stays,
   /// there too ([pushDelete]).
-  Future<void> discardSession(String id, {GymEditStart? from}) async {
+  Future<void> discardSession(
+    String id, {
+    GymEditStart? from,
+    DeletePromise promise = DeletePromise.none,
+  }) async {
     final held = byId(id);
     if (held != null) {
-      if (isOpenGymSession(held.row['metadata'])) await deleteLocal(id);
+      if (isOpenGymSession(held.row['metadata'])) {
+        await deleteLocal(id, promise: promise);
+      }
       return;
     }
     final left = from == null ? null : _leftBySignOut(id, from);
@@ -921,7 +927,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
               : null);
       // A first save with no answer yet: nothing says what the account has.
       if (seen == null) return;
-      await GymDiscardsOwed.add(owner, id, seen);
+      await GymDiscardsOwed.add(owner, id, seen, promise: promise);
       return;
     }
     await changeRow(
@@ -935,26 +941,68 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
                   syncState: SyncState.pendingDelete,
                 ),
       mark: from.mark,
+      promise: promise,
     );
     _dropOlderSetsOf(id);
   }
 
-  /// Queue the deletes of what the signed-in account discarded while it was
-  /// signed out (decisions § 3540), and answer whether any is waiting to be
-  /// sent. Asked before the account's workouts are read, so a discarded session
-  /// is not offered again.
+  /// Empties this store for a sign-out of [departing]. The deletes still
+  /// waiting to be sent are first remembered for that account (decisions
+  /// § NUM-GYMDEL), in the same turn of the write chain, so nothing the next
+  /// account does can come between. Emptied whatever becomes of that.
+  Future<void> clearForSignOut(String? departing) async {
+    final d = dir;
+    if (d == null) return clear();
+    await serialiseStoreWrite(d.path, () async {
+      try {
+        await GymDiscardsOwed.rememberDeletes(d,
+                owner: departing, answered: {..._deletesAnswered})
+            .timeout(kGymDeletesNotedWithin);
+      } catch (e) {
+        debugPrint('$debugLabel: waiting deletes not remembered: $e');
+      }
+      await clear();
+    });
+  }
+
+  /// Deletes the account has answered whose tombstones are still here.
+  final Set<String> _deletesAnswered = {};
+
+  @override
+  Future<void> dropIfUnchanged(StoredGymWorkout pushed) async {
+    await super.dropIfUnchanged(pushed);
+    _deletesAnswered.remove(pushed.id);
+  }
+
+  /// A workout restored is not deleted again for an account it was owed to.
+  @override
+  Future<void> forgetDelete(
+    String id, {
+    Duration wait = kBackendLoadTimeout,
+  }) async {
+    final owner = OfflineSyncStore.currentUserIdProvider?.call();
+    if (owner != null) await GymDiscardsOwed.forget(owner, id);
+    await super.forgetDelete(id, wait: wait);
+  }
+
+  /// Queue the deletes the signed-in account is owed: of sessions discarded
+  /// while it was signed out (decisions § 3540), and those its sign-out found
+  /// unsent (§ NUM-GYMDEL). Answers whether any is waiting to be sent. Asked
+  /// before the account's workouts are read, so none of them is shown again.
   ///
-  /// Only a session the account still has unfinished, and as it was when it was
-  /// discarded: one finished, or carried on here or on another device since,
-  /// stays and the discard is dropped. A read that fails leaves it for the next
-  /// time. Never throws.
+  /// A discard is only of a session the account still has unfinished, and as
+  /// it was then: one finished, or carried on here or on another device since,
+  /// stays and the discard is dropped. A delete goes on as it would have
+  /// without the sign-out ([pushDelete]); only an edit made here since drops
+  /// it. A read that fails leaves it for the next time. Never throws.
   Future<bool> carryOutDiscards(ApiClient api) async {
     final mark = accountMark();
     final owner = mark.owner;
     if (owner == null || dir == null) return false;
     var waiting = false;
     final owed = await GymDiscardsOwed.load(owner);
-    for (final MapEntry(key: id, value: asOf) in owed.entries) {
+    for (final MapEntry(key: id, value: delete) in owed.entries) {
+      final asOf = delete.asOf;
       try {
         final here = rowsById[id];
         if (here != null && here.isTombstone) {
@@ -972,24 +1020,41 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         // Without its session the server says the workout is not there.
         if (OfflineSyncStore.currentUserIdProvider?.call() != owner) break;
         final at = parseServerTimestamp(held?.version);
-        if (held == null ||
-            !isOpenGymSession(held.row['metadata']) ||
-            at == null ||
-            at.isAfter(asOf)) {
+        final finished =
+            held != null && !isOpenGymSession(held.row['metadata']);
+        if ((delete.open && finished) ||
+            (held == null && delete.promise == DeletePromise.restorable) ||
+            (asOf != null &&
+                (held == null || at == null || at.isAfter(asOf)))) {
           await GymDiscardsOwed.forget(owner, id);
           continue;
         }
+        // Restored from Recently deleted while this was being asked.
+        if (!(await GymDiscardsOwed.load(owner)).containsKey(id)) continue;
         final queued = await changeRow(
           id,
           (existing) =>
               existing != null && existing.syncState != SyncState.synced
                   ? null
                   : StoredGymWorkout(
-                      row: held.row,
-                      sets: held.sets,
+                      // Not there: still sent, for a copy in Recently deleted
+                      // or a first save on its way.
+                      row: held?.row ??
+                          {
+                            'id': id,
+                            if (delete.open)
+                              'metadata': {
+                                MetadataKeys.gymSessionDraft:
+                                    <String, dynamic>{},
+                              },
+                          },
+                      sets: held?.sets ?? const [],
                       syncState: SyncState.pendingDelete,
+                      lastModifiedAt:
+                          held == null ? null : storedClockOrEpoch(held.version),
                     ),
           mark: mark,
+          promise: delete.promise,
         );
         if (queued == null) continue;
         waiting = true;
@@ -1854,13 +1919,15 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
     final owner = OfflineSyncStore.currentUserIdProvider?.call();
     final id = stored.id;
-    final open = isOpenGymSession(stored.row['metadata']);
+    final owed = owner == null ? null : (await GymDiscardsOwed.load(owner))[id];
+    // One finished here, deleted, and finished nowhere else is read back from
+    // the account as a session still open.
+    final open =
+        isOpenGymSession(stored.row['metadata']) && (owed?.open ?? true);
     if (open) {
       final held =
           (await api.saveGymWorkoutEdit(id, seen: null)).copy;
-      final asOf = owner == null
-          ? null
-          : (await GymDiscardsOwed.load(owner))[stored.id];
+      final asOf = owed?.asOf;
       if (held != null &&
           (!isOpenGymSession(held.row['metadata']) ||
               _carriedOn(asOf, stored.row, held))) {
@@ -1879,16 +1946,23 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         return;
       }
     }
-    noteDeleteAnswer(
-      stored.id,
-      await sendDelete(
+    final TrashMove answer;
+    try {
+      answer = await sendDelete(
         api,
         DeletedItemKind.gymWorkout,
         stored.id,
         promise: deletePromiseOf(stored.id),
         permanently: () => open ? api.discardGymSession(id) : api.deleteGymWorkout(id),
-      ),
-    );
+      );
+    } on DeleteNotKept {
+      if (owner != null) await GymDiscardsOwed.forget(owner, id);
+      rethrow;
+    }
+    noteDeleteAnswer(stored.id, answer);
+    // Signed out while it was out, the answer may be to nobody's request.
+    if (owner != OfflineSyncStore.currentUserIdProvider?.call()) return;
+    _deletesAnswered.add(id);
     // Now, or one restored from Recently deleted would be deleted again.
     if (owner != null) await GymDiscardsOwed.forget(owner, stored.id);
   }

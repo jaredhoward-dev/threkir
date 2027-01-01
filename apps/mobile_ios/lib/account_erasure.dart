@@ -9,6 +9,7 @@ import 'account_erasure_markers.dart';
 import 'active_plan_cache.dart';
 import 'feed_cache.dart';
 import 'gym_compose_draft.dart';
+import 'gym_discards_owed.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'offline_store_wipe.dart';
@@ -330,6 +331,7 @@ Map<String, Future<void> Function(String userId)> settingsErasureSteps({
 /// By rule rather than by a list of keys, so a key added later is covered.
 Future<bool> eraseAccountPrefs(String userId) async {
   if (userId.isEmpty) return true;
+  GymDiscardsOwed.refuseFor(userId);
   final prefs = await SharedPreferences.getInstance();
   final named = RegExp(
       '(^|[^0-9A-Za-z-])${RegExp.escape(userId)}(\$|[^0-9A-Za-z-])');
