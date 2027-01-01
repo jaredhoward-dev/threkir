@@ -114,8 +114,7 @@ test.describe('/runs/[id] — non-owner branch', () => {
 		// Owner-only chrome must be absent. Each of these is rendered from
 		// inside the `run` (owner) branch of the template.
 		await expect(page.locator('.visibility-chip')).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Edit title and notes' })).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Delete run' })).toHaveCount(0);
+		await expect(page.getByTestId('run-actions')).toHaveCount(0);
 
 		// The capability the finding was about: a comment composer on the
 		// canonical surface for a run the viewer does not own.

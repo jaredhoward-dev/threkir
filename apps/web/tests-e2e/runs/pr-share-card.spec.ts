@@ -8,6 +8,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * The PR card (issue #1273 item 7, decisions § 2266): a run that beats the
@@ -148,10 +149,10 @@ test.describe('PR share card', () => {
 		});
 		try {
 			await page.goto(`/runs/${slow}?share=pr`);
-			await expect(page.locator('button[title="Share image"]')).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('run-actions-trigger')).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('run-share-pr')).toHaveCount(0);
 			await expect(page.getByTestId('run-share-image-dialog')).toBeHidden();
-			await page.locator('button[title="Share image"]').click();
+			await pickRunAction(page, 'run-share-image');
 			const dialog = page.getByTestId('run-share-image-dialog');
 			await expect(dialog.getByTestId('share-style-card')).toHaveAttribute('aria-checked', 'true');
 			await expect(dialog.getByTestId('share-style-pr')).toHaveCount(0);
@@ -168,9 +169,9 @@ test.describe('PR share card', () => {
 			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
 		);
 		await page.goto(`/runs/${improved}`);
-		await expect(page.locator('button[title="Share image"]')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('run-actions-trigger')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('run-share-pr')).toHaveCount(0);
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		const dialog = page.getByTestId('run-share-image-dialog');
 		await expect(dialog.getByTestId('share-image-preview')).toBeVisible({ timeout: 15_000 });
 		await expect(dialog.getByTestId('share-style-pr')).toHaveCount(0);

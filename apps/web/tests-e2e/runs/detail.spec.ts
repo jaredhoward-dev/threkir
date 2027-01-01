@@ -8,6 +8,7 @@ import type { TrackPoint } from '../../src/lib/types';
 import { readMaybeRow, readRow, readRows } from '../fixtures/db-read';
 import { shareChoosingPublic } from '../fixtures/share';
 import { setStorageOnLoad } from '../fixtures/helpers';
+import { openRunActions, pickRunAction, runAction } from '../fixtures/run-actions.ts';
 
 /**
  * /runs/[id] — owner-only run detail page.
@@ -63,11 +64,8 @@ test.describe('/runs/[id]', () => {
 
 		await page.goto(`/runs/${RUNNER_PUBLIC_RUN_ID}`);
 
-		// Open the inline editor. The Edit button is an .icon-btn with
-		// title="Edit"; selecting by accessible name is more brittle
-		// because the title attribute isn't always exposed as the
-		// accessible name in Chromium. Use the exact title.
-		await page.locator('button[title="Edit"]').first().click();
+		// Open the inline editor.
+		await pickRunAction(page, 'run-edit');
 
 		// editTitle prefills with the current title — clear + replace.
 		const titleInput = page.locator('input.edit-input');
@@ -89,7 +87,7 @@ test.describe('/runs/[id]', () => {
 		).toBeVisible();
 
 		// Restore so the spec is idempotent.
-		await page.locator('button[title="Edit"]').first().click();
+		await pickRunAction(page, 'run-edit');
 		await page.locator('input.edit-input').fill(originalTitle);
 		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.locator('input.edit-input')).toHaveCount(0);
@@ -112,7 +110,7 @@ test.describe('/runs/[id]', () => {
 
 		// The pinned public run has no seeded notes — the .run-notes
 		// paragraph is absent. Open the editor.
-		await page.locator('button[title="Edit"]').first().click();
+		await pickRunAction(page, 'run-edit');
 		const notesArea = page.locator('textarea.edit-textarea');
 		await expect(notesArea).toBeVisible();
 		await notesArea.fill(newNotes);
@@ -126,7 +124,7 @@ test.describe('/runs/[id]', () => {
 		});
 
 		// Restore to empty notes so the seed shape is preserved.
-		await page.locator('button[title="Edit"]').first().click();
+		await pickRunAction(page, 'run-edit');
 		await page.locator('textarea.edit-textarea').fill('');
 		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.locator('input.edit-input')).toHaveCount(0);
@@ -150,7 +148,7 @@ test.describe('/runs/[id]', () => {
 			page.getByRole('heading', { name: originalTitle, level: 1 })
 		).toBeVisible({ timeout: 10_000 });
 
-		await page.locator('button[title="Edit"]').first().click();
+		await pickRunAction(page, 'run-edit');
 		await page.locator('input.edit-input').fill(draft);
 		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
@@ -168,13 +166,12 @@ test.describe('/runs/[id]', () => {
 		).toBeVisible();
 	});
 
-	test('delete-from-detail: trash icon → confirm → redirect to /runs, row gone', async ({
+	test('delete-from-detail: menu row → confirm → redirect to /runs, row gone', async ({
 		page
 	}) => {
 		// runs/list.spec.ts pins the bulk-delete from the list page.
 		// This pins the single-run delete from the detail page —
-		// distinct UI (the .icon-btn.danger trash next to the share /
-		// edit affordances), distinct callsite for deleteRun, distinct
+		// distinct UI (the page's actions menu), distinct callsite for deleteRun, distinct
 		// post-delete navigation (goto('/runs') instead of staying on
 		// the list).
 		const planted = await insertRun({
@@ -188,8 +185,7 @@ test.describe('/runs/[id]', () => {
 		await expect(page.getByRole('heading', { level: 1 }))
 			.toBeVisible({ timeout: 10_000 });
 
-		// Trash button is icon-only with title="Delete".
-		await page.locator('button[title="Delete"]').click();
+		await pickRunAction(page, 'run-delete');
 		const dialog = page.locator('.modal');
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -217,18 +213,15 @@ test.describe('/runs/[id]', () => {
 		expect(stillThere).toBeNull();
 	});
 
-	test('the delete icon reads as destructive at rest, not only on hover', async ({ page }) => {
-		// Issue #902: `.icon-btn.danger` changed colour only on `:hover`, so
-		// on a touch screen delete was the same grey glyph as edit, share and
-		// the other toolbar icons beside it. The pointer is parked away from
-		// the toolbar so the reading is the resting state.
+	test('Delete reads as destructive at rest in the actions menu, not only on hover', async ({ page }) => {
+		// Issue #902: Delete changed colour only on `:hover`, so on a touch
+		// screen it read the same as the actions beside it. The pointer is
+		// parked away from the menu so the reading is the resting state.
 		await page.goto(`/runs/${RUNNER_PUBLIC_RUN_ID}`);
-		const toolbar = page.getByRole('toolbar', { name: 'Run actions' });
-		const del = toolbar.locator('button.icon-btn.danger');
-		await expect(del).toBeVisible();
+		const menu = await openRunActions(page);
 		await page.mouse.move(0, 0);
 
-		const color = (btn: typeof del) => btn.evaluate((el) => getComputedStyle(el).color);
+		const color = (id: string) => menu.getByTestId(id).evaluate((el) => getComputedStyle(el).color);
 		const dangerText = await page.evaluate(() => {
 			const probe = document.createElement('span');
 			probe.style.color = 'var(--color-danger-text)';
@@ -237,9 +230,8 @@ test.describe('/runs/[id]', () => {
 			probe.remove();
 			return resolved;
 		});
-		const edit = toolbar.locator('button.icon-btn').first();
-		expect(await color(del)).toBe(dangerText);
-		expect(await color(edit)).not.toBe(dangerText);
+		expect(await color('run-delete')).toBe(dangerText);
+		expect(await color('run-edit')).not.toBe(dangerText);
 	});
 
 	test('Share link button on a private run flips is_public=true and opens /share/run for anon', async ({
@@ -248,7 +240,7 @@ test.describe('/runs/[id]', () => {
 		mockRoute
 	}) => {
 		// Private runs return 404 from /share/run for anon. Clicking the
-		// "Share link" icon-btn now opens a consent dialog (decisions §33
+		// "Share link" action now opens a consent dialog (decisions §33
 		// — sharing flips is_public, exposing the full track to anyone
 		// with the link). Confirming the dialog calls makeRunPublic()
 		// which sets runs.is_public=true and copies a shareable URL.
@@ -269,7 +261,7 @@ test.describe('/runs/[id]', () => {
 			await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
 			await page.goto(`/runs/${planted}`);
-			await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+			await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 
 			// Consent dialog gates the public-flip. Confirm it explicitly.
 			const dialog = page.locator('[data-testid="share-confirm-dialog"]');
@@ -359,7 +351,7 @@ test.describe('/runs/[id]', () => {
 			}
 
 			await page.goto(`/runs/${planted}`);
-			await expect(page.locator('button[title="Download GPX"]')).toBeEnabled({
+			await expect(await runAction(page, 'run-download-gpx')).not.toHaveAttribute('aria-disabled', 'true', {
 				timeout: 15_000
 			});
 			await expect(page.getByTestId('share-card-map')).toHaveCount(0);
@@ -369,11 +361,11 @@ test.describe('/runs/[id]', () => {
 			const zonesUnknown = page.locator('.toast', {
 				hasText: /Couldn't load your privacy zones/
 			});
-			await page.locator('button[title="Share image"]').click();
+			await pickRunAction(page, 'run-share-image');
 			await expect(zonesUnknown).toBeVisible({ timeout: 15_000 });
 			await expect(zonesUnknown).toHaveCount(0, { timeout: 10_000 });
 
-			await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+			await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 			await expect(zonesUnknown).toBeVisible({ timeout: 15_000 });
 			await expect(page.locator('[data-testid="share-confirm-dialog"]')).toHaveCount(0);
 
@@ -401,10 +393,8 @@ test.describe('/runs/[id]', () => {
 		});
 		try {
 			await page.goto(`/runs/${planted}`);
-			const button = page.locator('button[title="Download GPX"]');
-			await expect(button).toBeEnabled({ timeout: 15_000 });
 			const downloadPromise = page.waitForEvent('download');
-			await button.click();
+			await pickRunAction(page, 'run-download-gpx');
 			expect((await downloadPromise).suggestedFilename()).toMatch(/\.gpx$/);
 			await expect(
 				page.locator('.toast', { hasText: 'can come back in as a route, but not as a run' })
@@ -433,7 +423,7 @@ test.describe('/runs/[id]', () => {
 		try {
 			await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 			await page.goto(`/runs/${planted}`);
-			await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+			await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 
 			const dialog = page.locator('[data-testid="share-confirm-dialog"]');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
@@ -465,8 +455,8 @@ test.describe('/runs/[id]', () => {
 		context
 	}) => {
 		// Issue #251: once a run was live-shared there was no way back —
-		// data.ts only had the one-way makeRunPublic. The owner toolbar
-		// now shows a "Make private" lock button on public runs, gated
+		// data.ts only had the one-way makeRunPublic. The owner's
+		// actions menu shows "Make private" on public runs, gated
 		// by a ConfirmDialog that warns the share link + live spectator
 		// page stop working. Pin the full revoke round-trip so a
 		// regression in setRunPublic(id, false) (or its RLS policy)
@@ -483,7 +473,7 @@ test.describe('/runs/[id]', () => {
 			await expect(page.locator('.visibility-chip.is-public'))
 				.toContainText('Public', { timeout: 10_000 });
 
-			await page.locator('button[title="Make private"]').click();
+			await pickRunAction(page, 'run-make-private');
 
 			const dialog = page.locator('[data-testid="make-private-confirm-dialog"]');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
@@ -497,7 +487,7 @@ test.describe('/runs/[id]', () => {
 			// revoke affordance disappears (it only renders on public runs).
 			await expect(page.locator('.visibility-chip:not(.is-public)'))
 				.toContainText('Private', { timeout: 5_000 });
-			await expect(page.locator('button[title="Make private"]')).toHaveCount(0);
+			await expect((await openRunActions(page)).getByTestId('run-make-private')).toHaveCount(0);
 
 			// Backend: runs.is_public flipped off.
 			const admin = getAdminClient();
@@ -649,14 +639,9 @@ test.describe('/runs/[id]', () => {
 		});
 		try {
 			await page.goto(`/runs/${planted}`);
-			await expect(page.getByTestId('run-share-btn')).toHaveAttribute(
-				'title',
-				'Make public and copy share link',
-				{ timeout: 10_000 }
-			);
-			const image = page.getByRole('button', { name: 'Make a share image' });
-			await expect(image).toHaveAttribute('title', 'Share image');
-			await image.click();
+			await expect(await runAction(page, 'run-share-btn')).toHaveAccessibleName('Make public and copy share link');
+			await expect(await runAction(page, 'run-share-image')).toHaveAccessibleName('Share image');
+			await pickRunAction(page, 'run-share-image');
 			const dialog = page.getByTestId('run-share-image-dialog');
 			await expect(dialog).toBeVisible({ timeout: 10_000 });
 			await expect(page.getByRole('dialog', { name: 'Share image' })).toBeVisible();
@@ -743,7 +728,7 @@ test.describe('/runs/[id]', () => {
 
 		try {
 			await page.goto(`/runs/${planted}`);
-			await page.locator('button[title="Make private"]').click();
+			await pickRunAction(page, 'run-make-private');
 
 			const dialog = page.locator('[data-testid="make-private-confirm-dialog"]');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
@@ -807,12 +792,11 @@ test.describe('/runs/[id]', () => {
 
 			// Download GPX + Save as route both stay disabled because
 			// there's nothing to export.
-			await expect(
-				page.getByRole('button', { name: 'Download GPX file' })
-			).toBeDisabled();
-			await expect(
-				page.getByRole('button', { name: 'Save this track as a reusable route' })
-			).toBeDisabled();
+			for (const action of ['run-download-gpx', 'run-save-as-route'] as const) {
+				const row = await runAction(page, action);
+				await expect(row).toHaveAttribute('aria-disabled', 'true');
+				await expect(row).toHaveAccessibleDescription('No GPS track for this run');
+			}
 		} finally {
 			await deleteRun(planted);
 		}
@@ -1130,29 +1114,28 @@ test.describe('/runs/[id]', () => {
 			await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 			await page.goto(`/runs/${planted}`);
 
-			const shareBtn = page.getByTestId('run-share-btn');
-			await expect(shareBtn).toBeVisible({ timeout: 10_000 });
-			await shareChoosingPublic(page, shareBtn);
+			await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 
 			// Confirm the consent dialog — this kicks the held PATCH.
 			const dialog = page.locator('[data-testid="share-confirm-dialog"]');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.locator('button', { hasText: /Make public/ }).click();
 
-			// While the flip is in flight the button is disabled, so a
+			// While the flip is in flight the row is unavailable, so a
 			// second tap cannot queue a duplicate makeRunPublic.
-			await expect(shareBtn).toBeDisabled();
+			await expect(dialog).toBeHidden();
+			await expect(await runAction(page, 'run-share-btn')).toHaveAttribute('aria-disabled', 'true');
+			await page.keyboard.press('Escape');
 
 			// Let it settle (the success toast means proceedShare resolved
-			// and cleared the busy flag — the button's title then flips to
-			// "Copy share link", so re-find it by the share glyph), then
-			// assert exactly one PATCH was issued.
+			// and cleared the busy flag, and the row then reads "Copy share
+			// link"), then assert exactly one PATCH was issued.
 			await expect(page.locator('.toast', { hasText: /Share link copied/ }))
 				.toBeVisible({ timeout: 10_000 });
-			await expect(
-				page.locator('button:has(.material-symbols:text-is("share"))')
-			).toBeEnabled();
-			await expect(shareBtn).toBeFocused();
+			await expect(page.getByTestId('run-actions-trigger')).toBeFocused();
+			const share = await runAction(page, 'run-share-btn');
+			await expect(share).toHaveAccessibleName('Copy share link');
+			await expect(share).not.toHaveAttribute('aria-disabled', 'true');
 			expect(patchCount).toBe(1);
 		} finally {
 			await deleteRun(planted);
@@ -1187,7 +1170,7 @@ test.describe('/runs/[id]', () => {
 		try {
 			await page.goto(`/runs/${planted}`);
 
-			await page.locator('button[title="Edit"]').first().click();
+			await pickRunAction(page, 'run-edit');
 			await page.locator('input.edit-input').fill(uniqueText('guarded'));
 
 			const save = page.getByTestId('run-edit-save');
@@ -1232,7 +1215,7 @@ test.describe('/runs/[id]', () => {
 		try {
 			await page.goto(`/runs/${planted}`);
 
-			await page.locator('button[title="Edit"]').first().click();
+			await pickRunAction(page, 'run-edit');
 			const typed = uniqueText('retry me');
 			await page.locator('input.edit-input').fill(typed);
 
@@ -1278,7 +1261,7 @@ test.describe('/runs/[id]', () => {
 				});
 			});
 			await page.goto(`/runs/${planted}`);
-			await page.locator('button[title="Delete"]').click();
+			await pickRunAction(page, 'run-delete');
 			const dialog = page.getByTestId('run-delete-dialog');
 			const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
 			await confirm.click();

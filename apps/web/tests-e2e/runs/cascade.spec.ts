@@ -9,6 +9,7 @@ import {
 import { USER_A, USER_B } from '../fixtures/users';
 import { readCount, readMaybeRow } from '../fixtures/db-read';
 import { runFilesListedForErase } from '../fixtures/run-files';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * Backend boundary: deleting a `runs` row cascades to every child
@@ -81,7 +82,7 @@ test.describe('/runs/[id] — delete cascades through every child table', () => 
 
 		// ── UI delete ──
 		await page.goto(`/runs/${runId}`);
-		await page.locator('button[title="Delete"]').click();
+		await pickRunAction(page, 'run-delete');
 		const dialog = page.locator('.modal');
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		// For good: a run sent to Recently deleted keeps its files.
@@ -190,7 +191,7 @@ test.describe('/runs/[id] — delete cascades through every child table', () => 
 
 		// Drive the UI delete.
 		await page.goto(`/runs/${planted}`);
-		await page.locator('button[title="Delete"]').click();
+		await pickRunAction(page, 'run-delete');
 		await page
 			.locator('.modal')
 			.getByRole('button', { name: 'Delete', exact: true })

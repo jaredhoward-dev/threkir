@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * /runs/[id] — "Mark as DNF" owner write path (persona round-5 ultra).
@@ -57,7 +58,7 @@ test.describe('/runs/[id] — Mark as DNF', () => {
 		await expect(page.getByTestId('dnf-chip')).toHaveCount(0);
 
 		// Open edit form, tick DNF, save.
-		await page.getByRole('button', { name: 'Edit title and notes' }).click();
+		await pickRunAction(page, 'run-edit');
 		const dnfToggle = page.getByTestId('dnf-toggle');
 		await expect(dnfToggle).toBeVisible();
 		await expect(dnfToggle).not.toBeChecked();
@@ -78,7 +79,7 @@ test.describe('/runs/[id] — Mark as DNF', () => {
 			.toBe(true);
 
 		// Toggle back off — the is_dnf column must go back to false.
-		await page.getByRole('button', { name: 'Edit title and notes' }).click();
+		await pickRunAction(page, 'run-edit');
 		const dnfToggleAgain = page.getByTestId('dnf-toggle');
 		await expect(dnfToggleAgain).toBeChecked();
 		await dnfToggleAgain.uncheck();

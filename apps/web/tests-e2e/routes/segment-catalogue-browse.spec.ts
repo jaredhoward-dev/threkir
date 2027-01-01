@@ -250,6 +250,7 @@ test.describe('famous-segment catalogue browse', () => {
 			await expectStackSeat(map.getByTestId('run-map-controls'));
 			await expect(map.locator('.maplibregl-ctrl-compass')).toHaveCount(0);
 			await expect(map.locator('.maplibregl-ctrl-zoom-in')).toHaveCount(0);
+			await expect(page.locator('main .btn-primary:visible')).toHaveCount(0);
 		} finally {
 			await admin.from('global_segments').delete().eq('id', id);
 		}
