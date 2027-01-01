@@ -738,11 +738,6 @@
 		declined: rsvpSummary.declined,
 		waitlisted: rsvpSummary.waitlisted
 	});
-	// `attendee_count` is the next date's, as of the last full load; the summary
-	// is the date on screen, and realtime keeps it current.
-	let goingCount = $derived(
-		event?.attendee_count != null && summaryKnown ? rsvpSummary.going : (event?.attendee_count ?? null)
-	);
 	let attendeeTotal = $derived(
 		rsvpSummary.going + rsvpSummary.maybe + rsvpSummary.declined + rsvpSummary.waitlisted
 	);
@@ -751,6 +746,11 @@
 	// viewer's answer is unknown, which is not "no answer".
 	let summaryFor = $state<string | null>(null);
 	let summaryKnown = $derived(summaryFor !== null && summaryFor === activeInstance);
+	// `attendee_count` is the next date's, as of the last full load; the summary
+	// is the date on screen, and realtime keeps it current.
+	let goingCount = $derived(
+		event?.attendee_count != null && summaryKnown ? rsvpSummary.going : (event?.attendee_count ?? null)
+	);
 	let viewerRsvpForActive = $derived.by(() => {
 		if (!event || !activeInstance) return null;
 		return summaryKnown ? rsvpSummary.viewerStatus : null;
