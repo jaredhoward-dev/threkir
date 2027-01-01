@@ -127,6 +127,7 @@
 	import { loadSettings, peekCachedSettings, effective, updateUniversal } from '#lib/settings/settings.ts';
 	import { relativeAge } from '#lib/runs/pr_recency.ts';
 	import type { LoadedSettings, PrefsBag } from '#lib/settings/settings.ts';
+	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import {
 		goalMigrationChanges,
 		goalRemoveChanges,
@@ -695,6 +696,7 @@
 			showGoalEditor = false;
 			editingGoal = null;
 		} catch (e) {
+			if (e instanceof SettingsNotAppliedError) goals = goalsFromBag(peekCachedSettings(uid).universal);
 			showToast(m(failed, { error: errorCopy(e, m, failed) }), 'error');
 		} finally {
 			savingGoal = false;

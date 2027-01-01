@@ -705,7 +705,7 @@ async function sendAs<T>(
 	const late = new Promise<never>((_resolve, reject) => {
 		timer = setTimeout(() => {
 			limit.abort();
-			reject(new SettingsWriteError({ error: { message: 'The settings write was not answered in time' } }));
+			reject(new SettingsWriteError({ error: { message: 'settings_write_unanswered' } }));
 		}, PUSH_LIMIT_MS);
 	});
 	const answered = async (): Promise<T> => {
@@ -713,7 +713,7 @@ async function sendAs<T>(
 		if (error) throw new SettingsWriteError({ error: { message: error.message, code: SIGN_IN_UNREAD } });
 		if (!session) throw new SettingsWriteError({ error: { message: 'Not signed in', code: SIGNED_OUT } });
 		if (session.user.id !== userId) {
-			throw new SettingsWriteError({ error: { message: 'Another account is signed in' } });
+			throw new SettingsWriteError({ error: { message: 'settings_account_changed' } });
 		}
 		limit.signal.throwIfAborted();
 		return send(`Bearer ${session.access_token}`, limit.signal);
@@ -803,7 +803,7 @@ async function mergeInOrder(
 			}
 		}
 		// Nothing was stored, and nothing is wrong with the change: it stays queued.
-		return { data: null, error: { message: "The server's clock could not be read" } };
+		return { data: null, error: { message: 'settings_clock_unread' } };
 	});
 }
 

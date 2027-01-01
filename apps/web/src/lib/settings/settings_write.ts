@@ -78,7 +78,7 @@ export class SettingsNotAppliedError extends SettingsWriteError {
 	readonly keys: readonly string[];
 
 	constructor(keys: readonly string[]) {
-		super({ error: { message: 'A newer settings change was kept', code: 'not_applied' } });
+		super({ error: { message: 'settings_change_not_applied', code: 'not_applied' } });
 		this.name = 'SettingsNotAppliedError';
 		this.keys = keys;
 	}
