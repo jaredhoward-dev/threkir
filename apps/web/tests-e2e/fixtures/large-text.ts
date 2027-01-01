@@ -95,3 +95,23 @@ export function itemsWiderThanScreen(page: Page): Promise<WideItems> {
 		return { wide: lines(found.wide), cut: lines(found.cut) };
 	});
 }
+
+/**
+ * Visible icons whose name is broken over lines or cut by a squeezed box, so
+ * the page shows letters where the glyph goes.
+ */
+export function brokenIcons(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const bad = new Set<string>();
+		for (const el of document.querySelectorAll<HTMLElement>('.material-symbols')) {
+			const name = el.textContent?.trim() ?? '';
+			if (name.length < 3 || !el.offsetParent || getComputedStyle(el).opacity === '0') continue;
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			if (range.getClientRects().length > 1 || el.scrollWidth > el.clientWidth + 3) {
+				bad.add(`${name} in a ${el.clientWidth} px box`);
+			}
+		}
+		return [...bad];
+	});
+}

@@ -25,6 +25,7 @@
 	import { buildClubShareCanonical } from '#lib/share/share_club_meta.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { isEntityId } from '#lib/core/entity_id.ts';
+	import { ReadOrder } from '#lib/runs/change_reads.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
 	import {
 		fetchClubBySlug,
@@ -203,6 +204,8 @@
 
 	/** Thread state. Key is parent post id. */
 	let expandedThreads = $state<Record<string, ClubPostWithAuthor[] | null>>({});
+	/** The open threads whose last read failed, with what to say. */
+	let repliesUnread = $state<Record<string, string | null>>({});
 	let replyDrafts = $state<Record<string, string>>({});
 	let replyBusyId = $state<string | null>(null);
 
@@ -958,19 +961,46 @@
 		}
 	}
 
+	/// Each thread's reads by post id: a Retry can still be out when a reply is
+	/// posted, and its answer does not hold that reply.
+	const replyReads = new ReadOrder();
+
 	async function toggleReplies(postId: string) {
 		if (expandedThreads[postId]) {
+			// A read still out does not open the thread again.
+			replyReads.lands(postId, replyReads.begin());
 			expandedThreads = { ...expandedThreads, [postId]: null };
+			repliesUnread = { ...repliesUnread, [postId]: null };
 			return;
 		}
+		const turn = replyReads.at(replyReads.begin());
 		try {
 			const replies = await fetchPostReplies(postId);
-			expandedThreads = { ...expandedThreads, [postId]: replies };
+			if (turn.lands(postId)) expandedThreads = { ...expandedThreads, [postId]: replies };
 		} catch (e) {
+			if (turn.late(postId)) return;
 			showToast(
 				tr('clubHome.repliesLoadFailed', { error: errorCopy(e, tr, 'clubHome.repliesLoadFailed') }),
 				'error'
 			);
+		}
+	}
+
+	/// Never rejects: a failed read keeps the replies on screen and says so
+	/// above the reply box, with Retry.
+	async function readReplies(postId: string) {
+		const turn = replyReads.at(replyReads.begin());
+		try {
+			const replies = await fetchPostReplies(postId);
+			if (!turn.lands(postId)) return;
+			expandedThreads = { ...expandedThreads, [postId]: replies };
+			if (turn.clears(postId)) repliesUnread = { ...repliesUnread, [postId]: null };
+		} catch (e) {
+			if (!turn.fails(postId)) return;
+			repliesUnread = {
+				...repliesUnread,
+				[postId]: tr('clubHome.repliesLoadFailed', { error: errorCopy(e, tr, 'clubHome.repliesLoadFailed') })
+			};
 		}
 	}
 
@@ -980,19 +1010,21 @@
 		if (!body) return;
 		replyBusyId = postId;
 		try {
-			await createClubPost({ club_id: club.id, body, parent_post_id: postId });
+			try {
+				await createClubPost({ club_id: club.id, body, parent_post_id: postId });
+			} catch (e) {
+				// The draft is only cleared once the write lands, so it is still
+				// in the box to send again.
+				showToast(
+					tr('clubHome.replyFailed', { error: errorCopy(e, tr, 'clubHome.replyFailed') }),
+					'error'
+				);
+				return;
+			}
 			replyDrafts = { ...replyDrafts, [postId]: '' };
-			const replies = await fetchPostReplies(postId);
-			expandedThreads = { ...expandedThreads, [postId]: replies };
+			await readReplies(postId);
 			// Refresh reply counts on the top-level post list.
 			await readFeed(club.id);
-		} catch (e) {
-			// The draft is only cleared once the write lands, so it is still
-			// in the box to send again.
-			showToast(
-				tr('clubHome.replyFailed', { error: errorCopy(e, tr, 'clubHome.replyFailed') }),
-				'error'
-			);
 		} finally {
 			replyBusyId = null;
 		}
@@ -1639,6 +1671,14 @@
 												</div>
 											</div>
 										{/each}
+										{#if repliesUnread[post.id]}
+											<div class="error replies-unread" role="alert" data-testid="club-replies-error">
+												<span>{repliesUnread[post.id]}</span>
+												<button type="button" class="link-btn" onclick={handsFocus(() => readReplies(post.id), ['[data-testid="club-replies-error"] button', `#club-reply-${post.id}`])}>
+													{tr('clubHome.retry')}
+												</button>
+											</div>
+										{/if}
 										<form
 											class="reply-form"
 											onsubmit={(e) => {
@@ -2561,6 +2601,18 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
+	}
+
+	.replies-unread {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.75rem;
+	}
+
+	.replies-unread .link-btn {
+		color: inherit;
+		text-decoration: underline;
 	}
 
 	.reply {

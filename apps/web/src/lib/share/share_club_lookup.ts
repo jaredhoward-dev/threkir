@@ -11,6 +11,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { thrownMessage } from '../core/supabase_error';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedClub {
 	id: string;
@@ -21,7 +22,7 @@ export interface SharedClub {
 	location_label: string | null;
 }
 
-export interface SharedClubLookup {
+export interface SharedClubLookup extends SharedLookupState {
 	club: SharedClub | null;
 }
 
@@ -30,16 +31,21 @@ export interface SharedClubLookupConfig {
 	supabaseAnonKey: string;
 }
 
+const { missing, unread } = emptyAnswers<SharedClubLookup>({ club: null });
+
 /// Fetch a public club by slug. Returns `{ club: null }` when config is
-/// missing, the club doesn't exist / isn't public (anon RLS returns
-/// nothing), or the fetch throws (logged, not surfaced).
+/// missing or the club doesn't exist / isn't public (anon RLS returns
+/// nothing), marked `unread` when the fetch fails (logged).
 export async function lookupSharedClub(
 	slug: string,
 	config: SharedClubLookupConfig | null,
 ): Promise<SharedClubLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { club: null };
+		return missing;
 	}
+	// Postgres text cannot hold a NUL, so `/share/club/%00` would come back as
+	// an error and read as an outage. It is a name no club can have.
+	if (slug.includes('\0')) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -60,12 +66,12 @@ export async function lookupSharedClub(
 			.maybeSingle();
 		if (error) {
 			console.error('[share-club] upstream_unreachable');
-			return { club: null };
+			return unread;
 		}
-		if (!club) return { club: null };
+		if (!club) return missing;
 		const c = club as Record<string, unknown>;
 		// Defence-in-depth: RLS already blocks a private club for anon.
-		if (c.is_public === false) return { club: null };
+		if (c.is_public === false) return missing;
 		return {
 			club: {
 				id: c.id as string,
@@ -75,12 +81,13 @@ export async function lookupSharedClub(
 				avatar_url: (c.avatar_url as string | null) ?? null,
 				location_label: (c.location_label as string | null) ?? null,
 			},
+			unread: false,
 		};
 	} catch (err) {
 		console.error(
 			'[share-club] upstream_unreachable',
 			thrownMessage(err),
 		);
-		return { club: null };
+		return unread;
 	}
 }

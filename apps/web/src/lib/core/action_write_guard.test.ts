@@ -62,6 +62,7 @@ test('every delete the trash can take goes through deleteItem (§ 3225)', () => 
 	for (const [fn, kind] of [
 		['deleteFoodEntry', 'food'],
 		['deleteGymWorkout', 'gym_workout'],
+		['discardGymSession', 'gym_workout'],
 		['deleteGymRoutine', 'gym_routine'],
 		['deleteSessionPlan', 'session_plan'],
 	]) {

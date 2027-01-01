@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { PacingOutcome, PacingPhase } from '#lib/social/session_pacing.ts';
+	import type { CatchUpPlace } from '#lib/social/session_resume.ts';
 
 	/** Where a resumed session picks up (session_resume.ts resolveResume). */
 	export interface RunnerResume {
@@ -7,6 +8,7 @@
 		outcomes: (PacingOutcome | null)[];
 		activeMs: number;
 		startedAtMs: number;
+		catchUp: CatchUpPlace | null;
 	}
 
 	/** What the host persists after every transition and every few seconds. */
@@ -16,6 +18,7 @@
 		outcomes: (PacingOutcome | null)[];
 		activeMs: number;
 		startedAtMs: number;
+		catchUp: CatchUpPlace | null;
 	}
 </script>
 
@@ -24,11 +27,14 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import SessionEndDialog from '#lib/components/SessionEndDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import ExerciseDemo from '#lib/components/ExerciseDemo.svelte';
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
 	import SessionProgressStrip from '#lib/components/SessionProgressStrip.svelte';
 	import SessionSummary from '#lib/components/SessionSummary.svelte';
+	import SessionVoiceButton from '#lib/components/SessionVoiceButton.svelte';
+	import SessionVoiceNote from '#lib/components/SessionVoiceNote.svelte';
 	import { sessionPhaseStatus } from '#lib/components/session_phase_line.ts';
 	import { sessionProgress, type SessionOutlineBlock } from '#lib/social/session_outline.ts';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
@@ -42,7 +48,6 @@
 		DEFAULT_PACING,
 		isTimedStep,
 		pacingRemainingS,
-		startPacing,
 		tapPacing,
 		tickPacing,
 		type PacingConfig,
@@ -55,10 +60,20 @@
 		accrueActiveMs,
 		hasCompletedMovement,
 		measuredDurationS,
-		resumePacing,
 		resumeResults,
 		sessionIdleSinceMs
 	} from '#lib/social/session_resume.ts';
+	import { SessionVoice } from '#lib/social/session_voice_player.svelte.ts';
+	import {
+		beginCatchUp,
+		beginSession,
+		continueSession,
+		endCatchUp,
+		playOutcomes,
+		playPlace,
+		resumeCatchUp,
+		type SessionPlay
+	} from '#lib/social/session_catch_up.ts';
 	import { loadExerciseDemos } from '#lib/exercise_demos/load.ts';
 	import { matchExerciseDemo, type DemoLibrary } from '#lib/exercise_demos/match.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
@@ -85,12 +100,15 @@
 			durationS: number | null,
 			startedAtMs: number
 		) => void | Promise<void>;
+		/** Stop now and carry on later: closes the player, unless the place could
+		    not be kept, which the host says. */
+		onstop: (progress: RunnerProgress) => void;
 		oncancel: () => void;
 	}
 
 	let {
 		plan,
-		steps,
+		steps: planSteps,
 		outline,
 		checkinScore = null,
 		demonstration,
@@ -98,6 +116,7 @@
 		onprogress,
 		onfinish,
 		onendearly,
+		onstop,
 		oncancel
 	}: Props = $props();
 
@@ -110,18 +129,24 @@
 		...DEFAULT_PACING,
 		waitBetweenSteps: plan.wait_between_steps
 	});
-	const pacingSteps: PacingStep[] = $derived(steps);
 
-	let pacing = $state<PacingState>(
-		untrack(() =>
-			resumeFrom
-				? resumePacing(steps, resumeFrom.index, resumeFrom.outcomes, clock())
-				: startPacing(steps, clock(), {
-						...DEFAULT_PACING,
-						waitBetweenSteps: plan.wait_between_steps
-					})
-		)
-	);
+	const opening = untrack((): SessionPlay => {
+		const now = clock();
+		if (!resumeFrom) return beginSession(planSteps, now, config);
+		const { index, outcomes, catchUp } = resumeFrom;
+		return catchUp
+			? resumeCatchUp(planSteps, index, outcomes, catchUp, now)
+			: continueSession(planSteps, index, outcomes, now);
+	});
+	/// What is being played: the session, or one movement of it again from the
+	/// summary. `steps` and `pacing` count in it, `planSteps` in the plan.
+	let leg = $state.raw(opening.leg);
+	let pacing = $state<PacingState>(opening.pacing);
+	const steps = $derived(leg.order.map((i) => planSteps[i]));
+	const pacingSteps: PacingStep[] = $derived(steps);
+	const catchingUp = $derived(leg.session !== null);
+	const outcomes = $derived(playOutcomes({ leg, pacing }, planSteps));
+	const place = $derived(playPlace({ leg, pacing }, planSteps));
 	let nowMs = $state(clock());
 	const startedAtMs = untrack(() => resumeFrom?.startedAtMs ?? Date.now());
 	let activeMs = $state(untrack(() => resumeFrom?.activeMs ?? 0));
@@ -137,6 +162,9 @@
 	let summary = $state<'complete' | 'early' | null>(null);
 	let saving = $state(false);
 	let summaryHeading = $state<HTMLHeadingElement | null>(null);
+	let caughtUpMs: number | null = null;
+	/// The summary up now came from doing one movement again.
+	let caughtUp = $state(false);
 
 	let runnerEl = $state<HTMLDivElement | null>(null);
 	let prevFocus: HTMLElement | null = null;
@@ -188,15 +216,32 @@
 	}
 	const shownPhase = $derived(phase === 'paused' ? pacing.pausedFrom : phase);
 	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
+	const voice = new SessionVoice(() =>
+		summary === 'early' || caughtUp
+			? null
+			: {
+					leg,
+					ending: catchingUp || !canSave ? 'summary' : 'complete',
+					steps,
+					pacing,
+					remainingS
+				}
+	);
 	// Spoken once per phase change by the always-mounted status region; the
 	// countdown itself is a silent role="timer" (decisions § 736).
 	// A movement with repeats also says each hold and rest with its repeat.
-	const phaseStatus = $derived(sessionPhaseStatus(m, current, steps[currentIndex + 1] ?? null, shownPhase));
+	// Empty while the voice is heard: it says the same, and the two would talk
+	// over each other (decisions § 3670).
+	const phaseStatus = $derived(
+		voice.audible
+			? ''
+			: sessionPhaseStatus(m, current, steps[currentIndex + 1] ?? null, shownPhase)
+	);
 	const progress = $derived(
-		sessionProgress(outline, steps, pacing.outcomes, summary === null ? currentIndex : null)
+		sessionProgress(outline, planSteps, outcomes, summary === null ? place.index : null)
 	);
 	/// The same counts with nothing current, for the choice to end here.
-	const soFar = $derived(sessionProgress(outline, steps, pacing.outcomes, null));
+	const soFar = $derived(sessionProgress(outline, planSteps, outcomes, null));
 	const stripLabel = $derived(
 		[
 			summary === null
@@ -233,14 +278,23 @@
 			onSelect: () => tap('back'),
 			testid: 'session-back'
 		},
-		{
-			id: 'end',
-			label: m('session.run.abandon'),
-			description: m('session.run.endHint'),
-			icon: 'close',
-			onSelect: askEnd,
-			testid: 'session-end'
-		}
+		catchingUp
+			? {
+					id: 'summary',
+					label: m('session.run.backToSummary'),
+					description: m('session.run.backToSummaryHint'),
+					icon: 'arrow_back',
+					onSelect: leaveCatchUp,
+					testid: 'session-catch-up-end'
+				}
+			: {
+					id: 'end',
+					label: m('session.run.abandon'),
+					description: m('session.run.endHint'),
+					icon: 'close',
+					onSelect: askEnd,
+					testid: 'session-end'
+				}
 	]);
 	const canPause = $derived(
 		phase === 'paused' ||
@@ -258,6 +312,7 @@
 			const before = pacing;
 			advance(clock());
 			pacing = tickPacing(pacing, pacingSteps, nowMs, config);
+			if (catchingUp && pacing.phase === 'done') return finishCatchUp();
 			if (
 				pacing.index !== before.index ||
 				pacing.phase !== before.phase ||
@@ -284,17 +339,19 @@
 		nowMs = now;
 	}
 
+	const progressNow = (): RunnerProgress => ({
+		...place,
+		phase: pacing.phase,
+		outcomes,
+		activeMs: Math.round(activeMs),
+		startedAtMs
+	});
+
 	function report() {
 		savedMs = nowMs;
 		if (!onprogress) return;
 		try {
-			onprogress({
-				index: pacing.index,
-				phase: pacing.phase,
-				outcomes: pacing.outcomes,
-				activeMs: Math.round(activeMs),
-				startedAtMs
-			});
+			onprogress(progressNow());
 		} catch (e) {
 			// L4 auxiliary: a failed save must never stop the workout.
 			console.error('session runner progress save failed', e);
@@ -304,7 +361,39 @@
 	function tap(kind: PacingTap) {
 		advance(clock());
 		pacing = tapPacing(pacing, pacingSteps, kind, nowMs, config);
+		if (catchingUp && pacing.phase === 'done') return finishCatchUp();
 		report();
+	}
+
+	function play(next: SessionPlay) {
+		({ leg, pacing } = next);
+	}
+
+	/// The time spent reading the summary is not counted.
+	function catchUp(itemId: string) {
+		if (saving || finished) return;
+		nowMs = clock();
+		sampleMs = nowMs;
+		play(beginCatchUp({ leg, pacing }, planSteps, itemId, nowMs, config));
+		summary = null;
+		caughtUp = false;
+		report();
+		runnerEl?.focus();
+	}
+
+	function finishCatchUp() {
+		if (pacing.phase === 'done') voice.catchLine();
+		else voice.stop();
+		play(endCatchUp({ leg, pacing }, planSteps, nowMs));
+		caughtUpMs = nowMs;
+		caughtUp = true;
+		report();
+		void showSummary(pacing.phase === 'done' ? 'complete' : 'early');
+	}
+
+	function leaveCatchUp() {
+		advance(clock());
+		finishCatchUp();
 	}
 
 	$effect(() => {
@@ -315,12 +404,15 @@
 		confirmEnd = false;
 		summary = kind;
 		await tick();
-		summaryHeading?.focus();
+		// The heading and the voice say the same words.
+		(kind === 'complete' && voice.audible && !caughtUp ? runnerEl : summaryHeading)?.focus();
 	}
 
 	/// Back from an early summary: the time spent reading it is not counted.
 	function returnToRun() {
+		if (saving || finished) return;
 		summary = null;
+		caughtUp = false;
 		nowMs = clock();
 		sampleMs = nowMs;
 		keepGoing();
@@ -330,18 +422,20 @@
 	/// The host logs the session and closes the player, whether or not the
 	/// save lands: a failed one is retried from the plan page.
 	async function save() {
-		if (saving) return;
+		if (saving || !canSave) return;
+		// A movement that ran out puts Save session where Finish move was.
+		if (caughtUpMs !== null && clock() - caughtUpMs < config.doubleTapMs) return;
 		saving = true;
 		finished = true;
-		const results = resumeResults(steps, pacing.outcomes);
+		const results = resumeResults(planSteps, outcomes);
 		if (summary === 'early') await onendearly(results, measured(), startedAtMs);
-		else onfinish(results, computeSessionAdherence(steps, results), measured(), startedAtMs);
+		else onfinish(results, computeSessionAdherence(planSteps, results), measured(), startedAtMs);
 	}
 
-	const measured = () =>
-		measuredDurationS(activeMs, steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0);
+	const plannedS = $derived(planSteps.at(-1)?.cumulativeS ?? 0);
+	const measured = () => measuredDurationS(activeMs, plannedS);
 
-	const canSave = $derived(hasCompletedMovement(resumeResults(steps, pacing.outcomes)));
+	const canSave = $derived(hasCompletedMovement(resumeResults(planSteps, outcomes)));
 
 	// The guard against a double tap must not swallow the hold the dialog
 	// puts on the clock.
@@ -365,6 +459,13 @@
 		confirmEnd = false;
 		if (heldForDialog && pacing.phase === 'paused') togglePauseUnguarded();
 		heldForDialog = false;
+	}
+
+	/// With nothing done there is nothing to lose, so nothing to ask.
+	function askDiscard() {
+		if (saving) return;
+		if (canSave) confirmDiscard = true;
+		else discard();
 	}
 
 	function discard() {
@@ -413,8 +514,9 @@
 				// An open menu takes Escape itself.
 				if (runnerEl?.querySelector('[role="menu"]')) return;
 				e.stopPropagation();
-				if (summary === 'early') returnToRun();
-				else if (summary === 'complete') confirmDiscard = true;
+				if (summary === null && catchingUp) leaveCatchUp();
+				else if (summary === 'early') returnToRun();
+				else if (summary === 'complete') askDiscard();
 				else askEnd();
 				return;
 			}
@@ -486,6 +588,7 @@
 						aria-label={m('session.run.keepGoing')}
 						title={m('session.run.keepGoing')}
 						onclick={returnToRun}
+						aria-disabled={saving}
 						data-testid="session-summary-back"
 					>
 						<span class="material-symbols" aria-hidden="true">arrow_back</span>
@@ -494,27 +597,43 @@
 				<h2 class="summary-title" tabindex="-1" bind:this={summaryHeading}>
 					{progress.done === progress.total
 						? m('session.run.complete')
-						: m('session.run.statusPartial')}
+						: canSave
+							? m('session.run.statusPartial')
+							: m('session.run.summary')}
 				</h2>
 			</header>
 		{:else}
 			<header class="bar">
-				<button
-					type="button"
-					class="bar-btn"
-					aria-label={m('session.run.abandon')}
-					title={m('session.run.abandon')}
-					onclick={askEnd}
-					data-testid="session-abandon"
-				>
-					<span class="material-symbols" aria-hidden="true">close</span>
-				</button>
+				{#if catchingUp}
+					<button
+						type="button"
+						class="bar-btn"
+						aria-label={m('session.run.backToSummary')}
+						title={m('session.run.backToSummary')}
+						onclick={leaveCatchUp}
+						data-testid="session-catch-up-back"
+					>
+						<span class="material-symbols" aria-hidden="true">arrow_back</span>
+					</button>
+				{:else}
+					<button
+						type="button"
+						class="bar-btn"
+						aria-label={m('session.run.abandon')}
+						title={m('session.run.abandon')}
+						onclick={askEnd}
+						data-testid="session-abandon"
+					>
+						<span class="material-symbols" aria-hidden="true">close</span>
+					</button>
+				{/if}
 				<p class="count" data-testid="session-movement-count">
 					{m('session.run.movementCount', {
 						index: progress.currentNumber,
 						total: progress.total
 					})}
 				</p>
+				<SessionVoiceButton {voice} />
 				<ActionMenu
 					items={menuItems}
 					label={m('session.run.menu')}
@@ -523,6 +642,7 @@
 					testid="session-menu"
 				/>
 			</header>
+			<SessionVoiceNote problem={voice.problem} />
 		{/if}
 		<div class="strip"><SessionProgressStrip {progress} label={stripLabel} /></div>
 
@@ -530,28 +650,34 @@
 			<SessionSummary
 				{progress}
 				activeS={measured() ?? 0}
-				plannedS={steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0}
+				{plannedS}
 				{checkinScore}
+				oncatchup={catchUp}
 			/>
+			{#if !canSave}
+				<p class="nothing" data-testid="session-summary-nothing">{m('session.run.nothingDone')}</p>
+			{/if}
 			<div class="summary-actions">
 				<button
 					type="button"
 					class="btn btn-outline"
-					onclick={() => (confirmDiscard = true)}
-					disabled={saving}
+					onclick={askDiscard}
+					aria-disabled={saving}
 					data-testid="session-summary-discard"
 				>
 					{m('session.run.discardConfirm')}
 				</button>
-				<button
-					type="button"
-					class="btn btn-primary"
-					onclick={save}
-					aria-disabled={saving}
-					data-testid="session-summary-save"
-				>
-					{m('session.run.save')}
-				</button>
+				{#if canSave}
+					<button
+						type="button"
+						class="btn btn-primary"
+						onclick={save}
+						aria-disabled={saving}
+						data-testid="session-summary-save"
+					>
+						{m('session.run.save')}
+					</button>
+				{/if}
 			</div>
 		{:else if current}
 			<SessionExecutionBand
@@ -563,6 +689,7 @@
 				paused={phase === 'paused'}
 				{remainingS}
 				{canPause}
+				{catchingUp}
 				demonstration={demonstration ?? (demo ? exerciseDemo : undefined)}
 				onStart={() => tap('start')}
 				onDone={() => tap('done')}
@@ -573,21 +700,21 @@
 	</div>
 </div>
 
-<ConfirmDialog
+<SessionEndDialog
 	open={confirmEnd}
-	title={m('session.run.endTitle')}
-	message={canSave
-		? m('session.run.endBody', { done: soFar.done + soFar.partial, total: soFar.total })
-		: m('session.run.nothingDone')}
-	cancelLabel={m('session.run.keepGoing')}
-	confirmLabel={canSave ? m('session.run.reviewAndSave') : m('session.run.discardConfirm')}
-	danger={!canSave}
-	onconfirm={canSave ? () => showSummary('early') : discard}
-	altLabel={canSave ? m('session.run.discardConfirm') : undefined}
-	altDanger
-	onalt={discard}
-	oncancel={keepGoing}
-	data-testid="session-abandon-dialog"
+	done={soFar.done + soFar.partial}
+	total={soFar.total}
+	{canSave}
+	onreview={() => {
+		voice.stop();
+		void showSummary('early');
+	}}
+	onstop={() => {
+		voice.stop();
+		onstop(progressNow());
+	}}
+	onkeepgoing={keepGoing}
+	ondiscard={discard}
 />
 
 <ConfirmDialog
@@ -653,6 +780,20 @@
 		font-weight: 700;
 		text-align: center;
 	}
+	/* In large text on a narrow phone the count takes the line under the
+	   buttons, which no longer leave it a word's width. */
+	@media (max-width: 14rem) {
+		.bar:has(.count) {
+			flex-wrap: wrap;
+		}
+		.count {
+			order: 1;
+			flex-basis: 100%;
+		}
+		.bar > .bar-btn:first-child {
+			margin-inline-end: auto;
+		}
+	}
 	.summary-title {
 		margin: 0;
 		padding: 0 var(--space-sm);
@@ -667,10 +808,15 @@
 		padding: var(--space-sm) var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
 		border-top: 1px solid var(--color-border);
 	}
+	.nothing {
+		margin: 0;
+		padding: var(--space-sm) var(--space-md);
+		text-align: center;
+	}
 	.summary-actions .btn {
 		min-height: 3.25rem;
 	}
-	.summary-actions .btn-primary {
+	.summary-actions :is(.btn-primary, .btn:only-child) {
 		flex: 1;
 	}
 </style>

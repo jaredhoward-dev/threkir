@@ -6,6 +6,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import RunMap from '#lib/components/RunMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
@@ -234,6 +235,8 @@
 				/>
 			</div>
 		</section>
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content" id="main-content">
 			<div class="notfound-card">

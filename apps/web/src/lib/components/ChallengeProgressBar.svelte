@@ -170,7 +170,7 @@
 		}
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.label,
 		.pace {
 			flex-wrap: wrap;

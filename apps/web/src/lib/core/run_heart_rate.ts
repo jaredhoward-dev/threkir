@@ -64,8 +64,9 @@ export interface HeartRateStore {
 	consented(): Promise<boolean>;
 	/// The run as it is now, or null when it is gone.
 	row(): Promise<{ hasAverage: boolean; hasSeries: boolean; hasTrack: boolean } | null>;
-	/// False too when the map's file is gone (`storedTrackIsGone`). Throws when
-	/// the map cannot be read: not knowing is not "no".
+	/// False too when the map's file is gone or corrupt (`storedTrackIsGone`,
+	/// `storedTrackIsCorrupt`). Throws when the map did not load: not knowing is
+	/// not "no".
 	trackHasHeartRate(): Promise<boolean>;
 	/// False when the run has an average by now, or the account kept none.
 	giveAverage(): Promise<boolean>;

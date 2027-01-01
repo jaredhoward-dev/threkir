@@ -110,7 +110,17 @@ Future<void> _openDobRow(WidgetTester tester, AppLocalizations l10n) async {
 
 /// Drive the calendar from its year grid to a confirmed date. The picker
 /// opens on the year list (#222), so pick a year, then a day, then confirm.
+/// The list opens near today's year less a few decades, so the year asked for
+/// may be built only once it is scrolled back to.
 Future<void> _pickDate(WidgetTester tester, {required int year}) async {
+  await tester.scrollUntilVisible(
+    find.text('$year'),
+    -50,
+    scrollable: find.descendant(
+        of: find.byType(YearPicker), matching: find.byType(Scrollable)),
+  );
+  await tester.ensureVisible(find.text('$year'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('$year'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('15').first);

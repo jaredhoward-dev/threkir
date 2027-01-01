@@ -16,8 +16,9 @@ test('renderRouteOgPng — null config renders the generic branded card (valid P
 	// No Supabase config → lookupSharedRoute short-circuits to a missing
 	// route → the title-only "generic branded card" is rendered. This is
 	// the private/deleted/never-existed path the og endpoint serves at 200.
-	const png = await renderRouteOgPng('does-not-exist', null);
+	const { png, unread } = await renderRouteOgPng('does-not-exist', null);
 	assert.ok(Buffer.isBuffer(png));
+	assert.equal(unread, false, 'no config is not a failed read');
 	assert.ok(png.length > 0);
 	// Real PNG bytes, not a JSON error body or the 1x1 transparent
 	// last-ditch fallback being mistaken for a broken render.

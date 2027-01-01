@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import type { MockRoute } from '../fixtures/mock-route';
 import type { Page } from '@playwright/test';
 
 import { USER_A } from '../fixtures/users';
@@ -141,6 +142,94 @@ test.describe('/routes/new — Draw mode', () => {
 		await expect(match).toContainText('Too far from your drawing');
 		await expect(page.locator('.routing-error')).toContainText('match only');
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeDisabled();
+	});
+
+	/** Holds the elevations a match waits for, once its pins are placed. */
+	async function holdElevations(mockRoute: MockRoute, page: Page) {
+		let asked = 0;
+		await page.unroute('https://api.open-meteo.com/**');
+		await mockRoute(page, 'https://api.open-meteo.com/**', async () => {
+			asked++;
+			await new Promise(() => {});
+		});
+		return () => asked;
+	}
+
+	const routeData = (page: Page) =>
+		page.evaluate(() =>
+			(
+				window as unknown as {
+					__routeBuilder: { getRouteData: () => { waypoints: Pt[]; coordinates: [number, number][] } };
+				}
+			).__routeBuilder.getRouteData(),
+		);
+
+	function startDrawing(page: Page, pts: Pt[]) {
+		return page.evaluate((points) => {
+			void (
+				window as unknown as { __routeBuilder: { drawShape: (p: Pt[]) => Promise<void> } }
+			).__routeBuilder.drawShape(points);
+		}, pts);
+	}
+
+	async function followsTheDrawing(mockRoute: MockRoute, page: Page) {
+		await mockRoute(page, '**/api/routes/osrm/**', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					code: 'Ok',
+					routes: [{ geometry: { coordinates: routeCoords(route.request().url()) }, distance: 1000 }],
+				}),
+			}),
+		);
+	}
+
+	test('cancelling a match on an empty map leaves it empty', async ({ page, mockRoute }) => {
+		await followsTheDrawing(mockRoute, page);
+		await openBuilder(page);
+		const asked = await holdElevations(mockRoute, page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await startDrawing(page, await squareAroundCentre(page));
+		await expect.poll(asked).toBeGreaterThan(0);
+
+		await page.getByRole('button', { name: /Cancel generating/ }).click();
+		await expect(page.locator('.routing-indicator')).toHaveCount(0);
+		await expect(page.locator('.maplibregl-marker .waypoint-marker-label')).toHaveCount(0);
+		expect((await routeData(page)).waypoints).toEqual([]);
+		await expect(page.getByTestId('art-match')).toHaveCount(0);
+
+		// The next point is the first one, with nothing hidden beside it.
+		await page.getByRole('button', { name: 'Add point' }).first().click();
+		expect((await routeData(page)).waypoints).toHaveLength(1);
+	});
+
+	test('cancelling a match puts back the drawing that was there, with its score', async ({ page, mockRoute }) => {
+		await followsTheDrawing(mockRoute, page);
+		await openBuilder(page);
+		const square = await squareAroundCentre(page);
+		await draw(page, square);
+		const match = page.getByTestId('art-match');
+		await expect(match).toContainText('100%');
+		const save = page.getByRole('button', { name: /Save Route/ });
+		await expect(save).toBeEnabled();
+		const before = await routeData(page);
+		const stats = await page.locator('.builder-stat-value').allTextContents();
+
+		const asked = await holdElevations(mockRoute, page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await startDrawing(
+			page,
+			square.map((p) => ({ lat: p.lat + 0.02, lng: p.lng })),
+		);
+		await expect.poll(asked).toBeGreaterThan(0);
+		await expect(save).toBeDisabled();
+
+		await page.getByRole('button', { name: /Cancel generating/ }).click();
+		await expect(save).toBeEnabled();
+		expect(await routeData(page)).toEqual(before);
+		expect(await page.locator('.builder-stat-value').allTextContents()).toEqual(stats);
+		await expect(match).toContainText('100%');
 	});
 
 	test('a drawing with no road nearby names the problem', async ({ page }) => {

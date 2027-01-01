@@ -5,6 +5,9 @@ import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
 import 'offline_sync_store.dart';
 
+/// How many saved meals, or recipes, one read brings.
+const _kPage = 100;
+
 /// Another owner's store writes the same files: Today's Log food form deletes
 /// saved foods, and an answer in Waiting for you changes them. Without this,
 /// one still waiting to be sent came back with the account's copy, and its
@@ -20,7 +23,7 @@ Future<bool> readSavedMeals(ApiClient api, LocalMealTemplateStore store,
   try {
     var taken = false;
     await store.refreshWith(() async {
-      final summaries = await api.fetchMealTemplates();
+      final summaries = await api.fetchMealTemplates(limit: _kPage);
       final detailed = <({
         Map<String, dynamic> template,
         List<StoredMealTemplateItem> items
@@ -35,11 +38,18 @@ Future<bool> readSavedMeals(ApiClient api, LocalMealTemplateStore store,
           ],
         ));
       }
-      return detailed;
-    }, (detailed) async {
+      return (
+        rows: detailed,
+        // By the summaries: one deleted since has no detail, and the page was
+        // full all the same.
+        start: summaries.length < _kPage
+            ? null
+            : startOfFullPage([for (final s in summaries) s.lastModifiedAt]),
+      );
+    }, (answer) async {
       if (leftAccount()) return;
       await rereadStore(store);
-      await store.replaceFromServer(detailed);
+      await store.replaceFromServer(answer.rows, windowStart: answer.start);
       taken = true;
     });
     if (!taken) return false;
@@ -57,7 +67,7 @@ Future<bool> readSavedRecipes(ApiClient api, LocalRecipeStore store,
   try {
     var taken = false;
     await store.refreshWith(() async {
-      final summaries = await api.fetchRecipes();
+      final summaries = await api.fetchRecipes(limit: _kPage);
       final detailed = <({
         Map<String, dynamic> recipe,
         List<StoredRecipeIngredient> ingredients
@@ -72,11 +82,18 @@ Future<bool> readSavedRecipes(ApiClient api, LocalRecipeStore store,
           ],
         ));
       }
-      return detailed;
-    }, (detailed) async {
+      return (
+        rows: detailed,
+        // By the summaries: one deleted since has no detail, and the page was
+        // full all the same.
+        start: summaries.length < _kPage
+            ? null
+            : startOfFullPage([for (final s in summaries) s.lastModifiedAt]),
+      );
+    }, (answer) async {
       if (leftAccount()) return;
       await rereadStore(store);
-      await store.replaceFromServer(detailed);
+      await store.replaceFromServer(answer.rows, windowStart: answer.start);
       taken = true;
     });
     if (!taken) return false;

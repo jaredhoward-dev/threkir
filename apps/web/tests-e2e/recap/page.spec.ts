@@ -1,11 +1,9 @@
 import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
-import { browserYear } from '../fixtures/dates';
+import { SEEDED_YEAR } from '../fixtures/dates';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
-
-const CURRENT_YEAR = browserYear();
 
 test.describe('/recap/[year] — anon visitor', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
@@ -15,8 +13,8 @@ test.describe('/recap/[year] — anon visitor', () => {
 	});
 
 	test('valid year still loads (no auth-wall redirect)', async ({ page }) => {
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page).toHaveURL(new RegExp(`/recap/${CURRENT_YEAR}`));
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page).toHaveURL(new RegExp(`/recap/${SEEDED_YEAR}`));
 		await expect(page.getByText(/Sign in to see your year/)).toBeVisible();
 	});
 
@@ -61,9 +59,9 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	test('current-year recap renders hero + cards + monthly chart', async ({ page }) => {
-		await page.goto(`/recap/${CURRENT_YEAR}`);
+		await page.goto(`/recap/${SEEDED_YEAR}`);
 
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
@@ -112,8 +110,8 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 	});
 
 	test('Share recap button is visible on the populated path', async ({ page }) => {
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 		await expect(page.getByRole('button', { name: 'Share recap' })).toBeVisible();
@@ -143,8 +141,8 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 			});
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
@@ -161,10 +159,10 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 			() => (window as unknown as { __shared: Record<string, unknown> }).__shared
 		)) as Record<string, unknown>;
 		expect(payload.fileCount).toBe(1);
-		expect(payload.fileName).toBe(`threkir-${CURRENT_YEAR}.png`);
+		expect(payload.fileName).toBe(`threkir-${SEEDED_YEAR}.png`);
 		expect(payload.fileType).toBe('image/png');
 		expect(payload.fileSize as number).toBeGreaterThan(0);
-		expect(payload.title).toBe(`My ${CURRENT_YEAR} in running`);
+		expect(payload.title).toBe(`My ${SEEDED_YEAR} in running`);
 		void shared;
 	});
 
@@ -187,8 +185,8 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 			});
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 		await page.getByRole('button', { name: 'Share as story' }).click();
@@ -199,7 +197,7 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 					page.evaluate(() => (window as unknown as { __shared?: unknown }).__shared ?? null),
 				{ timeout: 5_000 }
 			)
-			.toEqual({ fileName: `threkir-${CURRENT_YEAR}-story.png`, size: [1080, 1920] });
+			.toEqual({ fileName: `threkir-${SEEDED_YEAR}-story.png`, size: [1080, 1920] });
 	});
 
 	test('Share recap downloads the card image when file-share is unavailable', async ({ page }) => {
@@ -208,15 +206,15 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 			Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
 		const downloadPromise = page.waitForEvent('download', { timeout: 8_000 });
 		await page.getByRole('button', { name: 'Share recap' }).click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toBe(`threkir-${CURRENT_YEAR}.png`);
+		expect(download.suggestedFilename()).toBe(`threkir-${SEEDED_YEAR}.png`);
 	});
 
 	test('Falls back to clipboard text when card rendering fails', async ({
@@ -234,8 +232,8 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 			HTMLCanvasElement.prototype.getContext = () => null as never;
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
@@ -247,14 +245,14 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 		});
 
 		const clipText = await page.evaluate(() => navigator.clipboard.readText());
-		expect(clipText).toContain(`My ${CURRENT_YEAR} in running`);
+		expect(clipText).toContain(`My ${SEEDED_YEAR} in running`);
 		expect(clipText).toMatch(/Longest run:/);
 		expect(clipText).toMatch(/Best streak:/);
 		expect(clipText).toMatch(/Top week:/);
 	});
 
 	test('monthly recap route renders the month card', async ({ page }) => {
-		await page.goto(`/recap/${CURRENT_YEAR}/1`);
+		await page.goto(`/recap/${SEEDED_YEAR}/1`);
 		// The seed user has runs across the current year; January may or may not
 		// be populated, so accept either the populated hero or the empty hero —
 		// the point is the route resolves with a month-scoped card, never a 500.
@@ -266,7 +264,7 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 	});
 
 	test('out-of-range month falls through to the invalid-month hint', async ({ page }) => {
-		await page.goto(`/recap/${CURRENT_YEAR}/13`);
+		await page.goto(`/recap/${SEEDED_YEAR}/13`);
 		await expect(page.getByText(/Pick a month between/)).toBeVisible({ timeout: 10_000 });
 	});
 
@@ -286,12 +284,12 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 			});
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
-		await page.getByRole('button', { name: `Share my ${CURRENT_YEAR}` }).click();
+		await page.getByRole('button', { name: `Share my ${SEEDED_YEAR}` }).click();
 
 		await expect
 			.poll(

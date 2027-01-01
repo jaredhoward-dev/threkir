@@ -7,7 +7,7 @@
 import type { VisibilitySource } from '../format/local_day_ticker';
 import type { RaceSessionStatus } from '../types';
 import { RACE_ARM_AFTER_MS, RACE_ARM_LEAD_MS } from '../social/event_primary';
-import type { ReadOrder, TurnLands } from './change_reads';
+import type { ReadOrder, ReadTurn } from './change_reads';
 import { LIVE_STALE_AFTER_MS } from './live_freshness';
 
 /// The live board while its race runs: 6 to 7.5 seconds with the jitter
@@ -35,11 +35,13 @@ export const RACE_REARM_POLL_MS = 30_000;
 export const RACE_REARM_POLL_CAP_MS = 120_000;
 /// Results once the race has finished: they come in late and few, the read is
 /// the whole list, and the field's spectators are still there. Two hours of
-/// watching is at most sixty asks a tab; then the page says it has stopped
-/// (decisions § 3459).
+/// watching is at most sixty asks a tab, and a last ask that fails is asked up
+/// to three times more; then the page says it has stopped (decisions §§ 3459,
+/// 3654).
 export const RACE_RESULTS_POLL_MS = 120_000;
 export const RACE_RESULTS_POLL_CAP_MS = 600_000;
 export const RACE_RESULTS_POLL_FOR_MS = 2 * 3_600_000;
+export const RACE_RESULTS_LAST_TRIES = 3;
 /// Failures in a row before the event page says its race is old: one dropped
 /// answer is not news.
 export const RACE_ROW_TELL_AFTER = 3;
@@ -110,6 +112,9 @@ export interface RacePollOptions<T> {
 	/// Ends the poll with the first ask answered or failed this long after it
 	/// began, so a tab shown again later still asks once.
 	lastMs?: number;
+	/// How many more times that ask is made while it fails, at the poll's own
+	/// backoff. None unless given.
+	lastTries?: number;
 	/// Called after that ask's own `apply` or `onFail`.
 	onEnd?: () => void;
 	ask: () => Promise<T>;
@@ -140,6 +145,7 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	let ended = false;
 	let failures = 0;
 	let turn = 0;
+	let triesLeft = o.lastTries ?? 0;
 	const startedAt = deps.now();
 
 	const base = () => (typeof o.baseMs === 'number' ? o.baseMs : o.baseMs());
@@ -157,7 +163,8 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 		if (!ended && visible()) timer = deps.setTimeout(beat, ms);
 	};
 	const next = () => {
-		if (o.lastMs !== undefined && deps.now() - startedAt >= o.lastMs) {
+		const last = o.lastMs !== undefined && deps.now() - startedAt >= o.lastMs;
+		if (last && (failures === 0 || triesLeft-- <= 0)) {
 			stop();
 			return true;
 		}
@@ -219,30 +226,26 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	return stop;
 }
 
-export type { TurnLands };
-
 export interface TurnPollOptions<T> {
 	ask: () => Promise<T>;
-	apply: (value: T, lands: TurnLands) => void;
-	onFail: (failures: number, err: unknown, lands: TurnLands) => void;
+	apply: (value: T, turn: ReadTurn) => void;
+	onFail: (failures: number, err: unknown, turn: ReadTurn) => void;
 }
 
 /// Gives each ask of a poll a turn among the page's other reads, taken as the
-/// ask begins, so its answer and its failure are ordered with theirs. A
-/// failure told through `lands` also keeps an older read from clearing it.
+/// ask begins, so its answer and its failure are ordered with theirs.
 /// `startRacePoll` answers only its latest ask, so one turn is held.
 export function pollInTurn<T>(
 	reads: ReadOrder,
 	o: TurnPollOptions<T>
 ): Pick<RacePollOptions<T>, 'ask' | 'apply' | 'onFail'> {
 	let turn = 0;
-	const lands: TurnLands = (what) => reads.lands(what, turn);
 	return {
 		ask: () => {
 			turn = reads.begin();
 			return o.ask();
 		},
-		apply: (value) => o.apply(value, lands),
-		onFail: (failures, err) => o.onFail(failures, err, lands)
+		apply: (value) => o.apply(value, reads.at(turn)),
+		onFail: (failures, err) => o.onFail(failures, err, reads.at(turn))
 	};
 }

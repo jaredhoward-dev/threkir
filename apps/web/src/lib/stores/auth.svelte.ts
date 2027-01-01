@@ -13,13 +13,15 @@ import { parsePreferredUnit, parseSubscriptionTier } from '#lib/types.ts';
 import { createReadyGate, eventEndsSession, isAuthSettled } from './auth_ready';
 import { signOutWithScope, trackSessionUser } from './sign_out';
 import { clearSessionResume } from '#lib/social/session_resume_key.ts';
+import { dropFirstSaves } from '#lib/gym/pending_first_save.ts';
 
 /// Everything kept on this browser for one account goes when its session
-/// ends: the settings bag, and the unfinished-session record, which can
-/// carry a check-in score (health data).
+/// ends: the settings bag, the unfinished-session record, which can carry a
+/// check-in score (health data), and gym sessions this tab keeps for a reload.
 function dropUserState(userId: string): void {
 	dropUserCache(userId);
 	clearSessionResume(userId);
+	dropFirstSaves(userId);
 }
 import { OAUTH_PROVIDER_STASH_KEY } from '#lib/core/apple_revocation.ts';
 import { OAUTH_LINK_STASH_KEY } from '#lib/core/auth_redirect_error.ts';

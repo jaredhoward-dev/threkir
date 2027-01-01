@@ -17,7 +17,8 @@ const record: SessionResumeRecord = {
 	activeMs: 0,
 	results: [],
 	checkin: null,
-	workoutId: null
+	workoutId: null,
+	catchUp: null
 };
 
 function withStorage(storage: unknown, body: () => void) {

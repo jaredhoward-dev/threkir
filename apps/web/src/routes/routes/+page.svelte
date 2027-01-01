@@ -801,7 +801,7 @@
 		}
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.skel-search {
 			min-width: 0;
 		}

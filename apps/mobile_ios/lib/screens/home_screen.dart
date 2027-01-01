@@ -50,6 +50,7 @@ import '../auth_error.dart';
 import '../shell_back.dart';
 import '../shell_page_controller.dart';
 import '../sync_service.dart';
+import '../import_refusal.dart' show importErrorText;
 import '../shared_file_import.dart' show incomingRouteImport;
 import '../social_service.dart';
 import '../social_surface_requests.dart';
@@ -1069,8 +1070,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// A GPX/KML handed to the app by another app (WhatsApp "Open with" /
   /// share, iOS document open) was imported into the route library; drain
-  /// the handoff, confirm it, and open the route when there was one. Every
-  /// failure collapses to one generic banner (the service logged the cause).
+  /// the handoff, confirm it, and open the route when there was one.
   void _onIncomingRouteImport() {
     final result = incomingRouteImport.value;
     if (result == null || !mounted) return;
@@ -1081,7 +1081,10 @@ class _HomeScreenState extends State<HomeScreen>
           context,
           result.notSaved > 0
               ? l10n.routesImportNotSaved(result.notSaved)
-              : l10n.routesImportSharedFailed);
+              : result.refusal != null
+                  ? l10n.routesImportFailed(
+                      importErrorText(l10n, result.refusal!))
+                  : l10n.routesImportSharedFailed);
       return;
     }
     final route = result.route!;

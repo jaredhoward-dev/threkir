@@ -324,7 +324,7 @@ func TestStrictOfferIsRarelyWellShort(t *testing.T) {
 		}
 		network := g.quietNetwork(ctx, src, strictMaxCrossings, quietNetworkCapM)
 		coarse := g.shorterCandidates(ctx, src, target, network, found)
-		finer := g.finerCandidates(ctx, src, target, network, coarse)
+		finer, _ := g.finerCandidates(ctx, src, target, network, coarse)
 		offer, before := largestCleanUnder(g.withoutUTurns(finer), target), largestCleanUnder(g.withoutUTurns(coarse), target)
 		if offer == nil || before == nil || inDistanceBand(offer.DistanceM, target) {
 			continue

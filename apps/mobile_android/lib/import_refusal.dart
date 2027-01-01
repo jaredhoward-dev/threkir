@@ -10,6 +10,7 @@ enum ImportRefusalKind {
   notBackup,
   gpxDownload,
   backupTooNew,
+  fileTooLarge,
 }
 
 /// A whole-file refusal from the Strava, CSV or backup importer.
@@ -39,6 +40,8 @@ String importErrorText(AppLocalizations l10n, Object error) {
         return l10n.importRefusedGpxDownload;
       case ImportRefusalKind.backupTooNew:
         return l10n.importRefusedBackupTooNew;
+      case ImportRefusalKind.fileTooLarge:
+        return l10n.importRefusedFileTooLarge;
     }
   }
   if (error is ImportAccountChanged) return l10n.importAccountChanged;

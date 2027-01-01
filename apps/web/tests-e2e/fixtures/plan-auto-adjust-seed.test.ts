@@ -7,11 +7,15 @@ import { buildReplanWeeks } from '../../src/lib/training/plan_nudges';
 import { MAKE_UP_MAX_INCREASE } from '../../src/lib/training/plan_replan';
 import { EASY_RUN_FLOOR_KM } from '../../src/lib/training/training';
 import {
+	MISSED_INTERVALS,
+	MISSED_INTERVALS_EXPECTED,
+	MISSED_INTERVALS_START,
 	MISSED_LONG_EXPECTED,
 	MISSED_LONG_START,
 	SEED_WEEKS,
 	SEED_WEEK_VOLUME_M,
 	STALE_RETRY_EXPECTED,
+	missedIntervalsWeek,
 	missedLongRunWeek
 } from './plan-auto-adjust-seed';
 
@@ -124,4 +128,43 @@ test('after the next long run changes, the retry stretches from the new distance
 	assert.equal(stretch, 1500);
 	assert.equal(s.longAfter, s.longChangedTo + stretch);
 	assert.equal(s.easyAfter, e.easy.before - stretch);
+});
+
+test('the seeded missed intervals land on today with the repeats that fit', () => {
+	const start = shiftIsoDate(TODAY, MISSED_INTERVALS_START);
+	const weeks = buildReplanWeeks({
+		startDate: start,
+		today: TODAY,
+		runs: [],
+		weeks: Array.from({ length: SEED_WEEKS }, (_, i) => ({
+			weekIndex: i,
+			phase: 'build',
+			targetVolumeM: SEED_WEEK_VOLUME_M,
+			workouts: missedIntervalsWeek(i).map((w) => ({
+				id: id(i, w.day),
+				scheduledDate: shiftIsoDate(start, 7 * i + w.day),
+				kind: w.kind,
+				targetDistanceM: w.metres,
+				completed: w.done ?? false,
+				skipped: false,
+				answered: false
+			}))
+		}))
+	});
+	const result = autoAdjustPlan({
+		planId: 'plan-1',
+		weeks,
+		todayIso: TODAY,
+		structures: { [id(0, 1)]: MISSED_INTERVALS }
+	});
+	const e = MISSED_INTERVALS_EXPECTED;
+	assert.deepEqual(result?.changes, [
+		{
+			workoutId: id(0, e.day),
+			reason: 'move_key_session',
+			before: { scheduledDate: TODAY, kind: 'easy', targetDistanceM: e.before },
+			after: { scheduledDate: TODAY, kind: 'interval', targetDistanceM: e.after },
+			structureFrom: id(0, 1)
+		}
+	]);
 });

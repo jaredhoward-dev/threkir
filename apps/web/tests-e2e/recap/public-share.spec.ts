@@ -1,12 +1,11 @@
 import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
-import { browserYear } from '../fixtures/dates';
+import { SEEDED_YEAR } from '../fixtures/dates';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 
-const CURRENT_YEAR = browserYear();
 // A random, never-published uuid — the private-by-default / revoked case.
 const UNKNOWN_ID = '00000000-0000-4000-8000-00000000dead';
 
@@ -97,8 +96,8 @@ test.describe('/recap/share/[id] — publish round-trip (seed user)', () => {
 			Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 

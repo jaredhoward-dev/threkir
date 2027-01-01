@@ -516,7 +516,7 @@
 	}
 	.material-symbols { font-family: 'Material Symbols Outlined'; }
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.stats {
 			grid-template-columns: minmax(0, 1fr);
 		}

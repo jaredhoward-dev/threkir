@@ -642,6 +642,8 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 - The logged duration is the time actually spent, start to finish minus pauses and the gap before a resume, not the plan's estimate.
 - That duration feeds the day's "base + exercise" calorie goal at the session's discipline, not a lifting session's: both runners copy the plan's discipline onto the workout as `session_discipline`, and the `exercise_calories` pair charges it at its 2024 Compendium MET (yoga 2.3, vinyasa 2.7, power yoga 4.0, Pilates 2.8, stretching 2.3, HIIT or strength 5.0; a blank or unknown discipline, and every session logged before this, 3.5), on web, Android and iOS (decisions § 3047).
 - The record is cleared when the account signs out, since it can hold a check-in score (decisions § 3040).
+- End session offers **Stop for now**, which keeps the session on the device and logs nothing (issue #1689, decisions § 3669).
+- A movement skipped, not reached or partly done can be done from the end summary before saving; closing the app in the middle of that resumes in the middle of it (decisions § 3669).
 
 **Done when:**
 - A session killed at step 5 offers to resume at step 5 on web and mobile, and the logged workout keeps steps 1-4.
@@ -691,7 +693,11 @@ Chat surface delivered two ways: as a conversation pinned at the top of Messages
 
 **Streaming + markdown:** The endpoint emits Server-Sent Events; the client renders tokens as they arrive into the assistant bubble. A bouncing-dot indicator runs while waiting for the first token and persists across reload mid-stream via a Realtime subscription on `coach_messages`. The chat follows the reply down only while the reader is at the bottom; scrolling up to read holds the position, and a **Jump to latest** button appears when more text arrives below. Sending a message always scrolls down. Replies render through `marked` + `DOMPurify` so lists, **bold**, code, and links work. The system prompt instructs Claude to format references to specific runs as markdown links pointing to `/runs/<id>`, constrained to runs actually in the context.
 
-**Inline bubble actions:** Hover a message to reveal copy (both roles), regenerate (assistant), edit-and-resend (user — inline textarea), and thumbs-up / thumbs-down (assistant). Reactions persist via column-level UPDATE on `coach_messages.reaction`; `content` and `role` are immutable to clients (column-level GRANT enforcement). Regenerate / edit pass `mode` + `anchor_message_id` to the server, which truncates the active thread from the anchor onward and re-runs without duplicating user messages.
+**Inline bubble actions:** Hover a message to reveal copy (both roles), regenerate (assistant), edit-and-resend (user — inline textarea), and thumbs-up / thumbs-down (assistant). Reactions persist via column-level UPDATE on `coach_messages.reaction`; `content` and `role` are immutable to clients (column-level GRANT enforcement). Regenerate / edit pass `mode` + `anchor_message_id` to the server, which truncates the active thread from the anchor onward and re-runs without duplicating user messages. If the old messages cannot be removed, the server refuses with a 409 before it stores or asks anything, and the message is not counted.
+
+**Retrying a question:** Web and mobile send an id with each question and repeat it on a retry, so a dropped connection never gives two answers (decisions § 3653). A retry while the first request is still answering shows the typing dots and waits for that answer; after about 50 seconds without one it offers Retry again. Typing the unanswered question again does the same as Retry.
+
+**Unread conversation:** Sending is held on web and mobile until the conversation has been read, with an error and Retry when the read failed and the draft kept.
 
 **What the coach does:**
 - Critique adherence (hitting planned sessions, mileage, pace targets)

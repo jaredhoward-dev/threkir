@@ -899,6 +899,7 @@ class _RunScreenState extends State<RunScreen>
 
   /// For the live calorie estimate, as run detail reads it; null until read.
   String? _viewerGender;
+  String? _viewerGenderOwner;
   DateTime? _latestFixAt;
 
   // Reentrancy guard on start — prevents rapid taps from spawning
@@ -1291,9 +1292,7 @@ class _RunScreenState extends State<RunScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     liveShareEnders.add(_endShareAtSignOut);
-    unawaited(fetchViewerGender(widget.apiClient).then((g) {
-      if (mounted && g != null) setState(() => _viewerGender = g);
-    }));
+    unawaited(_readViewerGender());
     widget.preferences.addListener(_onPrefsChange);
     widget.runStore.addListener(_onPrefsChange);
     widget.runStore.addListener(_onOwnerMayBeErased);
@@ -3935,8 +3934,22 @@ class _RunScreenState extends State<RunScreen>
     if (mounted) _healthConsent = consented;
   }
 
+  /// Read again as a run starts: this screen outlives a sign-in, and a change
+  /// made on the profile page. A failed read counts as unset, as on the run
+  /// page, so the two show one figure.
+  Future<void> _readViewerGender() async {
+    final owner = widget.apiClient?.userId;
+    final read = await fetchViewerGender(widget.apiClient);
+    if (!mounted) return;
+    setState(() {
+      _viewerGender = read.gender;
+      _viewerGenderOwner = owner;
+    });
+  }
+
   Future<void> _begin() async {
     unawaited(_loadHealthConsent());
+    unawaited(_readViewerGender());
     // In the common case prepare has already completed during the 3-second
     // countdown, so this await is a no-op. On a slow device it waits for
     // the GPS stream to come up before starting the clock. If prepare
@@ -6871,7 +6884,9 @@ class _RunScreenState extends State<RunScreen>
       distanceM: _displayDistanceMetres,
       weightKg: widget.preferences.bodyWeightKg,
       activityKcalPerKgPerKm: _activityType.kcalPerKgPerKm,
-      gender: _viewerGender,
+      gender: _viewerGenderOwner == widget.apiClient?.userId
+          ? _viewerGender
+          : null,
     )}';
   }
 

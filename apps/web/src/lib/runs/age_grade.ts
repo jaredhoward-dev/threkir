@@ -118,22 +118,61 @@ export function computeAgeGrade(opts: {
 }
 
 /**
+ * Whether an activity is run, and so has a standard to be graded against. A
+ * stroller run is one; a walk, hike or ride is not. Unset is a run, as the
+ * column defaults.
+ */
+export function takesAgeGrade(activityType: string | null | undefined): boolean {
+	return activityType == null || activityType === 'run' || activityType === 'stroller';
+}
+
+/**
  * Convenience over `computeAgeGrade` that derives age from the runner's DOB and
  * the run's start date. `sex` is null for unset / withheld gender, which yields
- * null (age grading has no standard without a binary sex reference).
+ * null (age grading has no standard without a binary sex reference), as does an
+ * activity that is not run.
  */
 export function ageGradeForRun(opts: {
+	activityType: string | null | undefined;
 	distanceM: number;
 	durationSec: number;
 	dobIso: string | null | undefined;
 	runStartIso: string | null | undefined;
 	sex: AgeGradeSex | null | undefined;
 }): AgeGradeResult | null {
-	const { distanceM, durationSec, dobIso, runStartIso, sex } = opts;
+	const { activityType, distanceM, durationSec, dobIso, runStartIso, sex } = opts;
+	if (!takesAgeGrade(activityType)) return null;
 	if (!dobIso || !runStartIso || (sex !== 'male' && sex !== 'female')) return null;
 	const age = ageOnDate(dobIso, runStartIso);
 	if (age == null) return null;
 	return computeAgeGrade({ distanceM, durationSec, age, sex });
+}
+
+/**
+ * Whether a run is missing its age grade only because the date of birth or the
+ * sex was not read. False when either was read as unset: that runner has no
+ * grade to miss.
+ */
+export function ageGradeUnread(opts: {
+	activityType: string | null | undefined;
+	distanceM: number;
+	durationSec: number;
+	dobIso: string | null | undefined;
+	dobUnread: boolean;
+	runStartIso: string | null | undefined;
+	sex: AgeGradeSex | null | undefined;
+	sexUnread: boolean;
+}): boolean {
+	const { activityType, distanceM, durationSec, dobIso, dobUnread, runStartIso, sex, sexUnread } = opts;
+	if (!takesAgeGrade(activityType)) return false;
+	if (!dobUnread && !sexUnread) return false;
+	if (!dobUnread && !dobIso) return false;
+	if (!sexUnread && sex !== 'male' && sex !== 'female') return false;
+	if (dobUnread) return durationSec > 0 && matchStandardDistance(distanceM) !== null;
+	return (
+		ageGradeForRun({ activityType, distanceM, durationSec, dobIso, runStartIso, sex: sexUnread ? 'male' : sex }) !==
+		null
+	);
 }
 
 /** Display string, e.g. `72.4%`. One decimal is the masters convention. */

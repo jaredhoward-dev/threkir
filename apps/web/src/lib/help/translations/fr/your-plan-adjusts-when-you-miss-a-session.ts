@@ -28,6 +28,7 @@ export const translation: GuideTranslation = {
 						'Vous manquez une sortie longue.',
 						'Vous manquez plusieurs jours de suite.',
 						'Vous revenez après une pause d\'une semaine ou plus et vous choisissez de garder votre plan tel quel.',
+						'Vous recommencez votre plan après une pause de quatre semaines ou plus.',
 					],
 				},
 				{
@@ -67,6 +68,10 @@ export const translation: GuideTranslation = {
 					type: 'p',
 					text: 'Vous pouvez le faire même après la fin de votre Pro.',
 				},
+				{
+					type: 'p',
+					text: 'Si votre coach vous a donné le plan et a déjà vu la modification, Threkir l\'informe quand au moins une séance est rétablie.',
+				},
 			],
 		},
 		{
@@ -98,6 +103,7 @@ export const translation: GuideTranslation = {
 		's1.b0.i1': 'ead84f4fb757ca0f',
 		's1.b0.i2': '87f21dd47387bac3',
 		's1.b0.i3': 'af9ec0cba838f655',
+		's1.b0.i4': '1b2a5098052b8ff8',
 		's1.b1': '0d3676720732af06',
 		's2.heading': 'f19b41939205e435',
 		's2.b0.i0': 'b3b37b02fd467db1',
@@ -109,6 +115,7 @@ export const translation: GuideTranslation = {
 		's3.heading': 'a8db4341666c40cf',
 		's3.b0': '26badcfd4e55dca1',
 		's3.b1': '7b923dab4d8124c3',
+		's3.b2': '037d246d251cccc1',
 		's4.heading': '9908f65db822f658',
 		's4.b0': '753bb2790000e857',
 		's4.b1': 'fc3fed34c71d7381',

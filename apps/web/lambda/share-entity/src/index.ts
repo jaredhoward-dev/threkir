@@ -24,7 +24,8 @@
 //
 // Fail-open posture: a private / missing entity yields the SPA shell at 404
 // with a noindex robots tag (a clean crawler signal), never a 5xx -- the same
-// designed, localized not-found card a reader reaches by any other route.
+// designed, localized not-found card a reader reaches by any other route. An
+// entity that could not be read is a 503 nothing keeps (decisions § 3672).
 
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda';
 
@@ -77,18 +78,19 @@ import { injectEntityHead } from '../../../src/lib/share/entity_spa_shell';
 import type { ShareBodyFallback } from '../../../src/lib/share/share_body_fallback';
 import { siteOrigin } from '../../../src/lib/core/site_url';
 import { shareMethodRefusal } from '../../../src/lib/share/share_method_gate';
-import { notFoundShell } from '../../../src/lib/share/entity_spa_shell';
+import {
+	SHARE_CACHE_CONTROL,
+	SHARE_NO_STORE,
+	shareImageResponse,
+	shareNotFoundResponse,
+	sharePageResponse,
+} from '../../../src/lib/share/share_response';
+import type { SharedLookupState } from '../../../src/lib/share/share_lookup_result';
 import { reportException } from '../../../src/lib/core/lambda_sentry';
 
 declare const __SPA_SHELL_HTML__: string;
 
-const CACHE_CONTROL = 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
-
-// A 503 here is an unexpected throw, and it is the ONE response on these
-// behaviours that must not carry the window above. Cached for five minutes at
-// the edge, a transient failure becomes a five-minute outage for every viewer
-// who shares a cache node with the request that tripped it (decisions § 969).
-const NO_STORE = 'no-store';
+const NOT_FOUND_TITLE = 'Not found — Threkir';
 
 interface Config {
 	supabaseUrl: string;
@@ -111,109 +113,81 @@ function entityPage<H extends { title: string; description: string }>(
 	return { tags: render(head), body };
 }
 
-const ROUTES: Array<{
+interface EntityRoute {
 	re: RegExp;
-	render: (key: string, config: Config) => Promise<EntityPage | null>;
-}> = [
-	{
-		re: /^\/share\/event\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { event } = await lookupSharedEvent(id, c);
-			if (!event) return null;
-			return entityPage(
-				renderShareEventHeadTags,
-				buildShareEventHead({ id, event, siteUrl: c.siteUrl }),
-			);
-		},
-	},
-	{
-		re: /^\/share\/profile\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { profile } = await lookupSharedProfile(id, c);
-			if (!profile) return null;
-			return entityPage(
-				renderShareProfileHeadTags,
-				buildShareProfileHead({ id, profile, siteUrl: c.siteUrl }),
-			);
-		},
-	},
-	{
-		re: /^\/share\/club\/([^/]+)\/?$/,
-		render: async (slug, c) => {
-			const { club } = await lookupSharedClub(slug, c);
-			if (!club) return null;
-			return entityPage(
-				renderShareClubHeadTags,
-				buildShareClubHead({ slug, club, siteUrl: c.siteUrl }),
-			);
-		},
-	},
-	{
-		re: /^\/share\/race\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { race } = await lookupSharedRace(id, c);
-			if (!race) return null;
-			return entityPage(renderShareRaceHeadTags, buildShareRaceHead({ id, race, siteUrl: c.siteUrl }));
-		},
-	},
-	{
-		re: /^\/share\/session\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { session, displayName } = await lookupSharedSession(id, c);
-			if (!session) return null;
-			return entityPage(
-				renderShareSessionHeadTags,
-				buildShareSessionHead({ id, session, displayName, siteUrl: c.siteUrl }),
-			);
-		},
-	},
-	{
-		re: /^\/share\/workout\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { workout, displayName } = await lookupSharedWorkout(id, c);
-			if (!workout) return null;
-			return entityPage(
-				renderShareWorkoutHeadTags,
-				buildShareWorkoutHead({ id, workout, displayName, siteUrl: c.siteUrl }),
-			);
-		},
-	},
-	{
-		re: /^\/share\/plan\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { plan } = await lookupSharedPlan(id, c);
-			if (!plan) return null;
-			return entityPage(renderSharePlanHeadTags, buildSharePlanHead({ id, plan, siteUrl: c.siteUrl }));
-		},
-	},
-	{
-		re: /^\/share\/challenge\/([^/]+)\/?$/,
-		render: async (id, c) => {
-			const { challenge } = await lookupSharedChallenge(id, c);
-			if (!challenge) return null;
-			return entityPage(
-				renderShareChallengeHeadTags,
-				buildShareChallengeHead({ id, challenge, siteUrl: c.siteUrl }),
-			);
-		},
-	},
-	{
-		// Three slugs, the in-app /parks/[region]/[park]/[course] path's own.
-		// Everything after the prefix is one key; the lookup splits and
-		// validates it, so a mangled path is the branded not-found rather
-		// than the JSON 404.
-		re: /^\/share\/course\/(.+?)\/?$/,
-		render: async (key, c) => {
-			const { course } = await lookupSharedCourse(key, c);
-			if (!course) return null;
-			const head = buildShareCourseHead({ key, course, siteUrl: c.siteUrl });
-			return entityPage(renderShareCourseHeadTags, head, {
-				title: head.title,
-				description: buildCourseLongDescription(course),
-				paragraphs: [buildCoursePartOfText(course)],
-			});
-		},
-	},
+	answer: (key: string, config: Config) => Promise<LambdaFunctionURLResult>;
+}
+
+/// `page` returns null for an entity that is private or missing. It never sees
+/// a lookup that could not be read; `sharePageResponse` answers that.
+function entityRoute<L extends SharedLookupState>(
+	re: RegExp,
+	lookup: (key: string, config: Config) => Promise<L>,
+	page: (key: string, lookup: L, config: Config) => EntityPage | null,
+): EntityRoute {
+	return {
+		re,
+		answer: async (key, config) =>
+			sharePageResponse(__SPA_SHELL_HTML__, await lookup(key, config), NOT_FOUND_TITLE, (found) => {
+				const entity = page(key, found, config);
+				return entity && injectEntityHead(__SPA_SHELL_HTML__, entity.tags, entity.body);
+			}),
+	};
+}
+
+const ROUTES: EntityRoute[] = [
+	entityRoute(/^\/share\/event\/([^/]+)\/?$/, lookupSharedEvent, (id, { event }, { siteUrl }) =>
+		event && entityPage(renderShareEventHeadTags, buildShareEventHead({ id, event, siteUrl })),
+	),
+	entityRoute(/^\/share\/profile\/([^/]+)\/?$/, lookupSharedProfile, (id, { profile }, { siteUrl }) =>
+		profile && entityPage(renderShareProfileHeadTags, buildShareProfileHead({ id, profile, siteUrl })),
+	),
+	entityRoute(/^\/share\/club\/([^/]+)\/?$/, lookupSharedClub, (slug, { club }, { siteUrl }) =>
+		club && entityPage(renderShareClubHeadTags, buildShareClubHead({ slug, club, siteUrl })),
+	),
+	entityRoute(/^\/share\/race\/([^/]+)\/?$/, lookupSharedRace, (id, { race }, { siteUrl }) =>
+		race && entityPage(renderShareRaceHeadTags, buildShareRaceHead({ id, race, siteUrl })),
+	),
+	entityRoute(
+		/^\/share\/session\/([^/]+)\/?$/,
+		(id, c) => lookupSharedSession(id, c),
+		(id, { session, displayName }, { siteUrl }) =>
+			session &&
+			entityPage(renderShareSessionHeadTags, buildShareSessionHead({ id, session, displayName, siteUrl })),
+	),
+	entityRoute(
+		/^\/share\/workout\/([^/]+)\/?$/,
+		(id, c) => lookupSharedWorkout(id, c),
+		(id, { workout, displayName }, { siteUrl }) =>
+			workout &&
+			entityPage(renderShareWorkoutHeadTags, buildShareWorkoutHead({ id, workout, displayName, siteUrl })),
+	),
+	entityRoute(
+		/^\/share\/plan\/([^/]+)\/?$/,
+		(id, c) => lookupSharedPlan(id, c),
+		(id, { plan }, { siteUrl }) =>
+			plan && entityPage(renderSharePlanHeadTags, buildSharePlanHead({ id, plan, siteUrl })),
+	),
+	entityRoute(
+		/^\/share\/challenge\/([^/]+)\/?$/,
+		(id, c) => lookupSharedChallenge(id, c),
+		(id, { challenge }, { siteUrl }) =>
+			challenge &&
+			entityPage(renderShareChallengeHeadTags, buildShareChallengeHead({ id, challenge, siteUrl })),
+	),
+	// Three slugs, the in-app /parks/[region]/[park]/[course] path's own.
+	// Everything after the prefix is one key; the lookup splits and
+	// validates it, so a mangled path is the branded not-found rather
+	// than the JSON 404.
+	entityRoute(/^\/share\/course\/(.+?)\/?$/, lookupSharedCourse, (key, { course }, { siteUrl }) => {
+		if (!course) return null;
+		const head = buildShareCourseHead({ key, course, siteUrl });
+		return entityPage(renderShareCourseHeadTags, head, {
+			title: head.title,
+			description: buildCourseLongDescription(course),
+			paragraphs: [buildCoursePartOfText(course)],
+		});
+	}),
 ];
 
 const CHALLENGE_PNG_RE = /^\/og\/challenge\/([^/]+)\.png$/;
@@ -240,16 +214,11 @@ export const handler = async (
 			// A missing config or an unknown id renders the generic card at 200:
 			// an unfurl image must never 404.
 			const key = decodeKey(pngMatch[1]) ?? '';
-			const png = await renderChallengeOgPng(
+			const image = await renderChallengeOgPng(
 				key,
 				config.supabaseUrl && config.supabaseAnonKey ? config : null,
 			);
-			return {
-				statusCode: 200,
-				isBase64Encoded: true,
-				headers: { 'content-type': 'image/png', 'cache-control': CACHE_CONTROL },
-				body: png.toString('base64'),
-			};
+			return shareImageResponse(image);
 		}
 		for (const route of ROUTES) {
 			const match = path.match(route.re);
@@ -260,15 +229,12 @@ export const handler = async (
 			// malformed link. It is an entity we cannot find, like any other.
 			const key = decodeKey(match[1]);
 			// A missing Supabase config, a malformed key, or a private/missing
-			// entity all resolve to the branded 404 (the render fn returns null).
-			const page =
-				key !== null && config.supabaseUrl && config.supabaseAnonKey
-					? await route.render(key, config)
-					: null;
-			if (!page) return html(404, notFoundShell(__SPA_SHELL_HTML__, 'Not found — Threkir'));
-			return html(200, injectEntityHead(__SPA_SHELL_HTML__, page.tags, page.body));
+			// entity all resolve to the branded 404.
+			return key !== null && config.supabaseUrl && config.supabaseAnonKey
+				? await route.answer(key, config)
+				: shareNotFoundResponse(__SPA_SHELL_HTML__, NOT_FOUND_TITLE);
 		}
-		return json(404, { error: 'not found' }, CACHE_CONTROL);
+		return json(404, { error: 'not found' }, SHARE_CACHE_CONTROL);
 	} catch (err) {
 		console.error('[share-entity lambda] unhandled_error', {
 			path: event.rawPath,
@@ -276,7 +242,7 @@ export const handler = async (
 			stack: err instanceof Error ? err.stack : undefined,
 		});
 		await reportException('share-entity', err, { path: event.rawPath });
-		return json(503, { error: 'temporarily unavailable' }, NO_STORE);
+		return json(503, { error: 'temporarily unavailable' }, SHARE_NO_STORE);
 	}
 };
 
@@ -288,14 +254,6 @@ export function decodeKey(segment: string): string | null {
 	} catch {
 		return null;
 	}
-}
-
-function html(statusCode: number, body: string): LambdaFunctionURLResult {
-	return {
-		statusCode,
-		headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': CACHE_CONTROL },
-		body,
-	};
 }
 
 function json(

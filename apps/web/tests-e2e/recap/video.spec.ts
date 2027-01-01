@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 
-import { browserYear } from '../fixtures/dates';
+import { SEEDED_YEAR } from '../fixtures/dates';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
 import { USER_A } from '../fixtures/users';
@@ -14,8 +14,6 @@ import { USER_A } from '../fixtures/users';
  * headless browser can encode depends on its build, so each case asks the
  * browser and asserts what that answer implies rather than skipping.
  */
-
-const YEAR = browserYear();
 
 /// The slides are type and bars only: no map, so no tile or terrain host is
 /// ever asked for anything while one is made.
@@ -46,8 +44,8 @@ async function canEncode(page: Page): Promise<boolean> {
 }
 
 async function openRecap(page: Page, query = '') {
-	await page.goto(`/recap/${YEAR}${query}`);
-	await expect(page.getByText(`My ${YEAR} in running`).first()).toBeVisible({ timeout: 15_000 });
+	await page.goto(`/recap/${SEEDED_YEAR}${query}`);
+	await expect(page.getByText(`My ${SEEDED_YEAR} in running`).first()).toBeVisible({ timeout: 15_000 });
 }
 
 test.describe('/recap/[year] slideshow video', () => {
@@ -91,7 +89,7 @@ test.describe('/recap/[year] slideshow video', () => {
 		const download = page.waitForEvent('download');
 		await page.getByTestId('recap-save-video').click();
 		const file = await download;
-		expect(file.suggestedFilename()).toMatch(new RegExp(`^threkir-recap-${YEAR}\\.(mp4|webm)$`));
+		expect(file.suggestedFilename()).toMatch(new RegExp(`^threkir-recap-${SEEDED_YEAR}\\.(mp4|webm)$`));
 		const bytes = await readFile((await file.path())!);
 		expect(bytes.length).toBeGreaterThan(10_000);
 		if (file.suggestedFilename().endsWith('.mp4')) {

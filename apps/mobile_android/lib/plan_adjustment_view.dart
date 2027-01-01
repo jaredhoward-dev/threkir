@@ -6,8 +6,11 @@ library;
 
 import 'package:core_models/core_models.dart';
 
+import 'comeback.dart' show kLayoffMinDays;
+import 'cycle_plan.dart' show daysBetweenIso;
 import 'plan_auto_adjust.dart';
 import 'plan_break.dart' show breakAnswerWasDismissal, breakWindow;
+import 'plan_bulk_ops.dart' show shiftIsoDate;
 import 'plan_missed_prompt.dart' show missedPromptWindowDays;
 import 'training.dart' show toIsoDate;
 
@@ -267,24 +270,123 @@ AutoAdjustPause? storedPlanPause({
   return AutoAdjustPause(fromIso: fromIso, untilIso: untilIso);
 }
 
+/// The plan as it stands now, which says whether it was started over after a
+/// pause.
+class PlanStart {
+  /// The plan's own first day.
+  final String startIso;
+  final String todayIso;
+
+  /// The days the plan has a session on, rest days left out; any order.
+  final Iterable<String> trainingDaysIso;
+
+  const PlanStart({
+    required this.startIso,
+    required this.todayIso,
+    required this.trainingDaysIso,
+  });
+}
+
+/// What `plan_return_state` says about a pause the plan is about to be eased
+/// for.
+class PlanReturnState {
+  /// The runner has been running again since the layoff stored on the plan
+  /// row, or has run its eased week, so it eases nothing more. It says nothing
+  /// of a break kept since.
+  final bool spent;
+
+  /// The workouts already eased for this pause.
+  final Set<String> easedIds;
+
+  const PlanReturnState({required this.spent, required this.easedIds});
+}
+
+/// The last resume as it counts for a plan that starts on or after its last
+/// day, which is a plan started over; any other plan keeps it as it is. From
+/// [kLayoffMinDays] the return moves to the new start's first session, and
+/// waits until that is a week away or less. A shorter one is returned
+/// unchanged: the database has already dropped it from a plan started over.
+AutoAdjustPause? _resumeForStart(AutoAdjustPause? pause, PlanStart plan) {
+  if (pause == null ||
+      plan.startIso.compareTo(pause.untilIso) < 0 ||
+      (daysBetweenIso(pause.fromIso, pause.untilIso) ?? 0) < kLayoffMinDays) {
+    return pause;
+  }
+  String? first;
+  for (final d in plan.trainingDaysIso) {
+    if (d.compareTo(plan.startIso) < 0) continue;
+    if (first == null || d.compareTo(first) < 0) first = d;
+  }
+  if (first == null || plan.todayIso.compareTo(shiftIsoDate(first, -7)) < 0) {
+    return null;
+  }
+  return AutoAdjustPause(fromIso: pause.fromIso, untilIso: first);
+}
+
+/// Whether a pause can still ease a day from today on, so the server must be
+/// asked for its [PlanReturnState] first.
+bool pauseInReach(AutoAdjustPause? pause, String todayIso) =>
+    pause != null &&
+    todayIso.compareTo(shiftIsoDate(pause.untilIso, 6)) <= 0;
+
+/// What the engine is told of a pause.
+typedef EngineReturn = ({
+  AutoAdjustPause? pause,
+  bool easeReturn,
+  Set<String> easedIds,
+});
+
+/// Asks the server about [pause] when it can still ease a day. Once the pause
+/// stored on the row is spent, what counts is [pauseIfSpent], the same choice
+/// made without it. With no answer nothing is eased, and everything else the
+/// engine does goes on. Never throws.
+Future<EngineReturn> returnForEngine({
+  required AutoAdjustPause? pause,
+  required AutoAdjustPause? pauseIfSpent,
+  required String todayIso,
+  required Future<PlanReturnState> Function() ask,
+  required void Function(Object error) onError,
+}) async {
+  if (!pauseInReach(pause, todayIso)) {
+    return (pause: pause, easeReturn: true, easedIds: const <String>{});
+  }
+  try {
+    final back = await ask();
+    return (
+      pause: back.spent ? pauseIfSpent : pause,
+      easeReturn: true,
+      easedIds: back.easedIds,
+    );
+  } catch (e) {
+    onError(e);
+    return (pause: pause, easeReturn: false, easedIds: const <String>{});
+  }
+}
+
 /// The engine's `pause`: the later of the pause the plan was last resumed
 /// from ([resumed], from [storedPlanPause]) and the break the runner kept
 /// the plan through ([answeredBreak], from [answeredBreakPause]). Later by
-/// last day, the resume on a tie. Null while the break offer shows or is
+/// last day, the resume on a tie. A plan started over since a kept break reads
+/// only its own row: the database stored the break there when it was long
+/// enough to count. Null while the break offer shows or is
 /// not yet known, as for the break itself. Web twin: `autoAdjustPause`.
 AutoAdjustPause? planPauseForEngine({
   required bool dismissalLoaded,
   required bool offerShowing,
   required AutoAdjustPause? resumed,
   required AutoAdjustPause? answeredBreak,
+  required PlanStart plan,
 }) {
   if (!dismissalLoaded || offerShowing) return null;
-  if (resumed != null && answeredBreak != null) {
-    return answeredBreak.untilIso.compareTo(resumed.untilIso) > 0
-        ? answeredBreak
-        : resumed;
+  final back = _resumeForStart(resumed, plan);
+  final kept = answeredBreak != null &&
+          plan.startIso.compareTo(answeredBreak.untilIso) >= 0
+      ? null
+      : answeredBreak;
+  if (back != null && kept != null) {
+    return kept.untilIso.compareTo(back.untilIso) > 0 ? kept : back;
   }
-  return resumed ?? answeredBreak;
+  return back ?? kept;
 }
 
 /// Whether the plan may adjust itself now, as far as the break offer goes:

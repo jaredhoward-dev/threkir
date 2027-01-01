@@ -155,7 +155,7 @@
 		font-size: 1.1rem;
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.page-head-title h1 {
 			min-width: 0;
 		}

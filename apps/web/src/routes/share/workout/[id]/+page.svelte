@@ -4,6 +4,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { formatDateStable } from '#lib/share/share_meta.ts';
 	import {
@@ -125,6 +126,8 @@
 				</section>
 			{/each}
 		</main>
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content" id="main-content">
 			<div class="notfound-card">

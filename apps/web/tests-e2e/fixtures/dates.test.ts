@@ -19,6 +19,7 @@ import {
 	lastBrowserWeekday,
 	noonOnBrowserDay,
 	pastBrowserInstant,
+	SEEDED_YEAR,
 	waterStorageKey
 } from './dates';
 
@@ -99,6 +100,13 @@ test('the year and the datetime-local string are the same in every runner zone',
 		if (original === undefined) delete process.env.TZ;
 		else process.env.TZ = original;
 	}
+});
+
+test("SEEDED_YEAR is the year of the seed's dated runs", () => {
+	const seed = readFileSync(join(E2E_ROOT, '../../backend/supabase/seed.sql'), 'utf8');
+	const years = [...seed.matchAll(/TIMESTAMPTZ '(\d{4})-/g)].map((m) => Number(m[1]));
+	assert.ok(years.length > 0);
+	assert.deepEqual([...new Set(years)], [SEEDED_YEAR]);
 });
 
 test('the water key is the page key, unpadded, on the browser day', () => {

@@ -12,6 +12,10 @@ per-request SSR so a badge earned between builds still unfurls with the right
 missing badge returns a 404 for the HTML (clean crawler signal) but a 200
 generic-card PNG (an unfurl image must never 404).
 
+A badge that could not be read is neither (decisions § 3672): the HTML is the plain
+shell at 503 with `no-store` and no `noindex`, and the generic card is `no-store`
+too. All five share Lambdas answer through `src/lib/share/share_response.ts`.
+
 Public-row column discipline: the lookup (`lookupSharedBadge`) selects only the
 public, milestone-safe columns and filters on `is_public = true`. A badge card
 exposes a numeric milestone + a date, never any track/location data.

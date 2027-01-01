@@ -94,6 +94,7 @@ test('a workout-query error surfaces the tagged upstream line', async () => {
 		);
 	});
 	assert.equal(result?.workout, null);
+	assert.equal(result?.unread, true);
 	assert.deepEqual(lines, ['[share-workout] upstream_unreachable']);
 });
 
@@ -105,6 +106,7 @@ test('a sets error surfaces the tagged line rather than a hollow page', async ()
 		);
 	});
 	assert.equal(result?.workout, null);
+	assert.equal(result?.unread, true);
 	assert.deepEqual(lines, ['[share-workout] upstream_unreachable']);
 });
 
@@ -116,6 +118,7 @@ test('a thrown fetch surfaces the tagged line', async () => {
 		});
 	});
 	assert.equal(result?.workout, null);
+	assert.equal(result?.unread, true);
 	assert.equal(lines.length, 1);
 	assert.match(lines[0], /^\[share-workout\] upstream_unreachable/);
 });

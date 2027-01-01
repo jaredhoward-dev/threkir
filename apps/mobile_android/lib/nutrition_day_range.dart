@@ -220,7 +220,8 @@ class NutritionDayRange extends ChangeNotifier {
 
   Future<bool> _loadFood(List<String> days, {required bool again}) async {
     if (_disposed) return true;
-    if (_userId == null) {
+    final api = _api();
+    if (api == null || api.userId == null) {
       final before = _known.length;
       _known.addAll(days);
       if (_known.length != before) _changed();
@@ -238,19 +239,12 @@ class NutritionDayRange extends ChangeNotifier {
       take: (read, stale) async {
         // The read runs inside the store's own refresh, which keeps an entry
         // sent and leaves out one deleted meanwhile (decisions § 3449).
-        final taken = await _store.refreshWith(read, (answer) async {
-          if (stale()) return;
-          await _store.replaceFromServer(
-            [for (final row in answer.rows) row.toJson()],
-            windowStart: answer.window.start,
-            windowEnd: answer.window.end,
-          );
-        }, partial: true);
+        final taken = await _store.refreshDays(api, read, stale: stale);
         if (stale()) return;
         if (taken == null) {
           throw StateError('the store was emptied before the answer was taken');
         }
-        _known.addAll(_daysOf(taken.window));
+        _known.addAll(_daysOf(taken));
         _changed();
       },
     );

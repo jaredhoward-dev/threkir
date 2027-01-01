@@ -1398,6 +1398,19 @@
 		border-radius: var(--radius-md);
 		object-fit: cover;
 	}
+	/* Very large text: Send drops under the box, or it is cut off. */
+	@media (max-width: 17rem) {
+		.composer {
+			flex-wrap: wrap;
+		}
+		.composer textarea {
+			flex-basis: 4rem;
+			min-width: 0;
+		}
+		.composer > :global(:last-child) {
+			margin-inline-start: auto;
+		}
+	}
 	/* The layout shows one pane at a time on narrow screens; this is the
 	   way back to the list. */
 	@media (max-width: 48rem) {

@@ -4705,6 +4705,7 @@ export type Database = {
           id: string
           occurrence_key: string
           plan_id: string
+          restored_count: number | null
           reverted_at: string | null
           trigger: string
           user_id: string
@@ -4716,6 +4717,7 @@ export type Database = {
           id?: string
           occurrence_key: string
           plan_id: string
+          restored_count?: number | null
           reverted_at?: string | null
           trigger: string
           user_id: string
@@ -4727,6 +4729,7 @@ export type Database = {
           id?: string
           occurrence_key?: string
           plan_id?: string
+          restored_count?: number | null
           reverted_at?: string | null
           trigger?: string
           user_id?: string
@@ -9406,6 +9409,10 @@ export type Database = {
         Args: { p_invitees: string[]; p_title: string }
         Returns: string
       }
+      create_gym_workout: {
+        Args: { p_save_id: string; p_sets: Json; p_workout: Json }
+        Returns: Json
+      }
       create_live_overlay_token: { Args: never; Returns: string }
       create_training_plan: {
         Args: {
@@ -9482,6 +9489,7 @@ export type Database = {
         Args: { p_provider: string; p_user_id: string }
         Returns: number
       }
+      discard_gym_session: { Args: { p_id: string }; Returns: string }
       discard_plan_change_draft: {
         Args: { p_draft_id: string }
         Returns: undefined
@@ -11463,6 +11471,17 @@ export type Database = {
           last_fetched_at: string
         }[]
       }
+      plan_change_request_warnings: {
+        Args: { p_request_id: string; p_today: string }
+        Returns: Json
+      }
+      plan_return_state: {
+        Args: { p_plan_id: string }
+        Returns: {
+          eased_workout_ids: string[]
+          spent: boolean
+        }[]
+      }
       plan_started_from: { Args: { p_plan_id: string }; Returns: Json }
       plan_workout_link_candidates: {
         Args: { p_run_id: string }
@@ -11891,6 +11910,10 @@ export type Database = {
       }
       reject_club_verification: {
         Args: { p_reason: string; p_request_id: string }
+        Returns: undefined
+      }
+      release_coach_turn: {
+        Args: { p_turn_id: string; p_user_id: string }
         Returns: undefined
       }
       remove_group_member: {
@@ -12725,6 +12748,14 @@ export type Database = {
           spend_id: string
         }[]
       }
+      start_coach_turn: {
+        Args: { p_spend?: boolean; p_turn_id: string; p_user_id: string }
+        Returns: {
+          outcome: string
+          spend_id: string
+          used: number
+        }[]
+      }
       start_drafted_plan: {
         Args: {
           p_apply_without_coach?: boolean
@@ -12732,6 +12763,25 @@ export type Database = {
           p_draft_id: string
         }
         Returns: Json
+      }
+      store_coach_answer: {
+        Args: {
+          p_complete: boolean
+          p_content: string
+          p_plan_id: string
+          p_turn_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      store_coach_question: {
+        Args: {
+          p_content: string
+          p_plan_id: string
+          p_turn_id: string
+          p_user_id: string
+        }
+        Returns: string
       }
       strava_links_of_athlete: {
         Args: { p_athlete_id: number }

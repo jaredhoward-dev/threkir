@@ -21,12 +21,13 @@ const PAGE = `
 	import ExerciseCataloguePicker from './ExerciseCataloguePicker.svelte';
 	import FoodEntryEditor from './FoodEntryEditor.svelte';
 	import FoodLogEditor from './FoodLogEditor.svelte';
+	import GymSessionPage from '../../routes/gym/session/[routineId]/+page.svelte';
 	import GymSessionRunner from './GymSessionRunner.svelte';
 	import MealPlanEditor from './MealPlanEditor.svelte';
 	import PlatePhotoLogger from './PlatePhotoLogger.svelte';
 	import RunGearChips from './RunGearChips.svelte';
 	let { show, props } = $props();
-	const shown = { CheckpointManager, ExerciseCataloguePicker, FoodEntryEditor, FoodLogEditor, GymSessionRunner, MealPlanEditor, PlatePhotoLogger, RunGearChips };
+	const shown = { GymSessionPage, CheckpointManager, ExerciseCataloguePicker, FoodEntryEditor, FoodLogEditor, GymSessionRunner, MealPlanEditor, PlatePhotoLogger, RunGearChips };
 	const Shown = $derived(shown[show]);
 </script>
 <main id="main-content"><Shown {...props} /></main>
@@ -34,7 +35,7 @@ const PAGE = `
 
 const DATA = `
 const answer = (name) => (...args) => globalThis.answers[name]?.(...args);
-export const gymEditServer = { save: (...args) => globalThis.answers.gymEditSave?.(...args) };
+export const gymEditServer = { save: (...args) => globalThis.answers.gymEditSave?.(...args), bringBack: (...args) => globalThis.answers.gymBringBack?.(...args) };
 ${[
 	'fetchEventCheckpoints',
 	'createEventCheckpoint',
@@ -45,7 +46,12 @@ ${[
 	'createFoodEntry',
 	'fetchFoodHistory',
 	'createGymWorkout',
-	'deleteGymWorkout',
+	'fetchGymSessionDraft',
+	'fetchGymRoutineDetail',
+	'fetchGymWorkoutWithSets',
+	'fetchExerciseSetHistoryBatch',
+	'closeGymDraft',
+	'discardGymSession',
 	'removeLiveGymWorkout',
 	'updateNutritionPlan',
 	'createNutritionPlan',
@@ -65,7 +71,8 @@ const STUBS: [RegExp, string][] = [
 	],
 	[/i18n\/error_copy\.ts$/, 'export const errorCopy = (e) => String(e?.message ?? e);'],
 	[/core\/data\.ts$/, DATA],
-	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true };"],
+	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true, ready: async () => {} };"],
+	[/core\/browser_storage\.ts$/, 'export const sessionStore = () => globalThis.tab;'],
 	[/stores\/toast\.svelte\.ts$/, 'export const showToast = () => {};'],
 	[/settings\/moved_to_trash_toast\.ts$/, 'export const toastMovedToTrash = () => {};'],
 	[/stores\/modality_visibility\.svelte\.ts$/, 'export const noteModalityData = () => {};'],
@@ -79,8 +86,9 @@ const STUBS: [RegExp, string][] = [
 		"export const requestPlateEstimate = (...args) => globalThis.answers.estimate(...args); export class PlatePhotoError extends Error {}",
 	],
 	[/^\$app\/navigation$/, 'export const beforeNavigate = () => {}; export const goto = async () => {};'],
+	[/^\$app\/state$/, "export const page = { params: { routineId: 'r' } };"],
 	[/^\$app\/env\/public$/, "export const PUBLIC_USDA_FDC_API_KEY = '';"],
-	[/(?:MetricLabel|ExerciseDemoLink|HealthConsentNotice|ProUpsellLink)\.svelte$/, NOTHING],
+	[/(?:MetricLabel|ExerciseDemoLink|HealthConsentNotice|ProUpsellLink|PageHeader)\.svelte$/, NOTHING],
 ];
 
 type Answer = (...args: unknown[]) => unknown;
@@ -89,6 +97,14 @@ interface Bundle {
 	unmount(app: object): Promise<void>;
 	Page: unknown;
 }
+
+const tab = {
+	data: new Map<string, string>(),
+	getItem: (k: string) => tab.data.get(k) ?? null,
+	setItem: (k: string, v: string) => void tab.data.set(k, v),
+	removeItem: (k: string) => void tab.data.delete(k),
+};
+(globalThis as unknown as { tab: typeof tab }).tab = tab;
 
 const world = globalThis as unknown as { answers: Record<string, Answer> };
 let bundle: Bundle;
@@ -245,12 +261,177 @@ test('a Finish pressed again before the page changes writes nothing more', async
 	assert.equal(finished, 1);
 });
 
+test('a session reloaded before its first save was answered goes on as the same workout', async () => {
+	const ids: unknown[] = [];
+	const lost = async (input: unknown) => {
+		ids.push((input as { id: string }).id);
+		throw new Error('answer lost');
+	};
+	await open('GymSessionRunner', runner([step(0), step(1)]), { createGymWorkout: lost });
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-discard'));
+	await press(testid('gym-leave-keep-draft'));
+	const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
+	const pending = keptFirstSave('me', 'r', tab as unknown as Storage);
+	assert.equal(pending?.id, ids[0]);
+
+	await bundle.unmount(app!);
+	const stored = { row: { ...pending!.created[0].row, last_modified_at: 'v1' }, sets: pending!.created[0].sets };
+	const saves: unknown[][] = [];
+	await open('GymSessionRunner', { ...runner([step(0), step(1)]), pending }, {
+		createGymWorkout: lost,
+		gymEditSave: async (...args) => {
+			saves.push(args);
+			return { status: args[1] ? 'saved' : 'changed', copy: stored, landed: [pending!.created[0].saveId] };
+		},
+	});
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-finish-save'));
+	assert.deepEqual(new Set(saves.map((s) => s[0])), new Set(ids), 'one id, before the reload and after');
+	assert.equal(ids.length, 1, 'a workout already stored is not made again');
+	assert.equal((saves.at(-1)![3] as unknown[]).length, 2, 'with the set logged since');
+	assert.equal(keptFirstSave('me', 'r', tab as unknown as Storage), null, 'answered, so there is nothing to take up');
+});
+
+test('the routine opens the kept session while it goes on, and starts afresh once it was finished elsewhere', async () => {
+	const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
+	await open('GymSessionRunner', runner([step(0), step(1)]), { createGymWorkout: async () => Promise.reject(new Error('answer lost')) });
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-discard'));
+	await press(testid('gym-leave-keep-draft'));
+	const kept = tab.data.get('gym_first_save_me_r')!;
+	const { created } = keptFirstSave('me', 'r', tab as unknown as Storage)!;
+	await bundle.unmount(app!);
+
+	const now = (metadata: object) => async () => ({ status: 'changed', copy: { row: { ...created[0].row, metadata }, sets: created[0].sets } });
+	for (const [what, gymEditSave, taken, said] of [
+		['open on the account', now(created[0].row.metadata as object), true, false],
+		['deleted, or never stored', async () => ({ status: 'gone' }), true, true],
+		['no answer', async () => Promise.reject(new Error('offline')), true, false],
+		['an answer that never comes', () => new Promise(() => {}), true, false],
+		['finished elsewhere', now({}), false, false],
+	] as const) {
+		tab.data.set('gym_first_save_me_r', kept);
+		let asked = 0;
+		let made = 0;
+		const waits: (() => void)[] = [];
+		const after = globalThis.setTimeout;
+		globalThis.setTimeout = ((run: () => void, ms: number) => (ms === 3_000 ? waits.push(run) : after(run, ms))) as typeof setTimeout;
+		try {
+			await open('GymSessionPage', {}, {
+				gymEditSave,
+				createGymWorkout: async () => void made++,
+				fetchGymSessionDraft: async () => (asked++, null),
+				fetchGymRoutineDetail: async () => null,
+			});
+			await settle();
+			assert.equal(waits.length, 1, what);
+			waits[0]();
+			await settle();
+		} finally {
+			globalThis.setTimeout = after;
+		}
+		assert.equal(document.querySelector(testid('gym-session-runner')) !== null, taken, what);
+		assert.equal(document.querySelector(testid('gym-session-missing')) !== null, said, what);
+		assert.equal(asked, taken ? 0 : 1, what);
+		assert.equal(made, 0, `${what}: a reload writes nothing`);
+		if (what !== 'open on the account') assert.equal(tab.data.has('gym_first_save_me_r'), taken, what);
+		await bundle.unmount(app!);
+	}
+});
+
+for (const held of [false, true]) {
+	test(`a session missing from the account is said, and stored only for a set logged since (id held: ${held})`, async () => {
+		const { keptFirstSave } = await import('#lib/gym/pending_first_save.ts');
+		const { draftMetadata } = await import('#lib/gym/gym_session_draft.ts');
+		const steps = [step(0), step(1), step(2)];
+		await open('GymSessionRunner', runner(steps), { createGymWorkout: async () => Promise.reject(new Error('answer lost')) });
+		await press(testid('gym-step-complete'));
+		await press(testid('gym-session-discard'));
+		await press(testid('gym-leave-keep-draft'));
+		const logged = { kind: 'logged' as const, entered: { reps: 5, weightKg: 60, rpe: null, durationS: null, distanceM: null } };
+		const pending = {
+			...keptFirstSave('me', 'r', tab as unknown as Storage)!,
+			metadata: draftMetadata('r', steps as unknown as Parameters<typeof draftMetadata>[1], [logged, logged], 2, '2026-12-31T10:00:00Z'),
+		};
+		await bundle.unmount(app!);
+
+		type Copy = { row: object; sets: readonly unknown[] };
+		let account: Copy | null = null;
+		const made: unknown[] = [];
+		let back = 0;
+		let drop = held;
+		let tick = () => {};
+		const every = globalThis.setInterval;
+		globalThis.setInterval = ((run: () => void, ms: number) => (ms === 10_000 ? ((tick = run), 0) : every(run, ms))) as typeof setInterval;
+		try {
+			await open('GymSessionRunner', { ...runner(steps), pending }, {
+				createGymWorkout: async (input) => {
+					const { save_id, sets, metadata } = input as { save_id: string; sets: unknown[]; metadata: object };
+					made.push(save_id);
+					if (held) throw Object.assign(new Error('gone'), { code: 'PGRST116' });
+					account = { row: { ...pending.created[0].row, metadata, last_modified_at: 'v1' }, sets };
+				},
+				gymEditSave: async (_id, seen, patch, sets) => {
+					if (!account) return { status: 'gone' };
+					if (seen && drop) {
+						drop = false;
+						throw new Error('dropped once it was back');
+					}
+					if (seen) account = { row: { ...account.row, ...(patch as object), last_modified_at: 'v2' }, sets: (sets as unknown[]) ?? account.sets };
+					return { status: seen ? 'saved' : 'changed', copy: account, landed: made };
+				},
+				gymBringBack: async (_id, was) => {
+					back++;
+					account = { row: { ...(was as object), last_modified_at: 'v1' }, sets: [] };
+				},
+			});
+			for (let i = 0; i < 2; i++) {
+				tick();
+				await settle();
+			}
+			assert.ok(find(testid('gym-session-missing')));
+			assert.deepEqual([made.length, back], [0, 0], 'both sets were logged before the reload');
+			assert.ok(tab.data.has('gym_first_save_me_r'), 'and this tab still keeps them');
+			await press(testid('gym-step-complete'));
+			for (let i = 0; i < 2; i++) {
+				tick();
+				await settle();
+				await settle();
+			}
+			assert.equal(drop, false);
+			assert.deepEqual([...new Set(made)], [pending.created[0].saveId], 'the same save, not another');
+			assert.equal(back, held ? 1 : 0);
+			assert.equal((account as Copy | null)?.sets.length, 3);
+			assert.equal(document.querySelector(testid('gym-session-missing')), null, 'it is on the account now');
+			assert.equal(document.querySelector(testid('gym-session-brought-back')) !== null, held);
+			assert.equal(tab.data.has('gym_first_save_me_r'), false);
+		} finally {
+			globalThis.setInterval = every;
+		}
+	});
+}
+
+test('a discarded session is not taken up by a reload', async () => {
+	await open('GymSessionRunner', runner([step(0), step(1)]), {
+		createGymWorkout: async () => Promise.reject(new Error('answer lost')),
+		gymEditSave: async () => ({ status: 'gone' }),
+		discardGymSession: async () => 'deleted',
+	});
+	await press(testid('gym-step-complete'));
+	await press(testid('gym-session-discard'));
+	await press(testid('gym-leave-keep-draft'));
+	assert.equal(tab.data.size, 1);
+	await press(testid('gym-leave-discard'));
+	assert.equal(tab.data.size, 0);
+});
+
 test('the session Discard is sent once', async () => {
 	const write = failing();
 	await open('GymSessionRunner', runner([step(0), step(1)]), {
 		createGymWorkout: async () => {},
 		gymEditSave: write.answer,
-		deleteGymWorkout: write.answer,
+		discardGymSession: write.answer,
 	});
 	await press(testid('gym-step-complete'));
 	await press(testid('gym-session-discard'));

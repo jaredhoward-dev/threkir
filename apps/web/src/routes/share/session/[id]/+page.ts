@@ -29,6 +29,7 @@ export const load: PageLoad = async ({ params }) => {
 		id: params.id,
 		sharedSession: lookup.session,
 		displayName: lookup.displayName,
+		unread: lookup.unread,
 		siteUrl,
 	};
 };

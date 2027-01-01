@@ -26,6 +26,7 @@ import 'package:run_recorder/run_recorder.dart'
     show PaceDriftEvent, StepProgressKind, WorkoutStep, WorkoutStepKind;
 
 import '../lib/audio_cues.dart';
+import '../lib/spoken_units.dart';
 import '../lib/preferences.dart';
 
 void main() {

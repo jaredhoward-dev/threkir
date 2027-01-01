@@ -22,6 +22,9 @@ class _FakeRest extends http.BaseClient {
   String? failOn;
   int _id = 0;
 
+  /// A database from before `discard_gym_session`.
+  bool older = false;
+
   List<Map<String, dynamic>> rows(String table) => tables[table] ??= [];
 
   @override
@@ -39,6 +42,51 @@ class _FakeRest extends http.BaseClient {
       final stored = !trash.contains(row['id']);
       if (stored) rows('gym_workouts').add(row);
       return http.StreamedResponse(Stream.value(utf8.encode('$stored')), 200,
+          headers: {'content-type': 'application/json'}, request: request);
+    }
+    if (name == 'create_gym_workout') {
+      final sent = jsonDecode(body) as Map<String, dynamic>;
+      final row = sent['p_workout'] as Map<String, dynamic>;
+      Map<String, dynamic>? held() => rows('gym_workouts')
+          .where((r) => r['id'] == row['id'] && r['user_id'] == 'user-1')
+          .firstOrNull;
+      final free = !trash.contains(row['id']) &&
+          !rows('gym_workouts').any((r) => r['id'] == row['id']);
+      if (free) {
+        rows('gym_workouts').add({
+          'created_at': '2026-05-01T00:00:00Z',
+          'set_count': 0,
+          'volume_kg': 0,
+          'metadata': <String, dynamic>{},
+          ...row,
+          'user_id': 'user-1',
+        });
+        rows('gym_sets').addAll([
+          for (final s in sent['p_sets'] as List)
+            {...s as Map<String, dynamic>, 'workout_id': row['id']},
+        ]);
+      }
+      return http.StreamedResponse(
+          Stream.value(utf8.encode(jsonEncode({
+            'status': free ? 'saved' : held() == null ? 'gone' : 'changed',
+            'workout': ?held(),
+          }))),
+          200,
+          headers: {'content-type': 'application/json'},
+          request: request);
+    }
+    if (name == 'discard_gym_session') {
+      if (older) {
+        return http.StreamedResponse(
+            Stream.value(utf8.encode(
+                jsonEncode({'code': 'PGRST202', 'message': 'no function'}))),
+            404,
+            headers: {'content-type': 'application/json'},
+            request: request);
+      }
+      final id = (jsonDecode(body) as Map)['p_id'];
+      rows('gym_workouts').removeWhere((r) => r['id'] == id);
+      return http.StreamedResponse(Stream.value(utf8.encode('"deleted"')), 200,
           headers: {'content-type': 'application/json'}, request: request);
     }
     if (name == 'list_deleted_items') {
@@ -291,7 +339,7 @@ void main() {
           durationS: null,
           exerciseId: null,
         );
-    Future<DateTime> create({bool draft = false}) async =>
+    Future<DateTime> create({bool draft = false, String? saveId}) async =>
         (await api.createGymWorkout(
           id: _id,
           title: 'Leg day',
@@ -302,6 +350,7 @@ void main() {
             if (draft) 'gym_session_draft': {'results': <dynamic>[]},
           },
           sets: [set('Squat'), set('Lunge')],
+          saveId: saveId,
         ))
             .lastModifiedAt;
     List<Object?> names() =>
@@ -314,6 +363,56 @@ void main() {
       expect(await create(), _sentAt);
       expect(names(), ['Squat', 'Lunge']);
       expect(rest.writes, ['POST gym_workouts']);
+    });
+
+    test('with an id of its own the workout and its sets go in one call, once',
+        () async {
+      expect(await create(saveId: 's1'), _sentAt);
+      expect(names(), ['Squat', 'Lunge']);
+      rest.rows('gym_workouts').single['last_modified_at'] = _editedAt;
+      expect(await create(saveId: 's2'), DateTime.parse(_editedAt));
+      expect(names(), ['Squat', 'Lunge']);
+      expect(rest.writes, ['POST create_gym_workout', 'POST create_gym_workout']);
+    });
+
+    test('a save with an id never gives a stored workout sets it lacks',
+        () async {
+      await create(saveId: 's1');
+      rest.rows('gym_sets').clear();
+      for (final at in [_sentAt.toIso8601String(), _editedAt]) {
+        rest.rows('gym_workouts').single['last_modified_at'] = at;
+        rest.writes.clear();
+        expect(await create(saveId: 's1'), DateTime.parse(at));
+        expect(names(), isEmpty);
+        expect(rest.writes, ['POST create_gym_workout']);
+      }
+    });
+
+    test('a discarded session goes by the call that holds its id, and by a '
+        'delete on an older database', () async {
+      for (final older in [false, true]) {
+        rest.older = older;
+        await create(saveId: 's1');
+        rest.writes.clear();
+        await api.discardGymSession(_id);
+        expect(rest.rows('gym_workouts'), isEmpty);
+        expect(rest.writes, [
+          'POST discard_gym_session',
+          if (older) 'DELETE gym_workouts',
+        ]);
+      }
+    });
+
+    test('a save with an id is refused for a deleted workout, and for one of '
+        'someone else', () async {
+      rest.trash.add(_id);
+      await expectLater(
+          create(saveId: 's1'), throwsA(isA<GymWorkoutInTrashException>()));
+      rest.trash.clear();
+      rest.rows('gym_workouts').add({'id': _id, 'user_id': 'someone-else'});
+      await expectLater(
+          create(saveId: 's1'), throwsA(isA<GymWorkoutNotSavedException>()));
+      expect(names(), isEmpty);
     });
 
     test('an edit made since stays, and the answer carries its version',

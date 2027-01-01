@@ -912,7 +912,7 @@
 		margin: 0;
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.exercise-head {
 			flex-wrap: wrap;
 		}

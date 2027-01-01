@@ -42,6 +42,9 @@ export default defineConfig({
 		// error-reporting consent blanked every page (decisions § 1896).
 		// Load-function wrapping and source-map upload stay off: this is
 		// here only for the variant resolver.
+		// Turning upload on needs a Sentry release that declares glob 15 first:
+		// its upload filter throws on the glob the root override pins
+		// (package.json `_overrides_rationale`).
 		sentrySvelteKit({ autoInstrument: false, autoUploadSourceMaps: false }),
 		envIsolationGuard(),
 		// Splits each locale catalogue into core + per-area chunks (decisions § 1802).

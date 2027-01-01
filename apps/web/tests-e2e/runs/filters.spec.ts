@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { browserDate, pastBrowserInstant, SEEDED_YEAR } from '../fixtures/dates';
 import { withCleanCurrentWeek } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
@@ -271,6 +272,13 @@ test.describe('/runs — filters', () => {
 	});
 
 	test.describe('Date range', () => {
+		// The seeded runs carry fixed dates, and the last 30 days only
+		// sit inside this year from the end of January on.
+		test.beforeEach(async ({ page }) => {
+			const days = (Date.parse(`${SEEDED_YEAR}-06-15`) - Date.parse(browserDate())) / 86_400_000;
+			await page.clock.setFixedTime(pastBrowserInstant(days, 12));
+		});
+
 		// Settle the run-card count after a date-range selection. The
 		// filtered list is derived synchronously but the DOM update
 		// runs on the next microtask; an immediate `.count()` can land
@@ -297,7 +305,7 @@ test.describe('/runs — filters', () => {
 			expect(await stableCardCount(page)).toBeGreaterThanOrEqual(13);
 		});
 
-		test('This year is bounded + returns rows when 2026 runs exist', async ({
+		test('This year is bounded + returns the seeded rows', async ({
 			page
 		}) => {
 			// Year filter is full-fetch within bounds [Jan 1 of current

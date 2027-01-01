@@ -319,6 +319,8 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
+	let garminOtherSports = $state(0);
+	let garminNoActivity = $state(0);
 	let garminFilledHeartRate = $state(0);
 	let garminMissingHeartRate = $state(0);
 	let garminMaps = $state<MapReport | null>(null);
@@ -331,7 +333,7 @@
 	}
 
 	function garminDone(p: GarminZipProgress): number {
-		return p.imported + p.skipped + p.failed + (p.trashed ?? 0);
+		return p.imported + p.skipped + p.otherSports + p.noActivity + p.failed + (p.trashed ?? 0);
 	}
 
 	async function handleGarminSelect(e: Event) {
@@ -343,9 +345,11 @@
 		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
+		garminOtherSports = 0;
+		garminNoActivity = 0;
 		garminFilledHeartRate = 0;
 		garminMissingHeartRate = 0;
-		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
+		garminProgress = { total: 0, imported: 0, skipped: 0, otherSports: 0, noActivity: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
 			const result = await importGarminBundle(file, (p) => {
@@ -359,6 +363,8 @@
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
 			garminTrashed = result.trashed ?? 0;
+			garminOtherSports = result.otherSports;
+			garminNoActivity = result.noActivity;
 			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
 				garminMaps = result;
 			}
@@ -756,6 +762,18 @@
 				{/if}
 			</div>
 			<div class="live-region" role="status"><RunsInTrashNote count={garminTrashed} /></div>
+			<div class="live-region" role="status">
+				{#if garminOtherSports + garminNoActivity > 0}
+					<div class="garmin-maps" data-testid="garmin-import-left-out">
+						{#if garminOtherSports > 0}
+							<p>{m('settingsIntegrations.garminOtherSports', { count: garminOtherSports })}</p>
+						{/if}
+						{#if garminNoActivity > 0}
+							<p>{m('settingsIntegrations.garminNoActivity', { count: garminNoActivity })}</p>
+						{/if}
+					</div>
+				{/if}
+			</div>
 			<div class="live-region" role="status">
 				{#if garminMaps}
 					<div class="garmin-maps" data-testid="garmin-import-maps">

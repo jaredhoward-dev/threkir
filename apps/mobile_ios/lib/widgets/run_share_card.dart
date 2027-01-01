@@ -104,7 +104,8 @@ Future<void> saveShareImageToGallery(Uint8List png, String name) async {
 /// deciding what the image withholds; pass the owner's zones. Every style
 /// draws the same clipped line. The GPX / TCX / FIT exports stay the full
 /// track: they are the owner's own copy of their data, not a published
-/// rendering.
+/// rendering. A track the phone holds back is in none of them
+/// ([runLeavingPhone]).
 ///
 /// [records] are the personal records the run set (`prCardEntries`, longest
 /// first); the PR style is offered only when there is one, and
@@ -147,7 +148,7 @@ Future<void> showRunShareSheet(
     backgroundColor: Colors.transparent,
     showDragHandle: false,
     builder: (ctx) => _ShareRunSheet(
-      run: run,
+      run: runLeavingPhone(run),
       preferences: preferences,
       title: title,
       privacyZones: privacyZones,

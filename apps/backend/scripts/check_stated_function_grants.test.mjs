@@ -9,6 +9,7 @@ import {
   blankComments,
   parseRegistry,
   readCallSites,
+  serviceClients,
   statedGrants,
   qualify,
   REGISTRY_FILE,
@@ -215,6 +216,63 @@ test('a non-literal callee is reported rather than skipped', () => {
   assert.match(unreadable[0], /fnName/);
 });
 
+const SERVICE =
+  'const service = config.supabaseSecretKey\n' +
+  '  ? makeClient(config.url, config.supabaseSecretKey, { auth: { persistSession: false } })\n' +
+  '  : null;\n';
+
+test('a call on a client built with the secret key arrives as service_role', () => {
+  const { names, serviceNames } = readCallSites(
+    `const supabase = makeClient(config.url, config.anonKey, {});
+     ${SERVICE}
+     async function f() { await service.rpc('store_answer'); await supabase.rpc('is_pro'); }`,
+    'ts',
+  );
+  assert.deepEqual(serviceNames, ['store_answer']);
+  assert.deepEqual(names, ['is_pro']);
+});
+
+test('a call that might be on another client is not a service call', () => {
+  const calls = {
+    'a fallback client': `${SERVICE} (service ?? supabase).rpc('store_answer');`,
+    'a member of the same name': `${SERVICE} deps.service.rpc('store_answer');`,
+    'a second declaration': `${SERVICE} { const service = supabase; service.rpc('store_answer'); }`,
+    'a typed parameter': `${SERVICE} function f(service: Client) { service.rpc('store_answer'); }`,
+    'an arrow parameter': `${SERVICE} each((service) => service.rpc('store_answer'));`,
+    'a bare arrow parameter': `${SERVICE} each(service => service.rpc('store_answer'));`,
+    'a destructured name': `${SERVICE} { const { service } = deps; service.rpc('store_answer'); }`,
+    'a user client after the test': `const service = config.supabaseSecretKey
+       ? makeClient(config.url, config.anonKey, {}) : null; service.rpc('store_answer');`,
+    'a user client as the fallback': `const service = config.supabaseSecretKey
+       ? makeClient(config.url, config.supabaseSecretKey, {})
+       : makeClient(config.url, config.anonKey, {}); service.rpc('store_answer');`,
+    "a user's token in the headers": `const service = makeClient(config.url, config.supabaseSecretKey, {
+       global: { headers: { Authorization: bearer } } }); service.rpc('store_answer');`,
+    'a destructured parameter': `${SERVICE} function f({ service }: Deps) { service.rpc('store_answer'); }`,
+    'a second destructured parameter': `${SERVICE} const f = ({ a, service }: Deps) => service.rpc('store_answer');`,
+    'an untyped parameter': `${SERVICE} function f(service) { service.rpc('store_answer'); }`,
+    'a parameter with a default': `${SERVICE} function f(service = supabase) { service.rpc('store_answer'); }`,
+    'a caught value': `${SERVICE} try {} catch (service) { service.rpc('store_answer'); }`,
+    'a later name in a declaration': `${SERVICE} { let a = 1, service = supabase; service.rpc('store_answer'); }`,
+    'a loop variable': `${SERVICE} for (const service of clients) service.rpc('store_answer');`,
+    'an imported name': `import { service } from './user'; { ${SERVICE} } service.rpc('store_answer');`,
+    'a name that can be reassigned': `let service = makeClient(config.url, config.supabaseSecretKey);
+       service = supabase; service.rpc('store_answer');`,
+  };
+  for (const [what, source] of Object.entries(calls)) {
+    const read = readCallSites(source, 'ts');
+    assert.deepEqual(read.serviceNames, [], what);
+    assert.deepEqual(read.names, ['store_answer'], what);
+  }
+});
+
+test("the Coach handler's service client is recognised", () => {
+  const handler = join(
+    REGISTRY_FILE, '..', '..', '..', '..', '..', 'apps', 'web', 'src', 'lib', 'coach', 'handler.ts',
+  );
+  assert.deepEqual([...serviceClients(blankComments(readFileSync(handler, 'utf8')))], ['service']);
+});
+
 test('the Go worker is read through its helper and through a literal URL', () => {
   const { names, unreadable } = readCallSites(
     `if err := c.rpc(ctx, "claim_next_job", params, &rows); err != nil { return err }
@@ -290,6 +348,25 @@ test('a server-tree caller demands service_role, not authenticated', () => {
   assert.equal(violations.length, 1);
   assert.equal(violations[0].role, 'service_role');
   assert.deepEqual(violations[0].held, ['authenticated']);
+});
+
+test('a service-only routine passes for a service call and fails for a user one', () => {
+  const migrations = [
+    { filename: '20260101_001.sql', sql: 'create function store_answer() returns int language sql as $$ select 1 $$;' },
+    { filename: '20260102_001.sql', sql: 'grant execute on function store_answer() to service_role;' },
+  ];
+  /** @param {string} call @param {typeof migrations} [set] */
+  const check = (call, set = migrations) =>
+    audit({
+      migrations: set,
+      registrySql: NO_REGISTRY,
+      root: fakeRepo({ 'apps/web/src/handler.ts': SERVICE + call }),
+      trees: [{ dir: 'apps/web/src', role: 'authenticated', kind: 'ts' }],
+    }).violations.map((v) => v.role);
+  assert.deepEqual(check("service.rpc('store_answer');"), []);
+  assert.deepEqual(check("supabase.rpc('store_answer');"), ['authenticated']);
+  assert.deepEqual(check("service.rpc('store_answer'); supabase.rpc('store_answer');"), ['authenticated']);
+  assert.deepEqual(check("service.rpc('store_answer');", migrations.slice(0, 1)), ['service_role']);
 });
 
 test('a caller of a routine no migration creates reports held as null, not as an empty grant', () => {

@@ -5,6 +5,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import ShareUnread from '#lib/components/ShareUnread.svelte';
 	import {
 		buildProfileJsonLd,
 		buildProfileShareCanonical,
@@ -68,6 +69,8 @@
 				<a class="btn btn-primary" href={appHref}>{m('shareRun.goToThrekir')}</a>
 			</div>
 		</main>
+	{:else if data.unread}
+		<ShareUnread />
 	{:else}
 		<main class="content" id="main-content">
 			<div class="notfound-card">

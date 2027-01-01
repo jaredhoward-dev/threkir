@@ -134,7 +134,7 @@
 		font-weight: 600;
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.list {
 			min-width: 0;
 			width: max-content;

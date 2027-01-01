@@ -108,6 +108,10 @@ export async function isManifestlessGpxDownload(
 	return creator !== null && GPX_DOWNLOAD_CREATORS.includes(creator);
 }
 
+/// A whole history is one member (`runs.json`), so it gets more than an activity
+/// file does: about the longest string Chrome can hold.
+const BACKUP_ZIP_LIMITS = { memberBytes: 512 * 1024 * 1024 };
+
 type BackupZip = Pick<ZipArchive, 'text' | 'bytes'>;
 
 function backupZipIn(zip: ZipArchive): BackupZip | null {
@@ -119,7 +123,7 @@ function backupZipIn(zip: ZipArchive): BackupZip | null {
 /// The archive read from the folder its manifest sits in, or null when it
 /// has no manifest.
 async function openBackupZip(file: File | Blob | Uint8Array | ArrayBuffer): Promise<BackupZip | null> {
-	return backupZipIn(await openZip(file));
+	return backupZipIn(await openZip(file, BACKUP_ZIP_LIMITS));
 }
 
 /**
@@ -157,7 +161,7 @@ export async function parseBackupArchive(
 ): Promise<ParsedBackup> {
 	let opened: ZipArchive;
 	try {
-		opened = await openZip(file);
+		opened = await openZip(file, BACKUP_ZIP_LIMITS);
 	} catch (_e) {
 		throw new AppError('settingsAccount.restoreNotZip', { message: 'Not a zip file' });
 	}

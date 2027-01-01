@@ -217,3 +217,74 @@ export function structureAfterTargetEdit(
 	}
 	return s;
 }
+
+// Stored steps in a form the table takes, so a copy keeps what a runner sees:
+// the older spelling flattened, and the parts and fields no client reads left
+// out. Null when what is left still can't be saved.
+function savableSteps(structure: unknown): WorkoutStructure | null {
+	if (!isBag(structure)) return null;
+	if (workoutStructureError(structure) == null) return structure as WorkoutStructure;
+	const flat = flatRepeats(structure);
+	const steps: Bag = {};
+	for (const part of PARTS) {
+		const v = flat[part];
+		if (v == null) continue;
+		steps[part] = isBag(v)
+			? Object.fromEntries(FIELDS[part].filter((k) => v[k] != null).map((k) => [k, v[k]]))
+			: v;
+	}
+	return workoutStructureError(steps) == null ? (steps as WorkoutStructure) : null;
+}
+
+export interface ShorterSession {
+	distanceM: number;
+	structure: WorkoutStructure | null;
+}
+
+function hundredths(metres: number | undefined): number {
+	return Math.round((metres ?? 0) * 100);
+}
+
+/// A key session of `fullM` metres run on a day that holds `roomM`: what the
+/// day runs, or null when too little of the session fits to be worth its
+/// pace. A day long enough takes it whole. On a shorter day the warm-up, the
+/// cool-down, every pace and each repeat with its recovery stay as they are;
+/// a session of repeats loses repeats and a steady one loses steady distance,
+/// never below half of either, nor below two repeats. A session with no
+/// distance, or with a part the rule keeps that has none, can't be measured
+/// against the day, and one whose steps can't be saved fits no day: its pace
+/// would arrive without them. The database decides with the same rule
+/// (`private.shorter_session`).
+export function shorterSession(structure: unknown, fullM: number | null, roomM: number): ShorterSession | null {
+	const full = hundredths(fullM ?? 0);
+	const room = hundredths(roomM);
+	if (!(full > 0) || !(room > 0)) return null;
+	if (structure == null) return { distanceM: Math.min(full, room) / 100, structure: null };
+	const s = savableSteps(structure);
+	if (s == null) return null;
+	if (room >= full) return { distanceM: full / 100, structure: s };
+
+	const kept = [s.warmup, s.cooldown, s.repeats != null ? s.steady : null].filter((p) => p != null);
+	if (kept.some((p) => p.distance_m == null)) return null;
+	const ends = kept.reduce((sum, p) => sum + hundredths(p.distance_m), 0);
+	if (room <= ends) return null;
+
+	if (s.repeats != null) {
+		const { count, distance_m, recovery_distance_m } = s.repeats;
+		const body = Math.max(full - ends, count * (hundredths(distance_m) + hundredths(recovery_distance_m)));
+		const fits = Math.floor(((room - ends) * count) / body);
+		if (fits < 2 || fits * 2 < count) return null;
+		return {
+			distanceM: (ends + Math.floor((body * fits) / count)) / 100,
+			structure: { ...s, repeats: { ...s.repeats, count: fits } }
+		};
+	}
+	if (s.steady?.distance_m == null) return null;
+	const steady = hundredths(s.steady.distance_m);
+	const fits = Math.min(room - Math.max(full - steady, ends), steady);
+	if (fits < 100 || fits * 2 < steady) return null;
+	return {
+		distanceM: (ends + fits) / 100,
+		structure: { ...s, steady: { ...s.steady, distance_m: fits / 100 } }
+	};
+}

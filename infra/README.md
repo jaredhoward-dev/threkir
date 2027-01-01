@@ -329,7 +329,7 @@ cd ../../../../infra-secrets                                   # the private est
 $EDITOR .sops.yaml                                             # set `kms:` on the ^threkir/preview\.sops\.yaml$ rule to $ARN
 mkdir -p threkir
 echo 'ANTHROPIC_API_KEY: sk-ant-...' > /tmp/coach.yaml
-echo 'SUPABASE_SECRET_KEY: sb_secret_...' >> /tmp/coach.yaml   # coach assistant-message persistence (XSS audit H1); without it the coach streams but doesn't save replies. Use the sb_secret_… key (decisions §280), not the legacy service_role JWT
+echo 'SUPABASE_SECRET_KEY: sb_secret_...' >> /tmp/coach.yaml   # coach assistant-message persistence (XSS audit H1); without it the coach answers 503. Use the sb_secret_… key (decisions §280), not the legacy service_role JWT
 echo 'SENTRY_DSN: ...' >> /tmp/coach.yaml      # optional
 sops --config "$PWD/.sops.yaml" --filename-override "$PWD/threkir/preview.sops.yaml" --output threkir/preview.sops.yaml --encrypt /tmp/coach.yaml   # sops picks the rule by the INPUT's name, so name the target, in full
 shred -u /tmp/coach.yaml

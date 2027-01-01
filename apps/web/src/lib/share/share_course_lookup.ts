@@ -28,6 +28,7 @@ import { parseWalkIn, type CourseWalkIn } from '../parks/walk_in';
 import { TABLES } from '../core/schema';
 import { queryChunked } from '../social/feed_merge';
 import { partOfCollections, type CollectionUnitRow } from '../parks/park_collections';
+import { emptyAnswers, type SharedLookupState } from './share_lookup_result';
 
 export interface SharedCoursePoint {
 	lat: number;
@@ -86,7 +87,7 @@ export interface SharedCourse {
 	collections: SharedCourseCollection[];
 }
 
-export interface SharedCourseLookup {
+export interface SharedCourseLookup extends SharedLookupState {
 	course: SharedCourse | null;
 }
 
@@ -138,15 +139,17 @@ function readGate(lat: unknown, lng: unknown): { lat: number; lng: number } | nu
 	return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
 }
 
+const { missing, unread } = emptyAnswers<SharedCourseLookup>({ course: null });
+
 export async function lookupSharedCourse(
 	key: string,
 	config: SharedCourseLookupConfig | null,
 ): Promise<SharedCourseLookup> {
 	if (!config?.supabaseUrl || !config?.supabaseAnonKey) {
-		return { course: null };
+		return missing;
 	}
 	const parsed = parseCourseKey(key);
-	if (!parsed) return { course: null };
+	if (!parsed) return missing;
 	try {
 		const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
 			auth: { persistSession: false },
@@ -166,13 +169,13 @@ export async function lookupSharedCourse(
 			.maybeSingle();
 		if (error) {
 			console.error('[share-course] upstream_unreachable');
-			return { course: null };
+			return unread;
 		}
-		if (!data) return { course: null };
+		if (!data) return missing;
 		const r = data as unknown as Record<string, unknown>;
 		const seg = r.global_segments as Record<string, unknown> | null;
 		const park = r.parks as Record<string, unknown> | null;
-		if (!seg || !park) return { course: null };
+		if (!seg || !park) return missing;
 		const parkId = typeof park.id === 'string' ? park.id : '';
 		const collections = parkId ? await lookupParkCollections(supabase, parkId) : [];
 		return {
@@ -214,10 +217,11 @@ export async function lookupSharedCourse(
 				},
 				collections,
 			},
+			unread: false,
 		};
 	} catch (err) {
 		console.error('[share-course] upstream_unreachable', thrownMessage(err));
-		return { course: null };
+		return unread;
 	}
 }
 

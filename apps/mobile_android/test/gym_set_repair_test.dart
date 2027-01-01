@@ -115,6 +115,7 @@ class _Account extends ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     if (trash.contains(id)) throw GymWorkoutInTrashException(id!);
     if (!gym.containsKey(id)) put(id!, at: lastModifiedAt!.toIso8601String());

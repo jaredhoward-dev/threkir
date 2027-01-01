@@ -370,6 +370,7 @@
 
 <style>
 	.park-courses-frame {
+		--bar-clear: var(--space-md);
 		position: relative;
 		width: 100%;
 		height: 100%;

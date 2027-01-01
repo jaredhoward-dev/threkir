@@ -23,6 +23,10 @@ abstract class PlanAdjustmentsApi {
   /// same occurrence was applied before.
   Future<String?> apply(String planId, AutoAdjustResult result);
 
+  /// `plan_return_state`, read from the server because only it has every run
+  /// of the account: a phone may hold none yet.
+  Future<PlanReturnState> returnState(String planId);
+
   /// `revert_plan_adjustment`: how many workouts were put back. 0 when none
   /// could be, or it was taken back before; the row is reverted either way.
   Future<int> revert(String adjustmentId);
@@ -70,6 +74,17 @@ class SupabasePlanAdjustmentsApi implements PlanAdjustmentsApi {
       'p_changes': autoAdjustChangesJson(result),
     });
     return id is String ? id : null;
+  }
+
+  @override
+  Future<PlanReturnState> returnState(String planId) async {
+    final row = await _client
+        .rpc('plan_return_state', params: {'p_plan_id': planId}, get: true)
+        .single();
+    return PlanReturnState(
+      spent: row['spent'] as bool,
+      easedIds: {...(row['eased_workout_ids'] as List).cast<String>()},
+    );
   }
 
   @override

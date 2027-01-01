@@ -15,6 +15,8 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import type { TrackPoint } from '../types';
+import { MAX_MEMBER_BYTES } from '../core/unpack_limit';
+import { declaringSize } from './zip_test_sizes';
 import { compositeKey } from './garmin_dedupe';
 import { ImportRefusedError } from './import_refusal';
 import { installDomParser } from './xml_test_dom';
@@ -29,6 +31,8 @@ interface ExistingRun {
 	source: string;
 	started_at: string;
 	distance_m: number;
+	duration_s?: number;
+	track_url?: string;
 	metadata: Record<string, unknown> | null;
 }
 
@@ -38,12 +42,14 @@ const account = {
 	user: { id: UID } as { id: string } | null,
 	existing: [] as ExistingRun[],
 	saved: [] as SavedRun[],
+	trashed: [] as Record<string, unknown>[],
 };
 
 beforeEach(() => {
 	account.user = { id: UID };
 	account.existing = [];
 	account.saved = [];
+	account.trashed = [];
 });
 
 /// The two reads the importer makes of `runs`: equality filters, then one page.
@@ -74,7 +80,7 @@ function runsQuery() {
 }
 
 (globalThis as Record<string, unknown>).__garminBundle = {
-	supabase: { from: () => runsQuery(), rpc: async () => ({ data: [], error: null }) },
+	supabase: { from: () => runsQuery(), rpc: async () => ({ data: account.trashed, error: null }) },
 	auth: {
 		get user() {
 			return account.user;
@@ -455,7 +461,7 @@ test('a ride is saved as a ride, with a line or without one', async () => {
 	);
 });
 
-test('a sport the app does not record is skipped, and one that says nothing stays a run', async () => {
+test('a sport the app does not record is counted as one, and one that says nothing stays a run', async () => {
 	const out = await importGarminBundle(
 		await bundle({
 			[`${UPLOADS}/walk.gpx`]: garminGpx('2024-05-01', 'walking'),
@@ -467,7 +473,8 @@ test('a sport the app does not record is skipped, and one that says nothing stay
 			[`${UPLOADS}/words.gpx`]: garminGpx('2024-05-07', 'Tuesday session'),
 		}),
 	);
-	assert.deepEqual(counts(out), [7, 5, 2, 0]);
+	assert.deepEqual(counts(out), [7, 5, 0, 0]);
+	assert.deepEqual([out.otherSports, out.noActivity], [2, 0], 'neither is already here');
 	assert.deepEqual(
 		account.saved.map((r) => [r.metadata?.source_file, r.activity_type]),
 		[
@@ -521,7 +528,7 @@ test('a treadmill TCX with no positions is a run from its laps, with its heart r
 	);
 });
 
-test('a lone fix is skipped, and a file with no position and no laps fails by name', async () => {
+test('a lone fix is no activity, and a file with no position and no laps fails by name', async () => {
 	const day = '2024-05-04';
 	const whole = garminGpx(day);
 	const oneFix = whole.slice(0, whole.indexOf('</trkpt>') + 8) + whole.slice(whole.indexOf('\n    </trkseg>'));
@@ -534,7 +541,8 @@ test('a lone fix is skipped, and a file with no position and no laps fails by na
 			[`${UPLOADS}/good.gpx`]: garminGpx('2024-05-09'),
 		}),
 	);
-	assert.deepEqual(counts(out), [4, 1, 1, 2]);
+	assert.deepEqual(counts(out), [4, 1, 0, 2]);
+	assert.deepEqual([out.otherSports, out.noActivity], [0, 1]);
 	assert.deepEqual(account.saved.map((r) => r.metadata?.source_file), ['good.gpx']);
 	assert.deepEqual(
 		out.failures.items.map((f) => [f.name, f.detail]),
@@ -543,6 +551,183 @@ test('a lone fix is skipped, and a file with no position and no laps fails by na
 			['cut-off.tcx', 'Malformed TCX file'],
 		],
 	);
+});
+
+// Several recordings in one file, each cut out of a file of its own.
+const trksOf = (...files: string[]) => {
+	const trk = (f: string) => f.slice(f.indexOf('<trk>'), f.indexOf('</trk>') + 6);
+	return files[0].replace(/<trk>[\s\S]*<\/trk>/, files.map(trk).join('\n'));
+};
+const activitiesOf = (...files: string[]) => {
+	const activity = (f: string) => f.slice(f.indexOf('<Activity '), f.indexOf('</Activity>') + 11);
+	return files[0].replace(/<Activity [\s\S]*<\/Activity>/, files.map(activity).join('\n'));
+};
+const saves = () => account.saved.map((r) => [r.started_at, r.distance_m, r.track?.length]);
+const stored = (runs: SavedRun[]): ExistingRun[] =>
+	runs.map((r, i) => ({
+		id: `run-${i}`,
+		user_id: UID,
+		source: 'garmin',
+		started_at: r.started_at,
+		distance_m: r.distance_m,
+		duration_s: r.duration_s,
+		track_url: 'x',
+		metadata: r.metadata ?? null,
+	}));
+
+test('every track of a GPX and every activity of a TCX is a run of its own, and again is none', async () => {
+	const files = {
+		[`${UPLOADS}/three.gpx`]: trksOf(
+			garminGpx('2024-05-04'),
+			garminGpx('2024-05-05', 'swimming'),
+			garminGpx('2024-05-06', 'cycling'),
+		),
+		[`${UPLOADS}/two.tcx`]: activitiesOf(garminTcx('2024-05-08'), garminTcx('2024-05-09', { position: false })),
+	};
+	const out = await importGarminBundle(await bundle(files));
+	assert.deepEqual([...counts(out), out.otherSports], [5, 4, 0, 0, 1]);
+	assert.deepEqual(saves(), [
+		['2024-05-04T06:30:00.000Z', 334, 4],
+		['2024-05-06T06:30:00.000Z', 334, 4],
+		['2024-05-08T06:30:00.000Z', 320, 4],
+		['2024-05-09T06:30:00.000Z', 320, undefined],
+	]);
+	assert.deepEqual(account.saved.map((r) => r.activity_type), ['run', 'cycle', 'run', 'run']);
+
+	account.existing = stored(account.saved);
+	account.saved = [];
+	const again = await importGarminBundle(await bundle(files));
+	assert.deepEqual([...counts(again), again.otherSports], [5, 0, 4, 0, 1]);
+
+	// An account that imported the file when only its first activity was read.
+	account.existing = [account.existing[0], account.existing[2]];
+	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [5, 2, 2, 0]);
+	assert.deepEqual(saves().map(([at]) => at), ['2024-05-06T06:30:00.000Z', '2024-05-09T06:30:00.000Z']);
+});
+
+test('an activity of a file that cannot be read is named by its place, and the others are imported', async () => {
+	const untimed = garminGpx('2024-05-05').replace(/<time>[^<]*<\/time>/g, '');
+	const out = await importGarminBundle(
+		await bundle({ [`${UPLOADS}/three.gpx`]: trksOf(garminGpx('2024-05-04'), untimed, garminGpx('2024-05-06')) }),
+	);
+	assert.deepEqual(counts(out), [3, 2, 0, 1]);
+	assert.deepEqual(out.failures.items.map((f) => [f.name, f.detail]), [['three.gpx #2', 'not a valid activity: no start time']]);
+});
+
+// The four points as two tracks: the second starts 111 m and 30 s after the first ends.
+const paused = (between = '</trkseg></trk><trk><name>Harbour Running</name><type>running</type><trkseg>') => {
+	const whole = garminGpx('2024-05-04').replace('lat="12.342"', 'lat="12.3415"');
+	const second = whole.indexOf('<trkpt lat="12.3415"');
+	return whole.slice(0, second) + between + whole.slice(second);
+};
+
+test('two tracks that are one recording cut by a pause are one run', async () => {
+	const files = { [`${UPLOADS}/paused.gpx`]: paused() };
+	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [1, 1, 0, 0]);
+	assert.deepEqual(saves(), [['2024-05-04T06:30:00.000Z', 334, 4]]);
+	assert.equal(account.saved[0].duration_s, 90);
+
+	account.existing = stored(account.saved);
+	account.saved = [];
+	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [1, 0, 1, 0]);
+});
+
+test('a file too large to open fails by name, loose or in a wrapped zip, and the rest import', async () => {
+	const big = (files: Record<string, string | Uint8Array>, path: string) =>
+		zipBytes(files).then((b) => declaringSize(b, path, MAX_MEMBER_BYTES + 1));
+	const inner = await big({ 'a.gpx': garminGpx('2024-05-04'), 'b.gpx': garminGpx('2024-05-05') }, 'a.gpx');
+	const whole = await big({ 'c.tcx': garminTcx('2024-05-06'), 'd.gpx': garminGpx('2024-05-07'), 'part1.zip': inner }, 'c.tcx');
+	const out = await importGarminBundle(new File([whole], 'garmin-export.zip'));
+	assert.deepEqual(counts(out), [4, 2, 0, 2]);
+	assert.deepEqual(
+		out.failures.items.map((f) => [f.name, f.reason]),
+		[
+			['c.tcx', 'too_large'],
+			['part1.zip/a.gpx', 'too_large'],
+		],
+	);
+});
+
+test('two tracks whose names differ are two runs, however close', async () => {
+	const files = { [`${UPLOADS}/laps.gpx`]: paused('</trkseg></trk><trk><name>Cool down</name><type>running</type><trkseg>') };
+	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [2, 2, 0, 0]);
+});
+
+test('a recording whose first track is already here gets the rest beside it, once', async () => {
+	const files = { [`${UPLOADS}/paused.gpx`]: paused() };
+	account.existing = [
+		{
+			id: 'run-old',
+			user_id: UID,
+			source: 'garmin',
+			started_at: '2024-05-04T06:30:00+00:00',
+			distance_m: 111,
+			duration_s: 30,
+			track_url: 'x',
+			metadata: null,
+		},
+	];
+	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [2, 1, 1, 0]);
+	assert.deepEqual(saves(), [['2024-05-04T06:31:00.000Z', 167, 2]]);
+
+	account.existing.push({ ...stored(account.saved)[0], id: 'run-rest' });
+	account.saved = [];
+	assert.deepEqual(counts(await importGarminBundle(await bundle(files))), [2, 0, 2, 0]);
+	assert.deepEqual(account.saved, []);
+});
+
+// 450 points and, 80 s and 22 m on, 20 more: 9,985 m, then 423 m, 10,408 m in all.
+const longThenShort = () => {
+	const t0 = Date.parse('2024-06-01T06:00:00Z');
+	const trk = (from: number, n: number, s: number) =>
+		`<trk><name>Morning</name><type>running</type><trkseg>${Array.from(
+			{ length: n },
+			(_, i) =>
+				`<trkpt lat="${(38 + (from + i) * 0.0002).toFixed(4)}" lon="-78"><time>${new Date(t0 + (s + i * 10) * 1000).toISOString()}</time></trkpt>`,
+		).join('')}</trkseg></trk>`;
+	return `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1">${trk(0, 450, 0)}${trk(449, 20, 4560)}</gpx>`;
+};
+const heldRun = (startS: number, distance_m: number, duration_s: number, source = 'garmin'): ExistingRun => ({
+	id: `held-${startS}-${distance_m}`,
+	user_id: UID,
+	source,
+	started_at: new Date(Date.parse('2024-06-01T06:00:00Z') + startS * 1000).toISOString(),
+	distance_m,
+	duration_s,
+	track_url: 'x',
+	metadata: null,
+});
+
+test('a short last track is added to a first one imported before, and never to a copy of the whole', async () => {
+	const files = { [`${UPLOADS}/morning.gpx`]: longThenShort() };
+	const importOver = async (...held: ExistingRun[]) => {
+		account.existing = held;
+		account.saved = [];
+		const out = await importGarminBundle(await bundle(files));
+		return [...counts(out), ...account.saved.map((r) => r.distance_m)];
+	};
+	const [, , , , whole] = await importOver();
+	const first = whole - 423;
+	assert.deepEqual(await importOver(heldRun(0, first, 4490)), [2, 1, 1, 0, 423]);
+	assert.deepEqual(await importOver(heldRun(0, first, 4490), heldRun(4560, 423, 190)), [2, 0, 2, 0]);
+	assert.deepEqual(await importOver(heldRun(1, whole - 60, 4700, 'strava')), [1, 0, 1, 0]);
+	assert.deepEqual(await importOver(heldRun(4560, 425, 190, 'strava')), [2, 1, 1, 0, first], 'the short one alone');
+});
+
+test('a first track in Recently deleted stays there, and the later one, never seen, is imported', async () => {
+	const files = { [`${UPLOADS}/morning.gpx`]: longThenShort() };
+	await importGarminBundle(await bundle(files));
+	const whole = account.saved[0].distance_m;
+	const importWithDeleted = async (distance_m: number, duration_s: number) => {
+		account.saved = [];
+		account.trashed = [
+			{ item_kind: 'run', item_id: 'gone', name: '', deleted_at: '2024-07-01T00:00:00Z', item_date: '2024-06-01T06:00:00+00:00', distance_m, duration_s },
+		];
+		const out = await importGarminBundle(await bundle(files));
+		return [...counts(out), out.trashed, ...account.saved.map((r) => r.distance_m)];
+	};
+	assert.deepEqual(await importWithDeleted(whole - 423, 4490), [2, 1, 0, 0, 1, 423]);
+	assert.deepEqual(await importWithDeleted(whole, 4750), [1, 0, 0, 0, 1], 'the whole, deleted, does not come back in part');
 });
 
 test('a run already here from Garmin is skipped, whatever spelling the database gives its key', async () => {

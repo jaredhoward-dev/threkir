@@ -27,7 +27,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Abra o seu clube, vá ao separador **Eventos** e prima **Novo evento**.',
 						'Em **Tipo de evento**, escolha **Aula**. O percurso, a distância, o ritmo e os resultados de prova ficam ocultos numa aula.',
-						'Preencha a **Disciplina**, por exemplo “HIIT” ou “Bootcamp”, e um **Título** que as pessoas reconheçam no calendário.',
+						'Preencha a **Modalidade**, por exemplo “HIIT” ou “Bootcamp”, e um **Título** que as pessoas reconheçam no calendário.',
 						'Defina a **Duração predefinida do treino** com a duração da aula em minutos. É isto que permite aos participantes registar a aula com um só toque depois.',
 						'Defina a **Data**, a **Hora de início**, a **Duração** e o **Ponto de encontro**.',
 						'Em **Repetição**, escolha **Semanal**, **A cada 2 semanas** ou **Mensal** e os dias. Só pode escolher isto ao criar o evento.',

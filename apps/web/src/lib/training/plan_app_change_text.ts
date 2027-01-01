@@ -1,9 +1,11 @@
 // The sentences for a plan change's lines (`plan_app_change.ts`), shared by the
-// connected-app cards and a request to the coach that changes a race.
+// connected-app cards and a request to the coach that changes a race, and for the
+// load warnings that coach reads.
 import { activeFormatLocale } from '#lib/format/time.ts';
 import { fmtKm } from '#lib/format/units.svelte.ts';
 import { m } from '#lib/i18n/store.svelte.ts';
 import type { PlanAppChangeLine, PlanAppChangeLines, PlanAppGoalChange, PlanAppWorkoutState } from './plan_app_change.ts';
+import type { PlanChangeWarning } from './plan_change.ts';
 import { fmtHms, parseISO } from './training.ts';
 import { workoutKindLabel } from './workout_labels.ts';
 
@@ -61,4 +63,23 @@ export function planAppChangeLineTexts(lines: PlanAppChangeLines): string[] {
 		...(goal?.pacesFollow ? [m('planAppChange.lineGoalPaces')] : []),
 		...lines.lines.map(lineText),
 	];
+}
+
+export function planChangeWarningText(w: PlanChangeWarning): string {
+	switch (w.kind) {
+		case 'week_high':
+			return m('planChange.warnWeekHigh', { date: planDayLabel(w.date) });
+		case 'week_elevated':
+			return m('planChange.warnWeekElevated', { date: planDayLabel(w.date) });
+		case 'race_week':
+			return m('planChange.warnRaceWeek', { date: planDayLabel(w.date) });
+		case 'near_race':
+			return m('planChange.warnNearRace', { date: planDayLabel(w.date) });
+		case 'hard_days':
+			return m('planDetail.aiAdjustWarnStacked', { first: planDayLabel(w.first), second: planDayLabel(w.second) });
+		case 'history_short':
+			return m('planChange.warnHistoryShort');
+		case 'other':
+			return m('planChange.warnOther');
+	}
 }
