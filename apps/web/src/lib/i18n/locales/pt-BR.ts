@@ -8919,7 +8919,7 @@ export const messages = {
 	"workoutKindShort.interval": "Int",
 	"workoutKindShort.marathon_pace": "RM",
 	"workoutKindShort.walk_run": "C/C",
-	"workoutKindShort.race": "Prova",
+	"workoutKindShort.race": "Prov",
 	"workoutKindShort.rest": "Desc",
 	"planDetail.ariaMissedSuffix": ", não realizado",
 	"planDetail.ariaTodaySuffix": ", hoje",

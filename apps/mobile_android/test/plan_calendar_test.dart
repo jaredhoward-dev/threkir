@@ -2,12 +2,20 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
+import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/locale_support.dart' show localeToTag;
+import '../lib/preferences.dart';
 import '../lib/training.dart';
 import '../lib/widgets/plan_calendar.dart';
+import '../lib/widgets/plan_day_cell.dart';
 import '../lib/workout_kind_color.dart';
+import 'app_font.dart';
+import 'worst_case_layout.dart' show expectNoOverflow;
 
 /// The kind edge is a `foregroundDecoration` left border on the cell Container;
 /// reading it back is how the mark's colour is pinned without a golden.
@@ -21,7 +29,88 @@ Color _kindEdgeColor(WidgetTester tester, Finder label) {
       .color;
 }
 
+/// Fails when a text in the calendar lost its end, or broke inside a word.
+void _expectTextWhole(WidgetTester tester, String where) {
+  for (final para in tester.renderObjectList<RenderParagraph>(find.descendant(
+      of: find.byType(PlanCalendar), matching: find.byType(RichText)))) {
+    final said = para.text.toPlainText();
+    expect(para.didExceedMaxLines, isFalse, reason: '$where cut "$said"');
+    for (final word in RegExp(r'\S+').allMatches(said)) {
+      final lines = para
+          .getBoxesForSelection(
+              TextSelection(baseOffset: word.start, extentOffset: word.end))
+          .map((b) => b.top.round())
+          .toSet();
+      expect(lines, hasLength(1),
+          reason: '$where broke "${word[0]}" across lines');
+    }
+  }
+}
+
+PlanWorkoutRow _session(String id, DateTime day, String kind, double? metres) =>
+    PlanWorkoutRow(
+      id: id,
+      weekId: 'w',
+      scheduledDate: day,
+      kind: kind,
+      targetDistanceM: metres,
+      manuallyCompleted: false,
+    );
+
+/// The calendar as the plan page lays it out: 16 dp from each screen edge.
+Future<void> _pumpOnPhone(
+  WidgetTester tester, {
+  required double width,
+  required double scale,
+  Locale locale = const Locale('en'),
+  DateTime? today,
+  List<PlanWorkoutRow>? workouts,
+  void Function(PlanWorkoutRow)? onSelect,
+}) async {
+  tester.view.physicalSize = Size(width, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    theme: AppTheme.light,
+    locale: locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
+      child: child!,
+    ),
+    home: Scaffold(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: PlanCalendar(
+          startDate: DateTime(2026, 8, 3),
+          endDate: DateTime(2026, 10, 11),
+          today: today ?? DateTime(2026, 9, 16),
+          workouts: workouts ?? _marathonPlan,
+          onSelect: onSelect,
+        ),
+      ),
+    ),
+  ));
+  await tester.pump();
+}
+
+final _marathonPlan = [
+  _session('easy', DateTime(2026, 9, 1), 'easy', 6400),
+  _session('recovery', DateTime(2026, 9, 2), 'recovery', 12500),
+  _session('rest', DateTime(2026, 9, 3), 'rest', null),
+  _session('walkrun', DateTime(2026, 9, 4), 'walk_run', 5000),
+  _session('interval', DateTime(2026, 9, 9), 'interval', 9700),
+  _session('tempo', DateTime(2026, 9, 18), 'tempo', 11200),
+  _session('pace', DateTime(2026, 9, 22), 'marathon_pace', 22800),
+  _session('long', DateTime(2026, 9, 27), 'long', 42195),
+  _session('race', DateTime(2026, 10, 11), 'race', 42195),
+];
+
 void main() {
+  setUpAll(loadAppFont);
+
   testWidgets('renders the start month with workout pills', (tester) async {
     // "Today" is the plan's first day, so the calendar opens on the start
     // month, where the TEMPO pill lives.
@@ -168,9 +257,9 @@ void main() {
       ),
     ));
     await tester.pump();
-    // The month title sits between two chevron buttons; at 200 it must
-    // ellipsize instead of throwing a RenderFlex overflow (the harness
-    // fails the test on one).
+    // The month title sits between two chevron buttons; at 200 it must wrap
+    // or move above them instead of throwing a RenderFlex overflow (the
+    // harness fails the test on one).
     expect(find.byIcon(Icons.chevron_left), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
   });
@@ -392,5 +481,97 @@ void main() {
     await tester.pump();
     expect(opened?.id, 'wo1');
     handle.dispose();
+  });
+
+  group('large text on a narrow phone', () {
+    for (final miles in [false, true]) {
+      for (final width in [320.0, 360.0]) {
+        for (final locale in const [Locale('en'), Locale('de'), Locale('ja')]) {
+          for (final scale in [1.0, 1.5, 2.0]) {
+            final where = '${miles ? 'miles' : 'km'} at ${scale}x on '
+                '${width.round()} dp [${locale.languageCode}]';
+            testWidgets('every day reads whole, $where', (tester) async {
+              SharedPreferences.setMockInitialValues({'use_miles': miles});
+              final prefs = Preferences();
+              await tester.runAsync(prefs.init);
+              registerActivePreferences(prefs);
+              addTearDown(() async {
+                SharedPreferences.setMockInitialValues({});
+                final km = Preferences();
+                await km.init();
+                registerActivePreferences(km);
+              });
+              await _pumpOnPhone(tester,
+                  width: width, scale: scale, locale: locale);
+              expectNoOverflow(tester, where);
+              expect(find.text(miles ? '26 mi' : '42 km'), findsWidgets);
+              _expectTextWhole(tester, where);
+            });
+          }
+        }
+      }
+    }
+
+    testWidgets('a month too large for columns lists its planned days and '
+        'today, in order', (tester) async {
+      await _pumpOnPhone(tester, width: 320, scale: 1.5);
+      final cells = tester.widgetList<PlanDayCell>(find.byType(PlanDayCell));
+      expect(cells.map((c) => c.header), [
+        for (final d in [1, 2, 3, 4, 9, 16, 18, 22, 27])
+          formatDowDateShort(DateTime(2026, 9, d), 'en'),
+      ]);
+      expect(cells.where((c) => c.isToday).map((c) => c.header),
+          [formatDowDateShort(DateTime(2026, 9, 16), 'en')]);
+      for (final cell in find.byType(PlanDayCell).evaluate()) {
+        expect(cell.size!.width, closeTo(320 - 32 - 26, 2));
+        expect(cell.size!.height, greaterThanOrEqualTo(48));
+      }
+      expect(find.text('MARATHON PACE'), findsOneWidget);
+    });
+
+    testWidgets('the list opens a day by tap and by screen reader, and changes '
+        'month', (tester) async {
+      final handle = tester.ensureSemantics();
+      final opened = <String>[];
+      await _pumpOnPhone(tester,
+          width: 320, scale: 2, onSelect: (w) => opened.add(w.id));
+      await tester.tap(find.byKey(const ValueKey('planDayCell-2026-09-27')));
+      tester.semantics.tap(
+          find.semantics.byLabel(RegExp(r'Sep 18: Tempo, 11\.2 km')));
+      expect(opened, ['long', 'tempo']);
+
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pump();
+      expect(find.text('October 2026'), findsOneWidget);
+      expect(tester.widget<PlanDayCell>(find.byType(PlanDayCell)).header,
+          formatDowDateShort(DateTime(2026, 10, 11), 'en'));
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pump();
+      expect(find.text('September 2026'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a listed month with nothing planned still shows its days',
+        (tester) async {
+      await _pumpOnPhone(tester,
+          width: 320, scale: 2, today: DateTime(2026, 8, 1));
+      expect(find.text('August 2026'), findsOneWidget);
+      // The plan starts on the 3rd.
+      expect(find.byType(PlanDayCell), findsNWidgets(29));
+    });
+
+    testWidgets('at normal text the month stays seven columns', (tester) async {
+      for (final width in [360.0, 390.0]) {
+        for (final locale in AppLocalizations.supportedLocales) {
+          await _pumpOnPhone(tester, width: width, scale: 1, locale: locale);
+          expect(
+              find.text(formatDow(DateTime(2026, 9, 7), localeToTag(locale))),
+              findsOneWidget,
+              reason: '$locale at $width');
+          expect(tester.getSize(find.byType(PlanDayCell).first).width,
+              lessThan(width / 7));
+        }
+      }
+    });
   });
 }
