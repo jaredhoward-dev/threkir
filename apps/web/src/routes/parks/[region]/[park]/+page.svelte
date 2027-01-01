@@ -1,7 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -265,9 +265,45 @@
 		// On a phone on its side the card stands beside the map, not over the foot.
 		const foot = over.left >= box.right || over.right <= box.left ? window.innerHeight : over.top;
 		if (box.top >= 0 && box.bottom <= foot + 1) return;
-		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+		glideTo(mapFrame);
 	}
+
+	// A smooth scroll keeps the place it set out for, so the heading taking
+	// another line on the way leaves the map short of it, its foot under the
+	// card. It is aimed again until it lands or the reader takes over.
+	const TAKES_OVER = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+	const GLIDE_MS = 1000;
+	let stopGlide = () => {};
+	function glideTo(frame: HTMLElement) {
+		stopGlide();
+		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const place = () => frame.getBoundingClientRect().top + window.scrollY;
+		let aimed = place();
+		const go = () => frame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+		go();
+		const page = frame.closest('main');
+		if (!page || typeof ResizeObserver === 'undefined') return;
+		const follow = () => {
+			if (Math.abs(place() - aimed) < 1) return false;
+			aimed = place();
+			go();
+			return true;
+		};
+		const moved = new ResizeObserver(follow);
+		const landed = () => void (follow() || stopGlide());
+		const timer = setTimeout(() => stopGlide(), GLIDE_MS);
+		stopGlide = () => {
+			moved.disconnect();
+			clearTimeout(timer);
+			document.removeEventListener('scrollend', landed);
+			for (const type of TAKES_OVER) window.removeEventListener(type, stopGlide);
+			stopGlide = () => {};
+		};
+		for (const type of TAKES_OVER) window.addEventListener(type, stopGlide, { passive: true });
+		document.addEventListener('scrollend', landed);
+		moved.observe(page);
+	}
+	onDestroy(() => stopGlide());
 
 	$effect(() => {
 		void mapShown;

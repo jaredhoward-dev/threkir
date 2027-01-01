@@ -1761,7 +1761,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,512 declared tests across 810 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,513 declared tests across 810 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3498,7 +3498,7 @@ Whether a course's start and finish read as one place or two (issue #1584, decis
 
 The walk to a course's start on the park course page (issue #1584, decisions § 2928), over three planted courses in one park: a walk that begins at a car park reads "Park in the car park, then walk ... along the trail from where it begins to the start.", its button is Get directions to the car park ending at the car park, and the map key gains Walk to the start; a walk with no car park reads "From where the trail begins, walk ... along it to the start." with Get directions to the trail ending at the walk's first point; a course with no walk has no sentence, no key entry and Get directions to the start at the start line. The dashed line on the map is not asserted.
 
-### `apps/web/tests-e2e/parks/park-preview-small-phone.spec.ts` — 6 tests
+### `apps/web/tests-e2e/parks/park-preview-small-phone.spec.ts` — 7 tests
 
 Two declarations inside a loop over two screens and four text scales, ten cases when run. The park page's floating course card and the map on a small phone (issue #1584, decisions § 2934): a picked course's map stays clear of the card at 320 × 568 and 360 × 640 at 100 / 125 / 150 / 200% text, the card's actions and Close are reached by scrolling inside it, and a `?course=` link opens with the map clear.
 

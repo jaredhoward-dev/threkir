@@ -338,6 +338,37 @@ test.describe('park course preview on a small phone at large text', () => {
 		expect(await mapInSight(), 'an address bar opening does not move the page').toBe(false);
 	});
 
+	test('the heading taking another line as the page scrolls to the map still leaves the whole map in sight', async ({
+		page,
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await page.addInitScript(() => {
+			const scroll = Element.prototype.scrollIntoView;
+			let grown = false;
+			Element.prototype.scrollIntoView = function (options) {
+				scroll.call(this, options);
+				if (grown || !this.classList.contains('map-frame')) return;
+				grown = true;
+				requestAnimationFrame(() => {
+					document.querySelector('h1')!.style.paddingBlockEnd = '48px';
+					document.documentElement.dataset.grown = '';
+				});
+			};
+		});
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.goto(`${PARK_PATH}?course=10k`);
+		await expect(page.locator('html[data-grown]')).toBeAttached({ timeout: 15_000 });
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const map = document.querySelector('.map-frame')!.getBoundingClientRect();
+					const card = document.querySelector('[data-testid="park-course-preview"]')!.getBoundingClientRect();
+					return map.top >= -1 && map.bottom <= card.top + 1;
+				}),
+			)
+			.toBe(true);
+	});
+
 	const ROOMS = [
 		{ width: 360, height: 640 },
 		{ width: 390, height: 844 },
@@ -355,15 +386,19 @@ test.describe('park course preview on a small phone at large text', () => {
 			test(`${what}: the name, the button, the map and its whole stack are in sight with a course picked`, async ({
 				page,
 			}) => {
+				// The page glides to the map; a machine set to reduce motion would jump.
+				await page.emulateMedia({ reducedMotion: 'no-preference' });
 				await page.setViewportSize(screen);
 				await openAtTextSize(page, `${PARK_PATH}?course=10k`, px);
 				const preview = page.getByTestId('park-course-preview');
 				await expect(preview).toBeVisible({ timeout: 15_000 });
 				await expect(page.getByTestId('park-overview-map')).toBeVisible();
-				// Moved, so Whole course joins the stack: its tallest. The smallest
-				// phone turned at 200% has no room for it on the map.
+				// Moved, so Whole course joins the stack: its tallest. On the smallest
+				// phone turned at large text, the lines the map credit takes in the
+				// device's own font decide whether it has room; locate always does.
 				await page.getByTestId('park-overview-map-zoom-in').click();
-				await expect(page.getByTestId('park-overview-map-whole')).toBeVisible({ visible: !(screen.width === 568 && px === 32) });
+				const tight = screen.width === 568 && px > 16;
+				await expect(page.getByTestId(`park-overview-map-${tight ? 'locate' : 'whole'}`)).toBeVisible();
 
 				const measure = () =>
 					page.evaluate(() => {
