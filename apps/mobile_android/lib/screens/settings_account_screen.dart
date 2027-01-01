@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppSemanticColors,
         ListRow,
         PageHeader,
+        PromptedField,
         PushedPage,
         SettingsList,
         SettingsSection;
@@ -603,16 +604,16 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
               children: [
                 Text(l10n.settingsAccountDeleteBody),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: challengeCtl,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsAccountDeleteChallengeText(
-                      challengeTarget,
-                    ),
+                PromptedField(
+                  prompt: l10n.settingsAccountDeleteChallengeText(
+                    challengeTarget,
                   ),
-                  onChanged: (_) => setInner(() {}),
+                  field: TextField(
+                    controller: challengeCtl,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (_) => setInner(() {}),
+                  ),
                 ),
               ],
             ),

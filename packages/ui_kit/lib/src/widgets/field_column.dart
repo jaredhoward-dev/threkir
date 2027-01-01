@@ -43,6 +43,33 @@ class FieldColumn extends StatelessWidget {
       );
 }
 
+/// A field whose label is an instruction or a question ("Type "DELETE" to
+/// confirm", "What looks wrong?"), with the words above it where they wrap.
+///
+/// An outlined field draws its `labelText` on one line and cuts what does not
+/// fit, so at 360 dp and 1.5x text the end of an instruction is lost. A name
+/// ("Distance") stays a `labelText`. A screen reader hears [prompt] with the
+/// field.
+class PromptedField extends StatelessWidget {
+  const PromptedField({super.key, required this.prompt, required this.field});
+
+  final String prompt;
+  final Widget field;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(prompt, style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: AppSpace.xs),
+            field,
+          ],
+        ),
+      );
+}
+
 /// Two [TextField]s side by side when both labels fit at half the width, one
 /// above the other when either does not.
 ///

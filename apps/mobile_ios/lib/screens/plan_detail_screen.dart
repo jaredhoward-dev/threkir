@@ -4224,18 +4224,20 @@ class _ShiftDatesDialogState extends State<_ShiftDatesDialog> {
         children: [
           Text(l10n.planDetailShiftMessage),
           const SizedBox(height: 12),
-          TextField(
-            key: const Key('planDetailShiftDays'),
-            controller: _ctrl,
-            autofocus: true,
-            keyboardType:
-                const TextInputType.numberWithOptions(signed: true),
-            decoration: InputDecoration(
-              labelText: l10n.planDetailShiftDaysLabel,
-              errorText: _error,
-              errorMaxLines: 3,
+          PromptedField(
+            prompt: l10n.planDetailShiftDaysLabel,
+            field: TextField(
+              key: const Key('planDetailShiftDays'),
+              controller: _ctrl,
+              autofocus: true,
+              keyboardType:
+                  const TextInputType.numberWithOptions(signed: true),
+              decoration: InputDecoration(
+                errorText: _error,
+                errorMaxLines: 3,
+              ),
+              onSubmitted: (_) => _submit(),
             ),
-            onSubmitted: (_) => _submit(),
           ),
         ],
       ),

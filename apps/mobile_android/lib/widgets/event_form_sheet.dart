@@ -1,6 +1,7 @@
 import 'package:core_models/core_models.dart' show EventRow;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn, wrappingChoiceChip;
+import 'package:ui_kit/ui_kit.dart'
+    show FieldColumn, PromptedField, wrappingChoiceChip;
 
 import '../event_park_course_picker.dart'
     show isParkCourseNotLiveError, parkCourseIdForSave;
@@ -898,21 +899,23 @@ class _EventFormState extends State<_EventForm> {
                     ),
                   ],
                 ),
-                TextField(
-                  key: const Key('event-form-sales-close'),
-                  controller: _salesClose,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: l10n.eventFormSalesClose,
-                    helperText: l10n.eventFormSalesCloseHint,
-                    helperMaxLines: 2,
-                    errorText: _salesCloseError,
+                PromptedField(
+                  prompt: l10n.eventFormSalesClose,
+                  field: TextField(
+                    key: const Key('event-form-sales-close'),
+                    controller: _salesClose,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      helperText: l10n.eventFormSalesCloseHint,
+                      helperMaxLines: 2,
+                      errorText: _salesCloseError,
+                    ),
+                    onChanged: (_) {
+                      if (_salesCloseError != null) {
+                        setState(() => _salesCloseError = null);
+                      }
+                    },
                   ),
-                  onChanged: (_) {
-                    if (_salesCloseError != null) {
-                      setState(() => _salesCloseError = null);
-                    }
-                  },
                 ),
                 DropdownButtonFormField<String>(
                   key: const Key('event-form-refund-policy'),
