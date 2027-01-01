@@ -1159,8 +1159,8 @@ void main() {
 
   testWidgets(
       'pressing Start where the stored walk begins and walking in along it, '
-      'off the route and off the course line, the run is warned, counted '
-      'down and timed exactly as it is without a stored walk', (tester) async {
+      'off the route and off the course line, the distance left is counted '
+      'along it and the run is warned and timed as it is without one', (tester) async {
     // 237 m of trail from the north-west, joining the course line 20 m
     // short of the start line: up to 220 m from the route and the course.
     const legs = [(-90.0, 220.0), (-20.0, 0.0), (100.0, 0.0)];
@@ -1228,12 +1228,25 @@ void main() {
     final withWalk = await walkInAndRun(walk);
     final without = await walkInAndRun(null);
 
-    expect(withWalk.steps, without.steps);
+    String unmeasured(String step) =>
+        step.replaceFirst(RegExp(r'^\d+ m to the start'), 'to the start');
+    expect(withWalk.steps.map(unmeasured), without.steps.map(unmeasured),
+        reason: 'only the metres to the start read the walk');
     expect(withWalk.spoken, without.spoken);
     expect(withWalk.offRouteCues, without.offRouteCues);
     expect(withWalk.haptics, without.haptics);
 
-    expect(withWalk.steps.first, '237 m to the start');
+    expect(without.steps.first, '237 m to the start');
+    expect(withWalk.steps.first, '251 m to the start',
+        reason: 'the walk bends, so it is longer than the straight line');
+    final toStart = [
+      for (final s in withWalk.steps)
+        if (RegExp(r'^(\d+) m to the start').firstMatch(s) case final m?)
+          int.parse(m.group(1)!),
+    ];
+    for (var i = 1; i < toStart.length; i++) {
+      expect(toStart[i], lessThan(toStart[i - 1]), reason: '$toStart');
+    }
     expect(withWalk.steps, contains('In the start box'));
     expect(withWalk.steps.last, '100 m to go | timing started');
     expect(withWalk.steps.where((s) => s.contains('off ')), isEmpty,
