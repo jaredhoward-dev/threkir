@@ -39,6 +39,22 @@ test('backTargetFrom: a sibling whose path merely starts the same is a referrer'
 	assert.deepEqual(backTargetFrom(`${PARK}-north`, PARK, FALLBACK), { href: `${PARK}-north`, place: 'previous' });
 });
 
+test('backTargetFrom: one route page from another, and Explore with its search, are referrers', () => {
+	const route = '/routes/b';
+	const fallback: BackTarget = { href: '/routes', place: 'previous' };
+	for (const left of ['/routes/a?from=explore&under=routes', '/explore?show=segments&under=routes&q=oak', '/routes?q=oak']) {
+		assert.deepEqual(backTargetFrom(left, route, fallback), { href: left, place: 'previous' });
+	}
+	assert.equal(backTargetFrom(`${route}/roadbook`, route, fallback), fallback);
+});
+
+test('backTargetFrom: a page the reader only passes through is no referrer', () => {
+	for (const left of ['/login?next=%2Froutes%2Fb', '/auth/callback', '/course-alerts/abc', '/routes/new?return=x']) {
+		assert.equal(backTargetFrom(left, PARK, FALLBACK), FALLBACK, left);
+	}
+	assert.equal(backTargetFrom('/routes/newer', PARK, FALLBACK).href, '/routes/newer');
+});
+
 test('backTargetFrom: nothing that could leave the site is a referrer', () => {
 	for (const bad of ['https://evil.example/', '//evil.example/x', '/\\evil.example', 'javascript:alert(1)', 'races']) {
 		assert.equal(backTargetFrom(bad, PARK, FALLBACK), FALLBACK, bad);

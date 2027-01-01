@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { charLimit } from '#lib/util/char_limit.svelte.ts';
-	import { routeBackLink, routeBackPops } from '#lib/explore/legacy_redirects.ts';
+	import { ROUTE_BACK_KEY, routeBackLink, routeBackPlace } from '#lib/explore/legacy_redirects.ts';
+	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { lastDeparture } from '#lib/util/nav_departure.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -15,8 +16,9 @@
 	import { toRouteGpxWithMarkers, type GpxAttribution, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { fetchClippedRouteForViewer, fetchRouteById, fetchParkCourseCredit, fetchRouteCourseAttribution, fetchRouteMarkers, getRouteReviews, upsertRouteReview, deleteRouteReview, updateRouteTags, updateRouteDetails, setRoutePublic, setRouteStar, audienceSharingEnabled, fetchShares, deleteRoute, fetchRouteDeleteImpact } from '#lib/core/data.ts';
 	import { routeDeleteImpactLines } from '#lib/routes/route_delete_impact.ts';
-	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { browser } from '$app/env';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import { ParkCourseRouteLookup } from '#lib/parks/park_course_routes.svelte.ts';
@@ -154,7 +156,7 @@
 		const url = new URL(page.url.href);
 		if (on) url.searchParams.set('dir', 'reverse');
 		else url.searchParams.delete('dir');
-		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false, state: page.state });
+		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false, state: page.state, persistState: true });
 	}
 
 	const oneSpot = $derived(startFinishShareSpot({ line: savedLine }));
@@ -965,39 +967,15 @@
 		return interp ? [interp.lng, interp.lat] : null;
 	});
 
-	// Send the back link wherever the user came from: My routes by default,
-	// the Explore they left (plain, or under the Routes tab) when Explore's
-	// route card said so. The params are preferred to document.referrer,
-	// which some Referrer-Policy configurations strip. When the entry behind
-	// this one is that Explore view, a click goes back in history so its
-	// search, filters and open card are kept (decisions § 3641).
-	let backHref = $state('/routes');
-	let backPlace = $state<'routes' | 'explore'>('routes');
-	let backPops = $state(false);
-	let backLabel = $derived(backPlace === 'explore' ? m('routeDetail.backExplore') : m('routeDetail.backRoutes'));
-	// Forward onto the entry `replaceState` wrote below arrives as a shallow
-	// navigation on a page that has just mounted, so only a later one is skipped.
-	let backPlaced = false;
-	afterNavigate((nav) => {
-		if (nav.shallow && backPlaced) return;
-		backPlaced = true;
-		const back = routeBackLink(page.url.searchParams, document.referrer, window.location.origin);
-		backHref = back.href;
-		backPlace = back.place;
-		const arrived = nav.type === 'link' && nav.from?.url.pathname !== page.url.pathname;
-		if (!arrived) {
-			backPops = nav.type !== 'enter' && back.target === 'explore' && page.state.routeBackPops === true;
-			return;
-		}
-		backPops = routeBackPops(back, lastDeparture());
-		if (backPops) replaceState('', { ...page.state, routeBackPops: true });
+	// The back link goes where the browser's Back goes: the page in the app the
+	// reader left, search kept. The URL's `from` decides only where there is no
+	// such page, and the referrer only on the first page of a visit, after which
+	// it describes a document the reader has left.
+	const back = referrerBack({
+		href: routeBackLink(page.url.searchParams, browser && lastDeparture() === null ? document.referrer : '', page.url.origin),
+		place: 'previous',
 	});
-
-	function onBackClick(e: MouseEvent) {
-		if (!backPops || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-		e.preventDefault();
-		history.back();
-	}
+	const backPlace = $derived(routeBackPlace(back.href));
 </script>
 
 <svelte:head>
@@ -1008,8 +986,8 @@
 	<div class="route-detail"><p class="loading">&nbsp;</p></div>
 {:else if loadFailed || ownCopyUnread}
 	<div class="route-detail">
-		<a href="/routes" class="back-link page-back">
-			<span class="material-symbols">arrow_back</span> {m('routeDetail.backRoutes')}
+		<a href={back.href} class="back-link page-back" onclick={back.handle}>
+			<span class="material-symbols">arrow_back</span> {m(ROUTE_BACK_KEY[backPlace])}
 		</a>
 		<div class="not-found" role="alert" data-testid="route-load-error">
 			<h1>{m('routeDetail.loadFailedTitle')}</h1>
@@ -1021,8 +999,8 @@
 	</div>
 {:else if !route}
 	<div class="route-detail">
-		<a href="/routes" class="back-link page-back">
-			<span class="material-symbols">arrow_back</span> {m('routeDetail.backRoutes')}
+		<a href={back.href} class="back-link page-back" onclick={back.handle}>
+			<span class="material-symbols">arrow_back</span> {m(ROUTE_BACK_KEY[backPlace])}
 		</a>
 		<div class="not-found">
 			<h1>{m('routeDetail.notFoundTitle')}</h1>
@@ -1040,9 +1018,9 @@
 		{#snippet left()}
 		{#if route}
 		<aside class="stats-panel">
-			<a href={backHref} class="back-link panel-back" onclick={onBackClick} data-back-place={backPlace}>
+			<a href={back.href} class="back-link panel-back" onclick={back.handle} data-back-place={backPlace}>
 				<span class="material-symbols">arrow_back</span>
-				{backLabel}
+				{m(ROUTE_BACK_KEY[backPlace])}
 			</a>
 			<header class="detail-header">
 				<div>
