@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -185,4 +186,99 @@ func TestDataExportFilters_AgainstTheStack(t *testing.T) {
 			})
 		}
 	}
+}
+
+// Two requests at once may leave one export open, whichever gets there first
+// (data_export_jobs_one_in_flight, decisions § 3613).
+func TestDataExportRaces_AgainstTheStack(t *testing.T) {
+	c := stackClient(t)
+	userID := stackSubject(t, c)
+	clear := func() {
+		stackSend(t, c, http.MethodDelete, "/rest/v1/"+schema.TableDataExportJobs+"?user_id=eq."+userID, map[string]any{})
+		stackSend(t, c, http.MethodDelete, "/rest/v1/jobs?kind=eq.data_export&payload->>user_id=eq."+userID, map[string]any{})
+	}
+	defer clear()
+	open := func() int {
+		var rows []ExportJobRow
+		got := stackSend(t, c, http.MethodGet, "/rest/v1/"+schema.TableDataExportJobs+"?status=in.(queued,running)&user_id=eq."+userID, nil)
+		if err := json.Unmarshal(got, &rows); err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	atOnce := func(n int, f func(int)) {
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				f(i)
+			}()
+		}
+		close(start)
+		wg.Wait()
+	}
+
+	t.Run("a start over a newer request is refused, not an error", func(t *testing.T) {
+		defer clear()
+		failed := stackExportRow{status: "failed"}.insert(t, c, userID)
+		stackExportRow{status: "queued"}.insert(t, c, userID)
+		started, err := c.MarkDataExportRunning(ctx, failed, time.Now().UTC().Format(time.RFC3339))
+		if started || err != nil {
+			t.Errorf("started=%v err=%v, want false, nil", started, err)
+		}
+	})
+
+	t.Run("two starts at once", func(t *testing.T) {
+		for round := range 10 {
+			ids := []string{
+				stackExportRow{status: "failed"}.insert(t, c, userID),
+				stackExportRow{status: "failed"}.insert(t, c, userID),
+			}
+			started, errs := make([]bool, 2), make([]error, 2)
+			atOnce(2, func(i int) {
+				started[i], errs[i] = c.MarkDataExportRunning(ctx, ids[i], time.Now().UTC().Format(time.RFC3339))
+			})
+			if errs[0] != nil || errs[1] != nil || started[0] == started[1] {
+				t.Errorf("round %d: started=%v errs=%v, want exactly one", round, started, errs)
+			}
+			if n := open(); n != 1 {
+				t.Errorf("round %d: %d exports open, want 1", round, n)
+			}
+			clear()
+		}
+	})
+
+	t.Run("requests at once share one export and one queue entry", func(t *testing.T) {
+		for round := range 5 {
+			const n = 6
+			refs, errs := make([]ExportJobRef, n), make([]error, n)
+			atOnce(n, func(i int) { refs[i], errs[i] = c.EnqueueDataExport(ctx, userID, "backup") })
+			fresh := 0
+			for i := range n {
+				if errs[i] != nil {
+					t.Fatalf("round %d: %v", round, errs[i])
+				}
+				if refs[i].ID == "" || refs[i].ID != refs[0].ID {
+					t.Errorf("round %d: answered with %q and %q", round, refs[0].ID, refs[i].ID)
+				}
+				if !refs[i].Reused {
+					fresh++
+				}
+			}
+			var queued []map[string]any
+			got := stackSend(t, c, http.MethodGet, "/rest/v1/jobs?select=id&kind=eq.data_export&payload->>user_id=eq."+userID, nil)
+			if err := json.Unmarshal(got, &queued); err != nil {
+				t.Fatal(err)
+			}
+			if fresh != 1 || len(queued) != 1 {
+				t.Errorf("round %d: %d new exports and %d queue entries, want 1 and 1", round, fresh, len(queued))
+			}
+			clear()
+		}
+	})
 }

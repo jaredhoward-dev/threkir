@@ -605,9 +605,10 @@ SUPABASE_URL=http://127.0.0.1:24321 \
   go run .
 ```
 
-`TestDataExportFilters_AgainstTheStack` is the one test that needs a server: it
-runs the export's conditional `or` writes through a real PostgREST and skips
-without `WORKER_STACK_URL` and `WORKER_STACK_SERVICE_KEY`. The
+`TestDataExportFilters_AgainstTheStack` and `TestDataExportRaces_AgainstTheStack`
+are the two tests that need a server: they run the export's conditional `or`
+writes, and two requests or two starts at once, through a real PostgREST, and
+skip without `WORKER_STACK_URL` and `WORKER_STACK_SERVICE_KEY`. The
 `e2e-web-exporthub` CI job sets both from its local stack.
 
 `main.go` auto-loads `.env.development` (committed, non-secret local
