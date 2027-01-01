@@ -212,9 +212,9 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   device that edits a `UD` key writes to `user_device_settings.prefs`
   unless the user is in the universal-settings UI.
 - **Write the delta, never the bag.** A change goes through the
-  `merge_my_settings(p_changes)` / `merge_my_device_settings(p_device_id,
-  p_changes, p_platform, p_label)` RPCs (migration `20271021000002`, issue
-  #1212): `p_changes` names only the keys being changed, a JSON `null` removes
+  `merge_my_settings_in_order` / `merge_my_device_settings_in_order` RPCs
+  (issue #1212; released clients call the older `merge_my_settings` /
+  `merge_my_device_settings`, which still work): `p_changes` names only the keys being changed, a JSON `null` removes
   a key, and the merge runs in one `INSERT ... ON CONFLICT DO UPDATE`, so
   concurrent writers serialise on the row instead of overwriting each other.
   A client-side read-merge-write of the whole bag loses updates: one page load
@@ -224,6 +224,35 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   and Dart `SettingsService._pushUniversal` / `_pushDevice` both use the RPCs;
   any other bag writer should go through `updateUniversal` / `updateDevice`
   rather than writing the table.
+- **The newer change wins, whatever order they arrive in** (decisions
+  § NUM-SETTINGS, migration `20280818100000`). The server keeps the time each
+  key last changed (`private.settings_change_times`; one time per goal inside
+  `run_goals`) and applies a change to a key only when it was made at that time
+  or later. So a request the client gave up on, a day-old change from a phone
+  that was offline, or a replay cannot put "public" back over "private".
+  - **One clock, the server's.** A client keeps how far the server's clock is
+    from its own (`SettingsClock`, `settings_clock.ts` / `settings_clock.dart`,
+    the same rules), read with `settings_clock_us()` and then from each answer.
+    It sends when the change was made and when it is being sent, both on that
+    clock, so a phone set a day ahead orders like any other. The server applies
+    nothing when the second is more than 30 s off; it answers with its clock
+    alone, and the client corrects itself and sends again (three tries, then the
+    change stays queued). A time ahead of the clock counts as now: no device can
+    lock a key.
+  - **When a change was made is in its queue id**, whose first part is the
+    device's time. An entry queued before ids existed counts as older than
+    anything timed.
+  - **Released clients send no time**: their change counts as made when it
+    arrives, as it always did.
+  - **Every other writer is timed by a trigger** on the two tables (a connected
+    app's changes, a restored backup, a direct write). Withdrawing health-data
+    consent times the gated keys too, so a value still waiting on a device is
+    not stored after it.
+  - **A retry is harmless**: the same value at the same time, and
+    `new_weekly_goal` is answered once per change id.
+  - Limits: a key nothing has changed since the migration has no time, so any
+    change to it applies; and a device whose clock is moved between making a
+    change offline and sending it dates that change wrongly by as much.
 - **On read**: merge `user_device_settings.prefs` on top of
   `user_settings.prefs`, fall back to the default in this doc.
 - **Web: tell the runner's other open tabs** (decisions § 3559).
@@ -348,7 +377,8 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     each; it shows on screen at once.
   - **Drained on load.** A successful `SettingsService.load()` replays what
     the queue holds, oldest first, through the same merge RPCs, so a
-    concurrent write from another device is not clobbered. The drain skips
+    concurrent write from another device is not clobbered, and a key changed
+    elsewhere since keeps its newer value. The drain skips
     entries this running app is about to send itself, stops at the first
     transient failure and keeps that entry and the rest. A replay can repeat
     a change the server already stored (the app died after the server
@@ -363,7 +393,8 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     replaces the same goal id in an older entry and leaves the other ids. An
     older entry that clears the whole key (`run_goals: null`) cannot be
     trimmed to spare newer goals, so it stays and the goals stored after it
-    are queued again behind it: the replay clears, then puts them back.
+    are queued again behind it, dated as the change that stored them: the
+    replay clears, then puts them back.
     `new_weekly_goal` is never dropped, because the server decides what a
     claim becomes.
   - **"Saved on this phone"** (`isUniversalQueued`, read by the privacy
@@ -391,7 +422,7 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   personality, Strava auto-share).
 - **Web**: [`apps/web/src/lib/settings/settings.ts`](../../apps/web/src/lib/settings/settings.ts).
   **Two tabs, one queue** (decisions § 3647): every tab of one browser reads
-  and writes the same `settings_cache_pending_*` entry, so the drain inside
+  and writes the same queue, so the drain inside
   `loadSettings` and each change's own send run under a Web Locks lock named
   per user (`threkir-settings-queue-<user id>`,
   [`settings_lock.ts`](../../apps/web/src/lib/settings/settings_lock.ts)),
@@ -404,11 +435,11 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   `settings_cache_sent_<userId>_<deviceId>` (the newest 200) under the lock,
   before their entries leave the queue. A tab whose change is in the record
   does not send it; one whose entry is missing without a record sends it from
-  memory, because tabs append outside the lock and one write of the list can
-  cross another, and because storage can refuse an entry. A replay the server
+  memory, because storage can refuse an entry. A replay the server
   refused is not recorded, so the tab that made the change sends it and can say
-  it was refused. The queue is rewritten in one `setItem`, computed again when
-  another tab wrote it meanwhile. **The lock is never held for long:** one send
+  it was refused. Each waiting change has a storage key of its own, so two tabs
+  adding one at once cannot lose either, and a rewrite touches only the entries
+  it changes. **The lock is never held for long:** one send
   ends within `PUSH_LIMIT_MS` (10 s), counts as not sent, and leaves the change
   queued; `loadSettings` asks for the lock only when there is something to
   drain and waits `DRAIN_WAIT_MS` (3 s) at most, returning bags that already
@@ -455,8 +486,10 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   fall-through to empty bags on network failure so a brand-new offline
   visit still loads. Writes apply to the cache first and follow the
   pending-queue rules listed for mobile above (decisions § 3637): the
-  change is appended, with an id, to
-  `settings_cache_pending_<userId>_<deviceId>` before it is sent and
+  change is stored, with an id, as
+  `settings_cache_change_<userId>_<deviceId>_<id>` before it is sent (what an
+  earlier version left in the one `settings_cache_pending_<userId>_<deviceId>`
+  list is moved to such keys, ahead of them, when the queue is read) and
   removed when it lands; pushes go out one at a time in the order made;
   the next successful `loadSettings` replays what a closed tab left; a
   landed write supersedes only the entries ahead of it, goal by goal for
