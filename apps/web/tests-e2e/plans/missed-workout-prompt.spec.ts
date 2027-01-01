@@ -288,7 +288,7 @@ test.describe('the missed-workout prompt', () => {
 			await expect(page.getByTestId('missed-prompt-make-up')).toBeVisible({ timeout: 15_000 });
 			// Measured on the prompt itself: whether the page as a whole scrolls
 			// also depends on every other card the hero holds.
-			const { right, heroRight, clientWidth } = await page.getByTestId('missed-prompt').evaluate((el) => {
+			const { right, heroRight, screenRight } = await page.getByTestId('missed-prompt').evaluate((el) => {
 				const widest = Math.max(
 					el.getBoundingClientRect().right,
 					...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().right)
@@ -296,11 +296,11 @@ test.describe('the missed-workout prompt', () => {
 				return {
 					right: widest,
 					heroRight: el.closest('.plan-hero')!.getBoundingClientRect().right,
-					clientWidth: document.documentElement.clientWidth
+					screenRight: document.documentElement.getBoundingClientRect().right
 				};
 			});
 			expect(right).toBeLessThanOrEqual(heroRight);
-			expect(right).toBeLessThanOrEqual(clientWidth);
+			expect(right).toBeLessThanOrEqual(screenRight);
 		} finally {
 			await context.close();
 		}

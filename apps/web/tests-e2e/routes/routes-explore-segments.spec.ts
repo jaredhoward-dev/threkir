@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * Issue #1374, owner decision 1: the segment catalogue is no longer a
@@ -121,9 +122,6 @@ test.describe('Routes → Explore → Segments', () => {
 		await page.getByTestId('routes-view-menu-button').click();
 		await expect(page.getByTestId('routes-view-menu-routes')).toHaveAttribute('href', '/explore?show=routes');
 		await expect(page.getByTestId('routes-view-menu-segments')).toHaveAttribute('aria-current', 'page');
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(0);
+		await expectNoSidewaysScroll(page, '/segments at 360px');
 	});
 });

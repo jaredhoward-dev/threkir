@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * AuthShell — the split screen shared by every page between the landing page
@@ -96,10 +97,7 @@ test.describe('AuthShell', () => {
 		expect(panel && card).toBeTruthy();
 		expect(card!.y, 'the card should overlap the band').toBeLessThan(panel!.y + panel!.height);
 		await expect(page.locator('.panel-copy')).toBeHidden();
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoSidewaysScroll(page, '/login?signup=1 at 390px');
 		// Both OAuth buttons keep their label on one line inside the card, and
 		// on every host. The page loads no text webfont, so a button renders in
 		// whatever sans-serif the device falls back to: this machine's Noto Sans

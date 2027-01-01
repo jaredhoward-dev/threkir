@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * /onboarding — the wizard's shell and accessibility, not its writes (those
@@ -96,9 +97,6 @@ test.describe('/onboarding design', () => {
 		await page.getByRole('button', { name: 'Continue' }).click();
 		await page.getByRole('button', { name: 'Continue' }).click();
 		await expect(page.getByRole('radiogroup', { name: /main goal/i })).toBeVisible();
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoSidewaysScroll(page, 'the goal step');
 	});
 });

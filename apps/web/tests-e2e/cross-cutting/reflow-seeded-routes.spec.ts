@@ -1,6 +1,6 @@
 import { test } from '../fixtures/test';
 
-import { expectReflows } from '../fixtures/reflow';
+import { expectReflows, RESERVED_GUTTER } from '../fixtures/reflow';
 import { getAdminClient } from '../fixtures/local-supabase';
 import {
 	deleteEvent,
@@ -16,6 +16,8 @@ import {
 } from '../fixtures/simulate';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+
+test.use({ launchOptions: RESERVED_GUTTER });
 
 /**
  * WCAG 1.4.10 reflow over the routes the static sweep could not reach.
