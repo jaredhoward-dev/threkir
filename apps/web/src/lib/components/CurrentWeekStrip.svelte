@@ -267,6 +267,11 @@
 			content: attr(data-short);
 			letter-spacing: 0;
 		}
+		.check {
+			position: static;
+			margin-top: auto;
+			align-self: center;
+		}
 	}
 	/* Very large text: a seventh of the page is narrower than "THU", so the
 	   week is a list, one day to a row. */
@@ -281,8 +286,9 @@
 			align-items: baseline;
 			gap: 0 0.5rem;
 		}
-		.day.has-workout {
-			padding-inline-end: 1.5rem;
+		.check {
+			margin-block: 0;
+			margin-inline-start: auto;
 		}
 		.kind {
 			white-space: normal;

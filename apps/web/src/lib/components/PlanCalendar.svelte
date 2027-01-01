@@ -386,6 +386,11 @@
 			content: attr(data-short);
 			letter-spacing: 0;
 		}
+		.check {
+			position: static;
+			margin-top: auto;
+			align-self: center;
+		}
 	}
 	/* A seventh of the card no longer holds a distance ("12.5" left its day on a
 	   320 px screen at ordinary text, and broke inside the figure at 150 % on
@@ -443,7 +448,7 @@
 			content: none;
 		}
 		.check {
-			position: static;
+			margin-block: 0;
 			margin-inline-start: auto;
 		}
 	}

@@ -260,6 +260,27 @@ test.describe('/plans/[id] — PlanCalendar (month view)', () => {
 		await expect(doneCells.first().locator('.check')).toBeVisible();
 	});
 
+	test("A finished day's tick stays clear of its distance on a phone", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/plans/${SYDNEY_HALF_PLAN_ID}`);
+		await expect(page.locator('.cal')).toBeVisible({ timeout: 10_000 });
+		await walkToMonth(page, FIRST_MONTH_LABEL);
+
+		const overlaps = await page
+			.locator('.cal .cell:has(.check):has(.dist), .strip .day:has(.check):has(.dist)')
+			.evaluateAll((cells) =>
+				cells.map((cell) => {
+					const tick = cell.querySelector('.check')!.getBoundingClientRect();
+					const range = document.createRange();
+					range.selectNodeContents(cell.querySelector('.dist')!);
+					return range.getBoundingClientRect().bottom - tick.top;
+				}),
+			);
+		expect(overlaps.length).toBeGreaterThan(0);
+		// The icon box carries a little blank space above its glyph.
+		for (const px of overlaps) expect(px).toBeLessThanOrEqual(1);
+	});
+
 	test('Clicking a workout cell opens the WorkoutEditor (host onSelect handler wins)', async ({
 		page
 	}) => {
