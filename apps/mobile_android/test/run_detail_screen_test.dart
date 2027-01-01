@@ -1684,7 +1684,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Make private'), findsOneWidget);
         expect(
-          find.text('Only you will be able to see this run'),
+          find.text('Only you, and your coach if you have one, will be able to see this run'),
           findsOneWidget,
         );
         expect(find.text('Make public'), findsNothing);

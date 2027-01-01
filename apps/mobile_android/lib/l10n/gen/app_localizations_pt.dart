@@ -11964,7 +11964,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Estas definições aplicam-se apenas a este dispositivo.';
+      'Estas definições aplicam-se apenas ao dispositivo escolhido.';
 
   @override
   String get devicesNoOverrides => 'Nenhuma substituição neste dispositivo.';
@@ -12029,14 +12029,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get devicesKeyPaceFormatHint => 'Formato de exibição do ritmo.';
 
   @override
-  String get devicesKeyVoiceFeedbackLabel => 'Feedback de voz';
+  String get devicesKeyVoiceFeedbackLabel => 'Avisos por voz';
 
   @override
   String get devicesKeyVoiceFeedbackHint =>
       'Fala avisos de ritmo / distância durante uma corrida.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Intervalo de feedback de voz';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de avisos por voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -22194,7 +22194,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get audienceLevelPrivate => 'Só eu';
 
   @override
-  String get audienceLevelPrivateHint => 'Mais ninguém pode abrir.';
+  String get audienceLevelPrivateHint =>
+      'Mais ninguém pode abrir. O seu treinador, se tiver um, continua a poder abrir as suas corridas.';
 
   @override
   String get audienceLevelFollowers => 'Seguidores';
@@ -28107,7 +28108,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Esta corrida fica visível só para si';
+      'Esta corrida fica visível só para si e para o seu treinador, se tiver um';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -30191,7 +30192,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'Não foi possível gerar um circuito de $target aqui — tente uma distância maior ou mova o início para uma área com mais vias.';
+    return 'Não foi possível gerar um circuito de $target aqui. Verifique a sua ligação. Se estiver tudo bem, tente uma distância maior ou mova o início para uma área com mais vias.';
   }
 
   @override
@@ -42234,7 +42235,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Estas configurações se aplicam apenas a este dispositivo.';
+      'Estas configurações se aplicam apenas ao dispositivo escolhido.';
 
   @override
   String get devicesNoOverrides => 'Nenhuma substituição neste dispositivo.';
@@ -42299,14 +42300,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get devicesKeyPaceFormatHint => 'Formato de exibição do ritmo.';
 
   @override
-  String get devicesKeyVoiceFeedbackLabel => 'Feedback de voz';
+  String get devicesKeyVoiceFeedbackLabel => 'Avisos por voz';
 
   @override
   String get devicesKeyVoiceFeedbackHint =>
       'Fala avisos de ritmo / distância durante uma corrida.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Intervalo de feedback de voz';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de avisos por voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -52458,7 +52459,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get audienceLevelPrivate => 'Só eu';
 
   @override
-  String get audienceLevelPrivateHint => 'Ninguém mais pode abrir.';
+  String get audienceLevelPrivateHint =>
+      'Ninguém mais pode abrir. Seu treinador, se você tiver um, ainda pode abrir suas corridas.';
 
   @override
   String get audienceLevelFollowers => 'Seguidores';
@@ -58368,7 +58370,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Só você poderá ver esta corrida';
+      'Só você, e seu treinador se tiver um, poderá ver esta corrida';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -60453,7 +60455,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'Não foi possível gerar um circuito de $target aqui — tente uma distância maior ou mova o início para uma área com mais vias.';
+    return 'Não foi possível gerar um circuito de $target aqui. Verifique sua conexão. Se estiver tudo certo, tente uma distância maior ou mova o início para uma área com mais vias.';
   }
 
   @override

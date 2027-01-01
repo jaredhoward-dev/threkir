@@ -11998,7 +11998,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Ces réglages s\'appliquent uniquement à cet appareil.';
+      'Ces réglages s\'appliquent uniquement à l\'appareil choisi.';
 
   @override
   String get devicesNoOverrides => 'Aucune surcharge sur cet appareil.';
@@ -22238,7 +22238,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audienceLevelPrivate => 'Moi uniquement';
 
   @override
-  String get audienceLevelPrivateHint => 'Personne d\'autre ne peut l\'ouvrir.';
+  String get audienceLevelPrivateHint =>
+      'Personne d\'autre ne peut l\'ouvrir. Votre coach, si vous en avez un, peut toujours ouvrir vos courses.';
 
   @override
   String get audienceLevelFollowers => 'Abonnés';
@@ -28174,7 +28175,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Vous seul pourrez voir cette course';
+      'Seuls vous et votre coach, si vous en avez un, pourrez voir cette course';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -30266,11 +30267,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeBuilderGenerateStopped =>
-      'Arrêté, car vous avez modifié vos choix. Relancez la génération pour obtenir un nouvel itinéraire.';
+      'Génération arrêtée, car vous avez modifié vos choix. Relancez-la pour obtenir un nouvel itinéraire.';
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'Impossible de générer une boucle de $target ici — essayez une distance plus grande, ou déplacez le départ vers une zone au réseau routier plus dense.';
+    return 'Impossible de générer une boucle de $target ici. Vérifiez votre connexion. Si elle fonctionne, essayez une distance plus grande, ou déplacez le départ vers une zone au réseau routier plus dense.';
   }
 
   @override

@@ -11817,14 +11817,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesEveryKeySet =>
-      'Every setting is already on this device\'s list. Remove one before adding another.';
+      'Every setting is already on the list. Remove one before adding another.';
 
   @override
   String get devicesOverridesSheetTitle => 'Per-device overrides';
 
   @override
   String get devicesOverridesSheetDesc =>
-      'These settings apply on this device only.';
+      'These settings apply only on the device you picked.';
 
   @override
   String get devicesNoOverrides => 'No overrides on this device.';
@@ -21927,7 +21927,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audienceLevelPrivate => 'Only me';
 
   @override
-  String get audienceLevelPrivateHint => 'Nobody else can open it.';
+  String get audienceLevelPrivateHint =>
+      'Nobody else can open it. Your coach, if you have one, can still open your runs.';
 
   @override
   String get audienceLevelFollowers => 'Followers';
@@ -27756,7 +27757,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Only you will be able to see this run';
+      'Only you, and your coach if you have one, will be able to see this run';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -29820,7 +29821,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'Couldn\'t generate a $target loop here — try a larger distance, or move the start to a denser road area.';
+    return 'Couldn\'t make a $target loop here. Check your connection. If it\'s fine, try a longer distance or start somewhere with more roads.';
   }
 
   @override
