@@ -750,6 +750,7 @@ class LiveRunMap extends StatefulWidget {
     this.interactive = true,
     this.controlStack = false,
     this.controlStackLift = 0,
+    this.creditMaxTextScale = double.infinity,
     this.controlStackTop = 0,
     this.onReplay,
     this.replaying = false,
@@ -804,6 +805,9 @@ class LiveRunMap extends StatefulWidget {
   /// than under them. The stack slides to a new lift.
   final double controlStackLift;
 
+  /// Ceiling on the map credit's text scale, for a page with no room for it.
+  final double creditMaxTextScale;
+
   /// Logical pixels from the map's top edge to the foot of an overlay the
   /// host draws over the map there (the recording screen's top band), 0 for
   /// none. The stack's seat starts 8 dp under it; with cards up
@@ -828,17 +832,22 @@ class LiveRunMap extends StatefulWidget {
   /// [mapWidth] wide: the map credit's own height, which wraps and grows with
   /// the text size, and the gap over it. A host's bottom-anchored cards start
   /// there too.
-  static double controlStackBase(BuildContext context, double mapWidth) =>
-      MapControlSeat.gap + mapAttributionHeight(context, mapWidth);
+  static double controlStackBase(BuildContext context, double mapWidth,
+          {double creditMaxTextScale = double.infinity}) =>
+      MapControlSeat.gap +
+      mapAttributionHeight(context, mapWidth,
+          maxTextScale: creditMaxTextScale);
 
   /// The height a host's bottom overlay leaves above itself so one row of
   /// the stack still fits between [controlStackSeatTop] and
   /// [controlStackBase].
   static double controlStackRoom(
-          BuildContext context, double mapWidth, double controlStackTop) =>
+          BuildContext context, double mapWidth, double controlStackTop,
+          {double creditMaxTextScale = double.infinity}) =>
       controlStackSeatTop(controlStackTop) +
       48 +
-      controlStackBase(context, mapWidth);
+      controlStackBase(context, mapWidth,
+          creditMaxTextScale: creditMaxTextScale);
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -1979,7 +1988,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // The stack stands above the credit on every map: beside it the zoom row
     // reached the credit at large text.
     double seatGap(double mapWidth) => LiveRunMap.controlStackBase(
-        context, mapWidth - chrome.left - chrome.right);
+        context, mapWidth - chrome.left - chrome.right,
+        creditMaxTextScale: widget.creditMaxTextScale);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -2416,6 +2426,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               child: MapAttribution(
                 darkBasemap: darkBasemap,
                 bottomInset: widget.bottomPadding + chrome.bottom,
+                maxTextScale: widget.creditMaxTextScale,
               ),
             ),
           ],

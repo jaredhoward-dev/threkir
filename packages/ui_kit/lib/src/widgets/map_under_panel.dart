@@ -58,6 +58,7 @@ class MapUnderPanel extends StatefulWidget {
     required this.seatRoom,
     this.panel,
     this.panelWidth,
+    this.panelOverhang = 0,
     this.cards,
     this.leadCard,
     this.otherCards,
@@ -86,6 +87,10 @@ class MapUnderPanel extends StatefulWidget {
   /// How wide the panel is beside the map, or 0 for along its foot.
   final double Function(BoxConstraints page)? panelWidth;
 
+  /// The clear strip at the top of [panel], which a panel beside the map may
+  /// stand under the status bar.
+  final double panelOverhang;
+
   /// The page's own cards, over the panel and above the map's credit. They
   /// scroll when they are taller than the page leaves under the status bar.
   final Widget? cards;
@@ -93,7 +98,9 @@ class MapUnderPanel extends StatefulWidget {
   /// What of [cards] must be seen without scrolling, in its shortest form.
   /// It stands in for [cards], with [otherCards] to scroll to under it, where
   /// they and a row of the map's controls do not fit. A panel along the foot
-  /// gives it room, down to [_panelShare] of the page.
+  /// gives it room, down to [_panelShare] of the page; where that is not
+  /// enough its text steps down, and below 1.0x the card shrinks, to what
+  /// fits it whole.
   final Widget? leadCard;
   final Widget? otherCards;
 
@@ -120,6 +127,8 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
   double _bandBottom = 0;
 
   static const double _panelShare = 0.55;
+
+  static const double _leadTextScale = 1.3;
 
   /// A row of the map's controls with the seat's gap under and over it.
   static const double _controlRow = 48 + 2 * MapControlSeat.gap;
@@ -152,6 +161,8 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
         lift: _cardsHeight,
         base: widget.seatBase(context, mapWidth),
       );
+      final cardRoom = math.max(
+          0.0, page.maxHeight - layout.foot - layout.base - system.top);
       return Stack(
         children: [
           Builder(
@@ -171,14 +182,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
               right: 12 + end,
               bottom: layout.foot + layout.base,
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: math.max(
-                      0,
-                      page.maxHeight -
-                          layout.foot -
-                          layout.base -
-                          system.top),
-                ),
+                constraints: BoxConstraints(maxHeight: cardRoom),
                 child: ReportSize(
                   onSize: (size) => _adopt(
                       size.height, _cardsHeight, (v) => _cardsHeight = v),
@@ -196,10 +200,37 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                ReportSize(
-                                  onSize: (size) => _adopt(size.height,
-                                      _leadHeight, (v) => _leadHeight = v),
-                                  child: lead,
+                                ConstrainedBox(
+                                  constraints:
+                                      BoxConstraints(maxHeight: cardRoom),
+                                  child: FirstThatFits(
+                                    children: [
+                                      ReportSize(
+                                        onSize: (size) => _adopt(
+                                            size.height,
+                                            _leadHeight,
+                                            (v) => _leadHeight = v),
+                                        child: lead,
+                                      ),
+                                      MediaQuery.withClampedTextScaling(
+                                        maxScaleFactor: _leadTextScale,
+                                        child: lead,
+                                      ),
+                                      LayoutBuilder(
+                                        builder: (context, slot) => FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: SizedBox(
+                                            width: slot.maxWidth,
+                                            child: MediaQuery
+                                                .withClampedTextScaling(
+                                              maxScaleFactor: 1,
+                                              child: lead,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 ?widget.otherCards,
                               ],
@@ -224,7 +255,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
               right: 0,
               bottom: 0,
               top: end > 0
-                  ? system.top
+                  ? math.max(0, system.top - widget.panelOverhang)
                   : math.max(
                       widget.seatRoom(context, mapWidth, system.top),
                       _leadHeight == 0
