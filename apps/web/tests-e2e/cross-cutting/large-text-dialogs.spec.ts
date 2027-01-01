@@ -368,6 +368,68 @@ for (const { width, height, px } of MENU_SCREENS) {
 	});
 }
 
+/** Panels that hang from a button: each has a screen it left before it was kept on the page. */
+const HANGING: { name: string; route: string; trigger: string; panel: string }[] = [
+	{
+		name: 'the routes view menu',
+		route: '/routes',
+		trigger: '[data-testid="routes-view-menu-button"]',
+		panel: '#routes-view-menu-list'
+	},
+	{
+		name: 'the park courses tip',
+		route: '/parks?view=list',
+		trigger: '[data-testid="parks-how-it-works"]',
+		panel: '[data-testid="parks-how-it-works-panel"]'
+	},
+	{
+		name: 'the Strava import tip',
+		route: '/settings/integrations',
+		trigger: '[data-testid="info-strava-bulk"]',
+		panel: '[data-testid="info-strava-bulk-panel"]'
+	},
+	{
+		name: 'the list of help guides',
+		route: '/clubs/richmond-run-club',
+		trigger: 'details.help-link-menu > summary',
+		panel: 'details.help-link-menu > ul'
+	}
+];
+
+for (const { name, route, trigger, panel } of HANGING) {
+	test(`${name} stays on the page, beside the side menu`, async ({ page }) => {
+		for (const { width, height, px } of [
+			{ width: 320, height: 640, px: 16 },
+			{ width: 320, height: 640, px: 32 },
+			{ width: 360, height: 800, px: 20 },
+			{ width: 412, height: 900, px: 24 },
+			{ width: 640, height: 360, px: 24 }
+		]) {
+			await page.setViewportSize({ width, height });
+			await openAtTextSize(page, route, px);
+			for (const dir of ['ltr', 'rtl']) {
+				const at = `${width} px, ${px / 0.16} %, ${dir}`;
+				await page.evaluate((d) => (document.documentElement.dir = d), dir);
+				await page.locator(trigger).click();
+				const hung = page.locator(panel);
+				await expect(hung).toBeVisible();
+				const outside = () =>
+					hung.evaluate((el) => {
+						const box = el.getBoundingClientRect();
+						const main = el.closest('#main-content')!.getBoundingClientRect();
+						return box.left < main.left || box.right > main.right
+							? `${box.left.toFixed(0)} to ${box.right.toFixed(0)}, page ${main.left.toFixed(0)} to ${main.right.toFixed(0)}`
+							: '';
+					});
+				await expect.soft.poll(outside, { message: at, timeout: 1_000 }).toBe('');
+				expect.soft(await cutInside(hung), at).toEqual([]);
+				await page.locator(trigger).click();
+				await expect(hung).toBeHidden();
+			}
+		}
+	});
+}
+
 for (const { width, px } of [
 	{ width: 320, px: 16 },
 	{ width: 360, px: 20 }

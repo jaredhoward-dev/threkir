@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { keepOnPage } from '#lib/util/keep_on_page.ts';
 	import { MenuButton } from '#lib/util/menu_button.svelte.ts';
 	import { fitsAsButtons, menuOrder, selectItem, type ActionMenuItem } from '#lib/util/action_menu.ts';
 
@@ -58,30 +59,6 @@
 	}
 
 	onMount(() => menu.listen());
-
-	const EDGE_PX = 8;
-
-	/// The panel hangs from the trigger's end. Where the trigger stands near
-	/// the page's start and the panel is wider, it moves over rather than off
-	/// the screen or under the sidebar.
-	function keepOnPage(panel: HTMLElement) {
-		const place = () => {
-			panel.style.translate = '';
-			const box = panel.getBoundingClientRect();
-			const page = (panel.closest('#main-content') ?? document.documentElement).getBoundingClientRect();
-			const over = Math.min(0, page.right - EDGE_PX - box.right);
-			const shift = Math.max(over, page.left + EDGE_PX - box.left);
-			if (shift !== 0) panel.style.translate = `${Math.round(shift)}px`;
-		};
-		const resized = new ResizeObserver(place);
-		resized.observe(panel);
-		addEventListener('resize', place);
-		place();
-		return () => {
-			resized.disconnect();
-			removeEventListener('resize', place);
-		};
-	}
 </script>
 
 {#if asButtons}

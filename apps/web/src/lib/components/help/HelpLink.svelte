@@ -10,6 +10,7 @@
 	/// nothing.
 	import { guideLink, guideLinksForRoute } from '#lib/help/links.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { keepOnPage } from '#lib/util/keep_on_page.ts';
 
 	let { route, guide }: { route?: string; guide?: string } = $props();
 	const guides = $derived.by(() => {
@@ -19,6 +20,7 @@
 		}
 		return route ? guideLinksForRoute(route) : [];
 	});
+	let open = $state(false);
 	const only = $derived(guides.length === 1 ? guides[0] : undefined);
 </script>
 
@@ -28,12 +30,19 @@
 		{m('help.howThisWorks')}
 	</a>
 {:else if guides.length > 1}
-	<details class="help-link-menu" data-testid="help-link">
+	<details bind:open class="help-link-menu" data-testid="help-link">
 		<summary class="help-link">
 			<span class="material-symbols" aria-hidden="true">help</span>
 			{m('help.howThisWorks')}
 		</summary>
-		<ul aria-label={m('help.guidesForThisPage')}>
+		<!-- The list is in the page while closed, so it is placed again on opening. -->
+		<ul
+			{@attach (list) => {
+				void open;
+				return keepOnPage(list);
+			}}
+			aria-label={m('help.guidesForThisPage')}
+		>
 			{#each guides as guide (guide.id)}
 				<li><a href="/help/{guide.id}" lang={guide.lang}>{guide.title}</a></li>
 			{/each}
@@ -79,8 +88,8 @@
 		top: calc(100% + 0.25rem);
 		inset-inline-start: 0;
 		z-index: 60;
-		min-width: 14rem;
-		max-width: min(22rem, calc(100vw - 2rem));
+		min-width: min(14rem, calc(100vw - var(--main-offset) - 32px));
+		max-width: min(22rem, calc(100vw - var(--main-offset) - 32px));
 		margin: 0;
 		padding: var(--space-xs) 0;
 		list-style: none;
