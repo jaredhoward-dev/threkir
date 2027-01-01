@@ -475,6 +475,20 @@ class _ThrowingSettingsSync extends SettingsSyncService {
   }
 }
 
+/// Every settings write waits for [answers] and is then refused, as two quick
+/// changes are when the first is still on its way as the second is made.
+class _SlowRefusalSync extends _ThrowingSettingsSync {
+  _SlowRefusalSync(super.prefs);
+
+  final List<Completer<void>> answers = [];
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) {
+    answers.add(Completer<void>());
+    return answers.last.future;
+  }
+}
+
 /// The server holds a newer window than the one being saved.
 class _KeptSettingsSync extends SettingsSyncService {
   _KeptSettingsSync(Preferences prefs) : super(preferences: prefs);
@@ -1304,6 +1318,40 @@ void main() {
           reason: 'a rejected escalation window must not read as configured');
       expect(find.textContaining('Could not save setting'), findsOneWidget);
 
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('two refused windows in a row leave the stored one on screen',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _SlowRefusalSync(prefs);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: null, settingsSync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final window = find.byType(DropdownButton<int?>);
+      await _scrollTo(tester, window);
+      for (final choice in ['30 min', '60 min']) {
+        await tester.tap(window);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice).last);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.widget<DropdownButton<int?>>(window).value, 60);
+
+      for (final answer in sync.answers) {
+        answer.completeError(Exception('refused'));
+        await tester.pumpAndSettle();
+      }
+      expect(sync.answers, hasLength(2));
+      expect(tester.widget<DropdownButton<int?>>(window).value, isNull);
+      expect(find.textContaining('Could not save setting'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
     });
 

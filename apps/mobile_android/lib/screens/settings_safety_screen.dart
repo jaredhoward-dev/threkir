@@ -206,8 +206,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
 
   // A safety switch that reads on while the server still has it off is worse
   // than one that visibly refused: nobody is being alerted, and the control
-  // says otherwise. Every setter below reverts the optimistic value when the
-  // write fails and offers a retry.
+  // says otherwise. Every setter below puts back what the settings hold when
+  // the write fails, not the value it replaced, which may itself have been
+  // refused since, and offers a retry.
   Future<void> _setOverdueMinutes(int? minutes) async {
     final l10n = AppLocalizations.of(context);
     final previous = _overdueMinutes;
@@ -224,8 +225,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _overdueMinutes = previous;
-          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
+          _loadPrefs();
         });
       }
       _banner(l10n.safetySettingSaveFailed(friendlyError(l10n, e)),
@@ -248,8 +249,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _autoLiveShareExplicit = previous;
-          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
+          _loadPrefs();
         });
       }
       _banner(l10n.safetySettingSaveFailed(friendlyError(l10n, e)),
@@ -272,8 +273,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _offRouteAlerts = previous;
-          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
+          _loadPrefs();
         });
       }
       _banner(l10n.safetySettingSaveFailed(friendlyError(l10n, e)),
