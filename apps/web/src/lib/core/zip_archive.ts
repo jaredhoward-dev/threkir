@@ -19,6 +19,7 @@
 
 import { BlobReader, Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js';
 
+import { gunzipBlob } from '../util/gunzip';
 import { countingStream, MAX_MEMBER_BYTES, MIB, ZipTooLargeError } from './unpack_limit';
 
 /// The most everything read from one archive may unpack to, wrapped zips
@@ -43,6 +44,8 @@ export interface ZipArchive {
 	text(path: string): Promise<string | null>;
 	bytes(path: string): Promise<Uint8Array | null>;
 	blob(path: string): Promise<Blob | null>;
+	/** A gzipped member, unpacked; it counts towards this archive's limit packed and unpacked. Null when it is missing or not whole gzip. */
+	gunzipped(path: string): Promise<Blob | null>;
 	/** A zip held in this one, read against what is left of this one's limit; null when it is missing. */
 	nested(path: string): Promise<ZipArchive | null>;
 }
@@ -109,6 +112,15 @@ async function open(input: Blob | Uint8Array | ArrayBuffer, memberBytes: number,
 		text: (path) => read(path, async (e) => (await whole(e)).text()),
 		bytes: (path) => read(path, async (e) => new Uint8Array(await (await whole(e)).arrayBuffer())),
 		blob: (path) => read(path, whole),
+		gunzipped: (path) =>
+			read(path, async (e) => {
+				const packed = await whole(e);
+				return gunzipBlob(packed, memberBytes, (held) => {
+					const admitted = unpacked.admits(e, packed.size + held);
+					unpacked.note(e, packed.size + held);
+					if (!admitted) throw ZipTooLargeError.archive();
+				});
+			}),
 		nested: (path) =>
 			read(path, async (e) => {
 				const wrapped = Math.max(MIN_WRAPPED_BYTES, e.compressedSize * MAX_WRAPPED_RATIO);

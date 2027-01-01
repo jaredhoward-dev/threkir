@@ -32,12 +32,13 @@ import { stripHeartRate } from './heart_rate_consent';
 import {
 	attachTrackWhereNone,
 	mapFitsRun,
+	mapMayBePutBack,
 	repairTrack,
 	sendTrack,
 	SMALLEST_TRACK_BYTES,
 	storedTrackIsCorrupt,
 	storedTrackIsGone,
-	type RunFigures,
+	type RecordedFigures,
 } from './run_track_attach';
 import { fillHeartRateWhereNone, type FileHeartRate } from './run_heart_rate';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
@@ -2273,7 +2274,8 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// given it too. A run from Strava is given only a track that fits it
 /// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
-/// run has a map by now or is gone, and 'shown' when it was given the map and
+/// run has a map by now or is gone, 'unfit' when it has none and this track was
+/// refused, and 'shown' when it was given the map and
 /// people other than the runner can see the run. Throws when the track did not land, so the
 /// importer reports it and tries again next time.
 export async function attachRunTrack(
@@ -2281,9 +2283,9 @@ export async function attachRunTrack(
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
-		recorded?: RunFigures;
+		recorded?: RecordedFigures;
 	},
-): Promise<boolean | 'shown'> {
+): Promise<boolean | 'shown' | 'unfit'> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
@@ -2294,7 +2296,8 @@ export async function attachRunTrack(
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
 	let shown = false;
-	let repairable = false;
+	let unfit = false;
+	let lostMap = null as 'repair' | 'refuse' | null;
 	const upload = async (replace: boolean): Promise<'stored' | 'taken'> => {
 		const error = await sendTrack(gzipped, () =>
 			bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
@@ -2326,13 +2329,12 @@ export async function attachRunTrack(
 			}
 			// A recompute here keeps the distance the run came with.
 			const { distance_recorded_m: before } = data;
-			const fits = mapFitsRun(
-				{ ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] },
-				track,
-				input.recorded,
-			);
-			if (data.track_url === null) return fits ? 'no_map' : 'mapped';
-			repairable = fits && data.track_url === path && input.recorded !== undefined;
+			const run = { ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] };
+			unfit = data.track_url === null && !mapFitsRun(run, track, input.recorded);
+			if (data.track_url === null) return unfit ? 'mapped' : 'no_map';
+			if (data.track_url === path && input.recorded) {
+				lostMap = mapMayBePutBack(run, track, input.recorded) ? 'repair' : 'refuse';
+			}
 			shown = data.is_public === true || data.followers_only === true;
 			return 'mapped';
 		},
@@ -2357,7 +2359,9 @@ export async function attachRunTrack(
 		},
 		remove,
 	});
-	if (attached || !repairable) return attached && shown ? 'shown' : attached;
+	if (attached) return shown ? 'shown' : true;
+	if (unfit) return 'unfit';
+	if (lostMap === null) return false;
 	const named = async () => {
 		const { data, error } = await supabase
 			.from(TABLES.runs)
@@ -2369,13 +2373,15 @@ export async function attachRunTrack(
 		return data?.track_url === path;
 	};
 	let readAt: string | null = null;
+	const map = async () => {
+		const stored = await readStoredMap(userId, runId, path, named);
+		if ('points' in stored) return 'good';
+		readAt = stored.at;
+		return stored.lost;
+	};
+	if (lostMap === 'refuse') return (await map()) === 'good' ? false : 'unfit';
 	const repaired = await repairTrack({
-		map: async () => {
-			const map = await readStoredMap(userId, runId, path, named);
-			if ('points' in map) return 'good';
-			readAt = map.at;
-			return map.lost;
-		},
+		map,
 		unchanged: async () => (await listedTrack(userId, runId))?.at === readAt,
 		upload,
 		named,

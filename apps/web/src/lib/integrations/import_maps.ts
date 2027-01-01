@@ -9,6 +9,9 @@ export interface MapReport {
 	/// The map is larger than the account can hold. Choosing the file again
 	/// changes nothing.
 	tooLargeMaps: ImportFailureLog;
+	/// The run has no map, and the file's was refused: it is not the one of a run
+	/// with this start, time and distance (`mapFitsRun`).
+	unfitMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	/// Those of `filledMaps` that people other than the runner can see.
@@ -16,13 +19,26 @@ export interface MapReport {
 }
 
 export function newMapReport(): MapReport {
-	return { missingMaps: newImportFailureLog(), tooLargeMaps: newImportFailureLog(), filledMaps: 0, shownMaps: 0 };
+	return {
+		missingMaps: newImportFailureLog(),
+		tooLargeMaps: newImportFailureLog(),
+		unfitMaps: newImportFailureLog(),
+		filledMaps: 0,
+		shownMaps: 0,
+	};
 }
 
 /// Count a map given to a run already here, by what `attachRunTrack` answered.
 export function countFilledMap(report: MapReport, attached: true | 'shown'): void {
 	report.filledMaps++;
 	if (attached === 'shown') report.shownMaps++;
+}
+
+export function recordUnfitMap(
+	report: MapReport,
+	entry: { name: string; startedAt: string | null },
+): RecordedImportFailure {
+	return recordImportFailure(report.unfitMaps, entry, new Error('the track does not match the run'));
 }
 
 export function recordMapNotStored(

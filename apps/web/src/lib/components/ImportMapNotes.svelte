@@ -67,6 +67,7 @@
 	{@render mapless(unreadable, 'settingsIntegrations.stravaResultUnreadableMaps', 'unreadable-maps')}
 {/if}
 {@render mapless(report.tooLargeMaps, 'settingsIntegrations.stravaResultTooLargeMaps', 'too-large-maps')}
+{@render mapless(report.unfitMaps, 'settingsIntegrations.importUnfitMaps', 'unfit-maps')}
 
 <style>
 	p {
