@@ -249,10 +249,12 @@ test('a page never read and a page whose reader changed are first reads', () => 
 	assert.equal(comparePage(DCR_PAGE, { ...baselineOf(DOUTHAT, DCR_PAGE), reader: 'closure_lines/1' }, read(DOUTHAT, DCR_PAGE), '2026-12-23').verdict.kind, 'first_read');
 });
 
-test('noticeKey drops save dates and opening-hours widgets and keeps a closure date', () => {
+test('noticeKey drops save dates, opening-hours and weather widgets and keeps a closure date', () => {
 	assert.equal(noticeKey('This page was last updated on 12/22/2026 at 4:05 p.m.'), '');
 	assert.equal(noticeKey('Closed now'), '');
 	assert.equal(noticeKey('Posted 3 days ago'), 'posted');
+	for (const reading of ['61°F', '-4 °C', '102°']) assert.equal(noticeKey(reading), '');
+	assert.equal(noticeKey('Trail closed above 100°F'), 'trail closed above 100 f');
 	assert.equal(noticeKey('Trail closed until March 3, 2027 (updated Dec. 1, 2026).'), 'trail closed until march 3 2027');
 	assert.notEqual(noticeKey('Closed until 3/3/2027'), noticeKey('Closed until 4/3/2027'));
 });
