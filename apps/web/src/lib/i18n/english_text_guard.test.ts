@@ -75,7 +75,7 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 		count: 2,
 		reason: "phrases of undo_plan_change's and discard_plan_change_draft's English database messages, matched to a catalogue reason and never shown",
 	},
-	'src/lib/billing/revenuecat_links.ts': { count: 2, reason: 'operator config validation, reported at build time' },
+	'src/lib/billing/revenuecat_links.ts': { count: 3, reason: 'operator config validation, reported at build time' },
 	'src/lib/billing/donate_link.ts': { count: 1, reason: 'operator config validation, reported at build time' },
 	'src/lib/legal/operator.ts': { count: 1, reason: "the operator's legal identity, quoted verbatim on the legal pages" },
 	'src/lib/parks/park_courses.ts': { count: 6, reason: "place names and the National Park Service's attribution line, quoted as licensed" },

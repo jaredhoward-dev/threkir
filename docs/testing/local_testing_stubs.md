@@ -59,7 +59,7 @@ Stripe's **test mode** is the canonical local-testing path. RevenueCat acts as a
 
 ```bash
 # apps/web/.env.local
-PUBLIC_REVENUECAT_WEB_CHECKOUT_URL=https://pay.rev.cat/<token>   # sandbox Web Paywall Link (a placeholder token reads as unset)
+PUBLIC_REVENUECAT_WEB_CHECKOUT_URL=https://pay.rev.cat/sandbox/<token>   # sandbox link; accepted only by `pnpm dev` against the local stack
 PUBLIC_REVENUECAT_WEB_PORTAL_URL=                                  # optional customer-portal link
 
 # apps/backend/.env.local

@@ -28,12 +28,17 @@
 /// URL construction lives in the `$app/env`-free `revenuecat_links.ts` so it
 /// stays unit-testable; this module is the thin env-reading shell.
 
-import { PUBLIC_REVENUECAT_WEB_CHECKOUT_URL, PUBLIC_REVENUECAT_WEB_PORTAL_URL } from '$app/env/public';
+import {
+	PUBLIC_REVENUECAT_WEB_CHECKOUT_URL,
+	PUBLIC_REVENUECAT_WEB_PORTAL_URL,
+	PUBLIC_SUPABASE_URL,
+} from '$app/env/public';
 
 import {
 	buildCheckoutUrl,
 	checkoutBaseProblem,
 	PRO_PACKAGE_IDS,
+	sandboxCheckoutAllowed,
 	type ProPlan,
 } from './revenuecat_links';
 
@@ -48,20 +53,23 @@ import {
 // redirected to), so the PUBLIC_ prefix is correct.
 const CHECKOUT_BASE = PUBLIC_REVENUECAT_WEB_CHECKOUT_URL ?? '';
 const PORTAL_URL = PUBLIC_REVENUECAT_WEB_PORTAL_URL ?? '';
+const CHECKOUT_OPTIONS = {
+	allowSandbox: sandboxCheckoutAllowed(import.meta.env.DEV, PUBLIC_SUPABASE_URL),
+};
 
 /// Whether this build can take a Pro payment on the web. Fail-closed: an
 /// unset link and a malformed one (not https, not pay.rev.cat, a placeholder
 /// token) both answer false, by the same `checkoutBaseProblem` test the
-/// release guard applies.
+/// release guard applies. A sandbox link counts only on a local dev server.
 export function webCheckoutAvailable(): boolean {
-	return checkoutBaseProblem(CHECKOUT_BASE) === null;
+	return checkoutBaseProblem(CHECKOUT_BASE, CHECKOUT_OPTIONS) === null;
 }
 
 /// Build the Pro hosted-checkout URL for a specific Supabase user id,
 /// preselecting the package for `plan`. Returns `null` when
 /// `webCheckoutAvailable()` is false, so the caller can fail closed.
 export function proCheckoutUrl(userId: string, plan: ProPlan, returnUrl?: string): string | null {
-	return buildCheckoutUrl(CHECKOUT_BASE, userId, returnUrl, PRO_PACKAGE_IDS[plan]);
+	return buildCheckoutUrl(CHECKOUT_BASE, userId, returnUrl, PRO_PACKAGE_IDS[plan], CHECKOUT_OPTIONS);
 }
 
 /// The hosted subscription-management URL. RevenueCat's no-code customer

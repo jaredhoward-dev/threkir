@@ -16,6 +16,25 @@ export const PRO_PACKAGE_IDS: Record<ProPlan, string> = {
 /// The one host RevenueCat serves Web Purchase Links from.
 export const CHECKOUT_HOST = 'pay.rev.cat';
 
+/// First path segment of a RevenueCat sandbox Web Purchase Link.
+const SANDBOX_SEGMENT = 'sandbox';
+
+export interface CheckoutBaseOptions {
+	allowSandbox?: boolean;
+}
+
+/// Sandbox links work only on a Vite dev server talking to the local Supabase
+/// stack. Both must hold: a deployed build, or a dev server pointed at a real
+/// project, would let a test card grant Pro on a real account.
+export function sandboxCheckoutAllowed(isDev: boolean, supabaseUrl: string): boolean {
+	if (!isDev) return false;
+	try {
+		return ['127.0.0.1', 'localhost'].includes(new URL(supabaseUrl).hostname);
+	} catch {
+		return false;
+	}
+}
+
 const PLACEHOLDER_TOKEN_RE = /^(?:placeholder|todo|tbd|changeme|change-me|example|xxx+|your[-_]?token|token)$/i;
 
 /// Why `base` cannot be a Web Purchase Link, or null if it can be. Empty is a
@@ -23,7 +42,14 @@ const PLACEHOLDER_TOKEN_RE = /^(?:placeholder|todo|tbd|changeme|change-me|exampl
 /// release guard (`scripts/check_production_env.mjs`) and the storefront
 /// (`webCheckoutAvailable` in `revenuecat.ts`) both answer through this, so a
 /// value the guard lets ship is exactly a value the page will redirect to.
-export function checkoutBaseProblem(base: string): string | null {
+///
+/// RevenueCat serves test purchases from `pay.rev.cat/sandbox/<token>`, where a
+/// test card buys a real entitlement. That form is refused unless the caller
+/// passes `allowSandbox`, which only `sandboxCheckoutAllowed` may decide.
+export function checkoutBaseProblem(
+	base: string,
+	{ allowSandbox = false }: CheckoutBaseOptions = {},
+): string | null {
 	const trimmed = base.trim();
 	if (!trimmed) return 'Empty.';
 	let parsed: URL;
@@ -48,7 +74,12 @@ export function checkoutBaseProblem(base: string): string | null {
 	if (parsed.search || parsed.hash) {
 		return 'Carries a query or fragment, which would swallow the App User ID appended after it.';
 	}
-	const token = parsed.pathname.replace(/^\/+|\/+$/g, '');
+	const path = parsed.pathname.replace(/^\/+|\/+$/g, '');
+	const isSandbox = path === SANDBOX_SEGMENT || path.startsWith(`${SANDBOX_SEGMENT}/`);
+	if (isSandbox && !allowSandbox) {
+		return 'Is a RevenueCat sandbox link, where a test card buys Pro. It works only on a local dev server.';
+	}
+	const token = isSandbox ? path.slice(SANDBOX_SEGMENT.length + 1) : path;
 	if (!token) {
 		return 'Has no link token after the host. RevenueCat 404s on the bare host.';
 	}
@@ -91,8 +122,9 @@ export function buildCheckoutUrl(
 	userId: string,
 	returnUrl?: string,
 	packageId?: string,
+	options?: CheckoutBaseOptions,
 ): string | null {
-	if (checkoutBaseProblem(checkoutBase) !== null) return null;
+	if (checkoutBaseProblem(checkoutBase, options) !== null) return null;
 	const base = checkoutBase.trim().replace(/\/+$/, '');
 	const url = `${base}/${encodeURIComponent(userId)}`;
 	const query: string[] = [];
