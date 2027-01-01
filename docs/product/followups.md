@@ -83,6 +83,8 @@ Every item below is one of: (a) blocked on an external credential / account, (b)
 - [ ] **The Coach composer's placeholder is cut at ordinary text on a phone (web).** At 390 × 844 the field is 38 px wide and the sentence needs 195 px.
 - [ ] **Raw keys still shown, with no existing string.** The FIT activity subtype on a run ("Virtual_activity", web and phone), a device preference with no name and the Add override hint on `/settings/devices`, and "12w" on the Coach's plan chip.
 - [ ] **On the phone, unread state that still reads as none:** the nearby area in Preferences (default-off feature), the cut-off card when a route's markers were not read, and plan and personal bests on Home and Progress, which fall back quietly.
+- [ ] **A group thread opened from a notification offers Mute for a group that is already muted when its state was not read (phone, `group_thread_screen.dart` `_loadRow`, decisions § 3716).** The message thread's fix fits it.
+- [ ] **A run started before the settings were ever read does not auto-share its location, and nothing says so (phone, decisions § 3716).** Found by reading. What to tell the runner is a product choice.
 - [ ] **Explore under Training has no Locate or zoom buttons at 568 × 320 over a gesture bar, at 1x and 1.5x text (decisions § 3700).** The third case beside 2x text and under 560 dp beside a side bar.
 
 ## Blocked on external credentials / accounts
