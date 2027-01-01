@@ -5,10 +5,7 @@ import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
-import '../planned_size_label.dart';
-import '../preferences.dart' show compactDistanceForPref;
 import '../training.dart';
-import '../training_labels.dart';
 import 'plan_card.dart';
 import 'plan_day_cell.dart';
 import 'text_measure.dart';
@@ -26,7 +23,7 @@ import 'text_measure.dart';
 /// does; "today" comes from [today], the screen's injected clock.
 ///
 /// Once a seventh of the card is too narrow for the plan's words and figures,
-/// the month is a list of its planned days and today, one to a row, as
+/// abbreviated where they have to be, the month is a list of its planned days and today, one to a row, as
 /// `CurrentWeekStrip` lists its week. The whole plan decides, not the month on
 /// screen, so the layout does not change under the chevrons.
 ///
@@ -122,7 +119,9 @@ class _PlanCalendarState extends State<PlanCalendar> {
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
-              if (!_fitsColumns(context, l10n, tag, constraints.maxWidth / 7)) {
+              final layout =
+                  _layoutFor(context, l10n, tag, constraints.maxWidth / 7);
+              if (layout == PlanDayLayout.row) {
                 return _buildList(current.year, current.month, tag, byDate,
                     today, startIso, endIso);
               }
@@ -166,6 +165,7 @@ class _PlanCalendarState extends State<PlanCalendar> {
                                 today,
                                 startIso,
                                 endIso,
+                                layout,
                               ),
                             ),
                         ],
@@ -224,29 +224,15 @@ class _PlanCalendarState extends State<PlanCalendar> {
     });
   }
 
-  bool _fitsColumns(
+  PlanDayLayout _layoutFor(
       BuildContext context, AppLocalizations l10n, String tag, double column) {
-    final short = MediaQuery.sizeOf(context).width < kPlanCellShortLabelBelow;
     final weekdays = [
       for (var i = 0; i < 7; i++) formatDow(DateTime(2026, 1, 4 + i), tag),
     ];
-    final kinds = <String>{
-      if (short)
-        for (final w in widget.workouts)
-          workoutKindShortLabel(l10n, workoutKindFromDb(w.kind)),
-    };
-    final sizes = <String>{
-      for (final w in widget.workouts)
-        ...?plannedSizeLabel(l10n, w, distance: compactDistanceForPref)
-            ?.split(' '),
-    };
-    final theme = Theme.of(context);
-    final cellStyle = planDayCellStyle(theme);
-    final inCell = column - kPlanDayCellInset;
-    return widestLabel(context, weekdays, _weekdayStyle(theme)) <= column &&
-        widestLabel(context, kinds, cellStyle?.copyWith(letterSpacing: 0)) <=
-            inCell &&
-        widestLabel(context, sizes, cellStyle) <= inCell;
+    return widestLabel(context, weekdays, _weekdayStyle(Theme.of(context))) >
+            column
+        ? PlanDayLayout.row
+        : planDayLayoutFor(context, l10n, widget.workouts, column);
   }
 
   TextStyle? _weekdayStyle(ThemeData theme) =>
@@ -288,7 +274,7 @@ class _PlanCalendarState extends State<PlanCalendar> {
             isToday: _toIso(d) == today,
             semanticsDay: formatDowDateShort(d, tag),
             minHeight: 44,
-            asRow: true,
+            layout: PlanDayLayout.row,
             onSelect: widget.onSelect,
           ),
       ],
@@ -303,6 +289,7 @@ class _PlanCalendarState extends State<PlanCalendar> {
     String today,
     String startIso,
     String endIso,
+    PlanDayLayout layout,
   ) {
     final inPlan = cell.iso.compareTo(startIso) >= 0 &&
         cell.iso.compareTo(endIso) <= 0;
@@ -314,6 +301,7 @@ class _PlanCalendarState extends State<PlanCalendar> {
       todayIso: today,
       isToday: inPlan && cell.iso == today,
       semanticsDay: formatDowDateShort(day, tag),
+      layout: layout,
       onSelect: widget.onSelect,
     );
     if (!inPlan) {

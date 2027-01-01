@@ -136,7 +136,7 @@ void main() {
 
   testWidgets('tapping a workout cell fires onSelect', (tester) async {
     PlanWorkoutRow? tapped;
-    final target = _wo('a', DateTime(2024, 4, 3), 'interval', 6000);
+    final target = _wo('a', DateTime(2024, 4, 3), 'tempo', 6000);
     await _pump(
       tester,
       start: start,
@@ -144,7 +144,7 @@ void main() {
       workouts: [target],
       onSelect: (w) => tapped = w,
     );
-    await tester.tap(find.text('INTERVALS'));
+    await tester.tap(find.text('TEMPO'));
     await tester.pump();
     expect(tapped?.id, 'a');
   });
@@ -179,9 +179,9 @@ void main() {
         start: start,
         weekIndex: 0,
         theme: theme,
-        workouts: [_wo('a', DateTime(2024, 4, 2), 'interval', 6000)],
+        workouts: [_wo('a', DateTime(2024, 4, 2), 'tempo', 6000)],
       );
-      final label = find.text('INTERVALS');
+      final label = find.text('TEMPO');
       expect(label, findsOneWidget);
 
       final container = tester
@@ -193,7 +193,7 @@ void main() {
       final edge =
           ((container.foregroundDecoration as BoxDecoration).border as Border)
               .left;
-      expect(edge.color, workoutKindMarkColor(theme, WorkoutKind.interval));
+      expect(edge.color, workoutKindMarkColor(theme, WorkoutKind.tempo));
 
       final style = tester.widget<Text>(label).style!;
       expect(style.color, theme.colorScheme.onSurface);
@@ -390,6 +390,41 @@ void main() {
       expect(tapped, ['c']);
     });
   }
+
+  testWidgets('a phone on its side cuts no kind at large text', (tester) async {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      const size = Size(640, 360);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(worstCaseApp(
+        locale: const Locale('en'),
+        home: MediaQuery(
+          data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: CurrentWeekStrip(
+                startDate: start,
+                weekIndex: 0,
+                weekWorkouts: [
+                  _wo('a', DateTime(2024, 4, 1), 'recovery', 12500),
+                  _wo('b', DateTime(2024, 4, 2), 'marathon_pace', 22800),
+                ],
+                today: DateTime(2024, 4, 3),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      for (final text in tester.renderObjectList<RenderParagraph>(
+          find.descendant(
+              of: find.byType(PlanDayCell), matching: find.byType(RichText)))) {
+        expect(text.didExceedMaxLines, isFalse,
+            reason: '${text.text.toPlainText()} was cut at ${scale}x');
+      }
+    }
+  });
 
   testWidgets('the week stays seven columns at normal text on 390 dp',
       (tester) async {

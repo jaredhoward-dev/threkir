@@ -551,6 +551,37 @@ void main() {
       handle.dispose();
     });
 
+    for (final width in [600.0, 640.0, 844.0]) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('a phone on its side cuts no kind, ${width.round()} dp at '
+            '${scale}x', (tester) async {
+          for (final locale in AppLocalizations.supportedLocales) {
+            await _pumpOnPhone(tester,
+                width: width, scale: scale, locale: locale);
+            _expectTextWhole(tester, '$locale $width ${scale}x');
+          }
+        });
+      }
+    }
+
+    testWidgets('a wide screen names a kind in full while it fits',
+        (tester) async {
+      await _pumpOnPhone(tester, width: 844, scale: 1);
+      expect(find.text('MARATHON PACE'), findsOneWidget);
+      expect(
+          tester
+              .widgetList<PlanDayCell>(find.byType(PlanDayCell))
+              .map((c) => c.layout)
+              .toSet(),
+          {PlanDayLayout.fullKind});
+    });
+
+    testWidgets('a 320 dp phone lists a plan whose rest days it would cut',
+        (tester) async {
+      await _pumpOnPhone(tester, width: 320, scale: 1);
+      expect(find.text('REST'), findsOneWidget);
+    });
+
     testWidgets('a listed month with nothing planned still shows its days',
         (tester) async {
       await _pumpOnPhone(tester,
@@ -560,8 +591,9 @@ void main() {
       expect(find.byType(PlanDayCell), findsNWidgets(29));
     });
 
-    testWidgets('at normal text the month stays seven columns', (tester) async {
-      for (final width in [360.0, 390.0]) {
+    testWidgets('at normal text the month stays seven columns from 360 dp',
+        (tester) async {
+      for (final width in [360.0, 390.0, 640.0, 844.0]) {
         for (final locale in AppLocalizations.supportedLocales) {
           await _pumpOnPhone(tester, width: width, scale: 1, locale: locale);
           expect(
