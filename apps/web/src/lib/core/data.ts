@@ -6155,12 +6155,10 @@ export async function reinstateEventInstance(
 	if (error) throw dbError(error);
 }
 
-/// Upsert the caller's RSVP and return the *effective* status. When the
+/// Upsert the caller's RSVP and return the row it left. When the
 /// requested status is 'going' but the event is at capacity, the
 /// enforce_event_capacity trigger (migration 20261018_001) demotes the row to
-/// 'waitlisted', so the persisted status can differ from what was requested —
-/// we read it back via the upsert's returning row so the UI can show the
-/// waitlist state without a second fetch.
+/// 'waitlisted', so the persisted status can differ from what was requested.
 ///
 /// `courseId` is the racer's chosen course on a multi-course event
 /// (`event_courses`). Leaving it undefined omits the column from the upsert,
@@ -6171,7 +6169,7 @@ export async function rsvpEvent(
 	status: RsvpStatus,
 	instanceStart: string,
 	courseId?: string | null
-): Promise<RsvpStatus> {
+): Promise<EventAttendee> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const row: Insertable<'event_attendees'> = {
@@ -6184,14 +6182,14 @@ export async function rsvpEvent(
 	const { data, error } = await supabase
 		.from(TABLES.event_attendees)
 		.upsert(row, { onConflict: 'event_id,user_id,instance_start' })
-		.select('status')
+		.select('*')
 		.single();
 	// Plain, before dbError puts the code on the message: sendRsvp compares it.
 	if (error?.message === CALLED_OFF_REFUSAL) throw new Error(CALLED_OFF_REFUSAL);
 	if (error?.message === DATE_GONE_REFUSAL) throw new Error(DATE_GONE_REFUSAL);
 	if (error?.message === PAID_PLACE_REFUSAL) throw new Error(PAID_PLACE_REFUSAL);
 	if (error) throw dbError(error);
-	return (data?.status as RsvpStatus | undefined) ?? status;
+	return data as EventAttendee;
 }
 
 export async function clearRsvp(eventId: string, instanceStart: string): Promise<void> {

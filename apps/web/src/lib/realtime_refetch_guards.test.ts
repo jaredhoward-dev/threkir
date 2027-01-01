@@ -266,14 +266,40 @@ test('the event page reads what a change touched, and nothing while hidden', () 
 	assert.match(handler("table: 'race_sessions'"), /\(\) => raceReads\.changed\(\)/);
 	assert.match(handler("event: 'race-state-changed'"), /\(\) => raceReads\.changed\(\)/);
 	assert.match(handler("event: 'result-claims-changed'"), /\(\) => claimReads\.changed\(\)/);
-	assert.match(handler("table: 'event_attendees'"), /\(isOwnPlace\(change, myUserId\) \? pageReads : peopleReads\)\.changed\(\)/);
+	assert.match(handler("table: 'event_attendees'"), /isOwnPlace\(change, myUserId\) \? ownAnswer\.changed\(change\) : peopleReads\.changed\(\)/);
 	assert.match(handler("table: 'club_posts'"), /postMayBeOnPage\(change, event\.id, eventPosts\.map\(\(p\) => p\.id\)\)\) postReads\.changed\(\)/);
 	assert.doesNotMatch(blocks.join(''), /reloadInstance|load\(/, 'a change must not read the whole page itself');
 	// The parts read the whole page only through what tells them it is owed.
 	assert.equal([...eventPage.matchAll(/new ChangeReads\(/g)].length, 6);
 	assert.match(eventPage, /if \(subscribedBefore\) setTimeout\(\(\) => pageReads\.changed\(\)/);
 	assert.match(eventPage, /event &&\s*isAthletic &&\s*!\(raceKnown/);
-	assert.match(eventPage, /for \(const r of \[pageReads, peopleReads, postReads, raceReads, resultReads, claimReads\]\) r\.dispose\(\);/);
+	assert.match(eventPage, /for \(const r of \[pageReads, peopleReads, postReads, raceReads, resultReads, claimReads, ownAnswer\]\) r\.dispose\(\);/);
+});
+
+// The rule itself is in own_answer.test.ts; these are what the page tells it.
+test('the event page reads a change of the viewer\'s place unless its own read after the answer has it', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(eventPage, /new OwnAnswer\(\{ read: \(\) => pageReads\.changed\(\), owed: \(\) => eventGone \|\| pageOwed\(\) \}\)/);
+	const body = (name: string) => {
+		const from = eventPage.indexOf(`async function ${name}(`);
+		assert.notEqual(from, -1, name);
+		return eventPage.slice(from, eventPage.indexOf('\n\t}\n', from));
+	};
+	for (const press of ['rsvp', 'joinWaitlist', 'confirmLeaveWaitlist', 'confirmGiveUpPlace']) {
+		assert.match(
+			body(press),
+			/const answered = ownAnswer\.answering\(\);\s*try \{[\s\S]*await load\(\{ inPlace: true \}\);[\s\S]*\} finally \{[^}]*answered\(\);\s*\}$/,
+			press
+		);
+	}
+	assert.match(body('sendAnswer'), /\.then\(\(row\) =>\s*ownAnswer\.took\(\{ deleted: false, row \}, reads\.begin\(\)\)/);
+	assert.match(body('clearAnswer'), /await clearRsvp\(eventId, instance\);\s*placeGivenUp\(eventId, instance\);/);
+	assert.match(body('confirmGiveUpPlace'), /if \(outcome === 'left'\) placeGivenUp\(id, instance\);/);
+	assert.match(body('reloadInstance'), /ownAnswer\.reading\(\);\s*try \{[\s\S]*\} finally \{\s*readingDone\(\);\s*\}$/);
+	assert.match(
+		body('readInstance'),
+		/if \(details\.failure === null && money\.failure === null && place !== 'failed' && !photos\.error\) \{\s*ownAnswer\.drewWhole\(instance, turn\);\s*\}$/
+	);
 });
 
 // `event_result_claims` is on no publication, so the page that writes a claim

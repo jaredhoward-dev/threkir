@@ -38,6 +38,7 @@
 		ToldAbout
 	} from '#lib/runs/change_reads.ts';
 	import { isOwnPlace, postMayBeOnPage } from '#lib/social/event_page_change.ts';
+	import { OwnAnswer } from '#lib/social/own_answer.ts';
 	import { currentSession } from '#lib/core/session.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
 	import { page } from '$app/state';
@@ -1010,6 +1011,7 @@
 		if (!event || !club || !activeInstance) return;
 		const instance = activeInstance;
 		const began = reads.begin();
+		const readingDone = ownAnswer.reading();
 		try {
 			await readInstance(event, club.id, instance, o);
 		} catch (e) {
@@ -1018,6 +1020,8 @@
 				// The read ended before its results could land.
 				if (o.tellResults) tellResultsUnread(instance, reads.at(began));
 			}
+		} finally {
+			readingDone();
 		}
 	}
 
@@ -1202,6 +1206,9 @@
 		if (refunds && lands('refunds')) occurrenceRefunds = refunds.value;
 		tellDetails();
 		if (reads.lands('unread', turn) && reads.clears('unread', turn)) changeUnread = null;
+		if (details.failure === null && money.failure === null && place !== 'failed' && !photos.error) {
+			ownAnswer.drewWhole(instance, turn);
+		}
 	}
 
 	let attendeesShown = 0;
@@ -2174,7 +2181,7 @@
 			clearTimeout(pingRetryTimer);
 			pingRetryTimer = null;
 		}
-		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads, claimReads]) r.dispose();
+		for (const r of [pageReads, peopleReads, postReads, raceReads, resultReads, claimReads, ownAnswer]) r.dispose();
 		if (channel) {
 			supabase.removeChannel(channel);
 			channel = null;
@@ -2376,6 +2383,16 @@
 		...readsInTurn(reads, { read: readChangedClaims, onFail: tellUnread }),
 		gapMs: PEOPLE_READ_GAP_MS
 	});
+
+	/// The page is read after each answer given on it, and the answer comes back
+	/// as a change too.
+	const ownAnswer = new OwnAnswer({ read: () => pageReads.changed(), owed: () => eventGone || pageOwed() });
+
+	function placeGivenUp(eventId: string, instance: string) {
+		if (myUserId === null) return;
+		const row = { event_id: eventId, user_id: myUserId, instance_start: instance };
+		ownAnswer.took({ deleted: true, row }, reads.begin());
+	}
 
 	function tellUnread(e: unknown, turn: ReadTurn) {
 		// The page says that much already.
@@ -2599,7 +2616,7 @@
 					table: 'event_attendees',
 					filter: `event_id=eq.${event.id}`
 				},
-				(change) => (isOwnPlace(change, myUserId) ? pageReads : peopleReads).changed()
+				(change) => (isOwnPlace(change, myUserId) ? ownAnswer.changed(change) : peopleReads.changed())
 			)
 			.on(
 				'postgres_changes',
@@ -2684,7 +2701,7 @@
 			status,
 			calledOff: activeException ? true : cancellationsKnown ? false : null,
 			check: () => isOccurrenceCalledOff(eventId, instance),
-			send: () => rsvpEvent(eventId, status, instance, courseId)
+			send: () => rsvpEvent(eventId, status, instance, courseId).then((row) => ownAnswer.took({ deleted: false, row }, reads.begin()))
 		});
 		if (sent === 'sent') return true;
 		if (sent === 'date_gone') {
@@ -2716,6 +2733,7 @@
 	async function clearAnswer(eventId: string, instance: string): Promise<void> {
 		try {
 			await clearRsvp(eventId, instance);
+			placeGivenUp(eventId, instance);
 		} catch (e: unknown) {
 			if (!isPaidPlaceRefusal(e)) throw e;
 			showToast(m('clubEvent.paidPlaceKept'), 'error');
@@ -2725,6 +2743,7 @@
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy || eventGone) return;
 		busy = true;
+		const answered = ownAnswer.answering();
 		try {
 			// The "going" button stands for both going and waitlisted (a
 			// waitlisted RSVP is a pending "going"), so clicking it while
@@ -2748,6 +2767,7 @@
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
 			busy = false;
+			answered();
 		}
 	}
 
@@ -2866,6 +2886,7 @@
 	async function joinWaitlist() {
 		if (!event || !activeInstance || waitlistBusy || eventGone) return;
 		waitlistBusy = true;
+		const answered = ownAnswer.answering();
 		try {
 			if (needsCoursePick(courses) && !courseChoice) {
 				courseError = m('clubEvent.pickCourseFirst');
@@ -2881,12 +2902,14 @@
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
 			waitlistBusy = false;
+			answered();
 		}
 	}
 
 	async function confirmLeaveWaitlist() {
 		if (!event || !activeInstance || waitlistBusy) return;
 		waitlistBusy = true;
+		const answered = ownAnswer.answering();
 		try {
 			await clearAnswer(event.id, activeInstance);
 			showLeaveWaitlist = false;
@@ -2896,6 +2919,7 @@
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
 			waitlistBusy = false;
+			answered();
 		}
 	}
 
@@ -2904,8 +2928,12 @@
 	async function confirmGiveUpPlace() {
 		if (!event || !activeInstance || givingUpPlace) return;
 		givingUpPlace = true;
+		const answered = ownAnswer.answering();
 		try {
-			const outcome = await leaveFreePlace(event.id, activeInstance);
+			const { id } = event;
+			const instance = activeInstance;
+			const outcome = await leaveFreePlace(id, instance);
+			if (outcome === 'left') placeGivenUp(id, instance);
 			showGiveUpPlace = false;
 			if (outcome === 'left') showToast(m('clubEvent.placeGivenUp'), 'success');
 			await load({ inPlace: true });
@@ -2918,6 +2946,7 @@
 			void checkStillThere();
 		} finally {
 			givingUpPlace = false;
+			answered();
 		}
 	}
 
