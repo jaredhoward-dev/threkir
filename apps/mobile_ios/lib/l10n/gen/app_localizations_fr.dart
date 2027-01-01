@@ -7181,6 +7181,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get clubDetailShowRepliesUnknown => 'Afficher les réponses';
 
   @override
+  String get clubDetailRepliesLoadFailed =>
+      'Impossible de charger les réponses.';
+
+  @override
   String get clubDetailGoingUnread => 'Impossible de vérifier qui participe.';
 
   @override

@@ -10663,6 +10663,12 @@ abstract class AppLocalizations {
   /// **'Show replies'**
   String get clubDetailShowRepliesUnknown;
 
+  /// Club page, a post's open thread: its replies could not be read. Web's clubHome.repliesLoadFailed without the error detail; a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the replies.'**
+  String get clubDetailRepliesLoadFailed;
+
   /// Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows
   ///
   /// In en, this message translates to:

@@ -9099,6 +9099,10 @@
   "@clubDetailShowRepliesUnknown": {
     "description": "Toggle to show a reply thread when the number of replies could not be read, so no number is shown"
   },
+  "clubDetailRepliesLoadFailed": "Couldn't load the replies.",
+  "@clubDetailRepliesLoadFailed": {
+    "description": "Club page, a post's open thread: its replies could not be read. Web's clubHome.repliesLoadFailed without the error detail; a Retry button follows"
+  },
   "clubDetailGoingUnread": "Couldn't check who's going.",
   "@clubDetailGoingUnread": {
     "description": "Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows"

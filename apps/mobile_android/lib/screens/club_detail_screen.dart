@@ -1112,7 +1112,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                         ),
                       if (unread)
                         AppErrorState.inline(
-                          message: l10n.messagesThreadLoadError,
+                          message: l10n.clubDetailRepliesLoadFailed,
                           onRetry: () => _readReplies(p.row.id),
                         ),
                       if (replies != null)

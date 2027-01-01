@@ -1858,6 +1858,7 @@
   "clubDetailHideReplies": "{count, plural, one{Ocultar {count} respuesta} other{Ocultar {count} respuestas}}",
   "clubDetailShowReplies": "{count, plural, one{{count} respuesta} other{{count} respuestas}}",
   "clubDetailShowRepliesUnknown": "Mostrar respuestas",
+  "clubDetailRepliesLoadFailed": "No se pudieron cargar las respuestas.",
   "clubDetailGoingUnread": "No se pudo comprobar quién asiste.",
   "clubDetailCancellationsUnread": "No se pudo comprobar si se canceló alguna fecha.",
   "clubDetailReplyAuthorLine": "{name} · {time}",

@@ -1858,6 +1858,7 @@
   "clubDetailHideReplies": "{count, plural, one{Masquer {count} réponse} other{Masquer {count} réponses}}",
   "clubDetailShowReplies": "{count, plural, one{{count} réponse} other{{count} réponses}}",
   "clubDetailShowRepliesUnknown": "Afficher les réponses",
+  "clubDetailRepliesLoadFailed": "Impossible de charger les réponses.",
   "clubDetailGoingUnread": "Impossible de vérifier qui participe.",
   "clubDetailCancellationsUnread": "Impossible de vérifier si une date a été annulée.",
   "clubDetailReplyAuthorLine": "{name} · {time}",

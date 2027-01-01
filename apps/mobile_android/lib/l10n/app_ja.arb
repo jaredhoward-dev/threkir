@@ -1858,6 +1858,7 @@
   "clubDetailHideReplies": "{count}件の返信を隠す",
   "clubDetailShowReplies": "{count}件の返信",
   "clubDetailShowRepliesUnknown": "返信を表示",
+  "clubDetailRepliesLoadFailed": "返信を読み込めませんでした。",
   "clubDetailGoingUnread": "参加者を確認できませんでした。",
   "clubDetailCancellationsUnread": "キャンセルされた回があるかどうかを確認できませんでした。",
   "clubDetailReplyAuthorLine": "{name} · {time}",

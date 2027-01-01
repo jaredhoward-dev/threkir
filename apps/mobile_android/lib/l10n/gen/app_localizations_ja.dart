@@ -6565,6 +6565,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get clubDetailShowRepliesUnknown => '返信を表示';
 
   @override
+  String get clubDetailRepliesLoadFailed => '返信を読み込めませんでした。';
+
+  @override
   String get clubDetailGoingUnread => '参加者を確認できませんでした。';
 
   @override

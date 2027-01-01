@@ -7083,6 +7083,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clubDetailShowRepliesUnknown => 'Show replies';
 
   @override
+  String get clubDetailRepliesLoadFailed => 'Couldn\'t load the replies.';
+
+  @override
   String get clubDetailGoingUnread => 'Couldn\'t check who\'s going.';
 
   @override

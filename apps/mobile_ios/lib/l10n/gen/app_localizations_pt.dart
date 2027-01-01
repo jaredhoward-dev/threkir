@@ -7159,6 +7159,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get clubDetailShowRepliesUnknown => 'Mostrar respostas';
 
   @override
+  String get clubDetailRepliesLoadFailed =>
+      'Não foi possível carregar as respostas.';
+
+  @override
   String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
 
   @override
@@ -37286,6 +37290,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get clubDetailShowRepliesUnknown => 'Mostrar respostas';
+
+  @override
+  String get clubDetailRepliesLoadFailed =>
+      'Não foi possível carregar as respostas.';
 
   @override
   String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
