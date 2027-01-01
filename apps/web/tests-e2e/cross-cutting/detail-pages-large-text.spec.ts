@@ -130,4 +130,18 @@ test.describe('a route and a run at large text on a phone', () => {
 			await deleteEvent(eventId);
 		}
 	});
+
+	test('the event form shows the whole date at the usual text size', async ({ page }) => {
+		const eventId = await insertEvent({ club_id: SEED_CLUB_ID, author_id: USER_A.id, title: 'River half' });
+		try {
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			await page.getByTestId('event-actions-trigger').click();
+			await page.getByTestId('edit-event').click();
+			const date = page.locator('.editor-form input[type="date"]').first();
+			await expect(date).toBeVisible({ timeout: 15_000 });
+			expect((await date.boundingBox())!.width).toBeGreaterThanOrEqual(140);
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
 });
