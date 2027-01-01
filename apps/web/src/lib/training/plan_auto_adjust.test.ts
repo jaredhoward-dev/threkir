@@ -10,6 +10,7 @@ import {
 } from './plan_auto_adjust';
 import { shiftIsoDate } from './plan_bulk_ops';
 import type { ReplanWeek } from './plan_replan';
+import { shorterSession } from './workout_structure';
 
 const RESULT: AutoAdjustResult = {
 	trigger: 'missed_session',
@@ -399,6 +400,59 @@ test('autoAdjustPlan: back from a pause of a week or more, the week back is ease
 		'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 4200',
 		'w2d6 ramp_after_pause 2031-03-23 long 20000 -> 2031-03-23 long 17000',
 	]);
+});
+
+const KEY_STEPS = {
+	warmup: { distance_m: 1500, pace: 'easy' },
+	repeats: { count: 5, distance_m: 700, pace_sec_per_km: 240, recovery_distance_m: 300, recovery_pace: 'jog' },
+	cooldown: { distance_m: 1500, pace: 'easy' },
+};
+const SHORT_PAUSE = { fromIso: '2031-03-07', untilIso: '2031-03-17' };
+const LAYOFF = { fromIso: '2031-02-10', untilIso: '2031-03-17' };
+
+function easedTempo(pause: AutoAdjustInput['pause'], steps: unknown, metres = 8000) {
+	const input = plan({ today: '2031-03-17', pause, structures: { w2d1: steps } });
+	for (const wo of input.weeks.flatMap((w) => w.workouts)) if (wo.id === 'w2d1') wo.targetDistanceM = metres;
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	const i = result.changes.findIndex((c) => c.workoutId === 'w2d1');
+	const { kind, targetDistanceM } = result.changes[i].after;
+	return [kind, targetDistanceM, autoAdjustChangesJson(result)[i].after.target_distance_m];
+}
+
+test('autoAdjustPlan: an eased key session loses repeats or steady distance, never below half of them', () => {
+	assert.deepEqual(easedTempo(SHORT_PAUSE, KEY_STEPS), ['tempo', 6000, 6800]);
+	assert.deepEqual(easedTempo(LAYOFF, KEY_STEPS), ['easy', 4000, 4000]);
+	const steady = {
+		warmup: { distance_m: 1000, pace: 'easy' },
+		steady: { distance_m: 6000, pace_sec_per_km: 290 },
+		cooldown: { distance_m: 1000, pace: 'easy' },
+	};
+	assert.deepEqual(easedTempo(SHORT_PAUSE, steady), ['tempo', 6800, 6800]);
+	assert.deepEqual(easedTempo(LAYOFF, steady), ['easy', 4000, 4000]);
+	assert.deepEqual(easedTempo(LAYOFF, { steady: { distance_m: 8000, pace_sec_per_km: 290 } }), ['tempo', 4000, 4000]);
+});
+
+test('autoAdjustPlan: an eased key session that cannot be measured by distance is run easy', () => {
+	const timed = { ...KEY_STEPS, warmup: { duration_s: 600, pace: 'easy' } };
+	assert.deepEqual(easedTempo(SHORT_PAUSE, timed), ['easy', 6800, 6800]);
+	assert.deepEqual(easedTempo(SHORT_PAUSE, { reps: 5 }), ['easy', 6800, 6800]);
+});
+
+test('autoAdjustPlan: the server is sent the eased distance, which the session is cut to once', () => {
+	const mile = { distance_m: 1609.34, pace: 'easy' };
+	const steps = { warmup: mile, repeats: { count: 3, distance_m: 1609.34, pace_sec_per_km: 240 }, cooldown: mile };
+	assert.deepEqual(easedTempo(SHORT_PAUSE, steps, 8046.72), ['tempo', 6437.37, 6800]);
+	assert.equal(shorterSession(steps, 8046.72, 6437.37), null);
+});
+
+test('autoAdjustPlan: an eased easy or long run with steps of its own keeps its kind', () => {
+	const strides = { repeats: { count: 6, distance_m: 100 } };
+	const input = plan({ today: '2031-03-17', pause: LAYOFF, structures: { w2d0: strides, w2d6: strides } });
+	const after = new Map(autoAdjustPlan(input)?.changes.map((c) => [c.workoutId, c.after]));
+	assert.deepEqual([after.get('w2d0')?.kind, after.get('w2d0')?.targetDistanceM], ['easy', 3000]);
+	assert.deepEqual([after.get('w2d6')?.kind, after.get('w2d6')?.targetDistanceM], ['long', 10000]);
 });
 
 test('autoAdjustPlan: a layoff halves the week back, and a pause under a week is not a pause', () => {

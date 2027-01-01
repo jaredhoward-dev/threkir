@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/plan_auto_adjust.dart';
 import '../lib/plan_bulk_ops.dart' show shiftIsoDate;
 import '../lib/plan_replan.dart';
+import '../lib/workout_structure.dart';
 
 const _result = AutoAdjustResult(
   trigger: AutoAdjustTrigger.missedSession,
@@ -455,6 +456,106 @@ void main() {
       'w2d5 ramp_after_pause 2031-03-22 easy 5000 -> 2031-03-22 easy 4200',
       'w2d6 ramp_after_pause 2031-03-23 long 20000 -> 2031-03-23 long 17000',
     ]);
+  });
+
+  const keySteps = <String, Object?>{
+    'warmup': {'distance_m': 1500, 'pace': 'easy'},
+    'repeats': {
+      'count': 5,
+      'distance_m': 700,
+      'pace_sec_per_km': 240,
+      'recovery_distance_m': 300,
+      'recovery_pace': 'jog',
+    },
+    'cooldown': {'distance_m': 1500, 'pace': 'easy'},
+  };
+  const shortPause = AutoAdjustPause(fromIso: '2031-03-07', untilIso: '2031-03-17');
+  const layoffPause = AutoAdjustPause(fromIso: '2031-02-10', untilIso: '2031-03-17');
+
+  List<Object?> easedTempo(AutoAdjustPause pause, Object? steps, {double metres = 8000}) {
+    final base = _plan(today: '2031-03-17', pause: pause);
+    final input = AutoAdjustInput(
+      planId: base.planId,
+      todayIso: base.todayIso,
+      pause: pause,
+      structures: {'w2d1': steps},
+      weeks: [
+        for (final w in base.weeks)
+          ReplanWeek(
+            weekIndex: w.weekIndex,
+            phase: w.phase,
+            plannedMetres: w.plannedMetres,
+            actualMetres: w.actualMetres,
+            isComplete: w.isComplete,
+            workouts: [
+              for (final wo in w.workouts)
+                ReplanWorkout(
+                  id: wo.id,
+                  scheduledDate: wo.scheduledDate,
+                  kind: wo.kind,
+                  targetDistanceM: wo.id == 'w2d1' ? metres : wo.targetDistanceM,
+                  completed: wo.completed,
+                  skipped: wo.skipped,
+                  isPast: wo.isPast,
+                ),
+            ],
+          ),
+      ],
+    );
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    final i = result.changes.indexWhere((c) => c.workoutId == 'w2d1');
+    final after = result.changes[i].after;
+    final sent = autoAdjustChangesJson(result)[i]['after']! as Map<String, Object?>;
+    return [after.kind, after.targetDistanceM, sent['target_distance_m']];
+  }
+
+  test('autoAdjustPlan: an eased key session loses repeats or steady distance, never below half of them', () {
+    expect(easedTempo(shortPause, keySteps), ['tempo', 6000, 6800]);
+    expect(easedTempo(layoffPause, keySteps), ['easy', 4000, 4000]);
+    const steady = <String, Object?>{
+      'warmup': {'distance_m': 1000, 'pace': 'easy'},
+      'steady': {'distance_m': 6000, 'pace_sec_per_km': 290},
+      'cooldown': {'distance_m': 1000, 'pace': 'easy'},
+    };
+    expect(easedTempo(shortPause, steady), ['tempo', 6800, 6800]);
+    expect(easedTempo(layoffPause, steady), ['easy', 4000, 4000]);
+    expect(
+      easedTempo(layoffPause, const <String, Object?>{
+        'steady': {'distance_m': 8000, 'pace_sec_per_km': 290},
+      }),
+      ['tempo', 4000, 4000],
+    );
+  });
+
+  test('autoAdjustPlan: an eased key session that cannot be measured by distance is run easy', () {
+    final timed = {
+      ...keySteps,
+      'warmup': {'duration_s': 600, 'pace': 'easy'},
+    };
+    expect(easedTempo(shortPause, timed), ['easy', 6800, 6800]);
+    expect(easedTempo(shortPause, const <String, Object?>{'reps': 5}), ['easy', 6800, 6800]);
+  });
+
+  test('autoAdjustPlan: the server is sent the eased distance, which the session is cut to once', () {
+    const mile = {'distance_m': 1609.34, 'pace': 'easy'};
+    const steps = <String, Object?>{
+      'warmup': mile,
+      'repeats': {'count': 3, 'distance_m': 1609.34, 'pace_sec_per_km': 240},
+      'cooldown': mile,
+    };
+    expect(easedTempo(shortPause, steps, metres: 8046.72), ['tempo', 6437.37, 6800]);
+    expect(shorterSession(steps, 8046.72, 6437.37), isNull);
+  });
+
+  test('autoAdjustPlan: an eased easy or long run with steps of its own keeps its kind', () {
+    const strides = <String, Object?>{
+      'repeats': {'count': 6, 'distance_m': 100},
+    };
+    final input = _plan(today: '2031-03-17', pause: layoffPause, structures: {'w2d0': strides, 'w2d6': strides});
+    final after = {for (final c in autoAdjustPlan(input)!.changes) c.workoutId: c.after};
+    expect([after['w2d0']?.kind, after['w2d0']?.targetDistanceM], ['easy', 3000]);
+    expect([after['w2d6']?.kind, after['w2d6']?.targetDistanceM], ['long', 10000]);
   });
 
   test('autoAdjustPlan: a layoff halves the week back, and a pause under a week is not a pause', () {
