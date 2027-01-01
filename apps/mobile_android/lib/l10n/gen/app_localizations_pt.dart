@@ -28873,7 +28873,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?';
+      'Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância, o ritmo alvo e as definições de partida são apagados. Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Alterar tipo';
@@ -59005,7 +59005,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?';
+      'Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância, o ritmo alvo e as configurações de largada são apagados. Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Alterar tipo';

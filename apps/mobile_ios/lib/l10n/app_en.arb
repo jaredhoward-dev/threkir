@@ -36866,7 +36866,7 @@
   "@eventEditCategoryChangeTitle": {
     "description": "Club event edit form: title of the warning before an athletic event with race sessions or results becomes a class or social event. Web key eventEditor.categoryChangeTitle."
   },
-  "eventEditCategoryChangeWarning": "Race results recorded so far stay saved, but the page of a class or social event doesn't show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn't come back. Continue?",
+  "eventEditCategoryChangeWarning": "Race results recorded so far stay saved, but the page of a class or social event doesn't show them or the race controls. They show again if you change the type back. Any route, distance, target pace and race start settings are cleared. Continue?",
   "@eventEditCategoryChangeWarning": {
     "description": "Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning."
   },

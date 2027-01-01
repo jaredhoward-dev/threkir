@@ -3602,7 +3602,7 @@ export const messages = {
 	"eventEditor.saveChanges": "変更を保存",
 	"eventEditor.updateFailed": "イベントの更新に失敗しました",
 	"eventEditor.categoryChangeTitle": "イベントの種類を変更しますか？",
-	"eventEditor.categoryChangeWarning": "記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。設定済みのルート、距離、目標ペースは消去され、種類を戻しても復元されません。続行しますか？",
+	"eventEditor.categoryChangeWarning": "記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。ルート、距離、目標ペース、レース開始の設定は消去されます。続行しますか？",
 	"eventEditor.categoryChangeConfirm": "種類を変更",
 	"eventNew.loadingAria": "読み込み中",
 	"eventNew.backToClub": "クラブに戻る",

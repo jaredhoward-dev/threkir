@@ -7592,7 +7592,7 @@
   "eventEditSave": "Guardar alterações",
   "eventEditUpdated": "Evento atualizado",
   "eventEditCategoryChangeTitle": "Alterar o tipo de evento?",
-  "eventEditCategoryChangeWarning": "Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?",
+  "eventEditCategoryChangeWarning": "Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância, o ritmo alvo e as definições de partida são apagados. Continuar?",
   "eventEditCategoryChangeConfirm": "Alterar tipo",
   "courseClaimLine": "Também correu {course} em {time}",
   "courseClaimAdd": "Adicionar à classificação",

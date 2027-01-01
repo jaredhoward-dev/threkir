@@ -28844,7 +28844,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Los resultados de carrera ya registrados se conservan, pero la página de una clase o de un encuentro social no los muestra, ni tampoco el control de carrera. Vuelven a aparecer si recuperas el tipo anterior. La ruta, la distancia y el ritmo objetivo que haya se borran y no vuelven. ¿Continuar?';
+      'Los resultados de carrera ya registrados se conservan, pero la página de una clase o de un encuentro social no los muestra, ni tampoco el control de carrera. Vuelven a aparecer si recuperas el tipo anterior. Se borran la ruta, la distancia, el ritmo objetivo y los ajustes de salida. ¿Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Cambiar tipo';

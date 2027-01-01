@@ -7592,7 +7592,7 @@
   "eventEditSave": "Enregistrer les modifications",
   "eventEditUpdated": "Événement mis à jour",
   "eventEditCategoryChangeTitle": "Changer le type d'événement ?",
-  "eventEditCategoryChangeWarning": "Les résultats de course déjà enregistrés sont conservés, mais la page d'un cours ou d'une rencontre ne les affiche pas, ni le contrôle de course. Ils réapparaissent si vous rétablissez le type d'origine. L'itinéraire, la distance et l'allure cible éventuels sont effacés et ne reviennent pas. Continuer ?",
+  "eventEditCategoryChangeWarning": "Les résultats de course déjà enregistrés sont conservés, mais la page d'un cours ou d'une rencontre ne les affiche pas, ni le contrôle de course. Ils réapparaissent si vous rétablissez le type d'origine. L'itinéraire, la distance, l'allure cible et les réglages de départ sont effacés. Continuer ?",
   "eventEditCategoryChangeConfirm": "Changer le type",
   "courseClaimLine": "Vous avez aussi couru {course} en {time}",
   "courseClaimAdd": "Ajouter au classement",

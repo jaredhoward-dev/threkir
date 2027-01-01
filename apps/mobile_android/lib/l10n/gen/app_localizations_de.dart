@@ -28864,7 +28864,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Angaben zu Route, Distanz und Zieltempo werden gelöscht und kommen nicht zurück. Fortfahren?';
+      'Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Route, Distanz, Zieltempo und Starteinstellungen werden gelöscht. Fortfahren?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Typ ändern';
