@@ -178,8 +178,11 @@ class _SectionsApi extends ApiClient {
       const [];
 }
 
-/// Owner ApiClient that records each star and visibility write.
+/// Owner ApiClient that records each star and visibility write. Audience
+/// sharing is off.
 class _FlagApi extends ApiClient {
+  @override
+  Future<bool?> audienceSharingEnabled() async => false;
   bool fail = false;
   final List<String> writes = [];
   @override
@@ -199,6 +202,8 @@ class _FlagApi extends ApiClient {
 
 /// Owner ApiClient whose setRoutePublic blocks on a gate the test controls.
 class _GatedPublicApi extends ApiClient {
+  @override
+  Future<bool?> audienceSharingEnabled() async => false;
   int publicCalls = 0;
   final Completer<void> gate = Completer<void>();
   @override
@@ -214,7 +219,7 @@ class _GatedPublicApi extends ApiClient {
 /// shared with nobody, so Share link opens the "Who can see this" sheet.
 class _AudienceOnApi extends _GatedPublicApi {
   @override
-  Future<bool> audienceSharingEnabled() async => true;
+  Future<bool?> audienceSharingEnabled() async => true;
 
   @override
   Future<({bool isPublic, bool followersOnly})?> fetchAudienceColumns(
@@ -230,6 +235,30 @@ class _AudienceOnApi extends _GatedPublicApi {
   Future<({List<UserProfileRow> followers, List<UserProfileRow> following})>
       fetchFollowGraph(String userId) async =>
           (followers: const <UserProfileRow>[], following: const <UserProfileRow>[]);
+}
+
+/// The owner's route as the server has it: [sharing] is the answer to whether
+/// audience sharing is on (null fails it), [shares] the named people (null
+/// fails the read).
+class _SharedRouteApi extends _FlagApi {
+  _SharedRouteApi({this.sharing = true, this.followers = false, this.shares = const []});
+
+  final bool? sharing;
+  bool followers;
+  final List<ShareRecipient>? shares;
+
+  @override
+  Future<bool?> audienceSharingEnabled() async => sharing;
+
+  @override
+  Future<({bool isPublic, bool followersOnly})?> fetchAudienceColumns(
+          ShareableKind kind, String id) async =>
+      (isPublic: false, followersOnly: followers);
+
+  @override
+  Future<List<ShareRecipient>> fetchShares(
+          ShareableKind kind, String id) async =>
+      shares ?? (throw Exception('down'));
 }
 
 ClubView _club({
@@ -809,6 +838,69 @@ void main() {
         await tester.pump();
         await tester.pump(Duration.zero);
       }
+
+      const ana = ShareRecipient(recipientId: 'ana');
+      for (final (name, api, line) in [
+        (
+          'shared with a person',
+          _SharedRouteApi(shares: const [ana]),
+          'Only the people you pick can open it. You can stop sharing with '
+              'anyone at any time.',
+        ),
+        (
+          'open to followers',
+          _SharedRouteApi(followers: true),
+          'People who follow you can open it from a link. It stays out of '
+              'feeds, notifications and search.',
+        ),
+        (
+          'with an unread share list',
+          _SharedRouteApi(shares: null),
+          "Couldn't load who this is shared with.",
+        ),
+        (
+          'whose sharing check failed',
+          _SharedRouteApi(sharing: null),
+          "Couldn't load who this is shared with.",
+        ),
+      ]) {
+        testWidgets('a route $name is not called private', (tester) async {
+          await open(tester, _EditStore(), api);
+          final row = find.widgetWithText(SwitchListTile, 'Who can see this');
+          expect(find.descendant(of: row, matching: find.text(line)),
+              findsOneWidget);
+          expect(tester.widget<SwitchListTile>(row).value, isFalse);
+          expect(find.text('Private route'), findsNothing);
+          expect(find.text('Only you can see this route'), findsNothing);
+        });
+      }
+
+      for (final (name, api, neverPushed) in [
+        ('with sharing off', _SharedRouteApi(sharing: false), false),
+        ('shared with nobody', _SharedRouteApi(), false),
+        ('only on this phone', _SharedRouteApi(sharing: null), true),
+      ]) {
+        testWidgets('a route $name is private', (tester) async {
+          await open(tester, _EditStore(neverPushed: neverPushed), api);
+          final row = find.widgetWithText(SwitchListTile, 'Private route');
+          expect(
+              find.descendant(
+                  of: row, matching: find.text('Only you can see this route')),
+              findsOneWidget);
+        });
+      }
+
+      testWidgets('making a followers route public ends the followers level',
+          (tester) async {
+        await open(tester, _EditStore(), _SharedRouteApi(followers: true));
+        for (final title in ['Who can see this', 'Public route']) {
+          await tester.tap(find.widgetWithText(SwitchListTile, title));
+          await tester.pump();
+          await tester.pump(Duration.zero);
+        }
+        expect(find.widgetWithText(SwitchListTile, 'Private route'),
+            findsOneWidget);
+      });
 
       testWidgets('a change the server took is stored as pushed',
           (tester) async {

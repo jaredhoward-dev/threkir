@@ -106,7 +106,7 @@
 					loadSettings(userId),
 					audienceSharingEnabled(),
 				]);
-				audienceSharingOn = sharingOn;
+				audienceSharingOn = sharingOn === true;
 				const seeded = audienceOf(
 					privacyDefaultToAudience(effective<string>(settings, 'privacy_default', 'private')),
 					0,

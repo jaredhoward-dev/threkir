@@ -932,11 +932,13 @@
 	}
 
 	/// Whether audience sharing is live, and how many named people this run is
-	/// shared with. Both decorate the owner view; a failure leaves the page on
-	/// the public / private controls it had before the feature existed.
+	/// shared with. Either read failing leaves the run's audience unread, never
+	/// private; the audience dialog is where it can be retried.
 	async function loadAudience() {
-		audienceSharingOn = await audienceSharingEnabled();
-		if (!audienceSharingOn || !run) return;
+		const enabled = await audienceSharingEnabled();
+		audienceSharingOn = enabled !== false;
+		if (!enabled) sharesFailed = enabled === null;
+		if (!enabled || !run) return;
 		try {
 			shareCount = (await fetchShares('run', run.id)).length;
 			sharesFailed = false;

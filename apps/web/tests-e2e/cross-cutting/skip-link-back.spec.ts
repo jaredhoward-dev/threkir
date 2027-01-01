@@ -1,8 +1,10 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { skipToMain } from '../fixtures/helpers';
 import { deleteRun, insertRun } from '../fixtures/simulate';
-import { USER_A } from '../fixtures/users';
+import { USER_A, USER_B } from '../fixtures/users';
 
 /**
  * The skip link adds a history entry for the page it is on. A page's own back
@@ -74,6 +76,48 @@ test.describe('one press of a back link leaves the page after the skip link', ()
 			await deleteRun(id);
 		}
 	});
+
+	const profileBack = (page: Page) => page.locator('.back-link');
+
+	test('a profile opened cold goes to the dashboard', async ({ page }) => {
+		await page.goto(`/u/${USER_B.id}`);
+		await expect(page.getByTestId('profile-tabs')).toBeVisible({ timeout: 15_000 });
+		await skipToMain(page);
+		await profileBack(page).click();
+		await expect(page).toHaveURL(/\/dashboard$/);
+	});
+
+	test('a profile opened from another goes back to it, and from there to the dashboard', async ({ page }) => {
+		await page.goto(`/u/${USER_A.id}?tab=followers`);
+		await page.locator(`a[href="/u/${USER_B.id}"]`).first().click({ timeout: 15_000 });
+		await expect(page).toHaveURL(new RegExp(`/u/${USER_B.id}$`));
+		await skipToMain(page);
+		await profileBack(page).click();
+		await expect(page).toHaveURL(new RegExp(`/u/${USER_A.id}\\?tab=followers$`));
+		await profileBack(page).click();
+		await expect(page).toHaveURL(/\/dashboard$/);
+	});
+
+	for (const cold of [true, false]) {
+		test(`Cancel on a group run opened ${cold ? 'cold goes to the dashboard' : 'from Clubs goes back there'}`, async ({
+			page,
+			mockRoute,
+		}) => {
+			await mockRoute(page, '**/rest/v1/rpc/clubless_group_runs_enabled*', (r) =>
+				r.fulfill({ status: 200, contentType: 'application/json', body: 'true' }),
+			);
+			if (cold) {
+				await page.goto('/group-runs/new');
+			} else {
+				await page.goto('/social?tab=clubs');
+				await page.getByTestId('clubs-post-group-run').getByRole('link').click({ timeout: 15_000 });
+			}
+			await expect(page.getByTestId('group-run-form')).toBeVisible({ timeout: 15_000 });
+			await skipToMain(page);
+			await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+			await expect(page).toHaveURL(cold ? /\/dashboard$/ : /\/social\?tab=clubs$/);
+		});
+	}
 
 	for (const unsaved of [false, true]) {
 		test(`the route builder ${unsaved ? 'asks about unsaved points, once, then' : 'with nothing drawn'} leaves`, async ({

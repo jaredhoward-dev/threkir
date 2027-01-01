@@ -5395,16 +5395,16 @@ class ApiClient {
   // `audience_sharing` flag, so these calls only ever narrow what the
   // existing public / private controls could already do.
 
-  /// Whether the followers level and named-person shares are live. Fail
-  /// closed: any read failure is "off", and the caller hides the control.
-  Future<bool> audienceSharingEnabled() async {
+  /// Whether the followers level and named-person shares are live. Null is a
+  /// check that failed, which says nothing about who can open a row.
+  Future<bool?> audienceSharingEnabled() async {
     try {
       final result = await _client
           .rpc('audience_sharing_enabled', params: const {}, get: true);
       return result == true;
     } catch (e) {
       debugPrint('audience_sharing_enabled failed: $e');
-      return false;
+      return null;
     }
   }
 
