@@ -4,6 +4,8 @@ import { SettingsNotAppliedError } from './settings_write';
 export type PrefsSaveStatus = 'idle' | 'saving' | 'saved';
 
 export interface PrefsSaveQueueOptions {
+	/// Resolves `'queued'` when the change only waits on this browser: it never
+	/// reads as saved.
 	write: (batch: PrefsBag) => Promise<unknown>;
 	onStatus: (status: PrefsSaveStatus) => void;
 	onError: (error: Error) => void;
@@ -60,8 +62,12 @@ export class PrefsSaveQueue {
 		this.pending = {};
 		this.writing++;
 		try {
-			await this.opts.write(batch);
+			const outcome = await this.opts.write(batch);
 			this.writing--;
+			if (outcome === 'queued') {
+				this.opts.onStatus('idle');
+				return;
+			}
 			this.opts.onStatus('saved');
 			if (this.savedTimer !== null) this.clearTimer(this.savedTimer);
 			this.savedTimer = this.setTimer(() => this.opts.onStatus('idle'), this.savedMs);

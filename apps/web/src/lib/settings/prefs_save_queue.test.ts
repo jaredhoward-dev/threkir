@@ -102,3 +102,11 @@ test('a batch the server kept a newer value over is not sent again with the next
 	await h.queue.flush();
 	assert.deepEqual(sent[1], { locale: 'de' });
 });
+
+test('a change that only waits on this browser never reads as saved, and is not sent twice', async () => {
+	const h = harness(async () => 'queued');
+	h.queue.enqueue({ undo_window_s: 30 });
+	await h.queue.flush();
+	assert.deepEqual(h.statuses, ['saving', 'idle']);
+	assert.equal(h.queue.unsaved, false);
+});

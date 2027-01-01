@@ -52,7 +52,12 @@ export function createPrefsPage(
 	const queue = new PrefsSaveQueue({
 		write: async (batch) => {
 			const uid = auth.user?.id;
-			if (uid) await updateUniversal(uid, batch);
+			if (!uid) return;
+			let queued = false;
+			await updateUniversal(uid, batch, () => (queued = true));
+			if (!queued) return;
+			showToast(m('common.savedOnBrowser'), 'info', 8000);
+			return 'queued';
 		},
 		onStatus: (status) => {
 			state.status = status;

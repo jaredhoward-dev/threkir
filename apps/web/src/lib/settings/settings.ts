@@ -690,10 +690,14 @@ function tellNotApplied(userId: string, keys: readonly string[]): never {
 
 /// Rejects when the server refused the change (RLS, CHECK, expired JWT), and
 /// with `SettingsNotAppliedError` when it kept another value for a key of it;
-/// resolves — having queued the change for a later drain — when the
-/// network is what failed. See `./settings_write` for why the two must
+/// resolves — having queued the change for a later drain and called
+/// `onQueued` — when the network is what failed. See `./settings_write` for why the two must
 /// not be treated alike.
-export async function updateUniversal(userId: string, changes: PrefsBag): Promise<PrefsBag> {
+export async function updateUniversal(
+	userId: string,
+	changes: PrefsBag,
+	onQueued?: () => void,
+): Promise<PrefsBag> {
 	const deviceId = getDeviceId();
 	const cache = cacheFor(userId);
 
@@ -722,7 +726,10 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 			// `loadSettings` drains it against a fresh server bag. Storing the
 			// *changes* (not the merged result) means a concurrent write from
 			// another device isn't clobbered on replay.
-			queue: () => keepQueued(cache, userId, deviceId, waiting, left),
+			queue: () => {
+				keepQueued(cache, userId, deviceId, waiting, left);
+				onQueued?.();
+			},
 			rollback: () =>
 				saveChanged(cache, userId, deviceId, false, undone(cache, userId, deviceId, waiting, base)),
 		});

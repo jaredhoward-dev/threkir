@@ -23,7 +23,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
-	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings } from '#lib/settings/settings.ts';
+	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings, type PrefsBag } from '#lib/settings/settings.ts';
 	import { onSettingsReadAgain } from '#lib/settings/settings_refresh.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
@@ -115,11 +115,18 @@
 		if (auth.user) show(peekCachedSettings(auth.user.id));
 	}
 
+	/// A change that only waits on this browser is not watching over anyone yet.
+	async function saveChoice(changes: PrefsBag, done: 'safety.offRouteSaved' | 'safety.overdueSaved') {
+		let queued = false;
+		await updateUniversal(auth.user!.id, changes, () => (queued = true));
+		if (queued) showToast(m('common.savedOnBrowser'), 'info', 8000);
+		else showToast(m(done), 'success');
+	}
+
 	async function saveOffRoute() {
 		if (!auth.user) return;
 		try {
-			await updateUniversal(auth.user.id, { safety_off_route_alerts: offRouteAlerts });
-			showToast(m('safety.offRouteSaved'), 'success');
+			await saveChoice({ safety_off_route_alerts: offRouteAlerts }, 'safety.offRouteSaved');
 		} catch (e) {
 			showKept();
 			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
@@ -129,10 +136,10 @@
 	async function saveOverdue() {
 		if (!auth.user) return;
 		try {
-			await updateUniversal(auth.user.id, {
-				safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes),
-			});
-			showToast(m('safety.overdueSaved'), 'success');
+			await saveChoice(
+				{ safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes) },
+				'safety.overdueSaved',
+			);
 		} catch (e) {
 			showKept();
 			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');

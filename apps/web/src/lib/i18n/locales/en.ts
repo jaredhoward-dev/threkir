@@ -20,6 +20,7 @@ export const en = {
 	'common.discard': 'Discard',
 	"common.unsavedBusy": "Still saving. You can leave when it finishes.",
 	"common.back": "Back",
+	"common.savedOnBrowser": "Saved on this browser. It will sync when you're back online.",
 	// Joins for two already-localised pieces. Code never glues them with a
 	// literal ": " or ". ": the separator is the locale's (ja "：" / "。",
 	// fr " : "), decisions § 2714.
@@ -6538,6 +6539,7 @@ export const en = {
 	"prefs.autoPushStravaHint": "Copies every new run to your connected Strava account as soon as it is saved.",
 	"prefs.saving": "Saving…",
 	"prefs.saved": "Saved",
+	"prefs.zonesSavedOnBrowser": "Saved on this browser only. It syncs when you are back online; until then your earlier zones still apply.",
 	"prefs.loading": "Loading preferences…",
 	"prefs.loadFailed": "Couldn't load your preferences. Reload before making changes — saving now would overwrite your real settings with defaults.",
 	"prefs.retry": "Retry",

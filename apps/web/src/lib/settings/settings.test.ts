@@ -151,6 +151,17 @@ test('a newer change that fails while an older one is being sent stays queued an
 	assert.equal(cache.readUniversal(user)?.locale, 'fr');
 });
 
+test('the caller is told of a change that was queued, not of one sent or refused', async () => {
+	const told: string[] = [];
+	const save = (value: string) => updateUniversal(user, { locale: value }, () => told.push(value));
+	await save('offline');
+	onMerge = (_call, changes) => ({ data: changes, error: null });
+	await save('sent');
+	onMerge = () => ({ data: null, error: { message: 'refused', code: '23514' } });
+	await assert.rejects(save('refused'));
+	assert.deepEqual(told, ['offline']);
+});
+
 test('a queued change is not replayed once a later write of the same key has landed', async () => {
 	await updateUniversal(user, {
 		locale: 'de',

@@ -732,6 +732,21 @@ test.describe('/settings/safety — overdue alert pref', () => {
 		await expect(select).toHaveValue('off');
 	});
 
+	test('a change that could not be sent is said to wait on this browser, not to be updated', async ({
+		page,
+		mockRoute,
+	}) => {
+		await mockRoute(page, '**/rest/v1/rpc/merge_my_settings**', (route) => route.abort());
+		await page.goto('/settings/safety');
+		const select = page.getByTestId('safety-overdue-select');
+		await expect(page.getByTestId('safety-contact-list')).toBeVisible({ timeout: 10_000 });
+		await expect(select).toHaveValue('off');
+		await select.selectOption('30');
+		await expect(page.locator('.toast', { hasText: 'Saved on this browser.' })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText('Overdue alert updated')).toHaveCount(0);
+		await expect(select).toHaveValue('30');
+	});
+
 	test('a refused save goes back to the saved choice after the settings were read again mid-save', async ({
 		page,
 		context,
