@@ -637,17 +637,22 @@
 		// put back any key another writer changed between the read and the
 		// upsert, and an unchecked failed read merged into `{}` and replaced the
 		// whole bag. A null value removes the key.
+		let queued = false;
 		if (Object.keys(prefs).length > 0) {
 			try {
-				await updateUniversal(auth.user.id, prefs);
+				await updateUniversal(auth.user.id, prefs, () => (queued = true));
 			} catch (e) {
 				showToast(m('settingsAccount.saveFailed', { error: errorCopy(e, m, 'settingsAccount.saveFailed') }), 'error');
 				saving = false;
 				return;
 			}
 		}
-		saved = true;
 		saving = false;
+		if (queued) {
+			showToast(m('common.savedOnBrowser'), 'info', 8000);
+			return;
+		}
+		saved = true;
 		showToast(m('settingsAccount.profileSaved'), 'success');
 		setTimeout(() => (saved = false), 2000);
 	}
