@@ -124,12 +124,25 @@ select is(
 );
 
 -- 5. The season record is the app run, not the faster manual entry.
+--    park_course_records() reads the season now() is in, so the efforts are
+--    moved to now() for this one read: a fixed date passes only in its own year.
+reset role;
+create temp table season_dates on commit drop as
+  select id, started_at from global_segment_efforts
+   where global_segment_id = 'e1e1e1e1-0000-0000-0000-0000000000e1';
+update global_segment_efforts set started_at = now()
+ where global_segment_id = 'e1e1e1e1-0000-0000-0000-0000000000e1';
+set local role authenticated;
 select results_eq(
   $$ select user_id::text, time_seconds from park_course_records()
      where course_id = 'e1e1e1e1-0000-0000-0000-0000000000c1' $$,
   $$ values ('00000000-0000-0000-0000-0000000e0001', 300) $$,
   'park_course_records: the season record is the app run, not a faster manual entry'
 );
+reset role;
+update global_segment_efforts e set started_at = d.started_at
+  from season_dates d where d.id = e.id;
+set local role authenticated;
 
 -- 6. The app run's rank ignores the three faster imports.
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000e0001"}';
