@@ -650,10 +650,10 @@ class SettingsService {
   /// last read it, for telling "cleared elsewhere" from "never set".
   Map<String, dynamic>? get universalBeforeLoad => _cachedBeforeLoad;
 
-  /// Local changes settled so far, and those still being pushed, so [load] can
-  /// tell that its reads may be older than what the runner just did.
-  int _localWrites = 0;
-  int _writesInFlight = 0;
+  /// How many pushes each bag has had answered. One answered while [load]'s
+  /// reads are out is newer than what they return.
+  int _universalLandings = 0;
+  int _deviceLandings = 0;
 
   /// Every push, a write's or the queue drain's, runs after the one before it
   /// has settled, so the server receives changes in the order they were made
@@ -730,10 +730,21 @@ class SettingsService {
     final cachedD = _cache.readDevice(userId, _deviceId);
     _cachedBeforeLoad =
         cachedU == null ? null : Map<String, dynamic>.from(cachedU);
-    if (cachedU != null) _universal = Map<String, dynamic>.from(cachedU);
-    if (cachedD != null) _device = Map<String, dynamic>.from(cachedD);
+    // A bag the server never gave is not saved ([_saveBag]), so its changes
+    // come back from the queue alone.
+    if (cachedU != null) {
+      _universal = Map<String, dynamic>.from(cachedU);
+    } else if (_universal.isEmpty) {
+      _universal = _withUnsent(userId, const {}, isDevice: false);
+    }
+    if (cachedD != null) {
+      _device = Map<String, dynamic>.from(cachedD);
+    } else if (_device.isEmpty) {
+      _device = _withUnsent(userId, const {}, isDevice: true);
+    }
 
-    final writesBefore = _localWrites;
+    final universalBefore = _universalLandings;
+    final deviceBefore = _deviceLandings;
     Map<String, dynamic> serverUniversal;
     Map<String, dynamic> serverDevice;
     try {
@@ -791,17 +802,20 @@ class SettingsService {
               .eq(UserDeviceSettingRow.colDeviceId, _deviceId);
         } catch (_) {}
       }
-      // A change the runner made while these reads were out is newer than
-      // what they returned, and its own push hands back the merged bag.
-      if (_localWrites == writesBefore && _writesInFlight == 0) {
-        _universal = serverUniversal;
-        _device = serverDevice;
+      // A change made while these reads were out goes back on top of what
+      // they returned. One whose push was answered meanwhile already handed
+      // back a newer bag, which stays.
+      if (_universalLandings == universalBefore) {
         _serverUniversal = serverUniversal;
+        _universal = _withUnsent(userId, serverUniversal, isDevice: false);
+      }
+      if (_deviceLandings == deviceBefore) {
         _serverDevice = serverDevice;
+        _device = _withUnsent(userId, serverDevice, isDevice: true);
       }
       _serverHydrated = true;
-      await _cache.writeUniversal(userId, _universal);
-      await _cache.writeDevice(userId, _deviceId, _device);
+      await _saveBag(userId, isDevice: false);
+      await _saveBag(userId, isDevice: true);
       await _inOrder(() => _drainPending(userId));
     } catch (e) {
       _serverHydrated = false;
@@ -834,12 +848,18 @@ class SettingsService {
           if (!left.contains(c.id)) c.id,
       });
     }
-    if (unsent.isEmpty && _unsettled.isEmpty) return;
-    // The bags were just replaced by the server's, which lacks these.
-    _universal = _withUnsent(userId, _universal, isDevice: false);
-    _device = _withUnsent(userId, _device, isDevice: true);
-    await _cache.writeUniversal(userId, _universal);
-    await _cache.writeDevice(userId, _deviceId, _device);
+    // From the server's own copies, so a change refused here is gone and one
+    // still waiting is applied once.
+    final universal = _serverUniversal;
+    final device = _serverDevice;
+    if (universal != null) {
+      _universal = _withUnsent(userId, universal, isDevice: false);
+    }
+    if (device != null) {
+      _device = _withUnsent(userId, device, isDevice: true);
+    }
+    await _saveBag(userId, isDevice: false);
+    await _saveBag(userId, isDevice: true);
   }
 
   /// Effective value for [key], falling back through device → universal →
@@ -856,8 +876,9 @@ class SettingsService {
 
   Map<String, dynamic> get universal => Map.unmodifiable(_universal);
 
-  /// Whether a universal [key] missing here is known to be unset: the server
-  /// has answered, or the saved copy came from it. A copy that holds nothing
+  /// Whether a universal [key] missing here is known to be unset: the server's
+  /// bag is held, or the saved copy came from it. That the server answered is
+  /// not enough, since an answer can be set aside. A copy that holds nothing
   /// but the changes still queued never came from the server, so it cannot say
   /// what else is set.
   bool isUniversalKnown(String key) =>
@@ -868,10 +889,7 @@ class SettingsService {
       _device[key] != null || _bagKnown(isDevice: true);
 
   bool _bagKnown({required bool isDevice}) {
-    if (_serverHydrated ||
-        (isDevice ? _serverDevice : _serverUniversal) != null) {
-      return true;
-    }
+    if ((isDevice ? _serverDevice : _serverUniversal) != null) return true;
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return false;
     final saved = isDevice
@@ -938,33 +956,34 @@ class SettingsService {
   /// Same RPC as `apps/web/src/lib/settings/settings.ts: updateUniversal`.
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
     final userId = _requireUser();
-    _writesInFlight++;
-    try {
-      await _write(
-          userId, PendingSettingsChange(isDevice: false, changes: changes));
-    } finally {
-      _writesInFlight--;
-      _localWrites++;
-    }
+    await _write(
+        userId, PendingSettingsChange(isDevice: false, changes: changes));
   }
 
   /// Merge [changes] into the device bag and persist. Same null, offline
   /// and refusal semantics as [updateUniversal].
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     final userId = _requireUser();
-    _writesInFlight++;
-    try {
-      await _write(
-          userId, PendingSettingsChange(isDevice: true, changes: changes));
-    } finally {
-      _writesInFlight--;
-      _localWrites++;
-    }
+    await _write(
+        userId, PendingSettingsChange(isDevice: true, changes: changes));
   }
 
-  Future<void> _saveBag(String userId, {required bool isDevice}) => isDevice
-      ? _cache.writeDevice(userId, _deviceId, _device)
-      : _cache.writeUniversal(userId, _universal);
+  /// A bag built on nothing but this phone's changes is not saved: read back,
+  /// it would pass for the account's. Its changes are in the queue.
+  Future<void> _saveBag(String userId, {required bool isDevice}) async {
+    if (isDevice) {
+      if (_serverDevice == null &&
+          _cache.readDevice(userId, _deviceId) == null) {
+        return;
+      }
+      await _cache.writeDevice(userId, _deviceId, _device);
+    } else {
+      if (_serverUniversal == null && _cache.readUniversal(userId) == null) {
+        return;
+      }
+      await _cache.writeUniversal(userId, _universal);
+    }
+  }
 
   /// The change shows locally at once and is written to the queue before it
   /// is sent, so one that is still waiting its turn when the app is killed is
@@ -1083,6 +1102,7 @@ class SettingsService {
     );
     // Stamp with the server's union so this device picks up the other
     // writers' keys, not just its own delta.
+    _universalLandings++;
     if (merged is! Map) return false;
     _universal = _asMap(merged);
     _serverUniversal = _universal;
@@ -1103,6 +1123,7 @@ class SettingsService {
         'p_label': _label,
       },
     );
+    _deviceLandings++;
     if (merged is! Map) return false;
     _device = _asMap(merged);
     _serverDevice = _device;
