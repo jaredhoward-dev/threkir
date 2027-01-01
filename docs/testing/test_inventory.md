@@ -379,7 +379,7 @@ Comprehensive coverage for `StravaImporter.importFromZip`. Complements the small
 
 **Metadata + compression (3 tests):** `imported_from`/`strava_activity_type`/`title`/`activity_type`/`imported_at` populate, blank activity name falls back to "Strava import", `.gpx.gz` is decompressed before parsing.
 
-### `apps/mobile_android/test/settings_sync_test.dart` — 81 tests
+### `apps/mobile_android/test/settings_sync_test.dart` — 82 tests
 
 Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` via two new `@visibleForTesting` delegates (`debugApplyUniversal`, `debugApplyDevice`). The applied-bag flow is the substantive logic — `pushX` / `updateX` are passthroughs to `SettingsService` which needs Supabase to test. Uses a real `Preferences` instance backed by `SharedPreferences.setMockInitialValues({})`.
 
@@ -967,7 +967,7 @@ The Home consumer of `disclosure_level` (#1187, decisions § 2244), web twin `te
 
 The mobile weekly-goal editor on Settings → Preferences: a miles runner's 50000 m goal pre-fills the dialog as 31.1 with an "mi" suffix, saving that untouched figure pushes 50000 back unchanged, and 42.2 typed in kilometres pushes 42200.
 
-### `apps/web/src/lib/settings/prefs_save_queue.test.ts` — 6 tests
+### `apps/web/src/lib/settings/prefs_save_queue.test.ts` — 7 tests
 
 The pure coalescing auto-save queue every preference page shares (decisions § 1640), on injected timers: edits inside the debounce go out as one write, a later edit to a key replaces the earlier one, the status reads saving → saved → idle, flushing with nothing pending writes nothing, and a failed batch is reported and merged back under an edit made while it was in flight.
 
@@ -3573,7 +3573,7 @@ Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names i
 
 Every MapLibre marker given an element is registered with that element's classes; no rule or inline style gives one a `position` other than `absolute` (decisions § 3258); the reader is checked against the rule that misplaced the route pins.
 
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 52 tests
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 53 tests
 
 Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack) Since decisions § 3252: a recorded track's Replay and Pace colours are a row under `RunMap`'s map (no button, link or text inside the map container, no positioned rule of its own but a marker's label), the race page's action row fills one button, the route page's heading actions fill none, and a picked card on Explore and the park page has at most two buttons under a name that opens the details.
 
@@ -3885,7 +3885,7 @@ The handler's `allowedStreets` rules (validation, `quiet_strict` only, the retry
 
 The phone's request body and its reading of the reply: the preference sent, a 422 that says something about a strict ask against one that does not, unknown reasons, unreadable crossings, padding, and the shorter loop.
 
-### `apps/mobile_android/test/route_builder_generate_test.dart` — 55 tests
+### `apps/mobile_android/test/route_builder_generate_test.dart` — 57 tests
 
 Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card. The camera (decisions § 3258): with the app's font on a 360 x 780 phone, every point of the loop and its pin stand between the search field and the card and clear of the buttons, at 1x and 1.5x text, for the crossings card, the reason card, the shorter loop, the phone's own loop and a side bar; a new text size frames it again until a zoom or a drag, an undo moves nothing, and a long crossings list scrolls inside the card.
 
