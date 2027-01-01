@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
+import { USER_A } from '../fixtures/users';
 
 /**
  * WCAG 1.4.1: a link inside a sentence is told from the words by an underline,
@@ -36,5 +37,16 @@ test.describe('links inside a sentence', () => {
 		for (const button of await page.locator('main a.btn, main a.btn-primary').all()) {
 			expect(await line(button)).toBe('none');
 		}
+	});
+});
+
+test.describe('links inside a help guide', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	test('a help guide underlines the links in its steps', async ({ page }) => {
+		await page.goto('/help/privacy-zones');
+		const link = page.locator('.help-guide-page .steps a, .help-guide-page .list a').first();
+		await expect(link).toBeVisible();
+		expect(await line(link)).toBe('underline');
 	});
 });
