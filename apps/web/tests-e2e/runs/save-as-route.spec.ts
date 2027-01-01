@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { resetRateLimit } from '../fixtures/local-supabase';
 import { deleteRoute, deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * /runs/[id] → Save as route — CRUD from a tracked run to a saved route.
@@ -87,13 +88,11 @@ test.describe('/runs/[id] — Save as route', () => {
 
 		// `handleSaveAsRoute` is gated on `run.track.length >= 2`. The
 		// run is loaded into memory via `fetchRunById` which downloads
-		// the track from Storage — wait for the Save-as-route button
-		// to become enabled before clicking, or the click is a no-op.
-		const saveButton = page.locator('button[title="Save as route"]');
-		await expect(saveButton).toBeEnabled({ timeout: 10_000 });
+		// the track from Storage; pickRunAction waits for the row to
+		// become available.
 
 		// Click opens the styled modal — no native dialog fires.
-		await saveButton.click();
+		await pickRunAction(page, 'run-save-as-route');
 		const dialog = page.getByTestId('name-route-dialog');
 		await expect(dialog).toBeVisible();
 
@@ -137,9 +136,7 @@ test.describe('/runs/[id] — Save as route', () => {
 			timeout: 10_000
 		});
 
-		const saveButton = page.locator('button[title="Save as route"]');
-		await expect(saveButton).toBeEnabled({ timeout: 10_000 });
-		await saveButton.click();
+		await pickRunAction(page, 'run-save-as-route');
 
 		await expect(page.getByTestId('name-route-dialog')).toBeVisible();
 		const confirm = page.getByTestId('name-route-save');

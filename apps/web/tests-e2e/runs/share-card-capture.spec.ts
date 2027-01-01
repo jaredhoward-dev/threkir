@@ -3,6 +3,7 @@ import { deleteRun, insertRun } from '../fixtures/simulate';
 import { pngPixels } from '../fixtures/png-pixels';
 import { USER_A } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * The share editor's map card is a capture of the run page's off-screen
@@ -41,7 +42,7 @@ test.describe('run share map card capture', () => {
 
 	test('the map card exports an opaque PNG of the card, not a blank one', async ({ page }) => {
 		await page.goto(`/runs/${runId}`);
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		const dialog = page.getByTestId('run-share-image-dialog');
 		await expect(dialog.getByTestId('share-image-preview')).toBeVisible({ timeout: 15_000 });
 		await expect(dialog.getByTestId('share-image-error')).toHaveCount(0);
@@ -60,7 +61,7 @@ test.describe('run share map card capture', () => {
 
 	test('Grisnir signs the bottom-right corner under the stats and leaves with the mark', async ({ page }) => {
 		await page.goto(`/runs/${runId}`);
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		const dialog = page.getByTestId('run-share-image-dialog');
 		await expect(dialog.getByTestId('share-image-download')).toBeEnabled({ timeout: 15_000 });
 
@@ -89,7 +90,7 @@ test.describe('run share map card capture', () => {
 		const offset = await page.addStyleTag({
 			content: '[data-testid="share-card"] { position: fixed !important; top: -9999px !important; left: -9999px !important; }',
 		});
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		const dialog = page.getByTestId('run-share-image-dialog');
 
 		const error = dialog.getByTestId('share-image-error');

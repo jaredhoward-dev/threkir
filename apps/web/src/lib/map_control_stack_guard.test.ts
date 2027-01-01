@@ -99,8 +99,7 @@ const RECORDED_TRACK =
 	"a recorded track drawn by RunMap, which keeps MapLibre's group and has no stack to seat (KEEPS_NAVIGATION_CONTROL)";
 const EVENT_EDITOR =
 	'the course lines editor inside EventEditor; the same component is measured on /clubs/[slug]/events/[id] (clubs/event-course-lines.spec.ts)';
-const PREVIEW_DIALOG =
-	'the 3D preview dialog opened from this page; the same dialog is measured on /routes/[id] (routes/course-preview-3d.spec.ts), in the one test of that spec that needs WebGL2';
+const PREVIEW_SEAT = { spec: 'routes/preview-dialog-seat.spec.ts', stack: 'course-preview-controls' };
 
 type MapPage = {
 	/// The files constructing a MapLibre map this page reaches, read from its imports.
@@ -163,13 +162,15 @@ const MAP_PAGES: Record<string, MapPage> = {
 	},
 	'routes/share/route/[id]/+page.svelte': {
 		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
-		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
+		seat: PREVIEW_SEAT,
+		unmeasured: RECORDED_TRACK,
 	},
 	'routes/runs/[id]/+page.svelte': {
 		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
-		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
+		seat: PREVIEW_SEAT,
+		unmeasured: RECORDED_TRACK,
 	},
-	'routes/races/[id]/+page.svelte': { hosts: ['lib/components/CoursePreview3D.svelte'], unmeasured: PREVIEW_DIALOG },
+	'routes/races/[id]/+page.svelte': { hosts: ['lib/components/CoursePreview3D.svelte'], seat: PREVIEW_SEAT },
 	'routes/segments/[id]/+page.svelte': {
 		hosts: ['lib/components/RunMap.svelte'],
 		seat: { spec: 'routes/segment-catalogue-browse.spec.ts', stack: 'run-map-controls' },
@@ -1104,11 +1105,11 @@ test("the event page fills one button: the race director's next control around t
 
 	assert.deepEqual(inPageFills(source, markup, 8), [], 'a component the event page draws fills a button beside the page\'s own');
 	for (const [path, text] of byPath) {
-		if (!path.endsWith('.svelte') || path.startsWith('routes/runs/')) continue;
+		if (!path.endsWith('.svelte')) continue;
 		assert.doesNotMatch(
 			text,
 			/btn-primary-sm/,
-			`${path}: btn-primary-sm was the event page's own filled class and is styled nowhere else; use btn-secondary or btn-outline with btn-sm, or btn-primary on the page's one filled button`,
+			`${path}: btn-primary-sm was a page's own filled class and is styled nowhere; use btn-secondary or btn-outline with btn-sm, or btn-primary on the page's one filled button`,
 		);
 	}
 });
@@ -1282,6 +1283,30 @@ test("run detail keeps the map-match status and the picked stretch's card in its
 	}
 	const style = source.slice(source.lastIndexOf('<style'));
 	assert.doesNotMatch(style, /\.(match-status|segment-card)\s*\{[^{}]*position:\s*(absolute|fixed)/, 'neither is positioned over the page');
+});
+
+test("run detail's actions are rows of one ActionMenu in its heading (rule 5)", () => {
+	const source = byPath.get('routes/runs/[id]/+page.svelte');
+	assert.ok(source);
+	const start = source.indexOf('<div class="detail-title-block">');
+	const heading = source.slice(start, source.indexOf('</header>', start));
+	assert.ok(start > 0 && heading.length > 0, 'the run page no longer has the heading this test reads');
+	const after = heading.slice(heading.indexOf('{#if runActions.length > 0}'));
+	assert.match(after, /<ActionMenu\s[^>]*items=\{runActions\}[^>]*\bmenuOnly\b[^>]*testid="run-actions"/);
+	assert.doesNotMatch(after, /<button|<a\s/, 'no hand-built action beside the menu');
+	assert.doesNotMatch(source, /class=(?:"|\{\[\s*')icon-btn|role="toolbar"/, 'the icon toolbar is gone');
+
+	const from = source.indexOf('const runActions');
+	const menu = source.slice(from, source.indexOf('\n\t});', from));
+	for (const id of ['edit', 'share', 'audience', 'make-private', 'share-image', 'save-as-route', 'gpx', 'delete', 'report']) {
+		assert.match(menu, new RegExp(`id: '${id}'`), `${id} is a row of the menu`);
+		if (id !== 'delete' && id !== 'report') assert.match(menu, new RegExp(`id: '${id}',[^}]*description: `), `the ${id} row says what it does`);
+	}
+	for (const id of ['delete', 'report']) {
+		assert.match(menu, new RegExp(`id: '${id}',[^}]*destructive: true`), `${id} is set apart at the menu's end`);
+	}
+	assert.match(menu, /id: 'delete',[^}]*onSelect: handleDelete/, 'Delete still goes through its dialog');
+	assert.match(source, /function handleDelete\(\) \{\s*if \(!run\) return;\s*showDeleteConfirm = true;/);
 });
 
 /// A CSS value's parts, split on spaces outside brackets.

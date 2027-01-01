@@ -5,6 +5,7 @@ import { brokenIcons, itemsWiderThanScreen, openAtTextSize } from '../fixtures/l
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * Dialogs and opened menus at large text (WCAG 1.4.4, 1.4.10). The route sweep
@@ -59,7 +60,7 @@ const DIALOGS: Surface[] = [
 	{
 		name: 'confirm making a run private',
 		route: `/runs/${RUNNER_PUBLIC_RUN_ID}`,
-		open: (page) => page.getByRole('button', { name: 'Make private' }).first().click(),
+		open: (page) => pickRunAction(page, 'run-make-private'),
 		main: /^Make private$/
 	},
 	{

@@ -10,6 +10,7 @@ import { deleteRun, deleteRoute, insertRun, insertRoute } from '../fixtures/simu
 import { readRows } from '../fixtures/db-read';
 import { shareChoosingPublic } from '../fixtures/share';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { runAction } from '../fixtures/run-actions.ts';
 
 /**
  * Single-run ENRICHMENT lifecycle — the arc a GPS-recorded run takes
@@ -349,7 +350,7 @@ test.describe('single-run enrichment journey', () => {
 							writeText: () => Promise.resolve(),
 						};
 					});
-					await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+					await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 					const shareDialog = page.locator('.modal', {
 						hasText: 'Make this run public?',
 					});

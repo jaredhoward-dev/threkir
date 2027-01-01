@@ -220,11 +220,8 @@ test.describe('gear lifecycle journey', () => {
 				// can't be tagged onto a NEW run. Open the picker on our run and
 				// assert the pair is absent from the options.
 				//
-				// Scope the opener to the RunGearChips strip: the run-detail
-				// action toolbar carries an "Edit title and notes" icon button
-				// whose accessible name also matches /Edit/, so an unscoped
-				// .first() lands on it instead and opens the inline title editor
-				// (no .modal). The pair is still tagged here, so the strip's
+				// Scope the opener to the RunGearChips strip, whose accessible
+				// name is as plain as any other Edit on the page. The pair is still tagged here, so the strip's
 				// opener reads exactly "Edit" (runGearChips.edit), not "Tag gear".
 				await page.goto(`/runs/${runId}`);
 				await expect(

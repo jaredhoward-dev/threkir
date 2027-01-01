@@ -6,6 +6,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { readRow } from '../fixtures/db-read';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * /runs/[id] — the edit dialog is a compare-and-swap on the row's
@@ -42,7 +43,7 @@ test.describe('/runs/[id] — edit conflicts', () => {
 		await expect(page.getByRole('heading', { name: 'Loaded title', level: 1 })).toBeVisible({
 			timeout: 10_000
 		});
-		await page.locator('button[title="Edit"]').first().click();
+		await pickRunAction(page, 'run-edit');
 		await expect(page.locator('input.edit-input')).toHaveValue('Loaded title');
 	}
 

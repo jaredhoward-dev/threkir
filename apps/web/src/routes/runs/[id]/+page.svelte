@@ -18,6 +18,8 @@
 	import type { SelectedSegment } from '#lib/runs/track_segment.ts';
 	import { formatDecimal } from '#lib/format/number.ts';
 	import RoutePreviewScrubber from '#lib/components/RoutePreviewScrubber.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import CoursePreviewButton from '#lib/components/CoursePreviewButton.svelte';
 	import { hasPreviewableCourse, trackPreview } from '#lib/routes/course_preview_points.ts';
 	import type { PathPoint } from '#lib/routes/flyover_path.ts';
@@ -764,7 +766,7 @@
 	}
 
 	function closeEdit() {
-		void handsFocusOnLeave([editForm], '.action-btns .icon-btn');
+		void handsFocusOnLeave([editForm], '[data-testid="run-actions-trigger"]');
 		editing = false;
 	}
 
@@ -806,6 +808,113 @@
 			savingEdit = false;
 		}
 	}
+
+	const runActions = $derived.by<ActionMenuItem[]>(() => {
+		if (!run || !auth.loggedIn) return [];
+		if (auth.user?.id !== run.user_id) {
+			return [
+				{
+					id: 'report',
+					label: m('runDetail.reportRun'),
+					icon: 'flag',
+					destructive: true,
+					onSelect: () => (showReportRun = true),
+					testid: 'run-report',
+				},
+			];
+		}
+		const noLine = !run.track || run.track.length < 2;
+		const trackMissing = noLine ? m('runDetail.noGpsTrack') : undefined;
+		const narrowed = audienceSharingOn && audienceLevel !== 'private';
+		const items: ActionMenuItem[] = [
+			{
+				id: 'edit',
+				label: m('runDetail.edit'),
+				description: m('runDetail.editAria'),
+				icon: 'edit',
+				onSelect: startEdit,
+				testid: 'run-edit',
+			},
+			{
+				id: 'share',
+				label: run.is_public
+					? m('runDetail.copyShareLink')
+					: narrowed
+						? m('audience.copyLink')
+						: audienceSharingOn
+							? m('runDetail.shareLink')
+							: m('runDetail.makePublicCopyLink'),
+				description: run.is_public
+					? m('runDetail.menu.shareLink')
+					: audienceSharingOn
+						? m('audience.clipNote')
+						: m('runDetail.menu.makePublic'),
+				icon: 'share',
+				disabled: shareBusy,
+				onSelect: () => void handleShare(),
+				testid: 'run-share-btn',
+			},
+		];
+		if (audienceSharingOn) {
+			items.push({
+				id: 'audience',
+				label: m('audience.button'),
+				description: visibilityLabel,
+				icon: 'group',
+				onSelect: () => (showAudience = true),
+				testid: 'run-audience-btn',
+			});
+		}
+		if (run.is_public) {
+			items.push({
+				id: 'make-private',
+				label: m('runDetail.makePrivate'),
+				description: m('runDetail.menu.makePrivate'),
+				icon: 'lock',
+				disabled: shareBusy,
+				onSelect: () => (showMakePrivateConfirm = true),
+				testid: 'run-make-private',
+			});
+		}
+		items.push(
+			{
+				id: 'share-image',
+				label: m('runDetail.shareImage'),
+				description: m('runDetail.menu.shareImage'),
+				icon: 'image',
+				disabled: generatingImage,
+				onSelect: () => void handleShareImage(),
+				testid: 'run-share-image',
+			},
+			{
+				id: 'save-as-route',
+				label: m('runDetail.saveAsRoute'),
+				icon: 'bookmark_add',
+				onSelect: handleSaveAsRoute,
+				testid: 'run-save-as-route',
+				disabled: noLine,
+				description: trackMissing ?? m('runDetail.menu.saveAsRoute'),
+			},
+			{
+				id: 'gpx',
+				label: m('runDetail.downloadGpx'),
+				icon: 'download',
+				onSelect: handleDownloadGpx,
+				testid: 'run-download-gpx',
+				disabled: noLine,
+				description: trackMissing ?? m('routeDetail.menu.exportGpx'),
+			},
+			{
+				id: 'delete',
+				label: m('runDetail.deleteRunAria'),
+				icon: 'delete',
+				destructive: true,
+				onSelect: handleDelete,
+				testid: 'run-delete',
+			},
+		);
+		return items;
+	});
 
 	function handleDelete() {
 		if (!run) return;
@@ -2374,108 +2483,14 @@
 						{/if}
 					</div>
 				</div>
-				{#if auth.loggedIn && auth.user?.id === run.user_id}
-					<div class="action-btns" role="toolbar" aria-label={m('runDetail.runActions')}>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.editAria')}
-							title={m('runDetail.edit')}
-							onclick={startEdit}
-						>
-							<span class="material-symbols">edit</span>
-						</button>
-						<button
-							class="icon-btn"
-							aria-label={run.is_public
-								? m('runDetail.copyShareLink')
-								: audienceSharingOn && audienceLevel !== 'private'
-									? m('audience.copyLink')
-									: audienceSharingOn
-										? m('runDetail.shareLink')
-										: m('runDetail.makePublicCopyLink')}
-							title={run.is_public
-								? m('runDetail.copyShareLink')
-								: audienceSharingOn && audienceLevel !== 'private'
-									? m('audience.copyLink')
-									: audienceSharingOn
-										? m('runDetail.shareLink')
-										: m('runDetail.makePublicCopyLink')}
-							onclick={handleShare}
-							aria-disabled={shareBusy}
-							data-testid="run-share-btn"
-						>
-							<span class="material-symbols">share</span>
-						</button>
-						{#if audienceSharingOn}
-							<button
-								class="icon-btn"
-								aria-label={m('audience.button')}
-								title={m('audience.button')}
-								onclick={() => (showAudience = true)}
-								data-testid="run-audience-btn"
-							>
-								<span class="material-symbols">group</span>
-							</button>
-						{/if}
-						{#if run.is_public}
-							<button
-								class="icon-btn"
-								aria-label={m('runDetail.makePrivate')}
-								title={m('runDetail.makePrivate')}
-								onclick={() => (showMakePrivateConfirm = true)}
-								disabled={shareBusy}
-							>
-								<span class="material-symbols">lock</span>
-							</button>
-						{/if}
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.downloadGpxAria')}
-							title={m('runDetail.downloadGpx')}
-							onclick={handleDownloadGpx}
-							disabled={!run?.track || run.track.length < 2}
-						>
-							<span class="material-symbols">download</span>
-						</button>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.saveAsRouteAria')}
-							title={m('runDetail.saveAsRoute')}
-							onclick={handleSaveAsRoute}
-							disabled={!run?.track || run.track.length < 2}
-						>
-							<span class="material-symbols">bookmark_add</span>
-						</button>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.shareImageAria')}
-							title={m('runDetail.shareImage')}
-							onclick={() => handleShareImage()}
-							aria-disabled={generatingImage}
-						>
-							<span class="material-symbols">image</span>
-						</button>
-						<span class="action-divider" aria-hidden="true"></span>
-						<button
-							class="icon-btn danger"
-							aria-label={m('runDetail.deleteRunAria')}
-							title={m('runDetail.delete')}
-							onclick={handleDelete}
-						>
-							<span class="material-symbols">delete</span>
-						</button>
-					</div>
-				{:else if auth.loggedIn}
-					<div class="action-btns" role="toolbar" aria-label={m('runDetail.runActions')}>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.reportRun')}
-							title={m('runDetail.reportRun')}
-							onclick={() => (showReportRun = true)}
-						>
-							<span class="material-symbols">flag</span>
-						</button>
-					</div>
+				{#if runActions.length > 0}
+					<ActionMenu
+						items={runActions}
+						label={m('runDetail.runActions')}
+						icon="more_horiz"
+						menuOnly
+						testid="run-actions"
+					/>
 				{/if}
 			</div>
 			{#if runNotes}
@@ -2499,8 +2514,8 @@
 					<div class="route-suggest-sub">{m('runDetail.linkThisRunPrompt')}</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (suggestedRoute = null))}>{m('runDetail.dismiss')}</button>
-					<button class="btn-sm btn-primary-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
+					<button class="btn btn-outline btn-sm" onclick={handsFocus(() => (suggestedRoute = null))}>{m('runDetail.dismiss')}</button>
+					<button class="btn btn-primary btn-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
 				</div>
 			</div>
 		{:else if routeChoices.length > 1 && !run.route_id}
@@ -2512,7 +2527,7 @@
 					<div class="route-choice-list">
 						{#each routeChoices as choice (choice.id)}
 							<button
-								class="btn-sm btn-outline-sm"
+								class="btn btn-outline btn-sm"
 								data-testid="run-route-choice-option"
 								onclick={() => linkRoute(choice)}
 							>{choice.name} · {formatDistance(choice.distanceM)}</button>
@@ -2520,7 +2535,7 @@
 					</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (routeChoices = []))}>{m('runDetail.dismiss')}</button>
+					<button class="btn btn-outline btn-sm" onclick={handsFocus(() => (routeChoices = []))}>{m('runDetail.dismiss')}</button>
 				</div>
 			</div>
 		{/if}
@@ -2555,12 +2570,12 @@
 				{/if}
 				<div class="edit-actions">
 					<button
-						class="btn-sm btn-outline-sm"
+						class="btn btn-outline btn-sm"
 						disabled={savingEdit}
 						onclick={closeEdit}>{m('runDetail.cancel')}</button
 					>
 					<button
-						class="btn-sm btn-primary-sm"
+						class="btn btn-primary btn-sm"
 						aria-disabled={savingEdit}
 						data-testid="run-edit-save"
 						onclick={saveEdit}
@@ -4651,71 +4666,6 @@
 		border-inline-start: 3px solid var(--color-primary);
 	}
 
-	/* Up to eight 48px targets: the row drops under the title when it does
-	   not fit beside it, then wraps onto a second line of its own. */
-	.action-btns {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2xs);
-		max-width: 100%;
-	}
-
-	.action-divider {
-		width: 1px;
-		height: 1.4rem;
-		background: var(--color-border);
-		margin: 0 var(--space-xs);
-	}
-
-	.icon-btn {
-		background: transparent;
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm);
-		/* The glyph stays 1.1rem; only the hit area grows. The danger Delete
-		   sits behind an action-divider so the larger targets don't crowd it. */
-		width: var(--tap-target-min);
-		height: var(--tap-target-min);
-		padding: 0;
-		cursor: pointer;
-		color: var(--color-text-secondary);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-	}
-
-	.icon-btn:hover:not(:disabled):not([aria-disabled='true']) {
-		background: var(--color-bg-tertiary);
-		color: var(--color-primary);
-		border-color: var(--color-border);
-	}
-
-	.icon-btn:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 1px;
-	}
-
-	.icon-btn:disabled,
-	.icon-btn[aria-disabled='true'] {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
-	.icon-btn.danger {
-		color: var(--color-danger-text);
-	}
-
-	.icon-btn.danger:hover:not(:disabled) {
-		background: var(--color-danger-light);
-		color: var(--color-danger-text);
-		border-color: transparent;
-	}
-
-	.icon-btn .material-symbols {
-		font-size: 1.1rem;
-	}
-
 	.edit-form {
 		margin-bottom: var(--space-lg);
 		padding: var(--space-md);
@@ -4788,26 +4738,6 @@
 
 	.edit-public-hint-muted {
 		color: var(--color-text-tertiary);
-	}
-
-	.btn-sm {
-		padding: var(--space-xs) var(--space-md);
-		border-radius: var(--radius-sm);
-		font-size: 0.8rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.btn-outline-sm {
-		background: none;
-		border: 1px solid var(--color-border);
-		color: var(--color-text-secondary);
-	}
-
-	.btn-primary-sm {
-		background: var(--color-primary);
-		border: none;
-		color: white;
 	}
 
 	.material-symbols {

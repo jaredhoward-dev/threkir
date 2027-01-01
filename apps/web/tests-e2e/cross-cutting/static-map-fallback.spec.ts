@@ -6,6 +6,7 @@ import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { pngPixels } from '../fixtures/png-pixels';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * A static-map outage must not break the card it decorates (issue #902).
@@ -130,7 +131,7 @@ test.describe('static map outage falls back to the SVG track preview', () => {
 
 			// The editor still draws the card, stats-only, rather than a blank
 			// box: the failed map is an L3 layer over the card it decorates.
-			await page.locator('button[title="Share image"]').click();
+			await pickRunAction(page, 'run-share-image');
 			const dialog = page.getByTestId('run-share-image-dialog');
 			await expect(dialog.getByTestId('share-image-preview')).toBeVisible({ timeout: 15_000 });
 			await expect(dialog.getByTestId('share-image-error')).toHaveCount(0);

@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { switchRunsToAllTime } from '../fixtures/helpers';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readMaybeRow, readRow, readRows } from '../fixtures/db-read';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * Run-lifecycle journey — the full cradle-to-grave life of a single
@@ -149,13 +150,11 @@ test.describe('run lifecycle journey', () => {
 
 			// ── 4. Inline-edit sets the title; persists across reload ───
 			await test.step('USER_A sets the title inline and it persists', async () => {
-				// The detail-page edit affordance is an icon-button with
-				// title="Edit" (runDetail.edit; selecting by accessible
-				// name is brittle in Chromium). Its form's `input.edit-input`
+				// Edit is a row of the page's actions menu. Its form's `input.edit-input`
 				// is the TITLE field — saveEdit() writes it to
 				// metadata.title via updateRunMetadata, after which the
 				// <h1> derives from runTitle instead of the date fallback.
-				await page.locator('button[title="Edit"]').first().click();
+				await pickRunAction(page, 'run-edit');
 				const titleInput = page.locator('input.edit-input');
 				await expect(titleInput).toBeVisible({ timeout: 5_000 });
 				await titleInput.fill(editedTitle);
@@ -244,7 +243,7 @@ test.describe('run lifecycle journey', () => {
 			// ── 7. Delete from the detail page; gone from /runs ─────────
 			await test.step('USER_A deletes the run; it disappears from /runs', async () => {
 				await page.goto(`/runs/${runId}`);
-				await page.locator('button[title="Delete"]').click();
+				await pickRunAction(page, 'run-delete');
 				const dialog = page.locator('.modal');
 				await expect(dialog).toBeVisible({ timeout: 5_000 });
 				await dialog
