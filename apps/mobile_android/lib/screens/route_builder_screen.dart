@@ -775,7 +775,12 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       );
       return;
     }
-    _adoptLoop(pins: loop.pins, line: loop.line, distanceM: loop.distanceM);
+    _adoptLoop(
+      pins: loop.pins,
+      line: loop.line,
+      distanceM: loop.distanceM,
+      onRoads: !_effectiveStraight,
+    );
     if (!run.cameraMoved) _frameLoop();
     if (loop.failedSegments > 0) {
       showTopBanner(
@@ -874,14 +879,17 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
           cm.Waypoint(lat: p.latitude, lng: p.longitude),
       ],
       distanceM: loop.distanceM,
+      onRoads: true,
     );
   }
 
-  /// A finished loop takes the route's place, and its run is over.
+  /// A finished loop takes the route's place, and its run is over. Only a line
+  /// [onRoads] is searched for stretches run twice.
   void _adoptLoop({
     required List<cm.Waypoint> pins,
     required List<cm.Waypoint> line,
     required double distanceM,
+    required bool onRoads,
   }) {
     _routeGeneration++;
     _loopRun?.end();
@@ -895,8 +903,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         ..addAll(pins);
       _polyline = line;
       _distanceM = distanceM;
-      _overlapSpans =
-          _effectiveStraight ? const [] : detectOverlapSpans(line);
+      _overlapSpans = onRoads ? detectOverlapSpans(line) : const [];
     });
     _announceRouteState();
     unawaited(_refreshElevation());

@@ -133,6 +133,7 @@ void main() {
     ThemeData? theme,
     Locale? locale,
     Future<bool> Function()? routeGenAvailable,
+    bool snapAvailable = true,
   }) async {
     asked.clear();
     asks.clear();
@@ -155,7 +156,7 @@ void main() {
             initialCenter: const LatLng(51.5, -0.1),
             osrmFetcher: osrm,
             elevationFetcher: _stubElev,
-            snapAvailableOverride: true,
+            snapAvailableOverride: snapAvailable,
             routeGenAvailableFn: routeGenAvailable ?? () async => false,
             routeGenerateFn: ({
               required start,
@@ -745,6 +746,26 @@ void main() {
 
     expect(find.textContaining('Matches your drawing'), findsOneWidget);
     expect(notice, findsNothing);
+  });
+
+  testWidgets('a served loop run twice is marked with road snapping off too',
+      (tester) async {
+    final out = [for (var i = 0; i <= 20; i++) LatLng(51.5 + i * 0.001, -0.1)];
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          RouteGenerateReply(
+        loop: ServedLoop(
+          coordinates: [...out, ...out.reversed.skip(1)],
+          distanceM: 4400,
+        ),
+      ),
+      snapAvailable: false,
+    );
+    await generate(tester);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('builder-overlap-line')), findsOneWidget);
   });
 
   group('while a loop is on its way', () {
