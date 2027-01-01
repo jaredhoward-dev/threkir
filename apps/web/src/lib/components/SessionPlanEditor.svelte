@@ -1244,9 +1244,9 @@
 	/* Sticks at the box's edge, past the modal's own padding, so no row shows
 	   beneath it. */
 	:global(.modal-body) .foot {
-		bottom: calc(-1 * var(--space-lg));
-		margin: 0 calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg));
-		padding: var(--space-sm) var(--space-lg);
+		bottom: calc(-1 * var(--modal-pad));
+		margin: 0 calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));
+		padding: var(--space-sm) var(--modal-pad);
 		background: var(--color-surface);
 	}
 	.foot-row {
@@ -1274,6 +1274,25 @@
 	@media (max-width: 560px) {
 		.options .pair {
 			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 17rem) {
+		.kinds,
+		.movement-toggle,
+		.panel-foot {
+			flex-wrap: wrap;
+		}
+		.movement-name {
+			flex-basis: auto;
+		}
+		.pair {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	/* At large text the bar would cover most of the form it saves. */
+	@media (max-width: 17rem), (max-height: 15rem) {
+		.foot {
+			position: static;
 		}
 	}
 </style>

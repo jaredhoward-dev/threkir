@@ -580,4 +580,20 @@
 		min-height: 0;
 		padding: 10px 12px;
 	}
+
+	/* At large text the month would be squeezed to nothing between the rows
+	   around it, so the dialog scrolls instead of the month. */
+	@media (max-width: 17rem), (max-height: 15rem) {
+		.range-picker {
+			flex: none;
+			max-height: none;
+		}
+		.month-pane {
+			flex: none;
+			overflow-y: visible;
+		}
+		.jumper-group {
+			flex-basis: auto;
+		}
+	}
 </style>

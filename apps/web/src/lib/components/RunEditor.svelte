@@ -444,6 +444,9 @@
 	@media (max-width: 30rem) {
 		.row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
+	@media (max-width: 17rem) {
+		.row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); }
+	}
 	.chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	.chip {
 		padding: 0.4rem 0.9rem;

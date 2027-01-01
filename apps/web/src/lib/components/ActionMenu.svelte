@@ -58,6 +58,25 @@
 	}
 
 	onMount(() => menu.listen());
+
+	const EDGE_PX = 8;
+
+	/// The panel hangs from the trigger's end. Where the trigger stands near
+	/// the page's start and the panel is wider, it moves over rather than off
+	/// the screen or under the sidebar.
+	function keepOnPage(panel: HTMLElement) {
+		const place = () => {
+			panel.style.translate = '';
+			const box = panel.getBoundingClientRect();
+			const page = (panel.closest('#main-content') ?? document.documentElement).getBoundingClientRect();
+			const over = Math.min(0, page.right - EDGE_PX - box.right);
+			const shift = Math.max(over, page.left + EDGE_PX - box.left);
+			if (shift !== 0) panel.style.translate = `${Math.round(shift)}px`;
+		};
+		place();
+		addEventListener('resize', place);
+		return () => removeEventListener('resize', place);
+	}
 </script>
 
 {#if asButtons}
@@ -116,6 +135,7 @@
 		{#if menu.open}
 			<div
 				bind:this={menu.panel}
+				{@attach keepOnPage}
 				class="action-menu-panel"
 				role="menu"
 				tabindex="-1"
@@ -216,8 +236,8 @@
 		top: calc(100% + 0.3rem);
 		inset-inline-end: 0;
 		z-index: 60;
-		min-width: 16rem;
-		max-width: min(22rem, calc(100vw - 2rem));
+		min-width: min(16rem, calc(100vw - var(--main-offset) - 32px));
+		max-width: min(22rem, calc(100vw - var(--main-offset) - 32px));
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
