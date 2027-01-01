@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
+import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 
 import { originOf } from '../fixtures/base-url';
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -359,7 +360,8 @@ test.describe('park course pages', () => {
 		await expect(page.getByTestId('park-course-route')).toHaveCount(0);
 		await expect(page.getByTestId('park-course-gpx')).toHaveClass(/btn-outline/);
 		await expect(page.getByTestId('park-course-ends-get-directions')).toHaveClass(/btn-primary/);
-		await expect(page.locator('.course-layout .btn-primary')).toHaveCount(1);
+		await expectFilled(page, [/Get directions to the start/], 'the course page');
+		await expectOnlyStackOverMap(page.getByTestId('run-map-controls'));
 
 		// No times on any board: an invitation, and nothing to switch between.
 		await expect(page.getByTestId('park-board-invite').getByRole('heading')).toHaveText(
