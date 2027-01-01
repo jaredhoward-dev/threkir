@@ -741,6 +741,15 @@
       }
     }
   },
+  "importResultUnfitMaps": "{count, plural, one{1 run is here without its map, because the track in the file did not match the run's time or distance.} other{{count} runs are here without their maps, because the track in the file did not match the run's time or distance.}}",
+  "@importResultUnfitMaps": {
+    "description": "Runs from a Strava archive that have no map because the GPS track in their file starts, ends or measures outside the run's own figures, so it may not be theirs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResultTooLargeMaps": "{count, plural, one{1 run is here, but its map is too large to save to your account. Choosing the file again will not change that.} other{{count} runs are here, but their maps are too large to save to your account. Choosing the file again will not change that.}}",
   "@importResultTooLargeMaps": {
     "description": "Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help",

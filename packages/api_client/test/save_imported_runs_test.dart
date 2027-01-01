@@ -529,10 +529,11 @@ void main() {
       final broken = List.filled(30, 7);
       ({int status, Map<String, String> body}) refused(String code) =>
           (status: 400, body: {'statusCode': code, 'error': 'x', 'message': 'x'});
-      Future<void> untouched(String what) async {
+      Future<void> untouched(String what,
+          [TrackAttach answer = TrackAttach.alreadyThere]) async {
         fake.namedMap = 'user-1/web-2.json.gz';
         try {
-          expect(await attach(), TrackAttach.alreadyThere, reason: what);
+          expect(await attach(), answer, reason: what);
         } on TestFailure {
           rethrow;
         } catch (_) {}
@@ -564,11 +565,24 @@ void main() {
         {'track_url': 'user-2/web-2.json.gz'},
       ]) {
         fake.trackRow = lost(cropped);
-        await untouched('$cropped');
-        if (cropped.containsKey('track_url')) continue;
+        if (cropped.containsKey('track_url')) {
+          await untouched('$cropped');
+          continue;
+        }
+        await untouched('$cropped', TrackAttach.unfit);
         fake.trackRow = lost({...cropped, 'track_url': null});
-        await untouched('$cropped, with no map at all');
+        await untouched('$cropped, with no map at all', TrackAttach.unfit);
       }
+      fake
+        ..trackRow = lost({'duration_s': 1700})
+        ..mapAnswer = refused('500');
+      expect(await attach(), TrackAttach.alreadyThere,
+          reason: 'nothing says its map is lost');
+      fake
+        ..mapAnswer = null
+        ..mapBytes = good
+        ..listedSize = good.length;
+      await untouched('a cropped run with a good map');
     });
 
     test('a track longer than the figures beside it is not given to a run '
@@ -597,7 +611,7 @@ void main() {
           ..namedMap = url
           ..trackRow = lost({'track_url': url});
         expect(await api.attachImportedTrack(runId: 'web-2', from: whole),
-            TrackAttach.alreadyThere);
+            TrackAttach.unfit);
         expect(fake.uploadBodies, isEmpty);
         expect(await attach(), TrackAttach.stored);
         fake.uploadBodies.clear();

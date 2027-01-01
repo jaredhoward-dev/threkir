@@ -688,6 +688,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão cá sem o mapa, porque o trajeto GPS do ficheiro não correspondia ao tempo ou à distância da corrida.',
+      one:
+          '$count corrida está cá sem o mapa, porque o trajeto GPS do ficheiro não correspondia ao tempo ou à distância da corrida.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -30801,6 +30814,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           '$count corridas estão aqui sem o mapa, porque os arquivos delas no arquivo do Strava não puderam ser lidos.',
       one:
           '$count corrida está aqui sem o mapa, porque o arquivo dela no arquivo do Strava não pôde ser lido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão aqui sem o mapa, porque o trajeto GPS do arquivo não correspondia ao tempo ou à distância da corrida.',
+      one:
+          '$count corrida está aqui sem o mapa, porque o trajeto GPS do arquivo não correspondia ao tempo ou à distância da corrida.',
     );
     return '$_temp0';
   }

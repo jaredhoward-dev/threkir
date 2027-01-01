@@ -92,7 +92,7 @@ class _Server extends ApiClient {
       ...?figures[from.externalId],
     };
     if (!ApiClient.mapFitsRun(row, from, elapsed)) {
-      return TrackAttach.alreadyThere;
+      return TrackAttach.unfit;
     }
     given[runId] = from;
     hasMap[from.externalId!] = true;
@@ -648,9 +648,22 @@ void main() {
     server
       ..hasMap['strava:1'] = false
       ..figures['strava:1'] = {'duration_s': 1500, 'distance_m': 4000};
-    await import([_row(1, file: 'activities/1.fit')],
+    final service = await import([_row(1, file: 'activities/1.fit')],
         {'activities/1.fit': _fit(1)});
     expect(server.given, isEmpty);
+    expect(service.unfitMaps.items.map((f) => (f.name, f.startedAt)),
+        [('Run 1', '2024-03-01T06:30:00.000Z')]);
+    expect(service.missingMaps.isEmpty, isTrue,
+        reason: 'choosing the file again would not add it');
+    expect(service.unreadableMaps.isEmpty, isTrue);
+
+    StravaImportService.debugUseStateFile(
+        store, File('${dir.path}/strava_import.json'));
+    final reopened = StravaImportService.of(store);
+    await reopened.resume();
+    expect(reopened.unfitMaps.total, 1);
+    await reopened.dismiss();
+    expect(reopened.unfitMaps.isEmpty, isTrue);
   });
 
   test('with the runs without a map unread, the import goes on without them',

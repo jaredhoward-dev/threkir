@@ -767,6 +767,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}'**
   String importResultUnreadableMaps(int count);
 
+  /// Runs from a Strava archive that have no map because the GPS track in their file starts, ends or measures outside the run's own figures, so it may not be theirs
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here without its map, because the track in the file did not match the run\'s time or distance.} other{{count} runs are here without their maps, because the track in the file did not match the run\'s time or distance.}}'**
+  String importResultUnfitMaps(int count);
+
   /// Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help
   ///
   /// In en, this message translates to:

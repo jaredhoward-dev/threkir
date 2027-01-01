@@ -119,6 +119,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final added = math.max(0, p.added - inTrash);
     final toUpload = widget.service.toUpload;
     final unreadable = widget.service.unreadableMaps;
+    final unfit = widget.service.unfitMaps;
     final tooLarge = widget.service.tooLargeMaps;
     final missing = widget.service.missingMaps.total;
     final missingPhotos = widget.service.missingPhotos;
@@ -197,6 +198,14 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
                 unreadable,
                 l10n.importResultUnreadableMaps(unreadable.total),
                 const Key('strava-import-unreadable-maps')),
+          if (unfit.isNotEmpty)
+            ..._mapless(
+                l10n,
+                theme,
+                tag,
+                unfit,
+                l10n.importResultUnfitMaps(unfit.total),
+                const Key('strava-import-unfit-maps')),
           if (tooLarge.isNotEmpty)
             ..._mapless(
                 l10n,
@@ -226,8 +235,8 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
   }
 
   /// The runs are here, so this is not in the failure report: it names the
-  /// ones whose map the archive could not give (decisions § 3239) or the
-  /// account cannot hold (§ 3388).
+  /// ones whose map the archive could not give (decisions § 3239), was not
+  /// theirs (§ 3657), or the account cannot hold (§ 3388).
   static List<Widget> _mapless(AppLocalizations l10n, ThemeData theme,
       String tag, ImportFailureLog log, String text, Key key) {
     String day(String? iso) {

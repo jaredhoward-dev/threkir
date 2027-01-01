@@ -44,6 +44,7 @@ void main() {
     List<String> photosHeld = const [],
     List<Map<String, Object?>> missing = const [],
     List<Map<String, Object?>> tooLarge = const [],
+    List<Map<String, Object?>> unfit = const [],
     List<String> inTrash = const [],
   }) async {
     final service = (await tester.runAsync(() async {
@@ -74,6 +75,7 @@ void main() {
           'photos_held': photosHeld,
           'missing_maps': missing,
           'too_large_maps': tooLarge,
+          'unfit_maps': unfit,
           'extras': <Object>[],
         }));
       store = LocalRunStore();
@@ -248,6 +250,24 @@ void main() {
     expect(find.text(l10n.importResultAdded(4)), findsOneWidget);
     expect(find.byKey(line), findsNothing);
     expect(find.text(l10n.importResultUnreadableMapsShow), findsNothing);
+  });
+
+  testWidgets('runs whose map was not theirs are counted and named',
+      (tester) async {
+    const said = Key('strava-import-unfit-maps');
+    await pumpResult(tester);
+    expect(find.byKey(said), findsNothing);
+
+    await pumpResult(tester,
+        unfit: [_unreadable('Canal run', '2024-03-17T06:30:00Z')]);
+    expect(
+        tester.widget<Text>(find.byKey(said)).data,
+        "1 run is here without its map, because the track in the file did "
+        "not match the run's time or distance.");
+    await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
+    await tester.pumpAndSettle();
+    expect(find.text('Canal run'), findsOneWidget);
+    expect(l10n.importResultUnfitMaps(2), startsWith('2 runs are here without their maps'));
   });
 
   testWidgets('closing the result puts the unreadable maps away',

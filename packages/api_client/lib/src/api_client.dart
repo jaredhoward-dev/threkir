@@ -137,8 +137,9 @@ enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 
 /// What [ApiClient.attachImportedTrack] found. [storedAndShown]: stored, on a
-/// run that people other than the runner can see.
-enum TrackAttach { stored, storedAndShown, alreadyThere, noRun }
+/// run that people other than the runner can see. [unfit]: the run has no map,
+/// or has lost it, and the track is not one it may be given.
+enum TrackAttach { stored, storedAndShown, alreadyThere, unfit, noRun }
 
 /// What [ApiClient.addImportedRunPhoto] did. [unusable]: Storage will never
 /// take this file, for its size or its type.
@@ -4003,7 +4004,8 @@ class ApiClient {
   /// the row is written,
   /// and a run that has a map, or is not the caller's, is left alone. A map
   /// whose file is gone or corrupt is none. A run from Strava is given only a
-  /// track that fits it, and is otherwise left alone too ([mapFitsRun],
+  /// track that fits it, and is otherwise left alone too, which
+  /// [TrackAttach.unfit] says when it has no map ([mapFitsRun],
   /// decisions § 3657); [elapsed] is how long [from] took with its stops, when
   /// the archive says. Heart rate goes up only with consent, as in [saveRun].
   ///
@@ -4046,7 +4048,11 @@ class ApiClient {
     var held = await stored();
     sameUser();
     if (held == null) return TrackAttach.noRun;
-    if (!mapFitsRun(held, from, elapsed)) return TrackAttach.alreadyThere;
+    if (!mapFitsRun(held, from, elapsed)) {
+      return await _hasNoMap(userId, runId, held[RunRow.colTrackUrl] as String?)
+          ? TrackAttach.unfit
+          : TrackAttach.alreadyThere;
+    }
     Future<String> upload({required bool replace}) => _uploadTrack(
         userId: userId, runId: runId, track: source.track, replace: replace);
     Map<String, dynamic> lackedBests(String path) {
@@ -4106,10 +4112,8 @@ class ApiClient {
       sameUser();
       held = await stored();
       if (held == null) return TrackAttach.noRun;
-      if (held[RunRow.colTrackUrl] != null ||
-          !mapFitsRun(held, from, elapsed)) {
-        return TrackAttach.alreadyThere;
-      }
+      if (held[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+      if (!mapFitsRun(held, from, elapsed)) return TrackAttach.unfit;
       if (!await _trackIsLeftOver(userId, runId)) {
         throw StateError('another upload of the map of $runId is under way');
       }
@@ -4134,6 +4138,20 @@ class ApiClient {
     if (await stored() != null) return TrackAttach.alreadyThere;
     await _client.storage.from(StorageBuckets.runs).remove([path]);
     return TrackAttach.noRun;
+  }
+
+  /// Whether run [runId], which names [url] as its map, is without one: it
+  /// names none, or the file is gone or corrupt. Not being able to tell is no.
+  Future<bool> _hasNoMap(String userId, String runId, String? url) async {
+    if (url == null) return true;
+    if (url != _trackPath(userId, runId)) return false;
+    try {
+      return (await _storedMap(userId, runId, url)).points == null;
+    } catch (e) {
+      debugPrint('a map that was not replaced was not read: '
+          '${safeErrorLabel(e)}');
+      return false;
+    }
   }
 
   /// How old a stored track that no row names must be to count as left by an
