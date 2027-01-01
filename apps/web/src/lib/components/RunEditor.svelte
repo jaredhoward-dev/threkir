@@ -427,6 +427,9 @@
 	.run-editor {
 		gap: 1.1rem;
 	}
+	.field-hint a {
+		text-decoration: underline;
+	}
 	.editor-form .toggle-field {
 		flex-direction: row;
 		align-items: start;
