@@ -48,12 +48,16 @@ class _Training extends TrainingService {
   _Training({
     this.coachId,
     this.missAnswered = false,
+    this.missedDays = false,
     this.lastPause,
     this.tempoSteps = _tempoSteps,
   });
   final Map<String, Object?> tempoSteps;
   final String? coachId;
   final bool missAnswered;
+
+  /// An easy run missed yesterday as well as the long run.
+  final bool missedDays;
   final ({DateTime startedAt, DateTime endedAt})? lastPause;
   int fetches = 0;
 
@@ -118,6 +122,15 @@ class _Training extends TrainingService {
           manuallyCompleted: false,
           missedAckAt: missAnswered ? _today : null,
         ),
+        if (missedDays)
+          PlanWorkoutRow(
+            id: 'missed-easy',
+            weekId: 'w2',
+            scheduledDate: DateTime(2026, 3, 10),
+            kind: 'easy',
+            targetDistanceM: 5000,
+            manuallyCompleted: false,
+          ),
         PlanWorkoutRow(
           id: 'tempo',
           weekId: 'w2',
@@ -319,6 +332,7 @@ Future<_Pumped> _pump(
   bool openMakeUp = false,
   PlanReview? openReview,
   bool missAnswered = false,
+  bool missedDays = false,
   String? coachId,
   _Coaches? coaches,
   ({DateTime startedAt, DateTime endedAt})? lastPause,
@@ -330,6 +344,7 @@ Future<_Pumped> _pump(
   final training = _Training(
       coachId: coachId,
       missAnswered: missAnswered,
+      missedDays: missedDays,
       lastPause: lastPause,
       tempoSteps: tempoSteps);
   var isPro = pro;
@@ -424,6 +439,23 @@ void main() {
     expect(
         find.text(p.l10n.planAdjustLineChanged(
             'Sat, Mar 14', 'Easy 6.0 km', 'Easy 4.0 km')),
+        findsOneWidget);
+  });
+
+  testWidgets('several missed days, with the real engine: the first session '
+      'back is easy and the card says why', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api,
+        pro: true, realEngine: true, missedDays: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(api.applies.single.trigger, AutoAdjustTrigger.missedDays);
+    expect(find.text(p.l10n.planAdjustWhyMissedDays), findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Thu, Mar 12', 'Tempo 8.0 km', 'Easy 8.0 km')),
         findsOneWidget);
   });
 

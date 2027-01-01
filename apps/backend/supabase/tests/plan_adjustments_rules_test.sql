@@ -4,7 +4,7 @@
 -- must be a swap, and a day with no distance cannot become a harder session.
 
 begin;
-select plan(30);
+select plan(35);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -312,6 +312,41 @@ select is(
    where plan_id = 'b2adb2ad-0000-0000-0000-000000000001' and reverted_at is not null),
   4,
   'all four adjustments are stamped reverted'
+);
+
+-- ── The race date moves between the read and the apply ─────────────────────
+-- A later race repeats week 1 before week 2, so what was read for day 7 is on
+-- day 14. An earlier one then drops the week the workout is in.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"ad3ad3ad-0000-0000-0000-000000000001","role":"authenticated"}';
+select change_plan_race_date('b2adb2ad-0000-0000-0000-000000000001', t0 + 27, t0, '{}',
+  2, 1, 'c2adc2ad-0000-0000-0000-000000000001') from padj_day;
+select is(pg_temp.shape('20'), '14:easy:6000.00:310', 'a later race moves the week the proposal was read from');
+select throws_ok(
+  $$ select apply_plan_adjustment('b2adb2ad-0000-0000-0000-000000000001', 'missed_days', 2, 'w2-race-moved',
+       jsonb_build_array(pg_temp.ch('20', 'reduce_after_gap', 7, 'easy', 6000, 7, 'easy', 5000))) $$,
+  'PADJ3', 'stale',
+  'the proposal read before the race moved is stale'
+);
+select change_plan_race_date('b2adb2ad-0000-0000-0000-000000000001', t0 + 20, t0,
+  array['c2adc2ad-0000-0000-0000-000000000002']::uuid[]) from padj_day;
+select throws_ok(
+  $$ select apply_plan_adjustment('b2adb2ad-0000-0000-0000-000000000001', 'missed_days', 2, 'w2-race-moved',
+       jsonb_build_array(pg_temp.ch('20', 'reduce_after_gap', 14, 'easy', 6000, 14, 'easy', 5000))) $$,
+  '22023', 'apply_plan_adjustment: workout d2add2ad-0000-0000-0000-000000000020 is not in the plan',
+  'a proposal for a week the earlier race dropped is refused'
+);
+select is(
+  (select count(*)::int from plan_adjustments where occurrence_key = 'w2-race-moved'),
+  0,
+  'and neither is recorded'
+);
+select is(
+  (select count(*)::int from plan_workouts wo join plan_weeks w on w.id = wo.week_id
+   where w.plan_id = 'b2adb2ad-0000-0000-0000-000000000001' and wo.target_distance_m = 5000
+     and wo.scheduled_date >= (select t0 from padj_day)),
+  0,
+  'or written'
 );
 
 select * from finish();

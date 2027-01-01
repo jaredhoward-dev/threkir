@@ -128,7 +128,7 @@ Guarantees of the engine: every result `autoAdjustPlan` returns keeps all of the
 
 ## Keep the original week
 
-`revert_plan_adjustment` puts back what it still can and returns how many workouts it restored. It skips a workout that is now done or skipped, one whose day (now, or the day it would go back to) is before today, and one that no longer matches what the adjustment left. Heart-rate targets stay out when the runner has since withdrawn health-data consent. So a revert can leave part of an adjustment in place, or restore nothing and return 0; the host says which.
+`revert_plan_adjustment` puts back what it still can and returns how many workouts it restored. It skips a workout that is now done or skipped, one whose day (now, or the day it would go back to) is before today, and one that no longer matches what the adjustment left. Withdrawing health-data consent clears the heart-rate targets the record kept, so they do not come back. So a revert can leave part of an adjustment in place, or restore nothing and return 0; the host says which.
 
 The engine does not look at reverts. The row keeps its key whether its changes were put back in whole, in part or not at all, the host passes that key in `handledKeys`, and the rule proposes nothing more for that occurrence. A half-restored week is not a new miss: nothing in it is past and undone that was not before.
 
