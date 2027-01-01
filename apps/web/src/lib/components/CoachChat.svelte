@@ -1504,7 +1504,7 @@
 					</button>
 					{t('coachChat.coach')}
 					<span class="sub">
-						· {hasPlan ? t('coachChat.subWithPlan') : t('coachChat.subNoPlan')}
+						{hasPlan ? t('coachChat.subWithPlan') : t('coachChat.subNoPlan')}
 					</span>
 				</h3>
 				<!-- The plan picker does not wait for the context summary: until

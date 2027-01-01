@@ -6033,10 +6033,10 @@
 		gap: 0.35rem;
 	}
 	.result {
-		display: grid;
-		grid-template-columns: 2rem 1.8rem 1fr auto auto;
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.6rem;
+		gap: 0.25rem 0.6rem;
 		padding: 0.35rem 0.5rem;
 		border-radius: var(--radius-md);
 	}
@@ -6044,13 +6044,14 @@
 		background: var(--color-primary-light);
 	}
 	.result .rank {
+		flex: 0 0 2rem;
 		font-weight: 700;
 		color: var(--color-primary-text);
 		text-align: center;
 		font-variant-numeric: tabular-nums;
 	}
 	.res-actions {
-		grid-column: 1 / -1;
+		flex: 1 0 100%;
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
@@ -6059,17 +6060,20 @@
 	.res-actions:not(:has(*)) {
 		display: none;
 	}
+	/* Under 8rem the name takes a line of its own. */
 	.res-info {
+		flex: 1 1 8rem;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0 0.4rem;
 		min-width: 0;
 	}
 	.res-info strong {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
+	.result .time { margin-inline-start: auto; }
 	.you {
 		color: var(--color-text-tertiary);
 		font-size: 0.8rem;
