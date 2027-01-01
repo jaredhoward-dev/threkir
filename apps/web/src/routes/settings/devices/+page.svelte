@@ -118,7 +118,7 @@
 		if (!auth.user) return;
 		const device = devices.find((d) => d.device_id === deviceId);
 		if (!device) return;
-		const trimmed = nextLabel.trim();
+		const trimmed = nextLabel.replace(/\s+/g, ' ').trim();
 		const current = device.label ?? '';
 		if (trimmed === current) return;
 		const { error } = await supabase
@@ -460,17 +460,26 @@
 					<span class="material-symbols device-icon" aria-hidden="true">{platformIcon(d.platform)}</span>
 					<div class="device-info">
 						<div class="device-name">
-							<input
-								type="text"
-								class="device-label-input"
-								aria-label={m('settingsDevices.deviceLabelAria')}
-								value={d.label ?? ''}
-								placeholder={platformLabel(d.platform)}
-								onblur={(e) => renameDevice(d.device_id, (e.currentTarget as HTMLInputElement).value)}
-								onkeydown={(e) => {
-									if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-								}}
-							/>
+							<span class="device-label" data-value={d.label || platformLabel(d.platform)}>
+								<textarea
+									rows="1"
+									cols="1"
+									class="device-label-input"
+									aria-label={m('settingsDevices.deviceLabelAria')}
+									value={d.label ?? ''}
+									placeholder={platformLabel(d.platform)}
+									oninput={(e) => {
+										const { value, parentElement } = e.currentTarget;
+										parentElement!.dataset.value = value || platformLabel(d.platform);
+									}}
+									onblur={(e) => renameDevice(d.device_id, e.currentTarget.value)}
+									onkeydown={(e) => {
+										if (e.key !== 'Enter' || e.isComposing) return;
+										e.preventDefault();
+										e.currentTarget.blur();
+									}}
+								></textarea>
+							</span>
 							{#if d.device_id === currentDeviceId}
 								<span class="current-badge">{m('settingsDevices.thisDevice')}</span>
 							{/if}
@@ -689,22 +698,41 @@
 	.device-info { flex: 1; min-width: 0; }
 	.device-name {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem;
-		overflow: hidden;
+		gap: 0.2rem 0.5rem;
 	}
-	.device-label-input {
-		font: inherit;
-		font-weight: 700;
-		color: var(--color-text);
-		background: transparent;
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm);
-		padding: 0.15rem 0.4rem;
+	/* The hidden copy of the name gives the field its height, so a long name
+	   wraps where an input would cut it. */
+	.device-label {
+		display: inline-grid;
 		margin: -0.15rem -0.4rem;
 		min-width: 8rem;
 		max-width: 22rem;
 		flex: 0 1 auto;
+	}
+	.device-label::after {
+		content: attr(data-value) ' ';
+		visibility: hidden;
+	}
+	.device-label::after,
+	.device-label-input {
+		grid-area: 1 / 1;
+		min-width: 0;
+		font: inherit;
+		font-weight: 700;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		border: 1px solid transparent;
+		padding: 0.15rem 0.4rem;
+	}
+	.device-label-input {
+		width: 100%;
+		overflow: hidden;
+		resize: none;
+		color: var(--color-text);
+		background: transparent;
+		border-radius: var(--radius-sm);
 	}
 	.device-label-input:hover {
 		border-color: var(--color-border);
@@ -858,6 +886,10 @@
 		.overrides li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.8rem; }
 		.override-value { grid-row: 2; }
 		.override-clear { grid-area: 1 / 2 / span 2; }
+	}
+	@media (max-width: 24rem) {
+		.device-name { grid-column: 1 / -1; }
+		.device-label { margin-block: 0; }
 	}
 	@media (max-width: 19rem) {
 		.overrides li { grid-template-columns: minmax(0, 1fr); }

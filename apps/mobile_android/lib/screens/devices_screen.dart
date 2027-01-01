@@ -110,6 +110,15 @@ String _overrideTitle(AppLocalizations l10n, String key) {
   return key;
 }
 
+/// A device's stored preferences without its push subscription: that is a
+/// browser's credential for sending notifications, and clearing it here would
+/// stop them while that browser's own switch still said on.
+Map<String, dynamic> _overridesOf(Object? prefs) => {
+      for (final MapEntry(:key, :value)
+          in ((prefs as Map?) ?? const {}).entries)
+        if (key != 'push_subscription') key as String: value,
+    };
+
 /// Settings → Devices: the list of devices the current user has signed
 /// in on, with rename + remove + per-device override-editor surfaces.
 /// Mirrors the web `/settings/devices` screen.
@@ -224,8 +233,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _editOverrides(UserDeviceSettingRow d) async {
-    final prefs = Map<String, dynamic>.from(
-        (d.prefs as Map?) ?? const <String, dynamic>{});
+    final prefs = _overridesOf(d.prefs);
     // Another account on this phone has this device id too.
     final owner = widget.api.userId;
     final next = await showFormSheet<Map<String, dynamic>>(
@@ -284,8 +292,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           final d = _devices[index - 1];
                           final isCurrent =
                               d.deviceId == widget.currentDeviceId;
-                          final overrideCount =
-                              ((d.prefs as Map?) ?? const {}).length;
+                          final overrideCount = _overridesOf(d.prefs).length;
                           return ListCard.row(
                             margin: EdgeInsets.zero,
                             leading: Icon(
