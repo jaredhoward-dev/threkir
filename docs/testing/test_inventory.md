@@ -3880,7 +3880,7 @@ The handler's `allowedStreets` rules (validation, `quiet_strict` only, the retry
 
 The phone's request body and its reading of the reply: the preference sent, a 422 that says something about a strict ask against one that does not, unknown reasons, unreadable crossings, padding, and the shorter loop.
 
-### `apps/mobile_android/test/route_builder_generate_test.dart` — 53 tests
+### `apps/mobile_android/test/route_builder_generate_test.dart` — 55 tests
 
 Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card. The camera (decisions § 3258): with the app's font on a 360 x 780 phone, every point of the loop and its pin stand between the search field and the card and clear of the buttons, at 1x and 1.5x text, for the crossings card, the reason card, the shorter loop, the phone's own loop and a side bar; a new text size frames it again until a zoom or a drag, an undo moves nothing, and a long crossings list scrolls inside the card.
 
