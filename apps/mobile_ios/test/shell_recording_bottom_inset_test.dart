@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/audio_cues.dart';
@@ -36,8 +37,12 @@ import '../lib/training_service.dart';
 import '../lib/fab_clearance.dart';
 import '../lib/widgets/collapsible_panel.dart';
 import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/map_attribution.dart';
+import 'app_font.dart';
+import 'map_page_seat.dart';
 import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'store_write_watch.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
@@ -153,6 +158,7 @@ void main() {
       envString: 'TILE_URL_TEMPLATE=offline-no-network://tiles/{z}/{x}/{y}.png',
       isOptional: true,
     );
+    await loadAppFont();
     if (!supabaseReady) {
       await initializeTestSupabase();
       supabaseReady = true;
@@ -235,6 +241,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: HomeScreen(
@@ -292,6 +299,58 @@ void main() {
     expect(rect.height, greaterThanOrEqualTo(48), reason: '$name $where');
     expect(control.hitTestable(), findsOneWidget,
         reason: 'a tap on $name lands on something else $where');
+  }
+
+  /// Issue #1631 rules 3, 5 and 6 while a run records or is paused.
+  void expectOnlyTheStackOnTheMap(WidgetTester tester, String where) {
+    expect(controlsOnMapBesidesTheStack(tester, find.byType(LiveRunMap)),
+        isEmpty,
+        reason: where);
+    expect(filledPrimaries(tester), isEmpty, reason: where);
+    expect(
+        find.descendant(
+            of: find.byType(RunScreen), matching: find.byType(AppBar)),
+        findsNothing,
+        reason: where);
+  }
+
+  /// The countdown: no stack and no button of the page's, the hint and the
+  /// credit clear of the system bar and of the docked Cancel, and a tap on
+  /// the map is the cancel.
+  void expectCountdown(
+      WidgetTester tester, Size screen, EdgeInsets inset, String where) {
+    final map = find.byType(LiveRunMap);
+    expectOnlyTheStackOnTheMap(tester, where);
+    expect(find.byKey(const ValueKey('live-run-map-control-stack')),
+        findsNothing,
+        reason: where);
+    final floor = screen.height - inset.bottom;
+    final hint = find.byKey(const Key('runCountdownCancelHint'));
+    final hintRect = tester.getRect(hint);
+    expect(hintRect.bottom, lessThanOrEqualTo(floor), reason: where);
+    expect(hintRect.top, greaterThan(tester.getRect(map).center.dy),
+        reason: where);
+    final digit = tester.getRect(find.descendant(
+        of: find.byType(FittedBox), matching: find.byType(AnimatedSwitcher)));
+    expect(digit.bottom, lessThanOrEqualTo(hintRect.top + 0.5),
+        reason: 'the digit $digit runs under the hint $hintRect $where');
+    final credit = tester.getRect(find
+        .descendant(
+            of: find.byType(MapAttribution),
+            matching: find.byType(DecoratedBox))
+        .first);
+    expect(credit.bottom, lessThanOrEqualTo(floor), reason: where);
+    expect(hintRect.overlaps(credit), isFalse,
+        reason: 'the hint $hintRect is on the credit $credit $where');
+    for (final e in find.byType(FloatingActionButton).evaluate()) {
+      final button = tester.getRect(find.byWidget(e.widget));
+      expect(hintRect.overlaps(button), isFalse,
+          reason: 'the hint $hintRect is under the docked button $button '
+              '$where');
+      expect(credit.overlaps(button), isFalse,
+          reason: 'the credit $credit is under the docked button $button '
+              '$where');
+    }
   }
 
   /// Lap and Pause each announce themselves in a top banner, which is an
@@ -357,6 +416,11 @@ void main() {
           await tester.tap(tester.any(panelStart) ? panelStart : runButton);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 50));
+          // The credit is drawn once the map has a position to show.
+          geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+          await tester.pump(const Duration(milliseconds: 50));
+          expectCountdown(
+              tester, screen.size, inset, 'the countdown at $size ($layout)');
           for (var i = 0; i < 3; i++) {
             await tester.pump(const Duration(seconds: 1));
           }
@@ -404,6 +468,7 @@ void main() {
           }
 
           expectControls(where, paused: false);
+          expectOnlyTheStackOnTheMap(tester, where);
 
           // The shell has spent the bar before the page: on its bottom bar,
           // or on the rail layout's SafeArea. The page stops at the bar or
@@ -453,6 +518,8 @@ void main() {
               LiveRunMap.controlStackLifted(mapWidget.controlStackLift);
           final stack = tester.getRect(
               find.byKey(const ValueKey('live-run-map-control-stack')));
+          expect(mapEnd - stack.right, closeTo(MapControlSeat.end, 0.5),
+              reason: 'the end inset every map page gives its stack $where');
           expect(foot - stack.bottom, closeTo(base + lifted, 1.5),
               reason: 'the control stack stands the seat gap above the '
                   'foot of the map, with no bar counted twice $where');
@@ -510,6 +577,7 @@ void main() {
 
           final paused = where.replaceFirst('recording', 'paused');
           expectControls(paused, paused: true);
+          expectOnlyTheStackOnTheMap(tester, paused);
           await tapControl(tester, labelled('Resume run'));
           expect(labelled('Pause run'), findsOneWidget,
               reason: 'the tap on Resume reached it $where');
@@ -522,6 +590,7 @@ void main() {
               describe: 'the finished summary after the Stop hold');
           tester.takeException();
           expect(runStore.runs, hasLength(1));
+          expectFramedMapSeat(tester);
           expect(overflows, isEmpty, reason: where);
           await unmount(tester);
         });

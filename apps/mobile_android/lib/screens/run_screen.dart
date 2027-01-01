@@ -7657,82 +7657,95 @@ class _RunScreenState extends State<RunScreen>
           ? GestureDetector(
               onTap: _discard,
               behavior: HitTestBehavior.opaque,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
+              child: LayoutBuilder(
+                builder: (context, map) => Container(
                   // Soft scrim — strong enough that the digit's strokes
                   // don't fight tile contrast, light enough that the map
                   // stays readable around the edges.
-                  Container(color: Colors.black.withValues(alpha: 0.45)),
-                  Center(
-                    // audit/accessibility (May 2026) High — WCAG
-                    // 2.3.3. AnimatedSwitcher always animates (no
-                    // null-duration accepted), so the reduced pose is
-                    // Duration.zero — it still fires the right build
-                    // callbacks but skips the transition.
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(context, AppMotion.brief),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: Tween<double>(begin: 1.4, end: 1.0).animate(
-                          CurvedAnimation(
-                              parent: anim, curve: AppMotion.curveEmphasised),
-                        ),
-                        child: FadeTransition(opacity: anim, child: child),
-                      ),
-                      child: Text(
-                        '$_countdownValue',
-                        key: ValueKey(_countdownValue),
-                        style: TextStyle(
-                          fontSize: 200,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black.withValues(alpha: 0.8),
-                              offset: const Offset(0, 2),
-                              blurRadius: 16,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  color: Colors.black.withValues(alpha: 0.45),
+                  // Above the map credit, which wraps and grows with the
+                  // text size.
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom +
+                        DockedFabInset.of(context) +
+                        LiveRunMap.controlStackBase(context, map.maxWidth),
                   ),
-                  if (_selectedRoute case final route?)
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 24,
-                      left: 16,
-                      right: 16,
-                      child: Center(
-                        child: CountdownRouteCard(
-                          name: route.name,
-                          onDrop: () => _setFollowedRoute(null),
+                  // One column, so the digit shrinks into the room between
+                  // the route card and the hint on a short screen.
+                  child: Column(
+                    children: [
+                      if (_selectedRoute case final route?)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(16,
+                              MediaQuery.paddingOf(context).top + 24, 16, 0),
+                          child: CountdownRouteCard(
+                            name: route.name,
+                            onDrop: () => _setFollowedRoute(null),
+                          ),
+                        ),
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            // audit/accessibility (May 2026) High — WCAG
+                            // 2.3.3. AnimatedSwitcher always animates (no
+                            // null-duration accepted), so the reduced pose is
+                            // Duration.zero — it still fires the right build
+                            // callbacks but skips the transition.
+                            child: AnimatedSwitcher(
+                              duration: motionDuration(context, AppMotion.brief),
+                              transitionBuilder: (child, anim) =>
+                                  ScaleTransition(
+                                scale: Tween<double>(begin: 1.4, end: 1.0)
+                                    .animate(
+                                  CurvedAnimation(
+                                      parent: anim,
+                                      curve: AppMotion.curveEmphasised),
+                                ),
+                                child:
+                                    FadeTransition(opacity: anim, child: child),
+                              ),
+                              child: Text(
+                                '$_countdownValue',
+                                key: ValueKey(_countdownValue),
+                                style: TextStyle(
+                                  fontSize: 200,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  shadows: [
+                                    Shadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.8),
+                                      offset: const Offset(0, 2),
+                                      blurRadius: 16,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  // "Tap to cancel" hint — visible for every countdown
-                  // tick (the outer `if (isCountdown)` already gates
-                  // the whole overlay). Persona-hunt Round 2 finding
-                  // Casual #5: pre-fix the hint only rendered while
-                  // `_countdownValue == 3` and disappeared at the
-                  // 2-second mark, leaving a fat-finger-Start casual
-                  // user no idea they could still abort.
-                  Positioned(
-                      bottom: 48,
-                      left: 0,
-                      right: 0,
+                      // "Tap to cancel" hint — visible for every countdown
+                      // tick (the outer `if (isCountdown)` already gates
+                      // the whole overlay). Persona-hunt Round 2 finding
+                      // Casual #5: pre-fix the hint only rendered while
+                      // `_countdownValue == 3` and disappeared at the
+                      // 2-second mark, leaving a fat-finger-Start casual
+                      // user no idea they could still abort.
+                      //
                       // On its own backing, so its contrast does not depend
                       // on the tile under the scrim: white at 0.7 over the
                       // scrim over a white basemap was about 2.5:1.
-                      child: Center(
-                        child: StatusPill(
-                          key: const Key('runCountdownCancelHint'),
-                          label: l10n.runTapToCancel,
-                          foreground: Colors.white,
-                          fill: kCountdownHintBacking,
-                        ),
+                      StatusPill(
+                        key: const Key('runCountdownCancelHint'),
+                        label: l10n.runTapToCancel,
+                        foreground: Colors.white,
+                        fill: kCountdownHintBacking,
                       ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             )
           // A followed park course's "Timing started" / "Finished!" (#1446).
