@@ -3403,7 +3403,9 @@
 <ConfirmDialog
 	open={showMakePrivateConfirm}
 	title={m('runDetail.makePrivateDialogTitle')}
-	message={afterPrivate ?? m('runDetail.makePrivateDialogMessage')}
+	message={sharesFailed
+		? `${m('runDetail.makePrivateDialogMessage')} ${m('audience.loadFailed')}`
+		: (afterPrivate ?? m('runDetail.makePrivateDialogMessage'))}
 	confirmLabel={m('runDetail.makePrivate')}
 	onconfirm={confirmMakePrivate}
 	oncancel={() => (showMakePrivateConfirm = false)}

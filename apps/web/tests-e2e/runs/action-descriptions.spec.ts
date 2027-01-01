@@ -215,7 +215,9 @@ test.describe('/runs/[id] action descriptions', () => {
 		await expect(await runAction(page, 'run-make-private')).toHaveAccessibleDescription(UNREAD);
 		await page.keyboard.press('Escape');
 		await pickRunAction(page, 'run-make-private');
-		await expect(page.getByTestId('make-private-confirm-dialog')).toContainText(UNREAD);
+		const dialog = page.getByTestId('make-private-confirm-dialog');
+		await expect(dialog).toContainText('The public share link and the live spectator page will stop working.');
+		await expect(dialog).toContainText(UNREAD);
 	});
 
 	test('making a run public without its line does not claim the privacy zones were checked', async ({

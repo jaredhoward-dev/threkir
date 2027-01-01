@@ -1387,8 +1387,18 @@ void main() {
           await tester.pump(const Duration(milliseconds: 300));
           final dialog =
               find.byKey(const ValueKey('make-private-confirm-dialog'));
-          expect(find.descendant(of: dialog, matching: find.text(line)),
-              findsOneWidget);
+          expect(
+            find.descendant(of: dialog, matching: find.textContaining(line)),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: dialog,
+              matching: find.textContaining('The public share link and the '
+                  'live spectator page will stop working.'),
+            ),
+            shares == null ? findsOneWidget : findsNothing,
+          );
           await tester.tap(find.descendant(
             of: dialog,
             matching: find.widgetWithText(FilledButton, 'Make private'),

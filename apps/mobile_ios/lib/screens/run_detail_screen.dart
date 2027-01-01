@@ -3903,7 +3903,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         key: const ValueKey('make-private-confirm-dialog'),
         scrollable: true,
         title: Text(l10n.runDetailMakePrivateTitle),
-        content: Text(_afterPrivate(l10n) ?? l10n.runDetailMakePrivateBody),
+        content: Text(
+          _sharesFailed
+              ? '${l10n.runDetailMakePrivateBody} ${l10n.audienceLoadFailed}'
+              : _afterPrivate(l10n) ?? l10n.runDetailMakePrivateBody,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
