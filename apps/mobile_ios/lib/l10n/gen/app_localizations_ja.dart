@@ -3663,6 +3663,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailEditInvalid => '有効な距離と時間を入力してください';
 
   @override
+  String get runDetailEditFiguresHaveTrack =>
+      'このランにはGPSトラックが追加されたため、距離と時間は変更されませんでした。';
+
+  @override
   String get runDetailEditFailed => '変更を保存できませんでした。もう一度お試しください。';
 
   @override

@@ -5921,6 +5921,12 @@ abstract class AppLocalizations {
   /// **'Enter a valid distance and duration'**
   String get runDetailEditInvalid;
 
+  /// Run detail banner after Save in the edit form: a typed distance or time was left out because the run gained a GPS track while the form was open. The other changes were saved
+  ///
+  /// In en, this message translates to:
+  /// **'The distance and time were not changed, because this run has a GPS track now.'**
+  String get runDetailEditFiguresHaveTrack;
+
   /// Banner shown when saving the run edit to local storage fails
   ///
   /// In en, this message translates to:

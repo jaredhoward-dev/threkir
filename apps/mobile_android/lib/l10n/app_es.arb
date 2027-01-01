@@ -981,6 +981,7 @@
   "runDetailMarkDnf": "Marcar como DNF",
   "runDetailMarkDnfSubtitle": "Excluye esta carrera de los récords personales",
   "runDetailEditInvalid": "Introduce una distancia y duración válidas",
+  "runDetailEditFiguresHaveTrack": "La distancia y la duración no se cambiaron, porque esta carrera ahora tiene una traza GPS.",
   "runDetailEditFailed": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
   "runDetailSave": "Guardar",
   "runDetailCancel": "Cancelar",

@@ -392,6 +392,27 @@ void main() {
     await _letBannerGo(tester);
   });
 
+  testWidgets('a typed distance is refused once the run has a track, and the '
+      'rest of the edit is saved', (tester) async {
+    await _open(tester, _Api(), opened: _run());
+    await openEdit(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Morning Tempo'), 'Evening Tempo');
+    await tester.enterText(
+        find.byWidgetPredicate(
+            (w) => w is TextField && w.controller?.text == '5.00'),
+        '6.00');
+    await _pull(tester, _run(metres: 4000, url: _url));
+    await saveEdit(
+        tester, (r) => r.metadata?[MetadataKeys.title] == 'Evening Tempo');
+    expect(_store.runs.single.distanceMetres, 4000);
+    await _see(
+        tester,
+        find.text('The distance and time were not changed, because this run '
+            'has a GPS track now.'));
+    await _letBannerGo(tester);
+  });
+
   testWidgets('a share sheet refused once is refused again', (tester) async {
     await _open(tester, _Api()..signedIn = false);
     await tester.runAsync(
