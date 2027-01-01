@@ -136,4 +136,15 @@ test.describe('/routes/[id] — Reverse', () => {
 		);
 		await expect(page.getByRole('button', { name: 'Save as marker targets' })).toHaveCount(0);
 	});
+
+	test('Add markers on a reversed sheet opens the saved direction', async ({ page }) => {
+		const { error } = await getAdminClient().from('route_markers').delete().eq('route_id', routeId);
+		expect(error).toBeNull();
+		await page.goto(`/routes/${routeId}?dir=reverse`);
+		await page.locator('a.roadbook-link').click();
+		await expect(page).toHaveURL(/\/roadbook\?dir=reverse/);
+		await page.locator(`p.empty a[href="/routes/${routeId}"]`).click();
+		await expect(page).toHaveURL(new RegExp(`/routes/${routeId}$`));
+		await expect(page.getByTestId('route-direction')).toHaveCount(0);
+	});
 });

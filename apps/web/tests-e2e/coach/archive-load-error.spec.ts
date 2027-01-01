@@ -88,6 +88,30 @@ test.describe('/coach — archive-load / back-to-active failures are visible', (
 		);
 	});
 
+	test('a past chat that answers late does not open over the conversation gone back to', async ({
+		page,
+		mockRoute
+	}) => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, '**/rest/v1/coach_messages**', async (route) => {
+			if (route.request().url().includes('archived_at=eq.')) await held;
+			await route.fallback();
+		});
+
+		await page.goto('/coach?plan=none');
+		await expect(page.getByPlaceholder(/Ask about/i)).toBeVisible({ timeout: 15_000 });
+		await page.getByRole('button', { name: /Show conversations|Hide conversations/i }).click();
+		const archiveRow = page.locator('.archive-row', { hasText: 'What should I run tomorrow?' });
+		const answered = page.waitForResponse((r) => r.url().includes('archived_at=eq.'));
+		await archiveRow.click();
+		await page.locator('button.thread-row').click();
+		release();
+		await (await answered).finished();
+		await expect(page.locator('.primer')).toBeVisible();
+		await expect(page.getByText('Viewing archive')).toHaveCount(0);
+	});
+
 	test('a failed back-to-active load shows the load error', async ({ page }) => {
 		let failActiveLoad = false;
 		await page.route('**/rest/v1/coach_messages**', async (route) => {

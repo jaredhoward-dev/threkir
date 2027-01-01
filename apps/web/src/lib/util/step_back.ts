@@ -1,3 +1,4 @@
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
 /// No popstate by then means there is nothing further back.
@@ -35,6 +36,18 @@ export function backUntil(done: () => boolean | Promise<boolean>, entries = 1): 
 		go(entries);
 	});
 	return walking;
+}
+
+/**
+ * `backUntil` for closing something this page opened as its own entry. What
+ * was changed in the address meanwhile (a filter) is kept: it was written on
+ * the entry being left, and the one behind it still has the old address.
+ */
+export async function closeEntry(done: () => boolean | Promise<boolean>): Promise<void> {
+	const { pathname, search } = location;
+	await backUntil(done);
+	if (location.pathname !== pathname || location.search === search) return;
+	await goto(pathname + search, { replace: true, reset: false, state: page.state });
 }
 
 /**

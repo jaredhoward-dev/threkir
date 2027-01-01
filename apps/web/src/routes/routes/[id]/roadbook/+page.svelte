@@ -578,7 +578,7 @@
 		</section>
 
 		{#if markers.length === 0}
-			<p class="muted empty">{m('roadbook.noMarkers')} <a href={`/routes/${route.id}`} onclick={onRouteClick}>{m('roadbook.addMarkers')}</a></p>
+			<p class="muted empty">{m('roadbook.noMarkers')} <a href={`/routes/${route.id}`} onclick={reversed ? undefined : onRouteClick}>{m('roadbook.addMarkers')}</a></p>
 		{:else}
 			<p class="rb-summary">
 				{m('roadbook.summary', {

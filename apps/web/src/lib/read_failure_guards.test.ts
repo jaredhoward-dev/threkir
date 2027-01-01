@@ -598,3 +598,48 @@ test('the messages inbox keeps its error through a poll, and hands a held Retry\
 	assert.match(layout, /\$effect\.pre\(\(\) => \{[\s\S]*?threadsLoading[\s\S]*?closest\('\[data-testid="inbox-threads-error"\]'\)[\s\S]*?landFocus\(retry, /);
 	assert.match(layout, /threadsLoading \? m\('shell\.loading'\) : m\('messages\.emptyThreads'\)/);
 });
+
+test('/settings/safety shows what stands after a refused save, never a choice it remembered', () => {
+	// Settings read again mid-save carry the change being sent, so a value
+	// remembered from that read can be the refused one.
+	const source = stripComments(read('src/routes/settings/safety/+page.svelte'));
+	assert.match(source, /function showKept\(\) \{\s*if \(auth\.user\) show\(peekCachedSettings\(auth\.user\.id\)\);/);
+	for (const name of ['saveOverdue', 'saveOffRoute']) {
+		const [, failed] = loaderBody(source, name).split('} catch (e) {');
+		assert.match(failed, /^\s*showKept\(\);\s*showToast\(/, name);
+		assert.doesNotMatch(failed, /(overdueMinutes|offRouteAlerts) = /, name);
+	}
+});
+
+test('/runs/[id] offers Make private only once the named people are read', () => {
+	const source = stripComments(read('src/routes/runs/[id]/+page.svelte'));
+	const item = source.slice(source.indexOf("id: 'make-private'"), source.indexOf("testid: 'run-make-private'"));
+	assert.match(item, /audienceRead\s*\? \(afterPrivate \?\? m\('runDetail\.menu\.makePrivate'\)\)\s*: m\('shell\.loading'\)/);
+	assert.match(item, /disabled: shareBusy \|\| !audienceRead,/);
+	assert.match(source, /function handleVisibilityChip\(\) \{\s*if \(!run \|\| shareBusy \|\| !audienceRead\) return;/);
+	assert.match(
+		loaderBody(source, 'loadAudience'),
+		/audienceRead = false;\s*await readAudience\(\);\s*audienceRead = true;/,
+		'a list changed in the dialog is read again before it is relied on',
+	);
+});
+
+test('/runs/[id] Share on a public run copies, whatever the chip last asked', () => {
+	const source = stripComments(read('src/routes/runs/[id]/+page.svelte'));
+	assert.match(
+		loaderBody(source, 'handleShare'),
+		/if \(run\.is_public\) \{\s*shareConfirmCopiesLink = true;\s*await proceedShare\(\);/,
+	);
+});
+
+test('a past chat the reader has left does not open when its read answers', () => {
+	const source = stripComments(read('src/lib/components/CoachChat.svelte'));
+	const open = loaderBody(source, 'viewArchive');
+	assert.match(open, /openingArchiveAt = archivedAt;[\s\S]*await planFilter\([\s\S]*\);\s*if \(openingArchiveAt !== archivedAt\) return;\s*if \(err\)/);
+	for (const name of ['archiveCurrentThread', 'ask', 'runTurn']) {
+		const body = source.slice(source.indexOf(`async function ${name}(`));
+		const left = body.indexOf('openingArchiveAt = null;');
+		assert.ok(left !== -1 && !body.slice(0, left).includes('await '), name);
+	}
+	assert.match(source, /function leaveList\(\) \{\s*openingArchiveAt = null;/);
+});

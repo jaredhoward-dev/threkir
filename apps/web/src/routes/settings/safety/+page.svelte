@@ -25,7 +25,6 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { effective, loadSettings, peekCachedSettings, updateUniversal, type LoadedSettings } from '#lib/settings/settings.ts';
 	import { onSettingsReadAgain } from '#lib/settings/settings_refresh.ts';
-	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -73,10 +72,6 @@
 	// the silence window in minutes; null/'off' = escalation disabled
 	// (fail-closed — the backend scan requires the pref).
 	let overdueMinutes = $state('off');
-	// The last choice that saved, put back when a save is refused: a page showing
-	// an alert the server does not have tells its reader they are covered.
-	let savedOverdue = 'off';
-	let savedOffRoute = false;
 	const OVERDUE_CHOICES = ['15', '30', '60', '120'];
 
 	// Off-route → auto-notify escalation (docs/features/safety.md): an opt-in
@@ -103,8 +98,6 @@
 		const v = effective<number>(settings, 'safety_overdue_minutes');
 		overdueMinutes = v && Number.isFinite(v) ? String(v) : 'off';
 		offRouteAlerts = effective<boolean>(settings, 'safety_off_route_alerts') === true;
-		savedOverdue = overdueMinutes;
-		savedOffRoute = offRouteAlerts;
 		choices = 'ready';
 	}
 
@@ -115,38 +108,33 @@
 		loading = false;
 	});
 
-	/// The server kept another value: a control left on the refused one would
-	/// say the safety net is set when it is not.
-	function showKept(e: unknown) {
-		if (e instanceof SettingsNotAppliedError && auth.user) show(peekCachedSettings(auth.user.id));
+	/// What stands after a refused save. A control left on the refused value
+	/// would say the safety net is set when it is not, and a value remembered
+	/// here can be that one: settings read again mid-save carry the change.
+	function showKept() {
+		if (auth.user) show(peekCachedSettings(auth.user.id));
 	}
 
 	async function saveOffRoute() {
 		if (!auth.user) return;
-		const chosen = offRouteAlerts;
 		try {
-			await updateUniversal(auth.user.id, { safety_off_route_alerts: chosen });
-			savedOffRoute = chosen;
+			await updateUniversal(auth.user.id, { safety_off_route_alerts: offRouteAlerts });
 			showToast(m('safety.offRouteSaved'), 'success');
 		} catch (e) {
-			showKept(e);
-			if (offRouteAlerts === chosen) offRouteAlerts = savedOffRoute;
+			showKept();
 			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}
 
 	async function saveOverdue() {
 		if (!auth.user) return;
-		const chosen = overdueMinutes;
 		try {
 			await updateUniversal(auth.user.id, {
-				safety_overdue_minutes: chosen === 'off' ? null : Number(chosen),
+				safety_overdue_minutes: overdueMinutes === 'off' ? null : Number(overdueMinutes),
 			});
-			savedOverdue = chosen;
 			showToast(m('safety.overdueSaved'), 'success');
 		} catch (e) {
-			showKept(e);
-			if (overdueMinutes === chosen) overdueMinutes = savedOverdue;
+			showKept();
 			showToast(m('safety.settingSaveFailed', { error: errorCopy(e, m, 'safety.settingSaveFailed') }), 'error');
 		}
 	}

@@ -291,9 +291,10 @@ async function giveHeartRate(
 }
 
 /// One-time seed of the user's HR zones from a parsed FIT file. No-op when
-/// the file carried no zones or the user already has zones configured — we
-/// never clobber an existing set. Sets `progress.hrZonesImported` so the
-/// caller can surface a toast.
+/// the file carried no zones, the user already has zones configured, or the
+/// account's settings could not be read (a saved copy may lack zones set on
+/// another device) — we never clobber an existing set. Sets
+/// `progress.hrZonesImported` so the caller can surface a toast.
 async function seedHrZonesIfUnset(
 	uid: string,
 	collector: ImportCollector,
@@ -302,7 +303,7 @@ async function seedHrZonesIfUnset(
 	if (!collector.hrZones) return;
 	try {
 		const settings = await loadSettings(uid);
-		if (effective<Record<string, number>>(settings, 'hr_zones')) return;
+		if (settings.fromCache || settings.universalUnknown || effective<Record<string, number>>(settings, 'hr_zones')) return;
 		await updateUniversal(uid, { hr_zones: collector.hrZones });
 		progress.hrZonesImported = true;
 	} catch (_e) {

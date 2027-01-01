@@ -731,4 +731,42 @@ test.describe('/settings/safety — overdue alert pref', () => {
 		await expect(page.getByText('Could not add contact')).toHaveCount(0);
 		await expect(select).toHaveValue('off');
 	});
+
+	test('a refused save goes back to the saved choice after the settings were read again mid-save', async ({
+		page,
+		context,
+		mockRoute,
+	}) => {
+		let refuse = () => {};
+		const held = new Promise<void>((resolve) => (refuse = resolve));
+		await mockRoute(page, '**/rest/v1/rpc/merge_my_settings**', async (route) => {
+			await held;
+			await route.fulfill({
+				status: 400,
+				contentType: 'application/json',
+				body: JSON.stringify({ code: '23514', message: 'simulated refusal' }),
+			});
+		});
+		await page.goto('/settings/safety');
+		const select = page.getByTestId('safety-overdue-select');
+		await expect(page.getByTestId('safety-contact-list')).toBeVisible({ timeout: 10_000 });
+		await expect(select).toHaveValue('off');
+		const sent = page.waitForRequest('**/rest/v1/rpc/merge_my_settings**');
+		await select.selectOption('30');
+		await sent;
+
+		// What another tab of this browser does once it has saved a setting.
+		const other = await context.newPage();
+		await other.goto('/robots.txt');
+		const readAgain = page.waitForResponse(
+			(r) => r.url().includes('/rest/v1/user_settings?') && r.request().method() === 'GET',
+		);
+		await other.evaluate(() => new BroadcastChannel('threkir.settings.changed').postMessage('changed'));
+		await (await readAgain).finished();
+		await expect(select).toHaveValue('30');
+
+		refuse();
+		await expect(page.getByText('Could not save setting:')).toBeVisible({ timeout: 10_000 });
+		await expect(select).toHaveValue('off');
+	});
 });
