@@ -333,9 +333,10 @@
 		color: var(--color-text-secondary);
 		font-size: 0.85rem;
 	}
+	/* The lines are flex rows, which draw no bullet to indent for. */
 	.diff {
 		margin: 0;
-		padding-inline-start: 1.1rem;
+		padding: 0;
 	}
 	.diff li {
 		display: flex;
