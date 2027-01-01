@@ -144,6 +144,7 @@ test('feature flags: each declared flag goes through the definer function as ser
 		...EMPTY,
 		feature_flags: {
 			signup_source: { enabled: false, testers: false, signoff: null },
+			mcp_goal_write: { enabled: false, testers: true, new_accounts_from: '2027-01-02', signoff: ISSUE },
 			mcp_gym_write: { enabled: false, testers: true, signoff: ISSUE },
 			live_overlay: { enabled: true, testers: false, signoff: "https://github.com/jaredhoward-dev/threkir/issues/1#it's" },
 		},
@@ -152,11 +153,11 @@ test('feature flags: each declared flag goes through the definer function as ser
 	assert.ok(sql.startsWith('set local role service_role;\n'));
 	assert.ok(
 		sql.includes(
-			`('live_overlay', 'everyone', 'https://github.com/jaredhoward-dev/threkir/issues/1#it''s'),\n  ('mcp_gym_write', 'testers', '${ISSUE}'),\n  ('signup_source', 'off', null)`,
+			`('live_overlay', 'everyone', null::date, 'https://github.com/jaredhoward-dev/threkir/issues/1#it''s'),\n  ('mcp_goal_write', 'testers', '2027-01-02'::date, '${ISSUE}'),\n  ('mcp_gym_write', 'testers', null::date, '${ISSUE}'),\n  ('signup_source', 'off', null::date, null)`,
 		),
 	);
-	assert.ok(sql.includes('private.apply_feature_flag_state(f.name, f.state) as action'));
-	assert.ok(sql.includes('select flag, state, action, signoff'), 'the summary names the state, so testers never reads as a bare false');
+	assert.ok(sql.includes('private.apply_feature_flag_state(f.name, f.state, f.new_accounts_from) as action'));
+	assert.ok(sql.includes('select flag, state, new_accounts_from, action, signoff'), 'the summary names the state, so testers never reads as a bare false');
 	assert.ok(sql.trimEnd().endsWith('order by flag;'));
 });
 

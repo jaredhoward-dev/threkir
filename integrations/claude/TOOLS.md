@@ -24,9 +24,9 @@ Every runner who connects is offered these. These are the names the directory li
 | `list_upcoming_races` | Race calendar | Your upcoming races from your active and paused training plans, soonest first. | Reads | none |
 | `list_workout_sessions` | Follow-along sessions | Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first. | Reads | none |
 
-## On for testers only (7)
+## On for new accounts and testers (7)
 
-Offered only to tester accounts. Not for the directory listing yet.
+Offered to accounts created from the day in `prod_config.json`, and to tester accounts. Not for the directory listing yet.
 
 | Name | Title | What it does | Kind | Switches it needs |
 |---|---|---|---|---|

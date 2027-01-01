@@ -124,7 +124,8 @@ export function policyNoticesStage() {
 
 /**
  * Upserts each declared flag through private.apply_feature_flag_state, as off,
- * testers or everyone. An absent flag is not in the VALUES list, so it is never touched.
+ * testers or everyone, a testers flag with the day new accounts have it from.
+ * An absent flag is not in the VALUES list, so it is never touched.
  *
  * @param {ProdConfig} config
  * @returns {Stage}
@@ -136,7 +137,7 @@ export function featureFlagsStage(config) {
 		return { id: 'feature-flags', title: 'Feature flags', note, sql: 'select null::text as flag, null::text as action where false;\n' };
 	}
 	const values = entries
-		.map(([name, t]) => `(${lit(name)}, ${lit(featureFlagState(t))}, ${t.signoff ? lit(t.signoff) : 'null'})`)
+		.map(([name, t]) => `(${lit(name)}, ${lit(featureFlagState(t))}, ${t.new_accounts_from ? `${lit(t.new_accounts_from)}::date` : 'null::date'}, ${t.signoff ? lit(t.signoff) : 'null'})`)
 		.join(',\n  ');
 	return {
 		id: 'feature-flags',
@@ -147,9 +148,10 @@ export function featureFlagsStage(config) {
 			// through the definer function, which is granted to it alone.
 			'set local role service_role;\n' +
 			'create temp table prod_config_flags on commit drop as\n' +
-			'select f.name as flag, f.state, private.apply_feature_flag_state(f.name, f.state) as action, f.signoff\n' +
-			`  from (values\n  ${values}\n) as f(name, state, signoff);\n` +
-			'select flag, state, action, signoff from pg_temp.prod_config_flags order by flag;\n',
+			'select f.name as flag, f.state, f.new_accounts_from,\n' +
+			'       private.apply_feature_flag_state(f.name, f.state, f.new_accounts_from) as action, f.signoff\n' +
+			`  from (values\n  ${values}\n) as f(name, state, new_accounts_from, signoff);\n` +
+			'select flag, state, new_accounts_from, action, signoff from pg_temp.prod_config_flags order by flag;\n',
 	};
 }
 

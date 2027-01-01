@@ -9,7 +9,7 @@
 
 /**
  * @typedef {{ enabled: boolean, signoff: string | null, notice_sent_on?: string | null }} Toggle
- * @typedef {Toggle & { testers: boolean }} FeatureFlag
+ * @typedef {Toggle & { testers: boolean, new_accounts_from?: string | null }} FeatureFlag
  * @typedef {{ minimum: string | null, recommended: string | null, signoff: string | null }} AppVersion
  * @typedef {{
  *   feature_flags: Record<string, FeatureFlag>,
@@ -199,9 +199,35 @@ function parseNoticeDay(value, where, problems, now) {
 }
 
 /**
+ * The first UTC day a connector switch may be on for new accounts from: the
+ * day after web@1.48.0 put the connector wording in today's Privacy Policy
+ * live. An account created earlier may have agreed to older wording, so it
+ * waits for the notice (decisions § 3755). Move it forward when that wording
+ * changes in substance.
+ */
+export const CONNECTOR_WORDING_LIVE = '2027-01-02';
+
+/**
+ * @param {unknown} value
+ * @param {string} where
+ * @param {string[]} problems
+ * @returns {string | null}
+ */
+function parseNewAccountsDay(value, where, problems) {
+	if (value === undefined || value === null) return null;
+	const day = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+	if (!day || Number.isNaN(day.getTime()) || utcDay(day.getTime()) !== value) {
+		problems.push(`${where}.new_accounts_from ${JSON.stringify(value)} is not a UTC day like 2027-01-05`);
+		return null;
+	}
+	return /** @type {string} */ (value);
+}
+
+/**
  * A feature flag is a toggle that may also be on for testers only, written
  * `"enabled": false, "testers": true` so that anything reading `enabled` alone
- * sees it as off (decisions § 3158).
+ * sees it as off (decisions § 3158). `new_accounts_from` beside it adds every
+ * account created from that UTC day (decisions § 3755).
  *
  * @param {unknown} value
  * @param {string} where
@@ -211,10 +237,10 @@ function parseNoticeDay(value, where, problems, now) {
  */
 function parseFeatureFlag(value, where, problems, now) {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
-		problems.push(`${where} must be an object { enabled, testers, signoff, notice_sent_on }`);
+		problems.push(`${where} must be an object { enabled, testers, new_accounts_from, signoff, notice_sent_on }`);
 		return null;
 	}
-	const { testers = false, ...rest } = /** @type {Record<string, unknown>} */ (value);
+	const { testers = false, new_accounts_from, ...rest } = /** @type {Record<string, unknown>} */ (value);
 	const toggle = parseToggle(rest, where, problems, now);
 	if (typeof testers !== 'boolean') {
 		problems.push(`${where}.testers must be true or false`);
@@ -224,10 +250,14 @@ function parseFeatureFlag(value, where, problems, now) {
 	if (testers && toggle.enabled) {
 		problems.push(`${where} is on for everyone and for testers; testers goes with "enabled": false`);
 	}
+	const newAccountsFrom = parseNewAccountsDay(new_accounts_from, where, problems);
+	if (newAccountsFrom !== null && !testers) {
+		problems.push(`${where} has new_accounts_from without "testers": true; the day only widens a switch that is on for testers`);
+	}
 	if (testers && !toggle.enabled && rest.signoff === undefined) {
 		problems.push(`${where} is on for testers with no signoff; link the approval that allows it`);
 	}
-	return { ...toggle, testers };
+	return { ...toggle, testers, new_accounts_from: newAccountsFrom };
 }
 
 /**
@@ -447,7 +477,14 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 		if (toggle.testers && !repo.testerFlagNames.has(name)) {
 			problems.push(`feature_flags.${name}: its gate does not ask private.feature_flag_on_for(), so testers would find it off; it can only be on for everyone or off`);
 		}
-		if (/^mcp_/.test(name) || repo.connectorFlagNames.has(name)) checkNotice(`feature_flags.${name}`, toggle, problems);
+		if (/^mcp_/.test(name) || repo.connectorFlagNames.has(name)) {
+			checkNotice(`feature_flags.${name}`, toggle, problems);
+			if (toggle.new_accounts_from && toggle.new_accounts_from < CONNECTOR_WORDING_LIVE) {
+				problems.push(
+					`feature_flags.${name}.new_accounts_from ${toggle.new_accounts_from} is before ${CONNECTOR_WORDING_LIVE}, when the connector wording was live; an account created earlier is owed the notice`,
+				);
+			}
+		}
 		checkSignoffPath(`feature_flags.${name}`, toggle, repo, problems);
 	}
 

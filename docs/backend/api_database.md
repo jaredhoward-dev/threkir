@@ -2288,6 +2288,7 @@ What the backend release's "Sync production state" calls to apply `apps/backend/
 - `private.begin_ops_task(p_name, p_sha256)` → text — records the task and returns `run`, or `already ran` when the ledger holds it with the same sha256; refuses (`55000`) one whose file changed after it ran. Names the task for the rest of the transaction.
 - `private.set_ops_task_result(p_result jsonb)` — stores the running task's result on its row; refuses outside a running task (`55000`) or for a non-object (`22023`).
 - `private.apply_feature_flag_state(p_name, p_state)` → text (migration `20280328100000`, decisions § 3158) — sets one `private.feature_flags` row to `off`, `testers` or `everyone`: `created` / `updated` / `unchanged`, and an unchanged flag writes nothing; any other state is 22023. Service role has no grant on the table itself.
+- `private.apply_feature_flag_state(p_name, p_state, p_new_accounts_from)` → text (migration `20280824100000`, decisions § 3755) — the same with the UTC day from which new accounts have a `testers` switch too; a day with any other state is 22023. The release's sync calls this one; the form without a day clears it.
 - `private.apply_feature_flag(p_name, p_enabled)` → text — the same with `true` for everyone and `false` for off (which also turns off a flag that was on for testers), kept for the emergency SQL.
 - `private.arm_cron_url(p_function, p_url)` → text — creates or updates the `<fn>_url` Vault entry `public.invoke_<fn>()` reads, by name: `created` / `updated` / `unchanged`. Refuses a function with no invoker (`P0002`), a URL that is not `https://<20-char ref>.supabase.co/functions/v1/<fn with dashes>` (`22023`), and a project with no `cron_secret` entry, checked by name only (`55000`).
 - `private.cron_invoke_outcome(p_request_id, p_timeout_seconds default 30)` → text — polls `net._http_response` for one request (at most 120 s) and returns its status code, or `timed out` / `error` / `no status` / `pending` / `not sent`. Never a body.
@@ -2904,10 +2905,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 519 migrations write a function-level `from public, anon` revoke
-today (494 as `revoke execute`, 37 as `revoke all`); it is the house form for
+trigger calls). 520 migrations write a function-level `from public, anon` revoke
+today (495 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1226 migrations in version order and fails the PR on
+keeps it — it replays all 1227 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

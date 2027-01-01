@@ -32,18 +32,26 @@ poster deletes it or an admin hides it (`/admin/reports`, decisions § 2982).
 
 ### On for testers only
 
-A `private.feature_flags` switch has three states (decisions § 3158):
+A `private.feature_flags` switch is off, on for testers, or on for everyone (decisions § 3158), and one that is on for testers can also be on for new accounts (decisions § 3755):
 
 | In `prod_config.json` | In the row | Who has it |
 |---|---|---|
 | `{ "enabled": false }` | `enabled` false, `testers` false | nobody |
 | `{ "enabled": false, "testers": true, "signoff": "…" }` | `enabled` false, `testers` true | testers |
+| `{ "enabled": false, "testers": true, "new_accounts_from": "2027-01-02", "signoff": "…" }` | `testers` true, `new_accounts_from` that day | testers, and accounts created from 00:00 UTC that day |
 | `{ "enabled": true, "signoff": "…" }` | `enabled` true, `testers` false | everyone |
 
 A tester is an account in `app_admins`; `private.is_feature_tester()` is the
 only place that says so. The repo is public, so **never write an account id
 here**: the file says a switch is on for testers, the database knows who they
 are. Taking an account off `app_admins` shuts its switches on the next request.
+
+`new_accounts_from` opens a connector switch to people who signed up after its
+wording was live, without the 30 days: they agreed to that wording, so no change
+was made on them. The guard refuses a connector switch a day before
+`CONNECTOR_WORDING_LIVE` in `scripts/prod_sync/lib/prod_config.mjs`; move that
+day forward when the wording changes in substance. Leave the day where it is
+once released: a later one takes the tools away from people who have them.
 
 `enabled` stays `false` for testers on purpose, so code that reads `enabled`
 alone sees the switch as off. The guard refuses `testers` beside

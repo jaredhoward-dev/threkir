@@ -24,7 +24,7 @@ const SERVED = [
 	{ name: 'set_goals', title: 'Set goals', description: 'Sets goals.', annotations: CHANGE, flags: ['goal_write'] },
 ];
 const ON = { enabled: true };
-/** @param {Record<string, { enabled?: boolean, testers?: boolean }>} flags */
+/** @param {Record<string, { enabled?: boolean, testers?: boolean, new_accounts_from?: string }>} flags */
 const config = (flags, connector = true) => ({ feature_flags: flags, function_env: { MCP_CONNECTOR_ENABLED: { enabled: connector } } });
 const CONFIG = config({ mcp_food_log: ON, mcp_food_write: { enabled: false, testers: true }, mcp_gear: ON, mcp_goal_write: { enabled: false } });
 
@@ -34,6 +34,8 @@ const states = (list) => Object.fromEntries(list.tools.map((t) => [t.name, t.sta
 test('a switch is on for everyone, for testers, or off, and off when prod_config does not name it', () => {
 	assert.equal(switchState(CONFIG, 'mcp_food_log'), 'everyone');
 	assert.equal(switchState(CONFIG, 'mcp_food_write'), 'testers');
+	const fromDay = config({ mcp_food_write: { enabled: false, testers: true, new_accounts_from: '2027-01-02' } });
+	assert.equal(switchState(fromDay, 'mcp_food_write'), 'new_accounts');
 	assert.equal(switchState(CONFIG, 'mcp_goal_write'), 'off');
 	assert.equal(switchState(CONFIG, 'mcp_never_seeded'), 'off');
 	assert.equal(switchState({}, 'mcp_food_log'), 'off');

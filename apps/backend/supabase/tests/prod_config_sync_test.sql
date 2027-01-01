@@ -16,7 +16,7 @@
 
 begin;
 
-select plan(48);
+select plan(57);
 
 -- ── Feature flags ──
 
@@ -62,6 +62,21 @@ select results_eq(
   'everyone is enabled alone');
 select throws_ok($$update private.feature_flags set testers = true where name = 'pcs_state_flag'$$, '23514', null,
   'a row is never on for both');
+select is(private.apply_feature_flag_state('pcs_state_flag', 'testers', '2027-01-02'), 'updated', 'testers with a new accounts day updates');
+select results_eq(
+  $$select enabled, testers, new_accounts_from from private.feature_flags where name = 'pcs_state_flag'$$,
+  $$values (false, true, '2027-01-02'::date)$$,
+  'a new accounts day keeps enabled false');
+select is(private.apply_feature_flag_state('pcs_state_flag', 'testers', '2027-01-02'), 'unchanged', 'the same day again is unchanged');
+select is(private.apply_feature_flag_state('pcs_state_flag', 'testers', '2027-01-03'), 'updated', 'another day updates');
+select is(private.apply_feature_flag_state('pcs_state_flag', 'testers'), 'updated', 'the form without a day narrows back to testers');
+select is((select new_accounts_from from private.feature_flags where name = 'pcs_state_flag'), null, 'and clears the day');
+select throws_ok($$select private.apply_feature_flag_state('pcs_state_flag', 'everyone', '2027-01-02')$$, '22023', null,
+  'a day is refused on a flag that is on for everyone');
+select throws_ok($$select private.apply_feature_flag_state('pcs_state_flag', 'off', '2027-01-02')$$, '22023', null,
+  'a day is refused on a flag that is off');
+select throws_ok($$update private.feature_flags set testers = false, new_accounts_from = '2027-01-02' where name = 'pcs_state_flag'$$, '23514', null,
+  'a row never holds a day without testers');
 select throws_ok($$select private.apply_feature_flag_state('pcs_state_flag', 'on')$$, '22023', null, 'an unknown state is refused');
 select throws_ok($$select private.apply_feature_flag_state('pcs_state_flag', null)$$, '22023', null, 'a null state is refused');
 

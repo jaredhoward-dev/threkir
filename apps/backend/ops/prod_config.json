@@ -17,7 +17,7 @@
     "mcp_food_log": { "enabled": false },
     "mcp_plan_write": { "enabled": false },
     "mcp_food_write": { "enabled": false },
-    "mcp_training_write": { "enabled": false, "testers": true, "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1777" },
+    "mcp_training_write": { "enabled": false, "testers": true, "new_accounts_from": "2027-01-02", "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1779" },
     "mcp_goal_write": { "enabled": false },
     "mcp_gym_write": { "enabled": false },
     "mcp_gym_log_write": { "enabled": false },
