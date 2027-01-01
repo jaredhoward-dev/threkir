@@ -455,6 +455,9 @@ test.describe('/settings/account', () => {
 			});
 
 			await page.goto('/settings/account');
+			// The form is disabled until the profile loads, and `press`, unlike
+			// `click`, does not wait for that: the key would do nothing.
+			await expect(page.getByTestId('change-email')).toBeEnabled();
 			await page.getByTestId('change-email').press('Enter');
 			await expect(page.getByTestId('new-email-input')).toBeFocused();
 			const next = `e2e-change-${Date.now()}@test.local`;
