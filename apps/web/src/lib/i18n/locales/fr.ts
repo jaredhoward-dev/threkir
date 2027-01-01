@@ -4863,6 +4863,7 @@ export const messages = {
 	"fuelPlan.sourceLink": "Défini sur cette page",
 	"fuelPlan.sourceSettings": "Depuis vos réglages",
 	"fuelPlan.sourceDefault": "Valeur par défaut de l'app",
+	"fuelPlan.ratesUnread": "Impossible de charger vos quantités enregistrées : les valeurs par défaut de l'app sont utilisées.",
 	"fuelPlan.disclaimer": "Des totaux de planification tirés des quantités ci-dessus, pas une prescription. Testez votre ravitaillement lors de vos sorties longues avant le jour J.",
 	"fuelPlan.roadbookHint": "Vous courez un parcours balisé ? Le roadbook d'un itinéraire répartit ces totaux entre ses ravitaillements.",
 	"fuelPlan.openRoutes": "Ouvrir vos itinéraires",

@@ -4879,6 +4879,7 @@ export const en = {
 	"fuelPlan.sourceLink": "Set on this page",
 	"fuelPlan.sourceSettings": "From your settings",
 	"fuelPlan.sourceDefault": "App default",
+	"fuelPlan.ratesUnread": "Couldn't load your saved rates, so the app defaults are used.",
 	"fuelPlan.disclaimer": "Planning totals from the rates above, not a prescription. Practise your fuelling on long training runs before race day.",
 	"fuelPlan.roadbookHint": "Racing a marked course? A route's roadbook spreads these totals across its aid stations.",
 	"fuelPlan.openRoutes": "Open your routes",

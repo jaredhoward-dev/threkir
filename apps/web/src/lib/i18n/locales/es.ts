@@ -4863,6 +4863,7 @@ export const messages = {
 	"fuelPlan.sourceLink": "Fijado en esta página",
 	"fuelPlan.sourceSettings": "De tus ajustes",
 	"fuelPlan.sourceDefault": "Valor predeterminado de la app",
+	"fuelPlan.ratesUnread": "No se pudieron cargar tus cantidades guardadas, así que se usan los valores predeterminados de la app.",
 	"fuelPlan.disclaimer": "Totales orientativos a partir de las cantidades de arriba, no una prescripción. Prueba tu avituallamiento en los rodajes largos antes del día de la carrera.",
 	"fuelPlan.roadbookHint": "¿Corres un recorrido marcado? El roadbook de una ruta reparte estos totales entre sus avituallamientos.",
 	"fuelPlan.openRoutes": "Abrir tus rutas",

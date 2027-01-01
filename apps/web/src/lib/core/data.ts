@@ -13360,10 +13360,8 @@ export async function fetchUnreadNotificationCount(): Promise<number> {
 		.from(TABLES.notifications)
 		.select('*', { count: 'exact', head: true })
 		.is('read_at', null);
-	if (error) {
-		console.error('fetchUnreadNotificationCount failed', error);
-		return 0;
-	}
+	// Thrown: answered as 0, a failed read would clear the badge.
+	if (error) throw dbError(error);
 	return count ?? 0;
 }
 

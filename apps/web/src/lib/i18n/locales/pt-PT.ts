@@ -4862,6 +4862,7 @@ export const messages = {
 	"fuelPlan.sourceLink": "Definido nesta página",
 	"fuelPlan.sourceSettings": "Das suas definições",
 	"fuelPlan.sourceDefault": "Predefinição da app",
+	"fuelPlan.ratesUnread": "Não foi possível carregar as suas quantidades guardadas, por isso são usadas as predefinições da app.",
 	"fuelPlan.disclaimer": "Totais de planeamento a partir das quantidades acima, não uma prescrição. Experimente o seu abastecimento nos treinos longos antes do dia da prova.",
 	"fuelPlan.roadbookHint": "Vai correr um percurso marcado? O roadbook de uma rota distribui estes totais pelos postos de abastecimento.",
 	"fuelPlan.openRoutes": "Abrir as suas rotas",

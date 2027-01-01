@@ -11,6 +11,7 @@
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { activeFormatLocale, formatDuration } from '#lib/format/time.ts';
 	import { seasonReopensLabel } from '#lib/parks/season_reopens.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
@@ -87,6 +88,7 @@
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
 	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
@@ -101,6 +103,7 @@
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import HeadToHeadDialog from '#lib/components/HeadToHeadDialog.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
+	import { signInUrl } from '#lib/core/post_auth_route.ts';
 	import { smartBack } from '#lib/util/smart_back.ts';
 
 	let { data } = $props();
@@ -135,6 +138,9 @@
 	let fastest = $state<GlobalSegmentLeaderboardEntry[] | null>(null);
 	let completions = $state<CompletionsEntry[] | null>(null);
 	let boardFailed = $state(false);
+	// A board read failed on a sign-in that could not be refreshed. The page
+	// loads again when that sign-in comes back.
+	let boardUnread = $state(false);
 	// The leaderboard card's reading of this year's fastest board. Null while
 	// it loads and when the read failed: the card then only says where it
 	// goes, since the board has its own failed state and retry.
@@ -183,6 +189,8 @@
 			if (!period || boardPeriodParam(period) !== boardPeriodParam(next)) period = next;
 		});
 	});
+
+	const boardSignInHref = $derived(signInUrl(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`));
 
 	function setPeriod(next: BoardPeriod) {
 		period = next;
@@ -312,6 +320,7 @@
 		const { region, park: parkSlug, course: courseSlug } = data;
 		loading = true;
 		loadFailed = false;
+		boardUnread = false;
 		try {
 			const regionCode = regionCodeFromSlug(region);
 			const nextPark = regionCode ? await fetchPark(regionCode, parkSlug) : null;
@@ -372,6 +381,7 @@
 			if (seq !== boardSeq) return;
 			console.error('park course board failed', e);
 			boardFailed = true;
+			boardUnread = isSignInUnread(e);
 		} finally {
 			untrack(() => boardReadsOut--);
 		}
@@ -398,6 +408,7 @@
 			if (seq !== boardSeq) return;
 			console.error('park course board probe failed', e);
 			probeFailed = true;
+			boardUnread = isSignInUnread(e);
 		} finally {
 			untrack(() => boardReadsOut--);
 		}
@@ -701,7 +712,7 @@
 						<span class="material-symbols" aria-hidden="true">emoji_events</span>
 						<span class="board-card-text">
 							<span class="board-card-title">{m('parks.boardTitle')}</span>
-							{#if !auth.loggedIn}
+							{#if !auth.loggedIn && !auth.signInUnread}
 								<span>{m('parks.signInForBoards')}</span>
 							{:else if !standing || (standing.leaderSeconds == null && !wayfinding)}
 								<!-- A closed course invites nobody to run it. -->
@@ -856,10 +867,12 @@
 					>
 						<SectionHeader title label={m('parks.boardTitle')} id="park-board-title" />
 						<p class="visually-hidden" role="status" data-testid="park-board-status">{boardStatus}</p>
-						{#if !auth.loggedIn}
+						{#if auth.signInUnread || boardUnread}
+							<SignInUnread missing={m('parks.boardFailed')} signInHref={boardSignInHref} />
+						{:else if !auth.loggedIn}
 							<p class="muted" data-testid="park-course-sign-in">
 								{m('parks.signInForBoards')}
-								<a href="/login?return_to={encodeURIComponent(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`)}">{m('parks.signIn')}</a>
+								<a href={boardSignInHref}>{m('parks.signIn')}</a>
 							</p>
 						{:else if probeFailed}
 							<p class="muted board-error" role="alert" data-testid="park-board-error">

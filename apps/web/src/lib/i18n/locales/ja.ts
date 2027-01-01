@@ -4858,6 +4858,7 @@ export const messages = {
 	"fuelPlan.sourceLink": "このページで設定",
 	"fuelPlan.sourceSettings": "設定から",
 	"fuelPlan.sourceDefault": "アプリの既定値",
+	"fuelPlan.ratesUnread": "保存した量を読み込めなかったため、アプリの既定値を使っています。",
 	"fuelPlan.disclaimer": "上の量から計算した計画用の合計であり、処方ではありません。レース当日の前に、長めの練習ランで補給を試してください。",
 	"fuelPlan.roadbookHint": "マーカー付きのコースを走りますか？ルートのロードブックでは、これらの合計を各エイドステーションに振り分けます。",
 	"fuelPlan.openRoutes": "ルートを開く",
