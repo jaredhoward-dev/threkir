@@ -5913,7 +5913,8 @@ export async function setEventPricing(
 export async function startEventCheckout(
 	eventId: string,
 	instanceStart: string,
-	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>
+	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>,
+	returnTo: { success: string; cancel: string }
 ): Promise<{ url: string }> {
 	const { data, error } = await supabase.functions.invoke('events-checkout', {
 		body: {
@@ -5923,7 +5924,9 @@ export async function startEventCheckout(
 				price_cents: shown.price_cents,
 				currency: shown.currency,
 				refund_policy: shown.refund_policy
-			}
+			},
+			success_url: returnTo.success,
+			cancel_url: returnTo.cancel
 		}
 	});
 	if (error) {

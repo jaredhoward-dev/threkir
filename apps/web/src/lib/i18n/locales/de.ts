@@ -5651,7 +5651,7 @@ export const messages = {
 	"upgrade.proFeatPlanAdjustSub": "Verpasst du eine Schlüsseleinheit, einen langen Lauf oder mehrere Tage am Stück, ändert Pro deine nächsten Läufe für dich, sobald du deinen Plan öffnest. In der kostenlosen Version schlägt der Plan eine Änderung vor und du tippst zum Übernehmen.",
 	"upgrade.proTrialNote": "Bietet dir der Store einen kostenlosen Testzeitraum an, zeigt die App vor dem Start den Preis, das Verlängerungsdatum und wie du kündigst.",
 	"upgrade.signInToUpgrade": "Melde dich an, um auf Pro upzugraden.",
-	"upgrade.manageWhereStarted": "Verwalte dein Abo dort, wo du es gestartet hast — App Store / Play Store / Abrechnungsportal.",
+	"upgrade.manageFailed": "Dein Abo konnte nicht geöffnet werden. Versuche es gleich noch einmal.",
 	"upgrade.noActiveWebSub": "Kein aktives Web-Abo gefunden — verwalte es stattdessen im App Store / Play Store.",
 	"upgrade.heroTitle": "Pro & Unterstützung",
 	"upgrade.heroTagline": "Threkir ist kostenlos für das, worauf es ankommt — Aufzeichnen, Routen, Pläne, Clubs, Importe. Pro passt deinen Zielrennen-Plan für dich an, wenn du eine Schlüsseleinheit, einen langen Lauf oder mehrere Tage am Stück verpasst, und erhöht das tägliche Coach-Limit (2 → 10 Nachrichten).",

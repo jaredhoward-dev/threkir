@@ -393,6 +393,9 @@ async function handleAccountUpdated(
       charges_enabled: account.chargesEnabled,
       payouts_enabled: account.payoutsEnabled,
       details_submitted: account.detailsSubmitted,
+      // An event without them must not blank what an earlier one recorded.
+      ...(account.country ? { country: account.country } : {}),
+      ...(account.defaultCurrency ? { default_currency: account.defaultCurrency } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq('stripe_connect_account_id', accountId);

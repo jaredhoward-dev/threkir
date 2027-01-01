@@ -76,10 +76,6 @@
  *     off, the coach assistant and the athlete's consent toggle stay hidden.
  *
  * NOT enforced (intentional):
- *   - PUBLIC_REVENUECAT_WEB_PORTAL_URL — the manage-subscription portal
- *     is optional. An empty value degrades the "Manage subscription"
- *     button to a "manage where you started it" hint rather than
- *     breaking the page.
  *   - PUBLIC_VAPID_PUBLIC_KEY may be unset (web push then reports itself
  *     unconfigured and no browser subscribes), but a value that IS set must be
  *     a 65-byte uncompressed P-256 point — see vapidPublicKeyProblem.
