@@ -1248,6 +1248,9 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   while the server or the phone works, and closes the request. The route on the map is not touched
   until a loop is ready, so Cancel, or an ask that finds no road ("Couldn't
   generate a … loop here"), leaves it whole, its notice and offers included.
+  When the server had refused a quiet-streets ask with a shorter quiet loop, that
+  offer outlives the phone's own failure: the notice says the same sentence
+  beside the offer, and Dismiss brings back what was said about the earlier route.
   Map taps, Undo, Clear, a drawing and the point list stay live: each stops the
   loop first, then acts on the earlier route, and Generate is on again at once.
   Changing Trail / Road / Straight stops it, and a banner says why. A late answer changes

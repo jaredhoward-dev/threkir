@@ -1056,6 +1056,60 @@ void main() {
       });
     }
 
+    testWidgets(
+        'a loop that finds no road keeps the shorter quiet loop the server '
+        'offered', (tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            asked.length == 1
+                ? first
+                : const RouteGenerateReply(
+                    strictFallbackReason: StrictFallbackReason.distance,
+                    shorterQuietLoop: ServedLoop(
+                      coordinates: _shorter,
+                      distanceM: 1500,
+                      crossings: [],
+                    ),
+                  ),
+        osrm: (_) => Future.error(const SocketException('offline')),
+      );
+      final failed = find.textContaining("Couldn't generate a 5.00 km loop here");
+      final offer = find.byKey(const Key('route-builder-use-shorter-loop'));
+
+      await generate(tester, preference: 'quiet_strict');
+      await run(tester, 2);
+      final earlier = draftPoints(tester);
+      await generate(tester, preference: 'quiet_strict');
+      await advanceUntil(tester, () => offer.evaluate().isNotEmpty,
+          describe: 'the shorter loop on offer');
+      await run(tester, 2);
+      expect(failed, findsOneWidget);
+      expect(find.text('Use the quiet loop (1.50 km)'), findsOneWidget);
+      // None of these is true with no loop drawn.
+      expect(find.textContaining('this loop may run along'), findsNothing);
+      expect(find.byTooltip('Keep this loop'), findsNothing);
+      expect(draftPoints(tester), earlier);
+
+      // Put away, the earlier route has its own notice back.
+      await tester.tap(find.byTooltip('Dismiss'));
+      await tester.pump();
+      expect(offer, findsNothing);
+      expect(draftPoints(tester), earlier);
+      expect(find.text('High Street: traffic signal'), findsOneWidget);
+
+      await generate(tester, preference: 'quiet_strict');
+      await advanceUntil(tester, () => offer.evaluate().isNotEmpty,
+          describe: 'the shorter loop on offer again');
+      await run(tester, 2);
+      await tester.ensureVisible(offer);
+      await tester.tap(offer);
+      await run(tester, 2);
+      expect(draftPoints(tester), _shorter.length);
+      expect(find.text('This loop crosses no busy roads.'), findsOneWidget);
+      expect(failed, findsNothing);
+    });
+
     testWidgets('a cancelled ask answering late does not end the next one',
         (tester) async {
       final replies = [

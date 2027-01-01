@@ -769,11 +769,23 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     if (!mounted || run.isOver) return;
     if (loop == null) {
       _stopGenerating();
-      showTopBanner(
-        context,
-        AppLocalizations.of(context)
-            .routeBuilderLoopFailed(formatDistanceForPref(ask.metres)),
-      );
+      final failed = AppLocalizations.of(context)
+          .routeBuilderLoopFailed(formatDistanceForPref(ask.metres));
+      // The server's shorter quiet loop needs no road from the phone, so it
+      // stays on offer, as web's `unserved` outcome does.
+      if (reply?.shorterQuietLoop != null) {
+        _showLoopNotice(_LoopNotice(
+          failed: failed,
+          shorterLoop: reply!.shorterQuietLoop,
+          allowedNotFound: reply.allowedStreetsNotFound ?? const [],
+          offersOtherStart: true,
+          earlier:
+              _loopNotice?.failed != null ? _loopNotice?.earlier : _loopNotice,
+        ));
+        _announceA11yState(failed);
+        return;
+      }
+      showTopBanner(context, failed);
       return;
     }
     _adoptLoop(
@@ -2880,6 +2892,8 @@ class _LoopNotice {
     this.movingStart = false,
     this.proUpsell = false,
     this.preferenceUnused = false,
+    this.failed,
+    this.earlier,
   });
 
   /// What to say about [reply], with a loop of [drawnM] on the map.
@@ -2980,17 +2994,26 @@ class _LoopNotice {
   /// A street preference was chosen and the phone's own loop ignores it.
   final bool preferenceUnused;
 
+  /// No loop was drawn, in the runner's words, with a [shorterLoop] on offer.
+  final String? failed;
+
+  /// What was said about the route still on the map, back once a [failed]
+  /// notice is put away.
+  final _LoopNotice? earlier;
+
   /// The runner keeps this loop: the choices go, and what is true of the loop
   /// (its crossings, that it may run along a busy road) stays.
-  _LoopNotice kept() => _LoopNotice(
-        servedStrict: servedStrict,
-        preferenceMissed: preferenceMissed,
-        reason: reason,
-        allowedUsed: allowedUsed,
-        allowedNotFound: allowedNotFound,
-        allowedUnreported: allowedUnreported,
-        allowedNotNeeded: allowedNotNeeded,
-      );
+  _LoopNotice? kept() => failed != null
+      ? earlier
+      : _LoopNotice(
+          servedStrict: servedStrict,
+          preferenceMissed: preferenceMissed,
+          reason: reason,
+          allowedUsed: allowedUsed,
+          allowedNotFound: allowedNotFound,
+          allowedUnreported: allowedUnreported,
+          allowedNotNeeded: allowedNotNeeded,
+        );
 
   bool get hasContent =>
       servedStrict != null ||
@@ -2998,7 +3021,8 @@ class _LoopNotice {
       reason != null ||
       missedLength != null ||
       movingStart ||
-      proUpsell;
+      proUpsell ||
+      failed != null;
 }
 
 /// "High Street: traffic signal", as the card and the map marker both say it.
@@ -3110,6 +3134,7 @@ class _LoopNoticeCard extends StatelessWidget {
     final runTwiceM = strict?.runTwiceM ?? 0;
     Widget line(String text) => Text(text, style: theme.textTheme.bodyMedium);
     final before = <String>[
+      ?notice.failed,
       if (notice.movingStart) l10n.routeBuilderLoopMoveMap,
       if (notice.preferenceUnused) l10n.routeBuilderLoopPreferenceNotApplied,
       if (notice.preferenceMissed) l10n.routeBuilderLoopPreferenceNotFollowed,
@@ -3226,7 +3251,9 @@ class _LoopNoticeCard extends StatelessWidget {
           IconButton(
             key: const Key('route-builder-keep-loop'),
             icon: const Icon(Icons.close),
-            tooltip: l10n.routeBuilderLoopKeep,
+            tooltip: notice.failed != null
+                ? l10n.commonDismiss
+                : l10n.routeBuilderLoopKeep,
             onPressed: onKeep,
           ),
       ],
