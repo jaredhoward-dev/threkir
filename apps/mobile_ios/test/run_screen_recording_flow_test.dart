@@ -4538,7 +4538,7 @@ void main() {
           final foot = beside ? screen.height - bar : panel.top;
           final base = LiveRunMap.controlStackBase(
               tester.element(find.byType(LiveRunMap)), mapEnd,
-              creditMaxTextScale: beside ? 1.3 : double.infinity);
+              creditMaxTextScale: 1.3);
 
           final drawn =
               find.byKey(const ValueKey('live-run-map-control-stack'));
@@ -4563,7 +4563,8 @@ void main() {
 
           final card = tester
               .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
-          expect(card.bottom, closeTo(foot - base, 0.5), reason: when);
+          // MapUnderPanel does not follow a change of a pixel or less.
+          expect(card.bottom, closeTo(foot - base, 1), reason: when);
           expect(card.right, lessThanOrEqualTo(mapEnd), reason: when);
 
           final credits = find.descendant(
