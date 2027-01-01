@@ -996,7 +996,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   }
 
   /// Read the run again before its track leaves this page, by a share, an
-  /// export or a route made of it (decisions § NUM-HELD). Held back now, or
+  /// export or a route made of it (decisions § 3697). Held back now, or
   /// not to be had, the page says so, with [noTrack] when given. An account or a phone that does not
   /// answer changes nothing, so offline the runner's own line still goes.
   Future<_TrackCheck> _recheckTrack({String? noTrack}) async {

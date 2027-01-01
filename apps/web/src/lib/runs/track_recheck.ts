@@ -1,5 +1,5 @@
 /// Reading a run again before its track leaves the page that shows it, by a
-/// share, an export or a route made of it (decisions § NUM-HELD). A page open
+/// share, an export or a route made of it (decisions § 3697). A page open
 /// since before a crop still holds what the runner took off. The phone's run
 /// page does the same over its own store.
 

@@ -123,7 +123,7 @@ bool takesAgeGrade(String? activityType) =>
 
 /// Whether a personal record can be graded, by the activity of the run that set
 /// it. Unlike a run, a record whose activity is not known takes no grade: the
-/// records cache holds walks and hikes too (decisions § NUM-GRADE).
+/// records cache holds walks and hikes too (decisions § 3698).
 bool recordTakesAgeGrade(String? activityType) =>
     activityType != null && takesAgeGrade(activityType);
 

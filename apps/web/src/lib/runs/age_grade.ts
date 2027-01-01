@@ -129,7 +129,7 @@ export function takesAgeGrade(activityType: string | null | undefined): boolean 
 /**
  * Whether a personal record can be graded, by the activity of the run that set
  * it. Unlike a run, a record whose activity is not known takes no grade: the
- * records cache holds walks and hikes too (decisions § NUM-GRADE).
+ * records cache holds walks and hikes too (decisions § 3698).
  */
 export function recordTakesAgeGrade(activityType: string | null | undefined): boolean {
 	return activityType != null && takesAgeGrade(activityType);

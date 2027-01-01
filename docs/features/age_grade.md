@@ -53,7 +53,7 @@ world-record-grade efforts exceed it.
 - **A record** in the records lists is graded by the activity of the run that set
   it, read with the record (`personal_records.run_id` to `runs.activity_type`).
   One whose activity is not known, because its run is gone, takes no grade
-  (`recordTakesAgeGrade`, decisions § NUM-GRADE).
+  (`recordTakesAgeGrade`, decisions § 3698).
 - **Age** must fall in the table's 5..99 range.
 - **An input that could not be read is said, not hidden.** When the profile or
   the settings read fails and the run could still have had a grade, run detail on
