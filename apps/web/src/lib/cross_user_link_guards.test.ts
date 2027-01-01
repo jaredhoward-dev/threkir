@@ -111,7 +111,7 @@ test('/runs/[id] keeps every owner-only control out of the non-owner branch', ()
 	);
 	assert.match(
 		src,
-		/const found = await recheckTrack\(shown, \{[\s\S]*?\n\t\t\trun: \(\) => fetchRunById\(shown\.id\),\n\t\t\}\);/,
+		/const found = await recheckTrack\(shown, \{[\s\S]*?\n\t\t\trun: \(\) => readWithin\(fetchRunById\(shown\.id\)\),\n\t\t\}\);/,
 		'the run read again before its track is used must come from fetchRunById too',
 	);
 	// …and `ownRun` may only ever come from that fetch. fetchRunById reports

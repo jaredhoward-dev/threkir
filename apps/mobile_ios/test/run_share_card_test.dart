@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -966,6 +967,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(saves, 0);
       expect(find.byType(RunShareCard), findsNothing);
+    });
+
+    testWidgets('a refusal closes the sheet from under an open menu, and the '
+        'menu is shut while the sheet asks', (tester) async {
+      var saves = 0;
+      final answer = Completer<bool>();
+      await openSheet(tester,
+          save: (_, _) async => saves++, unchanged: () => answer.future);
+      await tester.tap(find.text('Save to Photos'));
+      await tester.pump();
+      final menu = tester.widget<PopupMenuButton<String>>(
+          find.byType(PopupMenuButton<String>));
+      expect(menu.enabled, isFalse);
+      unawaited(showDialog<void>(
+        context: tester.element(find.byType(RunShareCard)),
+        builder: (_) => const Text('over the sheet'),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      answer.complete(false);
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.byType(RunShareCard), findsNothing);
+      expect(find.text('over the sheet'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
     });
 
     testWidgets(

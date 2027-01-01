@@ -558,7 +558,14 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
     final sheet = ModalRoute.of(context);
     final ok = await ask();
     if (!mounted) return false;
-    if (!ok && sheet != null && sheet.isCurrent) Navigator.pop(context);
+    if (!ok && sheet != null && sheet.isActive) {
+      // A menu can stand open over the sheet, and both go.
+      final navigator = Navigator.of(context);
+      while (!sheet.isCurrent) {
+        navigator.pop();
+      }
+      navigator.pop();
+    }
     return ok;
   }
 
@@ -1160,6 +1167,7 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
                     label: Text(l10n.shareCardShareLink),
                   ),
                 PopupMenuButton<String>(
+                  enabled: !_busy,
                   onSelected: _busy ? null : _shareFile,
                   itemBuilder: (context) => [
                     PopupMenuItem(

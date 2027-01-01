@@ -106,8 +106,12 @@
 		/// The line the video export records. It leaves the page, so it must be
 		/// a privacy-clipped source (`shareCardTrack`, `clip-public-track`,
 		/// `clip_route_for_viewer`); null means the clip cannot be made yet and
-		/// the export refuses. Omitted, the dialog offers no export.
-		videoSource?: () => Promise<{ points: PathPoint[]; noiseBandM?: number } | null>;
+		/// the export refuses; `stopped` means the page has said why there is
+		/// none. Omitted, the dialog offers no export.
+		videoSource?: () => Promise<{ points: PathPoint[]; noiseBandM?: number } | 'stopped' | null>;
+		/// Asked as the finished video is about to go: false when its line is
+		/// no longer the one to send, and the video is dropped.
+		videoUnchanged?: () => Promise<boolean>;
 		/// The end card's headline (the run's own distance and time, formatted
 		/// as the page formats them); the drawn line's length otherwise.
 		videoSummary?: string;
@@ -129,6 +133,7 @@
 		noiseBandM,
 		climbSource,
 		videoSource,
+		videoUnchanged = async () => true,
 		videoSummary,
 		requireExplicitConsent = false,
 		officialDistanceM = null,
@@ -682,6 +687,11 @@
 		video = { step: 'rendering', progress: 0 };
 		try {
 			const source = await videoSource();
+			if (videoAbort !== abort) return;
+			if (source === 'stopped') {
+				video = { step: 'idle' };
+				return;
+			}
 			if (!source) {
 				showToast(m('coursePreview.videoZonesUnknown'), 'error');
 				video = { step: 'idle' };
@@ -745,10 +755,19 @@
 		video = { step: 'idle' };
 	}
 
+	let savingVideo = false;
+
 	async function saveVideo() {
-		if (video.step !== 'ready') return;
-		const { blob } = video;
+		if (video.step !== 'ready' || savingVideo) return;
+		savingVideo = true;
+		const made = video;
+		const { blob } = made;
 		try {
+			if (!(await videoUnchanged())) {
+				if (video === made) cancelVideo();
+				return;
+			}
+			if (video !== made) return;
 			const { deliverVideo } = await import('#lib/video/encode_video.ts');
 			const how = await deliverVideo(blob, title, title);
 			if (how === 'downloaded') showToast(m('coursePreview.videoSaved'), 'success');
@@ -756,6 +775,8 @@
 			if ((e as { name?: string })?.name === 'AbortError') return;
 			console.error('course preview: video share failed', e);
 			showToast(m('coursePreview.videoFailed'), 'error');
+		} finally {
+			savingVideo = false;
 		}
 	}
 
