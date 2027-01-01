@@ -11,7 +11,8 @@ import { USER_A } from '../fixtures/users';
  * window, up to the browser's 200 % text (WCAG 1.4.4). The heading, the chat's
  * header, the composer and the guided runs left it about 100 px of an upright phone
  * and 32 px of a 1024 × 600 window. There the page scrolls as one and the
- * composer stays; the chat list opens above the chat, not beside it.
+ * composer stays; the chat list opens above the chat, not beside it, and does so
+ * wherever the chat column is too narrow for both.
  */
 test.use({ storageState: USER_A.storageStatePath });
 
@@ -136,6 +137,23 @@ for (const locale of ['en', 'de'] as const) {
 			});
 		}
 	}
+
+	test(`the chat list opens above a narrow chat column, in ${locale}`, async ({ page, context, mockRoute }) => {
+		await acceptCookieConsent(context);
+		await setStorageOnLoad(page, { local: { locale } });
+		await answerInLines(page, mockRoute);
+		for (const [width, height] of [
+			[900, 800],
+			[1024, 650],
+			[1024, 768],
+			[1180, 820],
+		]) {
+			await expectConversation(page, width, height, 16, 1 / 2);
+			await expectListLeavesComposer(page, width, height, 16);
+			await page.locator('.thread-row').first().click();
+			await expect(page.locator('.sidebar-toggle')).toHaveAttribute('aria-expanded', 'false');
+		}
+	});
 
 	test(`1366 × 768 shows the conversation at 150 % text, in ${locale}`, async ({ page, context, mockRoute }) => {
 		await acceptCookieConsent(context);
