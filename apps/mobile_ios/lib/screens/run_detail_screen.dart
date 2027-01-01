@@ -408,7 +408,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
     final load = ++_visibilityLoads;
-    bool current() => mounted && load == _visibilityLoads;
+    bool current() => load == _visibilityLoads;
     if (_audienceRead) setState(() => _audienceRead = false);
     final ({bool isPublic, bool followersOnly})? cols;
     try {
@@ -417,7 +417,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           .timeout(kBackendLoadTimeout);
     } catch (e) {
       debugPrint('run visibility fetch failed: $e');
-      if (current()) {
+      if (mounted && current()) {
         setState(() {
           _sharesFailed = true;
           _audienceRead = true;
@@ -425,7 +425,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       }
       return;
     }
-    if (!current()) return;
+    if (!mounted || !current()) return;
     final isPublic = cols?.isPublic ?? false;
     final followersOnly = cols?.followersOnly ?? false;
     final before = _isPublic;
@@ -453,7 +453,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       sharesFailed = true;
       debugPrint('run shares fetch failed: $e');
     }
-    if (!current()) return;
+    if (!mounted || !current()) return;
     setState(() {
       if (!isPublic && _isPublic == before) {
         _isPublic = false;
