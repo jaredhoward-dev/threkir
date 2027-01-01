@@ -28,6 +28,8 @@ let merges: PrefsBag[] = [];
 let sends: (MergeParams & { name: string })[] = [];
 /// How far the server's clock is ahead of this device's.
 let serverAheadMs = 0;
+/// The highest number the server has seen on the sender's line.
+let lineKnown: number | null = null;
 let notApplied: string[] = [];
 const serverNow = (): number => (Date.now() + serverAheadMs) * 1000;
 let readClock = (): Answer => ({ data: serverNow(), error: null });
@@ -70,7 +72,7 @@ const read = {
 				}
 				merges.push(params.p_changes);
 				const answer = await onMerge(merges.length, params.p_changes);
-				return answer.data === null ? answer : { ...answer, data: { clock_us: serverNow(), prefs: answer.data, not_applied: notApplied } };
+				return answer.data === null ? answer : { ...answer, data: { clock_us: serverNow(), prefs: answer.data, not_applied: notApplied, line_n: lineKnown } };
 			},
 		};
 		return request;
@@ -120,6 +122,7 @@ beforeEach(() => {
 	sends = [];
 	serverAheadMs = 0;
 	notApplied = [];
+	lineKnown = null;
 	readClock = () => ({ data: serverNow(), error: null });
 	signedInAs = user;
 	getSession = readSignIn;
@@ -569,6 +572,43 @@ test('the numbers go on after a reload and start a new line after a sign-out', a
 	settings.dropUserCache(user);
 	await updateUniversal(user, { locale: 'es' });
 	assert.notEqual(sends.at(-1)?.p_line, before?.p_line);
+});
+
+test('a browser put back to an earlier state goes on under a new line, and its change is kept', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await updateUniversal(user, { locale: 'fr' });
+	const old = sends.at(-1);
+	onMerge = (call, changes) => {
+		notApplied = call === 2 ? ['locale', 'privacy_zones'] : [];
+		return { data: { ...changes }, error: null };
+	};
+	lineKnown = 500;
+	await assert.rejects(
+		updateUniversal(user, { locale: 'de', map_style: 'dark', privacy_zones: [], privacy_zones_from: [] }),
+		(e: { keys?: readonly string[] }) => {
+			assert.deepEqual(e.keys, ['privacy_zones']);
+			return true;
+		},
+	);
+	const [refused, again] = sends.slice(-2);
+	assert.equal(sends.length, 3);
+	assert.deepEqual(again.p_changes, { locale: 'de' }, 'only what its number lost is sent again');
+	assert.equal(refused.p_line, old?.p_line);
+	assert.notEqual(again.p_line, old?.p_line);
+	assert.equal(again.p_n, refused.p_n);
+	assert.equal(again.p_change_id, `${refused.p_change_id}/line`);
+	assert.equal(again.p_made_us, refused.p_made_us);
+	lineKnown = null;
+	await updateUniversal(user, { locale: 'es' });
+	assert.deepEqual([sends.at(-1)?.p_line, sends.at(-1)?.p_n], [again.p_line, (again.p_n ?? 0) + 1]);
+});
+
+test('a change that lost to a newer one of another device is not sent again', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	notApplied = ['locale'];
+	lineKnown = 1;
+	await assert.rejects(updateUniversal(user, { locale: 'fr' }));
+	assert.equal(sends.length, 1);
 });
 
 test('a refused token on the clock reading reaches the person, and drops nothing that waits', async () => {

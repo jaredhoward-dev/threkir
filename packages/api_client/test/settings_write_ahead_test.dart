@@ -38,6 +38,9 @@ class _Server extends http.BaseClient {
   /// When false the merge is answered without being applied.
   bool Function(int call)? applies;
 
+  /// The highest number the server has seen on the sender's line.
+  int? lineKnown;
+
   bool _tooFar(Map<dynamic, dynamic> sent) {
     sends.add(Map<String, dynamic>.from(sent));
     return ((sent['p_sent_us'] as int) - clockUs).abs() > 30000000;
@@ -88,6 +91,7 @@ class _Server extends http.BaseClient {
           'clock_us': clockUs,
           'prefs': merge.isDevice ? device : universal,
           'not_applied': notApplied,
+          'line_n': lineKnown,
         };
       }
     } else if (request.url.path.contains('user_device_settings')) {
@@ -736,6 +740,35 @@ void main() {
     await (await _open(server, cache)).updateUniversal({'locale': 'es'});
     expect(server.sends.last['p_line'], isNot(line),
         reason: 'a phone that lost its count starts a new line');
+  });
+
+  test('a phone put back to an earlier state goes on under a new line', () async {
+    final cache = _StoredCache();
+    final server = _Server();
+    final service = await _open(server, cache);
+    await service.updateUniversal({'locale': 'fr'});
+    final first = server.sends.length;
+    server
+      ..lineKnown = 500
+      ..applies = ((call) => call != first + 1)
+      ..answer = (call, _) {
+        server.notApplied = call == first + 1 ? ['locale'] : [];
+        return null;
+      };
+    await service.updateUniversal({'locale': 'de', 'map_style': 'dark'});
+    expect(server.sends, hasLength(first + 2));
+    final [refused, again] = server.sends.sublist(first);
+    expect(again['p_changes'], {'locale': 'de'},
+        reason: 'only what its number lost is sent again');
+    expect(again['p_line'], isNot(refused['p_line']));
+    expect(again['p_n'], refused['p_n']);
+    expect(again['p_change_id'], '${refused['p_change_id']}/line');
+    expect(server.universal['locale'], 'de');
+    expect(cache.queued, isEmpty);
+    server.lineKnown = null;
+    await (await _open(server, cache)).updateUniversal({'locale': 'es'});
+    expect(server.sends.last['p_line'], again['p_line']);
+    expect(server.sends.last['p_n'], (again['p_n'] as int) + 1);
   });
 
   test('a slow first reading of the clock is taken again', () async {

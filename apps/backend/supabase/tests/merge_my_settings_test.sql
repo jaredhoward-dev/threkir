@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(112);
+select plan(116);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -339,6 +339,17 @@ select pg_temp.numbered('{"locale": "de"}', 20, 'phone', 4);
 select is(pg_temp.pref('locale'), '"de"'::jsonb, 'for any setting');
 select pg_temp.numbered('{"locale": "es"}', 10, 'phone2', 9);
 select is(pg_temp.pref('locale'), '"de"'::jsonb, 'another device''s number says nothing');
+
+-- A device put back to an earlier state counts again from there.
+select pg_temp.numbered('{"map_style": "dark"}', 60, 'restored', 50);
+select is((pg_temp.numbered('{"map_style": "light"}', 0, 'restored', 7)) - 'prefs' - 'clock_us',
+  '{"not_applied": ["map_style"], "line_n": 50}'::jsonb,
+  'a number the device has passed is refused, and the answer says how far it had counted');
+select is((pg_temp.numbered('{"map_style": "light"}', 0, 'renamed', 7)) -> 'not_applied', '[]'::jsonb,
+  'under a new line its change is taken');
+select is(pg_temp.pref('map_style'), '"light"'::jsonb, 'and stored');
+select is((pg_temp.numbered('{"map_style": "dark"}', 30, 'renamed2', 6)) -> 'not_applied', '["map_style"]'::jsonb,
+  'while one made earlier than what is held is still refused');
 
 -- A time that cannot be trusted takes the narrower audience.
 select merge_my_settings('{"privacy_default": "public", "discoverable_in_search": true, "strava_auto_share": true,

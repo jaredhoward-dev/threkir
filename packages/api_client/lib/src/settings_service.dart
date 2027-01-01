@@ -370,6 +370,9 @@ class SettingsChangeStamp {
   final int? ahead;
   final int? heard;
 
+  SettingsChangeStamp onLine(String line) =>
+      SettingsChangeStamp(line: line, n: n, ahead: ahead, heard: heard);
+
   Map<String, dynamic> toJson() => {
         'line': line,
         'n': n,
@@ -438,6 +441,14 @@ class PendingSettingsChange {
   final String id;
   final SettingsChangeStamp? stamp;
   final bool storedWithoutId;
+
+  PendingSettingsChange onLine(String line) => PendingSettingsChange(
+        isDevice: isDevice,
+        changes: changes,
+        id: id,
+        stamp: stamp?.onLine(line),
+        storedWithoutId: storedWithoutId,
+      );
 
   static final Random _random = Random();
   static int _made = 0;
@@ -1120,9 +1131,7 @@ class SettingsService {
     final held = store == null
         ? mine
         : store.readLine(userId, _deviceId);
-    final on = held?.line ??
-        Random().nextInt(1 << 32).toRadixString(36) +
-            Random().nextInt(1 << 32).toRadixString(36);
+    final on = held?.line ?? _newLine();
     final next = (
       line: on,
       n: max(held?.n ?? 0, mine?.line == on ? mine!.n : 0) + 1,
@@ -1155,6 +1164,50 @@ class SettingsService {
     _madeSteady[change.id] = _steady.elapsedMicroseconds;
     return change;
   }
+
+  /// A line the server knows further than this phone has counted: the phone was
+  /// put back to an earlier state (a restored backup), so its next numbers read
+  /// as old ones. It goes on counting under a new name, and a change made under
+  /// the old one is then ordered by its time. Mirrors web's
+  /// `stampAfterRestore`.
+  static final Map<String, String> _renamed = {};
+
+  Future<SettingsChangeStamp?> _stampAfterRestore(
+      String userId, SettingsChangeStamp stamp, Object? known) async {
+    final store = _orderStore;
+    if (!_renamed.containsKey(stamp.line)) {
+      final held = store?.readLine(userId, _deviceId);
+      final mine = _line;
+      final counted = [
+        stamp.n,
+        if (held?.line == stamp.line) held!.n,
+        if (mine?.line == stamp.line) mine!.n,
+      ].reduce(max);
+      if (known is! num || known <= counted) return null;
+      final line = _newLine();
+      _renamed[stamp.line] = line;
+      if (mine?.line == stamp.line) _line = (line: line, n: mine!.n);
+      try {
+        if (held?.line == stamp.line) {
+          await store?.writeLine(userId, _deviceId, (line: line, n: held!.n));
+        }
+        final queue = _cache.readPending(userId, _deviceId);
+        if (queue.any((c) => c.stamp?.line == stamp.line)) {
+          await _cache.replacePending(userId, _deviceId, [
+            for (final c in queue)
+              c.stamp?.line == stamp.line ? c.onLine(line) : c,
+          ]);
+        }
+      } catch (e) {
+        debugPrint('settings: a new line was not saved: ${safeErrorLabel(e)}');
+      }
+    }
+    return stamp.onLine(_renamed[stamp.line]!);
+  }
+
+  static String _newLine() =>
+      Random().nextInt(1 << 32).toRadixString(36) +
+      Random().nextInt(1 << 32).toRadixString(36);
 
   /// When [change] was made on the server's clock, and whether that is known.
   /// It is when the phone's clock was not moved between the making and now:
@@ -1341,10 +1394,16 @@ class SettingsService {
   Future<({Object? prefs, List<String> lost})> _mergeInOrder(
     String userId,
     PendingSettingsChange change,
-    Future<Object?> Function(Map<String, dynamic> times) merge, {
+    Map<String, dynamic> changes,
+    Future<Object?> Function(Map<String, dynamic> params) merge, {
     String? answeredAs,
   }) async {
     final store = _orderStore;
+    final whole = answeredAs ?? change.id;
+    var id = whole;
+    var stamp = change.stamp;
+    var asked = changes;
+    var kept = const <String>[];
     _clock.restore(store?.readClock(userId));
     for (var tries = 1; tries <= _clockTries; tries++) {
       await _readClock(userId);
@@ -1353,14 +1412,13 @@ class SettingsService {
       final sentUs = _clock.at(sent);
       if (sentUs == null) break;
       final made = _dated(change);
-      final stamp = change.stamp;
       final answer = await merge({
-        'p_change_id': answeredAs ?? change.id,
+        'p_changes': asked,
+        'p_change_id': id,
         'p_made_us': made.madeUs,
         'p_sent_us': sentUs,
         'p_certain': made.certain,
-        if (stamp != null) 'p_line': stamp.line,
-        if (stamp != null) 'p_n': stamp.n,
+        if (stamp != null) ...{'p_line': stamp.line, 'p_n': stamp.n},
       });
       if (answer is! Map) continue;
       _hear(answer['clock_us'], sent);
@@ -1373,14 +1431,30 @@ class SettingsService {
         }
       }
       if (answer.containsKey('prefs')) {
-        final lost = answer['not_applied'];
-        return (
-          prefs: answer['prefs'] as Object?,
-          lost: [
-            if (lost is List)
-              for (final key in lost) key.toString(),
-          ],
-        );
+        final refused = answer['not_applied'];
+        final lost = [
+          if (refused is List)
+            for (final key in refused) key.toString(),
+        ];
+        // Zones are not ordered by number, so another line changes nothing.
+        final again = {
+          for (final key in lost)
+            if (key != zonesKey && asked.containsKey(key)) key: asked[key],
+        };
+        final moved = stamp != null && again.isNotEmpty && id == whole
+            ? await _stampAfterRestore(userId, stamp, answer['line_n'])
+            : null;
+        if (moved == null) {
+          return (prefs: answer['prefs'] as Object?, lost: [...kept, ...lost]);
+        }
+        kept = [
+          for (final key in lost)
+            if (!again.containsKey(key)) key,
+        ];
+        asked = again;
+        stamp = moved;
+        id = '$whole/line';
+        tries = 0;
       }
     }
     // Nothing was stored, and nothing is wrong with the change: it stays
@@ -1400,10 +1474,9 @@ class SettingsService {
     final answer = await _mergeInOrder(
       userId,
       change,
-      (times) => _client.rpc<Object?>(
-        'merge_my_settings_in_order',
-        params: <String, dynamic>{'p_changes': changes, ...times},
-      ),
+      changes,
+      (params) => _client.rpc<Object?>('merge_my_settings_in_order',
+          params: params),
       answeredAs: answeredAs,
     );
     final merged = answer.prefs;
@@ -1423,14 +1496,14 @@ class SettingsService {
     final answer = await _mergeInOrder(
       userId,
       change,
-      (times) => _client.rpc<Object?>(
+      changes,
+      (params) => _client.rpc<Object?>(
         'merge_my_device_settings_in_order',
         params: <String, dynamic>{
           'p_device_id': _deviceId,
-          'p_changes': changes,
           'p_platform': _platform,
           'p_label': _label,
-          ...times,
+          ...params,
         },
       ),
     );

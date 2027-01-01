@@ -19,7 +19,10 @@
 --     so no device can lock a key.
 --   * A device also numbers its changes (`p_line`, `p_n`). Over a key it was the
 --     last to change, its own numbers decide and no clock does. A change that
---     comes again (the answer was lost) changes nothing.
+--     comes again (the answer was lost) changes nothing. An answer holds the
+--     highest number known on the line (`line_n`): a device that has not
+--     counted that far was put back to an earlier state, and goes on under a
+--     new line.
 --   * `p_certain` false says the device's clock was moved, or may have been,
 --     since the change was made, so its time is a guess. A setting that decides
 --     who sees or reaches the runner then takes the narrower of the two values
@@ -315,7 +318,7 @@ create trigger user_profiles_settings_times_on_withdrawal
   execute function private.settings_times_on_consent_withdrawal();
 
 -- One change to one bag, `p_device_id` null for the universal one. `p_made_us`
--- null means now. Returns {prefs, not_applied}: the bag as it stands afterwards,
+-- null means now. Returns {prefs, not_applied, line_n}: the bag as it stands afterwards,
 -- and the keys of the change that do not hold what it asked for.
 create or replace function private.merge_settings_in_order(
   p_user_id uuid,
@@ -544,7 +547,8 @@ begin
     values (p_user_id, v_bag, v_times)
     on conflict (user_id, bag) do update set times = excluded.times;
   end if;
-  return jsonb_build_object('prefs', v_new, 'not_applied', to_jsonb(v_not));
+  return jsonb_build_object('prefs', v_new, 'not_applied', to_jsonb(v_not),
+    'line_n', (select max((e.value ->> 2)::bigint) from jsonb_each(v_times) e where e.value ->> 1 = p_line));
 end;
 $$;
 
@@ -615,7 +619,7 @@ as $$
     and abs(private.settings_clock_us()::numeric - p_sent_us) <= 30000000, false);
 $$;
 
--- Answers {clock_us, prefs, not_applied}, or {clock_us} alone when nothing was applied because
+-- Answers {clock_us, prefs, not_applied, line_n}, or {clock_us} alone when nothing was applied because
 -- `p_sent_us` is missing or not close to the clock: the client sends again.
 create or replace function public.merge_my_settings_in_order(
   p_changes jsonb,

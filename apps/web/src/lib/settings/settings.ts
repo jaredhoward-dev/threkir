@@ -209,6 +209,36 @@ function nextStamp(cache: PrefsCache, userId: string, deviceId: string): ChangeS
 	return { ...next, ...(clock && { ahead: serverClock.ahead ?? 0, heard: clock.heard }) };
 }
 
+/// A line the server knows further than this browser has counted: the browser
+/// was put back to an earlier state (a restored profile), so its next numbers
+/// read as old ones. It goes on counting under a new name, and a change made
+/// under the old one is then ordered by its time.
+const renamed = new Map<string, string>();
+
+function stampAfterRestore(
+	cache: PrefsCache,
+	userId: string,
+	deviceId: string,
+	stamp: ChangeStamp,
+	known: unknown,
+): ChangeStamp | null {
+	const held = cache.readLine(userId, deviceId);
+	const mine = lines.get(userId);
+	if (!renamed.has(stamp.line)) {
+		const counted = [held, mine].map((l) => (l?.line === stamp.line ? l.n : stamp.n));
+		if (!(Number(known) > Math.max(...counted))) return null;
+		const line = Math.random().toString(36).slice(2);
+		renamed.set(stamp.line, line);
+		const under = <T extends ChangeLine>(l: T): T => (l.line === stamp.line ? { ...l, line } : l);
+		if (held) cache.writeLine(userId, deviceId, under(held));
+		if (mine) lines.set(userId, under(mine));
+		cache.updatePending(userId, deviceId, (queue) =>
+			queue.map((c) => (c.stamp ? { ...c, stamp: under(c.stamp) } : c)),
+		);
+	}
+	return { ...stamp, line: renamed.get(stamp.line) ?? stamp.line };
+}
+
 /// When the change was made on the server's clock, and whether that is known.
 /// It is when the clock was not moved between the making and now: the
 /// difference from the server's is what it was then, or this page saw both
@@ -625,7 +655,7 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 		}
 		await pushOrQueue({
 			push: async () => {
-				const answer = await pushUniversal(cache, userId, waiting.change, left);
+				const answer = await pushUniversal(cache, userId, deviceId, waiting.change, left);
 				lost = answer.lost;
 				landed(cache, userId, deviceId, waiting, left, answer.stamped);
 			},
@@ -789,12 +819,18 @@ async function readClock(authorization: string, signal: AbortSignal): Promise<Me
 async function mergeInOrder(
 	cache: PrefsCache,
 	userId: string,
+	deviceId: string,
 	change: PendingChange & { id: string },
-	merge: (times: MergeTimes, authorization: string, signal: AbortSignal) => PromiseLike<MergeAnswer>,
+	changes: PrefsBag,
+	merge: (p_changes: ReturnType<typeof wireDelta>, times: MergeTimes, authorization: string, signal: AbortSignal) => PromiseLike<MergeAnswer>,
 	answeredAs: string = change.id,
 ): Promise<MergeAnswer> {
 	return sendAs(userId, async (authorization, signal) => {
 		serverClock.restore(cache.readClock(userId));
+		let { stamp } = change;
+		let asked = changes;
+		let id = answeredAs;
+		let kept: string[] = [];
 		for (let tries = 1; tries <= CLOCK_TRIES; tries++) {
 			signal.throwIfAborted();
 			const refused = await readClock(authorization, signal);
@@ -804,20 +840,31 @@ async function mergeInOrder(
 			const sentUs = serverClock.at(sent);
 			if (sentUs === null) break;
 			const times: MergeTimes = {
-				p_change_id: answeredAs,
+				p_change_id: id,
 				p_made_us: madeUs,
 				p_sent_us: sentUs,
 				p_certain: certain,
-				...(change.stamp && { p_line: change.stamp.line, p_n: change.stamp.n }),
+				...(stamp && { p_line: stamp.line, p_n: stamp.n }),
 			};
-			const res = await merge(times, authorization, signal);
+			const res = await merge(wireDelta(asked), times, authorization, signal);
 			if (res.error) return res;
 			const answer = asBag(res.data);
 			hearClock(answer?.clock_us, sent);
 			cache.writeClock(userId, serverClock.state);
 			if (answer && 'prefs' in answer) {
 				const lost = Array.isArray(answer.not_applied) ? answer.not_applied.map(String) : [];
-				return { ...res, data: answer.prefs, lost };
+				// Zones are not ordered by number, so another line changes nothing.
+				const again = lost.filter((key) => key !== ZONES_KEY && key in asked);
+				const moved =
+					stamp && again.length > 0 && id === answeredAs
+						? stampAfterRestore(cache, userId, deviceId, stamp, answer.line_n)
+						: null;
+				if (!moved) return { ...res, data: answer.prefs, lost: [...kept, ...lost] };
+				kept = lost.filter((key) => !again.includes(key));
+				asked = Object.fromEntries(again.map((key) => [key, asked[key]]));
+				stamp = moved;
+				id = `${answeredAs}/line`;
+				tries = 0;
 			}
 		}
 		// Nothing was stored, and nothing is wrong with the change: it stays queued.
@@ -842,6 +889,7 @@ interface Pushed {
 async function pushUniversal(
 	cache: PrefsCache,
 	userId: string,
+	deviceId: string,
 	change: PendingChange & { id: string },
 	changes: PrefsBag,
 	answeredAs?: string,
@@ -849,10 +897,12 @@ async function pushUniversal(
 	const res = await mergeInOrder(
 		cache,
 		userId,
+		deviceId,
 		change,
-		(times, authorization, signal) =>
+		changes,
+		(p_changes, times, authorization, signal) =>
 			supabase
-				.rpc('merge_my_settings_in_order', { p_changes: wireDelta(changes), ...times })
+				.rpc('merge_my_settings_in_order', { p_changes, ...times })
 				.setHeader('Authorization', authorization)
 				.abortSignal(signal),
 		answeredAs,
@@ -878,11 +928,11 @@ async function pushDevice(
 	if (!deviceIsSaved()) return { stamped: false, lost: [] };
 	// Same atomic merge as pushUniversal; the insert arm needs platform
 	// (NOT NULL) + label, matching the auto-provision row.
-	const res = await mergeInOrder(cache, userId, change, (times, authorization, signal) =>
+	const res = await mergeInOrder(cache, userId, deviceId, change, changes, (p_changes, times, authorization, signal) =>
 		supabase
 			.rpc('merge_my_device_settings_in_order', {
 				p_device_id: deviceId,
-				p_changes: wireDelta(changes),
+				p_changes,
 				p_platform: detectPlatform(),
 				p_label: deviceLabel(),
 				...times,
@@ -931,7 +981,7 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 				whole = c === change.changes;
 				// Another id for the part sent without the refused values: the whole
 				// change, sent by a tab still waiting on it, must be refused too.
-				const answer = await pushUniversal(cache, userId, named, c, whole ? named.id : `${named.id}/rest`);
+				const answer = await pushUniversal(cache, userId, deviceId, named, c, whole ? named.id : `${named.id}/rest`);
 				if (answer.stamped) answered.universal = true;
 				lost = answer.lost;
 			});

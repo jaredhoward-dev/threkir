@@ -249,6 +249,12 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     same line the number decides, not the time. A change sent again (its answer
     was lost) changes nothing and is answered with what is held: the server
     remembers the last 50 answered change ids.
+  - **A device put back to an earlier state starts a new line.** A phone
+    restored from its own backup, or a restored browser profile, counts again
+    from an old number, so its changes would read as old ones and be refused.
+    Each answer holds the highest number known on the line (`line_n`); a device
+    that has not counted that far renames its line, in its waiting changes too,
+    and sends what was refused again under id `<id>/line`, ordered by time.
   - **A time the client cannot vouch for is sent as `p_certain: false`.** It
     vouches when its clock differs from the server's by what it did when the
     change was made, or when the same page or app run saw as much time pass on
@@ -304,8 +310,9 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     offline; and a phone that loses its stored number starts a new line, so its
     earlier changes are then ordered by time alone;
     and an iPhone restored from another's backup shares its device id, line and
-    number with the old one, so if both go on being used their changes are
-    ordered by number (Android's are not backed up).
+    number with the old one: while both are used, their changes are ordered by
+    number until the one that has counted less is refused and starts its own
+    line (Android's are not backed up).
 - **On read**: merge `user_device_settings.prefs` on top of
   `user_settings.prefs`, fall back to the default in this doc.
 - **Web: tell the runner's other open tabs** (decisions § 3559).
