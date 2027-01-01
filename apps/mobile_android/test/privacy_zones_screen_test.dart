@@ -1121,13 +1121,16 @@ class _MergeServer extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     Object body = <String, dynamic>{};
-    if (request.url.path.contains('/rpc/merge_')) {
+    final clockUs = DateTime.now().microsecondsSinceEpoch;
+    if (request.url.path.endsWith('/rpc/settings_clock_us')) {
+      body = clockUs;
+    } else if (request.url.path.contains('/rpc/merge_')) {
       merges++;
       await hold?.future;
       answered++;
       if (offline) throw http.ClientException('Failed host lookup');
-      body = (jsonDecode((request as http.Request).body) as Map)['p_changes']
-          as Object;
+      final sent = jsonDecode((request as http.Request).body) as Map;
+      body = {'clock_us': clockUs, 'prefs': sent['p_changes']};
     }
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body))),

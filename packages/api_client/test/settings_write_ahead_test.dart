@@ -21,16 +21,33 @@ class _Server extends http.BaseClient {
   Map<String, dynamic> universal = {};
   Map<String, dynamic> device = {};
   final List<_Merge> merges = [];
+  final List<Map<String, dynamic>> sends = [];
+
+  /// How far this server's clock is ahead of the phone's.
+  Duration ahead = Duration.zero;
+  bool clockRefused = false;
+  int get clockUs => DateTime.now().add(ahead).microsecondsSinceEpoch;
   FutureOr<Object?> Function(int call, _Merge merge)? answer;
 
   /// When false the merge is answered without being applied.
   bool Function(int call)? applies;
 
+  bool _tooFar(Map<dynamic, dynamic> sent) {
+    sends.add(Map<String, dynamic>.from(sent));
+    return ((sent['p_sent_us'] as int) - clockUs).abs() > 30000000;
+  }
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     Object? body = <String, dynamic>{'prefs': universal};
     var status = 200;
-    if (request.url.path.contains('/rpc/merge_')) {
+    if (request.url.path.endsWith('/rpc/settings_clock_us')) {
+      body = clockRefused ? _refused : clockUs;
+      if (clockRefused) status = 403;
+    } else if (request.url.path.contains('/rpc/merge_') &&
+        _tooFar(jsonDecode((request as http.Request).body) as Map)) {
+      body = {'clock_us': clockUs};
+    } else if (request.url.path.contains('/rpc/merge_')) {
       final sent = jsonDecode((request as http.Request).body) as Map;
       final merge = (
         isDevice: request.url.path.contains('merge_my_device_settings'),
@@ -52,7 +69,10 @@ class _Server extends http.BaseClient {
                 SettingsService.applyPrefsChanges(universal, merge.changes);
           }
         }
-        body = merge.isDevice ? device : universal;
+        body = {
+          'clock_us': clockUs,
+          'prefs': merge.isDevice ? device : universal,
+        };
       }
     } else if (request.url.path.contains('user_device_settings')) {
       body = <String, dynamic>{'prefs': device};
@@ -411,5 +431,105 @@ void main() {
       'g1': {'distance_m': 5000},
     });
     expect(cache.queued, isEmpty);
+  });
+
+  /// Within two seconds of [time] on the server's clock.
+  Matcher near(DateTime time) => closeTo(time.microsecondsSinceEpoch, 2000000);
+
+  test('a change is sent with its id and the time it was made, on the '
+      "server's clock", () async {
+    for (final ahead in const [Duration(days: 3), Duration(days: -1)]) {
+      final server = _Server()..ahead = ahead;
+      final service = await _open(server, _StoredCache());
+      await service.updateUniversal({'locale': 'de'});
+      await service.updateDevice({'map_style': 'dark'});
+      expect(server.sends, hasLength(2));
+      for (final sent in server.sends) {
+        expect(sent['p_made_us'], near(DateTime.now().add(ahead)));
+        expect(sent['p_change_id'], isNotEmpty);
+      }
+      // The clocks are set apart while the app runs: the answer that applies
+      // nothing corrects it, and the same change goes out again.
+      server.ahead = ahead + const Duration(hours: 5);
+      await service.updateUniversal({'locale': 'fr'});
+      expect(server.sends, hasLength(4));
+      expect(server.sends[2]['p_change_id'], server.sends[3]['p_change_id']);
+      expect(server.sends[3]['p_made_us'],
+          near(DateTime.now().add(server.ahead)));
+      expect(server.merges, hasLength(3));
+      expect(service.universal['locale'], 'fr');
+    }
+  });
+
+  test('a change queued an hour ago is dated an hour ago, and one with no '
+      'time as older than all', () async {
+    final hourAgo = DateTime.now().subtract(const Duration(hours: 1));
+    final cache = _StoredCache()
+      ..pending = jsonEncode([
+        {
+          'isDevice': false,
+          'changes': {'map_style': 'dark'},
+        },
+        {
+          'id': '${hourAgo.microsecondsSinceEpoch.toRadixString(36)}-0-abc',
+          'isDevice': false,
+          'changes': {'locale': 'de'},
+        },
+      ]);
+    final server = _Server();
+    await (await _open(server, cache)).load();
+    expect(server.sends[0]['p_made_us'], 0);
+    expect(server.sends[1]['p_made_us'], near(hourAgo));
+    expect(cache.queued, isEmpty);
+  });
+
+  test('changes made in one tick keep their order', () {
+    final times = [
+      for (var i = 0; i < 200; i++)
+        PendingSettingsChange(isDevice: false, changes: {'n': i}).madeAtUs,
+    ];
+    expect(times, [...times.toSet()]..sort());
+  });
+
+  test('a change the server holds a newer value for shows the newer one',
+      () async {
+    final server = _Server()
+      ..universal = {'privacy_default': 'private'}
+      ..applies = (_) => false;
+    final cache = _StoredCache();
+    final service = await _open(server, cache);
+    await service.updateUniversal({'privacy_default': 'public'});
+    expect(service.universal['privacy_default'], 'private');
+    expect(cache.queued, isEmpty);
+  });
+
+  test('a clock that cannot be read leaves the change queued', () async {
+    final cache = _StoredCache();
+    final server = _Server()..clockRefused = true;
+    final service = await _open(server, cache);
+    await service.updateUniversal({'locale': 'fr'});
+    expect(server.merges, isEmpty);
+    expect(cache.queued, [
+      {'locale': 'fr'},
+    ]);
+    expect(service.universal['locale'], 'fr');
+  });
+
+  test('goals queued again behind a clear carry the time of the change that '
+      'stored them', () {
+    final kept = withoutSupersededSettings(
+      [
+        PendingSettingsChange(
+            isDevice: false, changes: {SettingsKeys.runGoals: null}),
+      ],
+      isDevice: false,
+      stored: {
+        SettingsKeys.runGoals: {
+          'g1': {'distance_m': 1},
+        },
+      },
+      storedAtUs: 1700000000000000,
+    );
+    expect(kept.last.madeAtUs, 1700000000000000);
   });
 }
