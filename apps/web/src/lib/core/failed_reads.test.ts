@@ -840,3 +840,31 @@ test('the new-event form does not say "no session plans" when they could not be 
 	before(form, '{#if sessionPlansFailed}', "m('session.event.planEmptyHint')");
 	assert.match(form, /handsFocus\(loadSessionPlans,/);
 });
+
+// Each of these once borrowed another list's failure line.
+for (const [path, line, borrowed] of [
+	['routes/plans/library/[id]/+page.svelte', 'planLibrary.planLoadError', 'planLibrary.loadError'],
+	['routes/collections/[slug]/+page.svelte', 'collections.detailLoadFailed', 'collections.loadFailed'],
+	['lib/components/NotificationsList.svelte', 'notificationsList.loadFailed', 'profile.loadError'],
+	['lib/components/RunPhotos.svelte', 'runPhotos.loadFailed', 'runs.loadFailed'],
+	['lib/components/RoutePhotos.svelte', 'runPhotos.loadFailed', 'routesPage.loadError'],
+	['lib/components/ClubPhotos.svelte', 'runPhotos.loadFailed', 'socialClubs.loadErrorText'],
+	['lib/components/SegmentsPanel.svelte', 'segments.loadFailed', 'routesPage.loadError'],
+	['lib/components/SegmentsPanel.svelte', 'segments.leaderboardFailed', 'routesPage.loadError'],
+	['lib/components/RunSegmentEfforts.svelte', 'segments.loadFailed', 'runs.loadFailed'],
+	['lib/components/RouteConditions.svelte', 'routeConditions.loadFailed', 'routesPage.loadError'],
+	['lib/components/RunSocial.svelte', 'socialFeed.engagementLoadFailed', 'runs.loadFailed'],
+	['lib/components/CheckpointManager.svelte', 'checkpoint.listLoadFailed', 'checkpoint.loadFailed'],
+]) {
+	test(`${path} names what it could not read with ${line}`, () => {
+		const text = read(path);
+		assert.ok(text.includes(`'${line}'`), line);
+		assert.ok(!text.includes(`'${borrowed}'`), borrowed);
+	});
+}
+
+test('a session plan that could not be put on a class does not say a session was not saved', () => {
+	const save = fnOf(read(EVENT_PAGE), 'saveAttach');
+	assert.match(save, /'session\.event\.planFailed'/);
+	assert.doesNotMatch(save, /'session\.saveFailed'/);
+});

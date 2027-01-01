@@ -230,7 +230,7 @@
 		<div class="error-banner" role="alert">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('routesPage.loadError')}</strong>
+				<strong>{m('routeConditions.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline btn-sm conditions-retry" onclick={handsFocus(load, ['.conditions-retry', '.conditions-header h3'])}>{m('routesPage.retry')}</button>

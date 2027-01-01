@@ -189,7 +189,7 @@
 		<p class="state">{m('planLibrary.loading')}</p>
 	{:else if loadError}
 		<div class="state error">
-			<p>{m('planLibrary.loadError')}</p>
+			<p>{m('planLibrary.planLoadError')}</p>
 			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['.state.error button', '#main-content h1'])}>
 				{m('planLibrary.retry')}
 			</button>
