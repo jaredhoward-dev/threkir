@@ -602,7 +602,10 @@ class SettingsSyncService extends ChangeNotifier {
     _applyVoiceFeedbackEnabled(prefs);
     final intervalKm = prefs[SettingsKeys.voiceFeedbackIntervalKm];
     if (intervalKm is num) {
-      final metres = (intervalKm * 1000).round();
+      // 0 is the activity's own interval. A negative or a few metres, which
+      // older clients took, would leave it unset or speak without pause.
+      final stored = (intervalKm * 1000).round();
+      final metres = stored < 100 ? 0 : stored;
       if (metres != preferences.splitIntervalMetres) {
         preferences.setSplitIntervalMetres(metres);
       }

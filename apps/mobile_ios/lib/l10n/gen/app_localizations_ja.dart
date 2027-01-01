@@ -11326,7 +11326,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsPageDisplay => '単位と表示';
 
   @override
-  String get prefsPageDisplaySummary => '言語、テーマ、距離と体重の単位、ペースの表示形式、地図、元に戻せる時間。';
+  String get prefsPageDisplaySummary => '言語、テーマ、距離と体重の単位、地図、元に戻せる時間。';
 
   @override
   String get prefsPageRecording => '記録と音声';

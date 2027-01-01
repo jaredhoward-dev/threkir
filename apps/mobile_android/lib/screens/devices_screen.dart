@@ -21,6 +21,7 @@ import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
+import '../l10n/number_format.dart';
 import '../activity_type_labels.dart' show activityTypeLabelFor;
 import '../preferences.dart' show UnitFormat, activeDistanceUnit;
 import '../typed_decimal.dart';
@@ -644,9 +645,15 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
           setState(() => _numError = l10n.devicesEnterNumber);
           return;
         }
-        value = activeDistanceUnit == DistanceUnit.mi
-            ? parsed * kMetresPerMile / 1000
-            : parsed;
+        final miles = activeDistanceUnit == DistanceUnit.mi;
+        final km = miles ? parsed * kMetresPerMile / 1000 : parsed;
+        if (km < 0.1 || km > 10) {
+          setState(() => _numError = l10n.prefsValueOutOfRange(
+              formatTrimmed(0.1, activeLocaleTag),
+              formatTrimmed(miles ? 6.2 : 10, activeLocaleTag)));
+          return;
+        }
+        value = km;
       default:
         return;
     }

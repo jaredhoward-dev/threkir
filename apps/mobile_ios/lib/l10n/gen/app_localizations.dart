@@ -18231,7 +18231,7 @@ abstract class AppLocalizations {
   /// What the Units & display page holds, under its row on You
   ///
   /// In en, this message translates to:
-  /// **'Language, theme, distance and weight units, pace format, maps and the undo timer.'**
+  /// **'Language, theme, distance and weight units, maps and the undo timer.'**
   String get prefsPageDisplaySummary;
 
   /// Title of the Recording & voice preferences page and its row on You

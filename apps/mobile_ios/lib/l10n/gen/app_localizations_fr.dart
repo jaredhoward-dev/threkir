@@ -12346,7 +12346,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Langue, thème, unités de distance et de poids, format d\'allure, cartes et délai d\'annulation.';
+      'Langue, thème, unités de distance et de poids, cartes et délai d\'annulation.';
 
   @override
   String get prefsPageRecording => 'Enregistrement et voix';

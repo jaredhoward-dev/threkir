@@ -12304,7 +12304,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Sprache, Design, Distanz- und Gewichtseinheiten, Tempoformat, Karten und das Zeitfenster für Rückgängig.';
+      'Sprache, Design, Distanz- und Gewichtseinheiten, Karten und das Zeitfenster für Rückgängig.';
 
   @override
   String get prefsPageRecording => 'Aufzeichnung & Ansagen';

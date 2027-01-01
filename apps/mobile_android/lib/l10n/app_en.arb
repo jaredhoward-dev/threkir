@@ -15738,7 +15738,7 @@
   "@prefsPageDisplay": {
     "description": "Title of the Units & display preferences page and its row on You"
   },
-  "prefsPageDisplaySummary": "Language, theme, distance and weight units, pace format, maps and the undo timer.",
+  "prefsPageDisplaySummary": "Language, theme, distance and weight units, maps and the undo timer.",
   "@prefsPageDisplaySummary": {
     "description": "What the Units & display page holds, under its row on You"
   },

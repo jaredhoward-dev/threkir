@@ -4,6 +4,8 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { setStorageOnLoad } from '../fixtures/helpers';
+import { setUserSetting } from '../fixtures/simulate';
 
 /**
  * /settings/devices — per-device prefs registry. Each browser mints a
@@ -235,6 +237,62 @@ test.describe('/settings/devices', () => {
 		await expect(setting.locator('option', { hasText: 'Map style' })).toHaveCount(1);
 		await expect(setting.locator('option', { hasText: 'Pace format' })).toHaveCount(0);
 	});
+
+	for (const [unit, locale, shown, max, tooFar, typed, stored] of [
+		['km', 'de', '0,5 km', '10', '10.5', '0.25', 0.25],
+		['mi', 'en', '0.31 mi', '6.2', '6.3', '1', 1.609344],
+	] as const) {
+		test(`the voice interval is shown and typed in ${unit}, stored in km`, async ({ page }) => {
+			const admin = getAdminClient();
+			const deviceId = `${PLANTED_DEVICE_PREFIX}interval-${unit}-${Date.now()}`;
+			const { error } = await admin.from('user_device_settings').insert({
+				user_id: USER_A.id,
+				device_id: deviceId,
+				platform: 'android',
+				label: 'Interval fixture',
+				prefs: { voice_feedback_interval_km: 0.5 },
+			});
+			if (error) throw error;
+			const setUnit = async (preferred_unit: 'km' | 'mi') => {
+				await setUserSetting(USER_A.id, 'preferred_unit', preferred_unit);
+				const res = await admin.from('user_profiles').update({ preferred_unit }).eq('id', USER_A.id);
+				if (res.error) throw res.error;
+			};
+			await setUnit(unit);
+			try {
+				await setStorageOnLoad(page, { local: { locale } });
+				await page.goto('/settings/devices');
+				const row = rowByLabel(page, 'Interval fixture');
+				await expect(row).toBeVisible({ timeout: 10_000 });
+				await row.locator('.override-link').click();
+				await expect(row.locator('.override-value')).toHaveText(shown);
+
+				await row.locator('button.override-add-btn').click();
+				const dialog = page.getByRole('dialog');
+				await dialog.locator('select').first().selectOption('voice_feedback_interval_km');
+				const field = dialog.locator('input[type="number"]');
+				await expect(dialog.locator('.unit')).toHaveText(unit);
+				await expect(field).toHaveAttribute('max', max);
+				const save = dialog.locator('.btn-primary');
+				for (const refused of ['', '0', '-1', tooFar]) {
+					await field.fill(refused);
+					await save.click();
+					await expect(dialog, `"${refused}" was taken`).toBeVisible();
+					expect(await field.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false);
+				}
+				await field.fill(typed);
+				await save.click();
+				await expect(dialog).toBeHidden();
+				const [saved] = await readRows(
+					'interval after save',
+					admin.from('user_device_settings').select('prefs').eq('user_id', USER_A.id).eq('device_id', deviceId),
+				);
+				expect((saved.prefs as { voice_feedback_interval_km: number }).voice_feedback_interval_km).toBeCloseTo(stored, 9);
+			} finally {
+				await setUnit('km');
+			}
+		});
+	}
 
 	test('clearing an override keeps a pref the device wrote after the page loaded', async ({ page }) => {
 		// The Clear used to write back this page's snapshot of the bag minus

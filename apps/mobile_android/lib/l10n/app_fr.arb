@@ -3179,7 +3179,7 @@
   "discardChangesBusy": "Enregistrement en cours. Vous pourrez quitter une fois terminé.",
   "prefsTitle": "Préférences",
   "prefsPageDisplay": "Unités et affichage",
-  "prefsPageDisplaySummary": "Langue, thème, unités de distance et de poids, format d'allure, cartes et délai d'annulation.",
+  "prefsPageDisplaySummary": "Langue, thème, unités de distance et de poids, cartes et délai d'annulation.",
   "prefsPageRecording": "Enregistrement et voix",
   "prefsPageRecordingSummary": "L'activité par défaut d'un nouvel enregistrement et ce que votre téléphone ou votre montre annonce pendant la course.",
   "prefsPageTraining": "Entraînement",

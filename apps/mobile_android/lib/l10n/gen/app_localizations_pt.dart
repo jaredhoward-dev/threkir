@@ -12307,7 +12307,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Idioma, tema, unidades de distância e peso, formato de ritmo, mapas e o tempo para desfazer.';
+      'Idioma, tema, unidades de distância e peso, mapas e o tempo para desfazer.';
 
   @override
   String get prefsPageRecording => 'Gravação e voz';
@@ -42530,7 +42530,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsPageDisplaySummary =>
-      'Idioma, tema, unidades de distância e peso, formato de ritmo, mapas e o tempo para desfazer.';
+      'Idioma, tema, unidades de distância e peso, mapas e o tempo para desfazer.';
 
   @override
   String get prefsPageRecording => 'Gravação e voz';
