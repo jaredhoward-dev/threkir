@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSearchField, ListSkeleton, SheetScaffold;
+    show ActionListTile, AppSearchField, ListSkeleton, SheetScaffold;
 
 import '../audience_level.dart';
 import '../auth_error.dart';
@@ -513,6 +513,7 @@ class _AudienceSheetState extends State<AudienceSheet> {
               key: const ValueKey('audience-search'),
               controller: _search,
               hint: l10n.audienceSearchHint,
+              hintMaxLines: 6,
               clearTooltip: l10n.commonClearSearch,
               onChanged: (_) => setState(() {}),
             ),
@@ -523,12 +524,12 @@ class _AudienceSheetState extends State<AudienceSheet> {
               )
             else
               for (final p in matches)
-                ListTile(
+                ActionListTile(
                   key: ValueKey('audience-person-${p.id}'),
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.person_outline),
                   title: Text(_nameOf(l10n, p.displayName)),
-                  trailing: sharedIds.contains(p.id)
+                  action: sharedIds.contains(p.id)
                       ? Text(l10n.audienceAlreadyShared)
                       : TextButton(
                           onPressed: _pendingPerson == null && !_columnsFailed
