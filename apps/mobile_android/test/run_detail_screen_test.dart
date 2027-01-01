@@ -177,13 +177,16 @@ class _SlowShareApi extends ApiClient {
     calls += 1;
     await gate.future;
   }
+
+  @override
+  Future<bool?> audienceSharingEnabled() async => false;
 }
 
 /// Signed-in fake with audience sharing switched on and a private run that
 /// is shared with nobody, so Share opens the "Who can see this" sheet.
 class _AudienceShareApi extends _SlowShareApi {
   @override
-  Future<bool> audienceSharingEnabled() async => true;
+  Future<bool?> audienceSharingEnabled() async => true;
 
   @override
   Future<({bool isPublic, bool followersOnly})?> fetchAudienceColumns(
@@ -280,6 +283,9 @@ class _MakePrivateApi extends ApiClient {
       (isPublic: isPublic, followersOnly: false);
 
   @override
+  Future<bool?> audienceSharingEnabled() async => false;
+
+  @override
   Future<void> makeRunPrivate(String runId) async {
     calls += 1;
     if (shouldThrow) throw Exception('offline');
@@ -297,9 +303,6 @@ class _VisibilityApi extends _MakePrivateApi {
   }
 
   @override
-  Future<bool> audienceSharingEnabled() async => false;
-
-  @override
   Future<void> makeRunPublic(String runId) async {
     publicCalls += 1;
   }
@@ -313,12 +316,18 @@ class _SharesApi extends _VisibilityApi {
   final List<ShareRecipient>? shares;
 
   @override
-  Future<bool> audienceSharingEnabled() async => true;
+  Future<bool?> audienceSharingEnabled() async => true;
 
   @override
   Future<List<ShareRecipient>> fetchShares(
           ShareableKind kind, String id) async =>
       shares ?? (throw Exception('down'));
+}
+
+/// The check for whether audience sharing is on fails.
+class _SharingUnknownApi extends _VisibilityApi {
+  @override
+  Future<bool?> audienceSharingEnabled() async => null;
 }
 
 /// A private run whose line is in the cloud and cannot be downloaded.
@@ -1403,6 +1412,18 @@ void main() {
       testWidgets('a share list that could not be read is not called private',
           (tester) async {
         await pumpVisibility(tester, _SharesApi(null));
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(
+          find.descendant(of: chip, matching: find.text('Who can see this')),
+          findsOneWidget,
+        );
+        expect(find.descendant(of: chip, matching: find.text('Private')),
+            findsNothing);
+      });
+
+      testWidgets('a failed check of whether sharing is on is not read as private',
+          (tester) async {
+        await pumpVisibility(tester, _SharingUnknownApi());
         final chip = find.byKey(const ValueKey('run-visibility-chip'));
         expect(
           find.descendant(of: chip, matching: find.text('Who can see this')),

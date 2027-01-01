@@ -406,8 +406,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
     final audienceOn = await api.audienceSharingEnabled();
     var shareCount = 0;
-    var sharesFailed = false;
-    if (audienceOn) {
+    var sharesFailed = audienceOn == null;
+    if (audienceOn == true) {
       try {
         shareCount = (await api.fetchShares(ShareableKind.run, run.id)).length;
       } catch (e) {
@@ -417,7 +417,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
     if (!mounted) return;
     setState(() {
-      _audienceOn = audienceOn;
+      _audienceOn = audienceOn != false;
       _shareCount = shareCount;
       _sharesFailed = sharesFailed;
     });
@@ -3655,7 +3655,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _shareRunLinkOnce(ApiClient api) async {
     final link = audienceLinkUrl(ShareableKind.run, run.id);
-    if (await api.audienceSharingEnabled()) {
+    if (await api.audienceSharingEnabled() != false) {
       if (!mounted) return;
       final choice = await showAudienceSheet(
         context,
