@@ -661,7 +661,16 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // changes-only read, import and Strava repairs, gym save marks) bring it to 3079,
 // again with no dependency change and the same 301 KB largest chunk. CI has not
 // built it yet: 3079 + the usual 6 KB of cover.
-export const MAX_CODE_KB = 3085;
+// Raised for PR #1760 on top of PR #1761: a session stopped for now and picked up
+// again, the web session voice, failed reads that say so on the live, share,
+// profile and Coach pages, map buttons laid out in the visible map, import counts
+// and a Coach answer that is not charged twice. Route-level code only, no
+// dependency added (the glob and minimatch pins moved, both build-time); the
+// largest chunk reads 266 KB on both sides. CI measured 3058 KB before #1761 and
+// 3066 after it. A Mac build reads 3081 KB across 778 files for this PR alone
+// and 3090 merged. 3090 + the 7 KB between a Mac and CI noted above + the usual
+// 6 KB of cover.
+export const MAX_CODE_KB = 3103;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
