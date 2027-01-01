@@ -22,6 +22,30 @@ class ZipMemberTooLarge extends ImportRefused {
             'File too large: it unpacks to more than ${maxBytes ~/ (1024 * 1024)} MB');
 }
 
+/// The members of the zip in [input], with nothing unpacked.
+///
+/// `ZipDecoder` inflates a member marked as a symbolic link whole while it
+/// lists the archive, to read where the link points, so a small zip could
+/// unpack to any size before [readZipMember] is asked for anything. This lists
+/// the same directory and leaves the links out: nothing imported here is one.
+Archive openZipArchive(InputStream input) {
+  final archive = Archive();
+  for (final header in (ZipDirectory()..read(input)).fileHeaders) {
+    final file = header.file!;
+    final name = file.filename;
+    if (_isSymbolicLink(header) || archive.find(name) != null) continue;
+    archive.add(name.endsWith('/') || name.endsWith(r'\')
+        ? ArchiveFile.directory(name)
+        : ArchiveFile.file(name, file.uncompressedSize, file));
+  }
+  return archive;
+}
+
+/// A Unix file type of "link", which means that only in a zip made on Unix.
+bool _isSymbolicLink(ZipFileHeader header) =>
+    header.versionMadeBy >> 8 == 3 &&
+    (header.externalFileAttributes >> 16) & 0xf000 == 0xa000;
+
 /// The unpacked bytes of [file], or null when the archive holds none.
 ///
 /// `ArchiveFile.readBytes` inflates a member whole, and the library's own

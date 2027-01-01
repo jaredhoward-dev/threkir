@@ -98,7 +98,7 @@ Map<String, Uint8List> readStravaArchiveMembers(
     String zipPath, List<String> paths) {
   final input = InputFileStream(zipPath);
   try {
-    final archive = ZipDecoder().decodeStream(input);
+    final archive = openZipArchive(input);
     final prefix = StravaArchiveReader._prefixOf(
         StravaArchiveReader._findActivityList(archive));
     final wanted = {for (final p in paths) '$prefix$p': p};
@@ -340,7 +340,7 @@ class StravaArchiveReader {
     _withoutMap.addAll(withoutMap);
     _unsureMap.addAll(unsureMap);
     final input = InputFileStream(path);
-    final archive = ZipDecoder().decodeStream(input);
+    final archive = openZipArchive(input);
     final list = _findActivityList(archive);
     if (list == null) {
       throw const ImportRefused(ImportRefusalKind.notStravaExport,
