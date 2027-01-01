@@ -124,12 +124,19 @@ Future<bool?> _pumpSheet(
 }
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final (width, scale) in [
+    (360.0, 1.0),
+    (360.0, 1.5),
+    (360.0, 2.0),
+    (320.0, 1.0),
+    (320.0, 1.5),
+    (320.0, 2.0),
+  ]) {
     testWidgets(
-        'German labels and errors are shown whole on a small phone at '
+        'German labels and errors are shown whole on a $width dp phone at '
         '${scale}x text', (tester) async {
       await loadAppFont();
-      tester.view.physicalSize = const Size(360, 640);
+      tester.view.physicalSize = Size(width, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(

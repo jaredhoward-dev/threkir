@@ -25,7 +25,9 @@ import '../lib/social_service.dart' show ClubView;
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
+import 'app_font.dart';
 import 'map_page_seat.dart';
+import 'prompt_whole.dart';
 import 'pump_until.dart';
 import 'screen_rules.dart';
 import 'shell_harness.dart';
@@ -1595,4 +1597,42 @@ void main() {
       expect(pendingStartRunWithRoute.value, isNull);
     });
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('an owner reads the switch titles and the tag hint whole in '
+        'German at ${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      tester.view.physicalSize = const Size(360, 3000);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RouteDetailScreen(
+          route: _route(waypoints: [
+            for (var i = 0; i < 4; i++)
+              cm.Waypoint(lat: 39.96 + i * .002, lng: -75.18),
+          ]),
+          routeStore: LocalRouteStore(),
+          preferences: prefs,
+          apiClient: _ThrowingTagsApi(),
+          isOwner: true,
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      final l10n = lookupAppLocalizations(const Locale('de'));
+      for (final text in [
+        l10n.routeDetailSaveForOfflineTitle,
+        l10n.audienceTitle,
+        l10n.routeDetailAddTagHint,
+      ]) {
+        expectPromptWhole(tester, text);
+      }
+    });
+  }
 }

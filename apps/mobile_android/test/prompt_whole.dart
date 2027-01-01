@@ -19,6 +19,22 @@ void expectPromptWhole(WidgetTester tester, String prompt) {
   final text = find.text(prompt, skipOffstage: false);
   expect(text, findsOneWidget);
   final paragraph = tester.renderObject<RenderParagraph>(find.descendant(
-      of: text, matching: find.byType(RichText), skipOffstage: false));
+      of: text,
+      matching: find.byType(RichText, skipOffstage: false),
+      skipOffstage: false));
   expect(paragraph.didExceedMaxLines, isFalse, reason: '"$prompt" is cut');
+}
+
+/// Fails when the words on [button] are drawn past its edges.
+void expectButtonWhole(WidgetTester tester, Finder button) {
+  final label = find.descendant(of: button, matching: find.byType(RichText));
+  final paragraph = tester.renderObject<RenderParagraph>(label);
+  final words = paragraph.text.toPlainText();
+  expect(paragraph.didExceedMaxLines, isFalse, reason: '"$words" is cut');
+  final box = tester.getRect(button);
+  final text = tester.getRect(label);
+  final needed = paragraph.getMaxIntrinsicHeight(text.width);
+  expect(text.height, greaterThanOrEqualTo(needed),
+      reason: '"$words" is cut at the top and bottom');
+  expect(box.expandToInclude(text), box, reason: '"$words" leaves its button');
 }

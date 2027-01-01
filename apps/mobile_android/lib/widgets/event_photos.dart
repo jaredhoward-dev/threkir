@@ -463,7 +463,10 @@ class _EventPhotosState extends State<EventPhotos> {
                     size: 18, color: cs.onSurfaceVariant),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(l10n.eventPhotosTitle(visibleCount),
+                  child: Text(
+                      _loadFailed && _photos.isEmpty
+                          ? l10n.runPhotosTitle
+                          : l10n.eventPhotosTitle(visibleCount),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium),

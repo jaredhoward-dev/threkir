@@ -5,11 +5,13 @@ import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMenuButton, EmptyState, ListSkeleton, PageHeader;
+    show AppMenuButton, AppTheme, EmptyState, ListSkeleton, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/devices_screen.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -395,4 +397,27 @@ void main() {
       }
     });
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('a device row shows its whole name and last-seen line in '
+        'German at ${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DevicesScreen(
+            api: _DevicesApi(), currentDeviceId: 'this-device-id'),
+      ));
+      await tester.pumpAndSettle();
+      expectPromptWhole(
+          tester, 'Pixel 9 Pro XL with a very long custom device name');
+      final seen = find.textContaining('Zuletzt gesehen', skipOffstage: false);
+      for (final line in tester.widgetList<Text>(seen).toList()) {
+        expectPromptWhole(tester, line.data!);
+      }
+    });
+  }
 }

@@ -125,4 +125,49 @@ void main() {
       expect(a.width, 288);
     });
   });
+
+  group('NamedField', () {
+    Future<TextField> pump(WidgetTester tester, double width) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: NamedField(
+                label: 'Phone (optional)',
+                decoration: const InputDecoration(errorText: 'No'),
+                builder: (decoration) => TextField(decoration: decoration),
+              ),
+            ),
+          ),
+        ),
+      ));
+      return tester.widget<TextField>(find.byType(TextField));
+    }
+
+    testWidgets('a name that fits rests in the field', (tester) async {
+      final field = await pump(tester, 400);
+      expect(field.decoration!.labelText, 'Phone (optional)');
+      expect(field.decoration!.floatingLabelBehavior, isNull);
+      expect(field.decoration!.errorText, 'No');
+    });
+
+    testWidgets('a name that fits only above the border stays there',
+        (tester) async {
+      final field = await pump(tester, 230);
+      expect(field.decoration!.labelText, 'Phone (optional)');
+      expect(field.decoration!.floatingLabelBehavior,
+          FloatingLabelBehavior.always);
+    });
+
+    testWidgets('a name too long for either sits over the field',
+        (tester) async {
+      final field = await pump(tester, 160);
+      expect(field.decoration!.labelText, isNull);
+      expect(field.decoration!.errorText, 'No');
+      expect(tester.getBottomLeft(find.text('Phone (optional)')).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(TextField)).dy));
+    });
+  });
 }

@@ -20,7 +20,9 @@ import 'package:flutter/material.dart';
 /// The header is capped at [headerMaxFraction] of the body's height and
 /// scrolls inside that cap: at large text a plan-change card would otherwise
 /// outgrow a phone and push the composer off the bottom. The cap is a share of the space the body has, not of the
-/// screen, so it shrinks with the keyboard up.
+/// screen, so it shrinks with the keyboard up. A footer taller than the whole
+/// body (the composer at 2x text over the keyboard on a small phone) scrolls in
+/// it rather than running under the keyboard.
 ///
 /// A [drawer] (the Coach's chat history) opens from the start edge. The bar
 /// still shows Back on a pushed route, which a drawer's implied menu button
@@ -89,42 +91,50 @@ class ConversationPage extends StatelessWidget {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SafeArea(
-                top: false,
-                left: false,
-                right: false,
-                bottom: footer == null,
-                child: header == null
-                    ? body
-                    : LayoutBuilder(
-                        builder: (context, constraints) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight:
-                                    constraints.maxHeight * headerMaxFraction,
+        child: LayoutBuilder(
+          builder: (context, room) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  bottom: footer == null,
+                  child: header == null
+                      ? body
+                      : LayoutBuilder(
+                          builder: (context, constraints) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight:
+                                      constraints.maxHeight * headerMaxFraction,
+                                ),
+                                child: SingleChildScrollView(child: header),
                               ),
-                              child: SingleChildScrollView(child: header),
-                            ),
-                            Expanded(child: body),
-                          ],
+                              Expanded(child: body),
+                            ],
+                          ),
                         ),
-                      ),
+                ),
               ),
-            ),
-            if (footer != null)
-              SafeArea(
-                top: false,
-                left: false,
-                right: false,
-                child: footer,
-              ),
-          ],
+              if (footer != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: room.maxHeight),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: SafeArea(
+                      top: false,
+                      left: false,
+                      right: false,
+                      child: footer,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

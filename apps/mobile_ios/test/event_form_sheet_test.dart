@@ -1039,4 +1039,26 @@ void main() {
       expect(find.textContaining('result='), findsNothing);
     });
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('the form names its fields whole in German at ${scale}x text',
+        (tester) async {
+      await loadAppFont();
+      await _openSheet(tester,
+          locale: const Locale('de'), theme: AppTheme.light);
+      await tester.binding.setSurfaceSize(null);
+      useSmallPhone(tester, scale);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpAndSettle();
+      for (final name in [
+        'Beschreibung (optional)',
+        'Treffpunkt (optional)',
+        'Distanz (km)',
+        'Dauer (Min)',
+        lookupAppLocalizations(const Locale('de')).eventFormCapacityHint,
+      ]) {
+        expectPromptWhole(tester, name);
+      }
+    });
+  }
 }

@@ -72,7 +72,7 @@ class _ClubVerificationStatusCardState
       subtitle: line.isEmpty
           ? l10n.clubVerificationStatusWebHint
           : '$line\n${l10n.clubVerificationStatusWebHint}',
-      subtitleMaxLines: 4,
+      subtitleMaxLines: 10,
       trailing: _failed
           ? IconButton(
               tooltip: l10n.clubVerificationStatusRetry,

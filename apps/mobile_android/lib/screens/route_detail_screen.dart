@@ -1050,7 +1050,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               saved
                   ? l10n.routeDetailSavedForOffline
                   : l10n.routeDetailSaveForOfflineTitle,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -1563,7 +1562,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                               : narrower == null
                                   ? l10n.routeDetailPrivateRoute
                                   : l10n.audienceTitle,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -3080,26 +3078,28 @@ class _RouteTagsRowState extends State<_RouteTagsRow> {
               onDeleted: widget.isOwner && !_saving ? () => _remove(t) : null,
             ),
           if (widget.isOwner)
-            SizedBox(
-              width: 120,
-              child: TextField(
-                controller: _controller,
-                buildCounter:
-                    charLimitCounter(_controller, 24, onlyOver: true),
-                enabled: !_saving,
-                style: theme.textTheme.bodySmall,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _add(),
-                decoration: InputDecoration(
-                  hintText: AppLocalizations.of(context).routeDetailAddTagHint,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: theme.colorScheme.outline),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 120),
+              child: IntrinsicWidth(
+                child: TextField(
+                  controller: _controller,
+                  buildCounter:
+                      charLimitCounter(_controller, 24, onlyOver: true),
+                  enabled: !_saving,
+                  style: theme.textTheme.bodySmall,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _add(),
+                  decoration: InputDecoration(
+                    hintText: AppLocalizations.of(context).routeDetailAddTagHint,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide(color: theme.colorScheme.outline),
+                    ),
                   ),
                 ),
               ),

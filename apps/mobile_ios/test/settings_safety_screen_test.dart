@@ -7,12 +7,14 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, ListSkeleton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_safety_screen.dart';
 import '../lib/settings_sync.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 import 'pump_until.dart';
 import 'raced_settings.dart';
 import 'worst_case_layout.dart';
@@ -1598,4 +1600,48 @@ void main() {
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Safety');
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('the contact fields name themselves whole in German at '
+        '${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const SettingsSafetyScreen(api: null),
+      ));
+      await tester.pumpAndSettle();
+      expectPromptWhole(tester, 'E-Mail des Kontakts');
+      expectPromptWhole(tester, 'Telefon für SMS (optional)');
+    });
+
+    testWidgets('Remove on a contact shows its whole word in German at '
+        '${scale}x text', (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsSafetyScreen(
+          api: _ContactListApi([
+            SafetyContact(
+              id: 'a',
+              contactEmail: 'sam@example.com',
+              createdAt: DateTime.utc(2026, 5, 1),
+            ),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final remove = find.widgetWithText(TextButton, 'Entfernen');
+      await tester.scrollUntilVisible(remove, 200,
+          scrollable: find.byType(Scrollable).first);
+      expectButtonWhole(tester, remove);
+    });
+  }
 }
