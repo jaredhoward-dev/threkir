@@ -1090,6 +1090,8 @@
 			}
 		} finally {
 			busy = false;
+			// The composer's prompt and the reply's buttons change height here.
+			if (viewingArchiveAt == null) void scrollToBottom();
 			await loadArchives();
 		}
 	}
