@@ -18,7 +18,6 @@ import {
 	checkBudgets,
 	collectEmitted,
 	consentLeaks,
-	gzipKb,
 	isCodeFile,
 	localeTags,
 	renderSummary,
@@ -364,8 +363,9 @@ test('collectEmitted walks nested output and returns every emitted file', () => 
 	}
 });
 
-test('gzipKb rounds a part-kilobyte up', () => {
-	assert.equal(gzipKb(Buffer.alloc(0)), 1);
+test('the code total adds bytes and rounds once, not once per file', () => {
+	const extraCode = Array.from({ length: 10 }, (_, i) => ({ path: `_app/immutable/chunks/small-${i}.js`, kb: 1, bytes: 300 }));
+	assert.equal(checkBudgets(fixture({ extraCode })).summary.codeKb, 2057 + 3);
 });
 
 test('the summary states the catalogue total without gating on it', () => {

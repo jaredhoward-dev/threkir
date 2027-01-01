@@ -716,7 +716,7 @@ export const CORE_PART = 'core';
 
 /**
  * @typedef {{ file?: string }} ManifestEntry
- * @typedef {{ path: string, kb: number }} EmittedFile
+ * @typedef {{ path: string, kb: number, bytes?: number }} EmittedFile
  * @typedef {{ budget: string, message: string }} BudgetError
  */
 
@@ -729,11 +729,6 @@ export const SENTINEL_PROPERTY =
 /** @param {string} text */
 export function catalogueSentinel(text) {
 	return SENTINEL_PROPERTY.exec(text)?.[0] ?? null;
-}
-
-/** @param {Buffer} buf */
-export function gzipKb(buf) {
-	return Math.ceil(gzipSync(buf).length / 1024);
 }
 
 /// `<tag>/<part>` -> emitted file, both as the manifest spells them.
@@ -848,9 +843,11 @@ export function collectEmitted(root) {
 				walk(abs);
 				continue;
 			}
+			const bytes = gzipSync(readFileSync(abs)).length;
 			out.push({
 				path: abs.slice(root.length + 1).split(sep).join('/'),
-				kb: gzipKb(readFileSync(abs)),
+				kb: Math.ceil(bytes / 1024),
+				bytes,
 			});
 		}
 	};
@@ -961,7 +958,10 @@ export function checkBudgets({
 				`directory or a build that stopped before its client bundle.`,
 		});
 	}
-	const codeKb = code.reduce((sum, f) => sum + f.kb, 0);
+	// Bytes are added first and rounded once. Rounding each file up to a whole KB
+	// first charged about half a KB per file for nothing, and a change that took
+	// 2.2 KB out of the build read as 2 KB more.
+	const codeKb = Math.ceil(code.reduce((sum, f) => sum + (f.bytes ?? f.kb * 1024), 0) / 1024);
 	const catalogueKb = catalogueFiles.reduce((sum, c) => sum + c.kb, 0);
 	const largest = code.reduce(
 		(best, f) => (f.kb > best.kb ? f : best),
