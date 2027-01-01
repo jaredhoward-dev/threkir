@@ -776,6 +776,12 @@ a {
 	color: inherit;
 	text-decoration: none;
 }
+/* A link inside a sentence is told from the words by its underline, never by
+   colour alone (WCAG 1.4.1). `:where` keeps this as weak as the reset above, so
+   any class, `.btn` among them, still decides for itself. */
+:where(p, .legal-page) a {
+	text-decoration: underline;
+}
 
 button {
 	font: inherit;

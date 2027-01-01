@@ -775,7 +775,7 @@
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		color: var(--color-primary-text);
-		background: rgba(79, 70, 229, 0.12);
+		background: var(--color-primary-light);
 		padding: 0.1rem 0.4rem;
 		border-radius: 9999px;
 		letter-spacing: 0.03em;

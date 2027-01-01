@@ -16,6 +16,7 @@ import '../server_refresh.dart';
 import '../training.dart' show fmtHms, fmtKm, workoutKindFromDb;
 import '../training_labels.dart';
 import 'confirm_destructive.dart';
+import 'destructive_alert_dialog.dart';
 import 'top_banner.dart';
 
 /// A race's time is its goal, so it is said beside the distance; any other
@@ -431,7 +432,8 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
         d.reasons.any((r) => r.code == PlanDraftReasonCode.trimsPlan);
     final ok = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => DestructiveAlertDialog(
+            destructive: trims,
             scrollable: true,
             title: Text(l10n.planDraftStartTitle),
             content: Column(

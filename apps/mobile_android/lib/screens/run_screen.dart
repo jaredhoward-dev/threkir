@@ -187,6 +187,7 @@ import '../widgets/workout_execution_band.dart';
 import 'explore_screen.dart';
 import '../widgets/activity_chips.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/destructive_alert_dialog.dart';
 
 /// Whether the recording view should darken the live map's tiles to save
 /// battery (issue #271), leaving the route, track, dot and controls bright.
@@ -3061,7 +3062,7 @@ class _RunScreenState extends State<RunScreen>
       context: context,
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
-        return AlertDialog(
+        return DestructiveAlertDialog(
           scrollable: true,
           title: Text(l10n.runNoDistanceTitle),
           content: Text(l10n.runNoDistanceBody),

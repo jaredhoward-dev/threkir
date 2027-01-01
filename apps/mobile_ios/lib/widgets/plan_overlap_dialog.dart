@@ -9,6 +9,7 @@ import '../l10n/locale_support.dart';
 import '../plan_overlap.dart';
 import '../training.dart';
 import '../training_service.dart';
+import 'destructive_alert_dialog.dart';
 import 'top_banner.dart';
 
 /// Asks what to do with the active plans a new plan's `[startIso, endIso]`
@@ -63,7 +64,8 @@ Future<PlanOverlapAction?> confirmPlanOverlap(
     context: context,
     builder: (ctx) {
       final theme = Theme.of(ctx);
-      return AlertDialog(
+      return DestructiveAlertDialog(
+        destructive: trimmable,
         scrollable: true,
         title: Text(l10n.planOverlapTitle),
         content: Column(
