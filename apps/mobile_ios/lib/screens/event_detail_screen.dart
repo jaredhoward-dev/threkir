@@ -2692,7 +2692,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         return;
       }
     }
-    if (status == 'going' && !isSameNext && _courses.isNotEmpty) {
+    if (status == 'going' &&
+        !isSameNext &&
+        isAthleticEventCategory(e.row.category) &&
+        _courses.isNotEmpty) {
       if (_courses.length == 1) {
         courseId = _courses.single.id;
       } else {

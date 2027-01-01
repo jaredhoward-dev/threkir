@@ -157,6 +157,72 @@ test.describe('/live/event/[id]/[instance]', () => {
 		}
 	});
 
+	test('a race changed to a class shows the class, not the old boards', async ({ page }) => {
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const title = `e2e live-event class ${Date.now()}`;
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			starts_at: startsAt
+		});
+		const admin = getAdminClient();
+		const setType = async (patch: { category: string; discipline: string | null }) => {
+			const { error } = await admin.from('events').update(patch).eq('id', eventId);
+			if (error) throw new Error(`event update failed: ${error.message}`);
+		};
+
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'running',
+				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			await insertRacePings({
+				event_id: eventId,
+				instance_start: startsAt,
+				runners: [
+					{
+						user_id: USER_B.id,
+						points: [
+							{ lat: OUT_OF_ZONE_LAT, lng: OUT_OF_ZONE_LNG, distance_m: 3_500, elapsed_s: 600 }
+						]
+					}
+				]
+			});
+			const { error: resultErr } = await admin.from('event_results').insert({
+				event_id: eventId,
+				instance_start: startsAt,
+				user_id: USER_C_PRO.id,
+				duration_s: 1500,
+				distance_m: 5000,
+				finisher_status: 'finished'
+			});
+			if (resultErr) throw new Error(`result insert failed: ${resultErr.message}`);
+
+			await setType({ category: 'class', discipline: 'Yoga' });
+			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+			await expect(page.getByTestId('live-event-no-race')).toContainText('Yoga', {
+				timeout: 10_000
+			});
+			await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+			await expect(page).toHaveTitle(title);
+			await expect(page.getByTestId('live-oncourse-board')).toHaveCount(0);
+			await expect(page.getByTestId('live-course-board')).toHaveCount(0);
+			await expect(page.locator('.status-label')).toHaveCount(0);
+
+			await setType({ category: 'run', discipline: null });
+			await page.reload();
+			await expect(page.getByTestId('live-oncourse-board')).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('live-course-board')).toBeVisible();
+			await expect(page.getByTestId('live-event-no-race')).toHaveCount(0);
+		} finally {
+			await deleteRaceState(eventId, startsAt);
+		}
+	});
+
 	// A runner whose last ping aged past the stale window (signal loss in a
 	// backcountry race) must read DELAYED + "Updated N min ago", never a
 	// fresh-looking row — the staleness-honesty contract mirrored from
