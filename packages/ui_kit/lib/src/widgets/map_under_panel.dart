@@ -17,8 +17,8 @@ class MapPanelLayout {
     required this.base,
   });
 
-  /// What covers the map's foot: the panel, or beside one the system bar and
-  /// the host's clearance. 0 without a panel.
+  /// What covers the map's foot: the panel, or without one there (beside the
+  /// map, or none at all) the system bar and the host's clearance.
   final double foot;
 
   /// The width of a panel standing at the map's end edge, 0 when it lies
@@ -83,7 +83,8 @@ class MapUnderPanel extends StatefulWidget {
   /// How wide the panel is beside the map, or 0 for along its foot.
   final double Function(BoxConstraints page)? panelWidth;
 
-  /// The page's own cards, over the panel and above the map's credit.
+  /// The page's own cards, over the panel and above the map's credit. They
+  /// scroll when they are taller than the page leaves under the status bar.
   final Widget? cards;
 
   /// Over the map's top. It must return a [Positioned], and report its lower
@@ -126,11 +127,9 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
       final end = panel == null ? 0.0 : widget.panelWidth?.call(page) ?? 0.0;
       final mapWidth = page.maxWidth - end;
       final layout = MapPanelLayout(
-        foot: panel == null
-            ? 0
-            : end > 0
-                ? system.bottom + widget.bottomClearance
-                : _panelHeight,
+        foot: panel == null || end > 0
+            ? system.bottom + widget.bottomClearance
+            : _panelHeight,
         end: end,
         top: math.max(_bandBottom, system.top),
         lift: _cardsHeight,
@@ -154,10 +153,24 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
               left: 12,
               right: 12 + end,
               bottom: layout.foot + layout.base,
-              child: ReportSize(
-                onSize: (size) => _adopt(
-                    size.height, _cardsHeight, (v) => _cardsHeight = v),
-                child: cards,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                      0,
+                      page.maxHeight -
+                          layout.foot -
+                          layout.base -
+                          system.top),
+                ),
+                child: ReportSize(
+                  onSize: (size) => _adopt(
+                      size.height, _cardsHeight, (v) => _cardsHeight = v),
+                  child: SingleChildScrollView(
+                    // The map takes the touches beside a narrow card.
+                    hitTestBehavior: HitTestBehavior.deferToChild,
+                    child: cards,
+                  ),
+                ),
               ),
             ),
           if (widget.overlay case final overlay?)

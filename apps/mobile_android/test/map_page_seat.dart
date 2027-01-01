@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
 
+import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
 
 const Size kSeatScreen = Size(360, 780);
@@ -114,4 +115,49 @@ void expectMapPageSeat(WidgetTester tester, {double? shellBar}) {
         lessThanOrEqualTo(foot + 0.5),
         reason: 'the map credit is above the foot of the map');
   }
+}
+
+/// The same seat on a map framed in its page (route detail, run detail, their
+/// public pages, the finished run): the stack is `LiveRunMap`'s own, so it is
+/// measured against the map's frame and the credit drawn in it, never against
+/// the map's own answer for where it should stand.
+void expectFramedMapSeat(WidgetTester tester) {
+  final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final navBar = tester.view.viewPadding.bottom / tester.view.devicePixelRatio;
+  expect(navBar, greaterThan(0), reason: 'measured over a navigation bar');
+  final mapFinder = find.byType(LiveRunMap);
+  expect(mapFinder, findsOneWidget);
+  final map = tester.getRect(mapFinder);
+  expect(map.bottom, lessThanOrEqualTo(screen.height - navBar),
+      reason: 'the framed map ends above the navigation bar');
+
+  final credit = tester.getRect(find
+      .descendant(
+          of: find.byType(MapAttribution), matching: find.byType(DecoratedBox))
+      .first);
+  expect(credit.top, greaterThanOrEqualTo(map.top));
+  expect(credit.bottom, lessThanOrEqualTo(map.bottom),
+      reason: 'the map credit is inside the frame');
+
+  final buttons =
+      find.descendant(of: mapFinder, matching: find.byType(MapRoundButton));
+  expect(buttons, findsWidgets, reason: 'the map has a control stack');
+  final rects = <Rect>[];
+  for (final e in buttons.evaluate()) {
+    final button = find.byWidget(e.widget);
+    final rect = tester.getRect(button);
+    rects.add(rect);
+    final name = (e.widget as MapRoundButton).label;
+    expect(rect.width, greaterThanOrEqualTo(48 - 0.05), reason: name);
+    expect(rect.height, greaterThanOrEqualTo(48 - 0.05), reason: name);
+    expect(rect.top, greaterThanOrEqualTo(map.top), reason: name);
+    expect(button.hitTestable(), findsOneWidget,
+        reason: 'a tap on $name lands on something else');
+  }
+  final right = rects.map((r) => r.right).reduce((a, b) => a > b ? a : b);
+  final bottom = rects.map((r) => r.bottom).reduce((a, b) => a > b ? a : b);
+  expect(map.right - right, closeTo(MapControlSeat.end, 0.5),
+      reason: 'the end inset every map page gives its stack');
+  expect(credit.top - bottom, closeTo(MapControlSeat.gap, 0.5),
+      reason: 'the gap under the stack, above the credit');
 }

@@ -1406,6 +1406,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('pre-run-nearby-course-c2')),
         findsOneWidget);
+    await expectSheetClearsNavBar(tester, 'the course picker');
   });
 
   worstCaseTestWidgets('The idle warning line and its sheet',
@@ -1431,6 +1432,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('pre-run-limit-batteryOptimisation')),
         findsOneWidget);
+    await expectSheetClearsNavBar(tester, 'the limits list');
   });
 
   // #1662: an indoor run is chosen before Start, on the page, while GPS is

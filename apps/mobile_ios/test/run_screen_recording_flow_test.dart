@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show MapControlSeat, StatTile;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat, StatTile;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/audio_cues.dart';
@@ -35,9 +35,13 @@ import '../lib/social_service.dart';
 import '../lib/step_haptics.dart' show RunHapticPattern;
 import '../lib/training_service.dart';
 import '../lib/widgets/collapsible_panel.dart';
+import '../lib/widgets/countdown_route_card.dart';
+import '../lib/widgets/cutoff_card.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/widgets/race_stop_sheet.dart';
+import 'app_font.dart';
+import 'map_page_seat.dart';
 import 'pump_until.dart';
 import 'screen_rules.dart';
 import 'pre_run_dialogs.dart';
@@ -597,6 +601,29 @@ cm.Route _cornerRoute() {
   );
 }
 
+/// Signed out, with one cut-off on the followed route.
+class _CutoffApi extends ApiClient {
+  @override
+  String? get userId => null;
+
+  @override
+  Future<List<cm.RouteMarkerRow>> fetchRouteMarkers(String routeId) async => [
+        cm.RouteMarkerRow(
+          id: 'm1',
+          routeId: routeId,
+          userId: 'u1',
+          kind: 'cutoff',
+          label: 'Aid 1',
+          lat: 47.37,
+          lng: 8.54 + 400 / (111320 * 0.6773),
+          positionM: 400,
+          meta: const {'cutoff_elapsed_s': 3600},
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        ),
+      ];
+}
+
 cm.Route _testRoute(String id) => cm.Route(
       id: id,
       userId: 'u1',
@@ -759,14 +786,21 @@ void main() {
   Future<LocalRunStore> pumpRunScreen(
     WidgetTester tester, {
     bool preRunDialogsSeen = true,
+    ApiClient? api,
+    cm.Route? initialRoute,
+    ThemeData? theme,
+    Locale? locale,
   }) async {
     final s = await makeStores(preRunDialogsSeen: preRunDialogsSeen);
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: RunScreen(
-          apiClient: null,
+          apiClient: api,
+          initialRoute: initialRoute,
           runStore: s.runStore,
           routeStore: s.routeStore,
           preferences: s.prefs,
@@ -938,6 +972,146 @@ void main() {
         );
       }
     });
+    }
+
+    for (final (screen, scale) in const [
+      (Size(360, 800), 1.0),
+      (Size(320, 568), 2.0),
+      (Size(640, 360), 1.0),
+      (Size(640, 360), 2.0),
+    ]) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} at ${scale}x '
+          'text the countdown digit stands between the route card and the '
+          'cancel hint (issue #1631)', (tester) async {
+        await loadAppFont();
+        await pumpRunScreen(tester,
+            initialRoute: _cornerRoute(), theme: AppTheme.light);
+        await tester.pump();
+        await tester.tap(find.text('START'));
+        await tester.pump();
+        const bar = FakeViewPadding(top: 24, bottom: kThreeButtonNavBar);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = screen;
+        tester.view.viewPadding = bar;
+        tester.view.padding = bar;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull);
+        final digit = tester.getRect(find.byWidgetPredicate(
+            (w) => w is FittedBox && w.child is AnimatedSwitcher));
+        final hint =
+            tester.getRect(find.byKey(const Key('runCountdownCancelHint')));
+        final routeCard = tester.getRect(find.byType(CountdownRouteCard));
+        expect(digit.top, greaterThanOrEqualTo(routeCard.bottom));
+        expect(digit.bottom, lessThanOrEqualTo(hint.top));
+        expect(digit.height, greaterThanOrEqualTo(48));
+        expect(hint.bottom,
+            lessThanOrEqualTo(screen.height - kThreeButtonNavBar));
+        await tester.tap(find.byKey(const Key('runCountdownCancelHint')));
+        await tester.pump();
+      });
+    }
+
+    for (final (screen, scale) in const [
+      (Size(360, 800), 1.0),
+      (Size(320, 640), 2.0),
+      (Size(800, 400), 1.0),
+    ]) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} at ${scale}x '
+          'text the cutoff card on the recording page is a note over the '
+          'panel, between the status bar and the credit (issue #1631)',
+          (tester) async {
+        await loadAppFont();
+        await pumpRunScreen(tester,
+            api: _CutoffApi(),
+            initialRoute: _cornerRoute(),
+            theme: AppTheme.light);
+        await tester.pump();
+        await tester.tap(find.text('START'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        for (var i = 0; i < 6; i++) {
+          geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        const bar = FakeViewPadding(top: 24, bottom: kThreeButtonNavBar);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = screen;
+        tester.view.viewPadding = bar;
+        tester.view.padding = bar;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(tester.takeException(), isNull);
+
+        final card = find.byType(CutoffCard);
+        expect(card, findsOneWidget);
+        expect(find.descendant(of: card, matching: find.text('Aid 1')),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: card,
+                matching: find.byWidgetPredicate((w) =>
+                    w is ButtonStyleButton ||
+                    w is IconButton ||
+                    w is InkResponse ||
+                    w is GestureDetector)),
+            findsNothing);
+        final map = find.byType(LiveRunMap);
+        expect(controlsOnMapBesidesTheStack(tester, map), isEmpty);
+        expect(filledPrimaries(tester), isEmpty);
+
+        final panel = tester.getRect(find.byType(CollapsiblePanel));
+        final beside = panel.left > 0;
+        expect(beside, screen.width > screen.height);
+        final mapEnd = beside ? panel.left : screen.width;
+        final foot = beside ? screen.height - kThreeButtonNavBar : panel.top;
+        final cardRect = tester
+            .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+        expect(cardRect.top, greaterThanOrEqualTo(bar.top));
+        final credit = tester.getRect(find
+            .descendant(
+                of: find.byType(MapAttribution),
+                matching: find.byType(DecoratedBox))
+            .first);
+        expect(credit.bottom, lessThanOrEqualTo(foot));
+        expect(credit.top - cardRect.bottom, closeTo(MapControlSeat.gap, 0.5),
+            reason: 'the card stands the seat gap above the credit');
+        expect(cardRect.right, lessThanOrEqualTo(mapEnd));
+        final stack = tester
+            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+        expect(mapEnd - stack.right, closeTo(MapControlSeat.end, 0.5));
+        if (scale > 1) {
+          // The panel leaves the card less than its height here: it scrolls.
+          final last = find.descendant(of: card, matching: find.byType(Text));
+          expect(tester.getRect(last.last).bottom, greaterThan(cardRect.bottom));
+          await tester.dragFrom(cardRect.center, const Offset(0, -600));
+          await tester.pump();
+          expect(tester.getRect(last.last).bottom,
+              lessThanOrEqualTo(cardRect.bottom + 0.5));
+          return;
+        }
+        expect(cardRect.top - stack.bottom, closeTo(MapControlSeat.gap, 0.5),
+            reason: 'the stack stands on the card');
+        for (final key in const [
+          'live-run-map-zoom-in',
+          'live-run-map-zoom-out',
+        ]) {
+          expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget,
+              reason: 'a tap on $key lands on something else');
+        }
+      });
     }
 
     for (final (screen, bar) in const [
@@ -4211,7 +4385,10 @@ void main() {
           expect(credit.bottom, lessThanOrEqualTo(foot));
           expect(stack.bottom, lessThanOrEqualTo(credit.top),
               reason: 'the stack $stack covers the credit $credit');
-          expect(tester.getRect(find.text('Treadmill mode')).bottom,
+          expect(
+              tester
+                  .getRect(find.byKey(const ValueKey('map-under-panel-cards')))
+                  .bottom,
               lessThanOrEqualTo(credit.top),
               reason: 'the treadmill card covers the credit $credit');
         }
@@ -4999,8 +5176,8 @@ void main() {
     });
 
     recordingWidgetTest('the finished run: Done is the one filled button, '
-        'above a 3-button navigation bar, and no button is over the map '
-        '(issue #1631 rules 1, 2, 5 and 6)', (tester) async {
+        'above a 3-button navigation bar, no button is over the map, and the '
+        'map\'s stack takes the one seat (issue #1631 rules 1, 2 and 5 to 7)', (tester) async {
       const screen = Size(400, 800);
       const bar = FakeViewPadding(top: 24, bottom: 48);
       tester.view.devicePixelRatio = 1;
@@ -5022,6 +5199,7 @@ void main() {
       final map = find.byType(LiveRunMap);
       expect(controlsOnMapBesidesTheStack(tester, map), isEmpty);
       expect(pageControlsOver(tester, map), isEmpty);
+      expectFramedMapSeat(tester);
 
       final pane = find.descendant(
           of: find.byType(FinishedSummary),

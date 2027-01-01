@@ -108,6 +108,49 @@ void main() {
         400 - _bar - 28 - _credit - MapControlSeat.gap);
   });
 
+  testWidgets('with no panel the foot is the system bar and the host\'s '
+      'clearance', (tester) async {
+    await _pump(tester, bottomClearance: 28);
+    expect(_layout(tester).foot, _bar + 28);
+  });
+
+  testWidgets('cards taller than the room over the panel scroll under the '
+      'status bar instead of running off the top', (tester) async {
+    await _pump(tester,
+        panel: const SizedBox(key: ValueKey('panel'), height: 400),
+        cards: const Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(height: 300, child: Text('first')),
+          SizedBox(height: 60, child: Text('last')),
+        ]));
+    final cards =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    const credit = 640 - 400 - _credit - MapControlSeat.gap;
+    expect(cards.top, 24);
+    expect(cards.bottom, credit);
+    expect(_layout(tester).lift, credit - 24);
+    expect(tester.getRect(find.text('first')).top, 24);
+    await tester.drag(find.text('first'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('last')).bottom, lessThanOrEqualTo(credit));
+  });
+
+  testWidgets('a tap beside a narrow card reaches the map', (tester) async {
+    var taps = 0;
+    await _pump(tester,
+        map: (_, _) => GestureDetector(
+            behavior: HitTestBehavior.opaque, onTap: () => taps++),
+        cards: const Center(
+            heightFactor: 1,
+            child: ColoredBox(
+                color: Colors.white, child: SizedBox(width: 80, height: 40))));
+    final cards =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    await tester.tapAt(cards.centerLeft + const Offset(8, 0));
+    expect(taps, 1);
+    await tester.tapAt(cards.center);
+    expect(taps, 1);
+  });
+
   testWidgets('a panel taller than the page leaves the map its credit and a '
       'row of controls', (tester) async {
     await _pump(tester,
@@ -128,7 +171,8 @@ void main() {
   testWidgets('one map element through every change of the parts over it, and '
       'no lift left behind by cards that went', (tester) async {
     await _pump(tester);
-    expect(_layout(tester).foot, 0, reason: 'no panel yet: the countdown');
+    expect(_layout(tester).foot, _bar,
+        reason: 'no panel yet, the countdown: the credit clears the bar');
     final state = tester.state(find.byType(_Map));
     await _pump(tester, panel: _panel, cards: _cards, bandHeight: 90);
     expect(_layout(tester).lift, 60);

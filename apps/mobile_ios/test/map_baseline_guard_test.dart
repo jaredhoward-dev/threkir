@@ -276,6 +276,10 @@ Set<String> _pageWidgets(String source) => {
 const _sharedSeatHelper = 'test/map_page_seat.dart';
 const _sharedSeatCall = 'expectMapPageSeat';
 
+/// The same file's measurement for a `LiveRunMap` framed in its page: the
+/// end inset, the gap above the drawn credit, and the frame above the bar.
+const _framedSeatCall = 'expectFramedMapSeat';
+
 /// Whether one widget test in [testSource] (a `testWidgets(` or a wrapper
 /// named `…WidgetTest(`) both names one of [widgets], by pumping it or
 /// finding it on screen, and measures `MapControlSeat.end`: in its own body
@@ -305,7 +309,8 @@ bool measuresSeatOn(String testSource, Set<String> widgets) {
             if (RegExp('\\b$name\\(').hasMatch(test)) text,
         ].join();
     if ((body.contains('MapControlSeat.end') ||
-            body.contains('$_sharedSeatCall(')) &&
+            body.contains('$_sharedSeatCall(') ||
+            body.contains('$_framedSeatCall(')) &&
         widgets.any((w) => RegExp('\\b$w\\b').hasMatch(body))) {
       return true;
     }
@@ -503,6 +508,14 @@ void main() {
             '$_sharedSeatCall ($_sharedSeatHelper) or its own test; '
             'noSeat is for a glance with no stack');
       }
+      if (page.on == _On.framed &&
+          !(page.seat != null &&
+              File(page.seat!).existsSync() &&
+              _code(File(page.seat!).readAsStringSync())
+                  .contains('$_framedSeatCall('))) {
+        problems.add('$path: a framed map is measured by $_framedSeatCall '
+            '($_sharedSeatHelper)');
+      }
       if (page.seat case final seat?) {
         final t = File(seat);
         if (!t.existsSync()) {
@@ -543,6 +556,9 @@ void main() {
         '  expectMapPageSeat(tester);\n});\n';
     expect(measuresSeatOn(shared, widgets), isTrue);
     expect(measuresSeatOn(shared, {'OtherScreen'}), isFalse);
+    final framed = shared.replaceAll(_sharedSeatCall, _framedSeatCall);
+    expect(measuresSeatOn(framed, widgets), isTrue);
+    expect(measuresSeatOn(framed, {'OtherScreen'}), isFalse);
     final helper0 = _code(File(_sharedSeatHelper).readAsStringSync());
     for (final needle in const [
       'void $_sharedSeatCall(',
@@ -554,6 +570,20 @@ void main() {
       expect(helper0, contains(needle),
           reason: '$_sharedSeatHelper no longer measures this');
     }
+    final framedBody =
+        helper0.substring(helper0.indexOf('void $_framedSeatCall('));
+    for (final needle in const [
+      'closeTo(MapControlSeat.end, 0.5)',
+      'closeTo(MapControlSeat.gap, 0.5)',
+      'viewPadding.bottom',
+      'MapAttribution',
+    ]) {
+      expect(framedBody, contains(needle),
+          reason: '$_framedSeatCall no longer measures this');
+    }
+    expect(framedBody, isNot(contains('controlStackBase')),
+        reason: 'the gap is read from the drawn credit, not from the map\'s '
+            'own answer');
 
     const apart = "testWidgets('opens', (tester) async {\n"
         '  await tester.pumpWidget(const ThingScreen());\n});\n'
