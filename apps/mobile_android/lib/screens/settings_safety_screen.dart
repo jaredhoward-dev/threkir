@@ -5,11 +5,13 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        ActionListTile,
         AppButtonStyles,
         AppSemanticColors,
         FieldColumn,
         ListRow,
         ListSkeleton,
+        NamedField,
         PageHeader,
         PageState,
         PushedPage,
@@ -615,41 +617,47 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: FieldColumn(
                     children: [
-                      TextField(
-                        controller: _emailCtl,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        enabled: !_adding,
+                      NamedField(
+                        label: l10n.safetyAddLabel,
                         decoration: InputDecoration(
-                          labelText: l10n.safetyAddLabel,
                           hintText: l10n.safetyAddHint,
                           errorText: _emailError,
                           errorMaxLines: 3,
                         ),
-                        onChanged: (_) {
-                          if (_emailError != null) {
-                            setState(() => _emailError = null);
-                          }
-                        },
-                        onSubmitted: (_) => _adding ? null : _add(),
+                        builder: (decoration) => TextField(
+                          controller: _emailCtl,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          enabled: !_adding,
+                          decoration: decoration,
+                          onChanged: (_) {
+                            if (_emailError != null) {
+                              setState(() => _emailError = null);
+                            }
+                          },
+                          onSubmitted: (_) => _adding ? null : _add(),
+                        ),
                       ),
-                      TextField(
-                        controller: _phoneCtl,
-                        keyboardType: TextInputType.phone,
-                        autocorrect: false,
-                        enabled: !_adding,
+                      NamedField(
+                        label: l10n.safetyPhoneLabel,
                         decoration: InputDecoration(
-                          labelText: l10n.safetyPhoneLabel,
                           errorText: _phoneError,
                           errorMaxLines: 3,
                           hintText: '+447700900123',
                         ),
-                        onChanged: (_) {
-                          if (_phoneError != null) {
-                            setState(() => _phoneError = null);
-                          }
-                        },
-                        onSubmitted: (_) => _adding ? null : _add(),
+                        builder: (decoration) => TextField(
+                          controller: _phoneCtl,
+                          keyboardType: TextInputType.phone,
+                          autocorrect: false,
+                          enabled: !_adding,
+                          decoration: decoration,
+                          onChanged: (_) {
+                            if (_phoneError != null) {
+                              setState(() => _phoneError = null);
+                            }
+                          },
+                          onSubmitted: (_) => _adding ? null : _add(),
+                        ),
                       ),
                     ],
                   ),
@@ -693,7 +701,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                   )
                 else
                   for (final c in _contacts)
-                    ListTile(
+                    ActionListTile(
                       isThreeLine: c.contactPhone != null,
                       title: Text(c.contactEmail),
                       subtitle: Column(
@@ -729,7 +737,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                             ),
                         ],
                       ),
-                      trailing: TextButton(
+                      action: TextButton(
                         onPressed: () => _remove(c),
                         style: AppButtonStyles.danger(context),
                         child: Text(l10n.safetyRemove),
@@ -915,7 +923,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                     ),
                   ),
                   for (final rel in _contactOf) ...[
-                    ListTile(
+                    ActionListTile(
                       title: Text(
                         l10n.safetyContactOfFor(
                           (rel.ownerName == null || rel.ownerName!.isEmpty)
@@ -923,7 +931,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                               : rel.ownerName!,
                         ),
                       ),
-                      trailing: TextButton(
+                      action: TextButton(
                         onPressed: _contactOfBusyId != null
                             ? null
                             : () => _withdrawContactOf(rel),
