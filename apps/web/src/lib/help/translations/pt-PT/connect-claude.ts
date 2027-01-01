@@ -64,7 +64,7 @@ export const translation: GuideTranslation = {
 						'Só quando o Threkir o ativar: registar um treino de ginásio ou uma sessão guiada de que lhe fale, e remover o que ela registou se não o tiver alterado desde então.',
 						'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: guardar um peso corporal que lhe indicar.',
 						'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar ou mudar o nome de um plano; adicionar ou alterar uma prova e o seu tempo-alvo; e adicionar ténis e bicicletas.',
-						'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, e alterar ou remover a água que ela adicionou nos últimos 30 dias. Esta permissão não deixa a app alterar a água que adicionou diretamente no Threkir.',
+						'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar a água que lhe disser que bebeu, e alterar ou remover a água que ela adicionou nos últimos 30 dias. Esta permissão não deixa a app alterar a água que adicionou pessoalmente no Threkir.',
 						'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: registar uma das suas refeições guardadas ou receitas. Isto não permite à app alterar a refeição guardada nem a receita.',
 						'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: criar um plano de nutrição se não estiver a seguir nenhum. A app não pode alterar nem eliminar um plano de nutrição.',
 					],
