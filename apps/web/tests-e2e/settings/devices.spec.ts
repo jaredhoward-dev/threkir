@@ -89,21 +89,23 @@ test.describe('/settings/devices', () => {
 		const currentRow = page.locator('.device.current');
 		await expect(currentRow).toBeVisible({ timeout: 10_000 });
 
-		const labelInput = currentRow.locator('input.device-label-input');
+		const labelInput = currentRow.locator('.device-label-input');
 		await expect(labelInput).toBeVisible();
 		const initial = await labelInput.inputValue();
 		const renamed = `e2e-device-label ${Date.now()}`;
 
 		await labelInput.fill(renamed);
-		await labelInput.blur();
+		await labelInput.press('Enter');
+		await expect(labelInput).not.toBeFocused();
+		await expect(labelInput).toHaveValue(renamed);
 
 		await page.reload();
-		await expect(page.locator('.device.current input.device-label-input')).toHaveValue(renamed, {
+		await expect(page.locator('.device.current .device-label-input')).toHaveValue(renamed, {
 			timeout: 10_000,
 		});
 
-		await page.locator('.device.current input.device-label-input').fill(initial);
-		await page.locator('.device.current input.device-label-input').blur();
+		await page.locator('.device.current .device-label-input').fill(initial);
+		await page.locator('.device.current .device-label-input').blur();
 	});
 
 	test('push notification toggle appears on the current device + reflects browser permission state', async ({
