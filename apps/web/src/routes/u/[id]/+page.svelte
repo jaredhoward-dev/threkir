@@ -1540,6 +1540,10 @@
 		h1 {
 			font-size: 1.4rem;
 		}
+		/* Under 8rem beside the avatar the name and counts take a line of their own. */
+		.profile-info {
+			flex-basis: 8rem;
+		}
 		.head-actions {
 			margin-inline-start: 0;
 			width: 100%;

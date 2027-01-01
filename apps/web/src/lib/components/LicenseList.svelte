@@ -246,6 +246,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-sm) var(--space-lg);
+		overflow-wrap: anywhere;
 	}
 
 	.page {
