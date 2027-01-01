@@ -440,7 +440,8 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   the cache is the in-memory one, so a change queued while offline does not
   survive a reload. `/settings/devices` lists the account's other devices,
   marks none as this device, and says in one sentence that this browser is
-  not saving settings. A page that fell back stays on its in-memory id even
+  not saving settings. When the list itself cannot be read the page says so
+  with Retry, never "No devices registered yet". A page that fell back stays on its in-memory id even
   if storage comes back before it reloads. The failure shapes (no `window`,
   a throwing getter, a throwing `getItem` or `setItem`, a write that keeps
   nothing) are in `device_identity.test.ts`.

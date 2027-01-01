@@ -24,15 +24,7 @@ const HARMLESS: Record<string, string> = {
 	'routes/live/[id]/+page.svelte ensureRunIsVisible: profile': 'the runner is shown by handle, as to a stranger',
 	'routes/live/[id]/+page.svelte ensureRunIsVisible: vfr': 'the name stays hidden, as to a stranger',
 	'routes/live/[id]/+page.svelte ensureRunIsVisible: rfv': 'the name stays hidden, as to a stranger',
-};
-
-/// Real faults not fixed yet, each with the day it was listed. The settings
-/// pages wait for PR #1761, which is changing them.
-const OWED: Record<string, string> = {
-	'routes/settings/+layout.svelte top: data': '2026-12-31: asks for a weight and a default privacy the runner may have set',
-	'routes/settings/account/data/+page.svelte countRuns: count': '2026-12-31: the export card leaves out how many runs it will hold',
-	'routes/settings/devices/+page.svelte top: data': '2026-12-31: an empty list of devices',
-	'routes/settings/devices/+page.svelte refreshCurrentDeviceRow: data': '2026-12-31: this device keeps showing its old row',
+	'routes/settings/account/data/+page.svelte countRuns: count': 'the heading says "Getting your download ready", with no number',
 };
 
 const ASKS = /\bsupabase\w*\b|\.rpc\(|\.from\((?:TABLES|['"])/;
@@ -152,7 +144,7 @@ test('a page or component read that drops its error is listed with what that cos
 	);
 	assert.deepEqual(
 		found.sort(),
-		[...Object.keys(HARMLESS), ...Object.keys(OWED)].sort(),
+		Object.keys(HARMLESS).sort(),
 		'read the error and say so on the page, or list the read here with why a failure misleads nobody',
 	);
 });

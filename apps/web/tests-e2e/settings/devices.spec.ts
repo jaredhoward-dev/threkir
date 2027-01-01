@@ -53,6 +53,32 @@ test.describe('/settings/devices', () => {
 		await expect(currentRow.locator('button[title^="Reset this device"]')).toBeVisible();
 	});
 
+	test('a failed read is an error with Retry, never "no devices"', async ({ page, mockRoute }) => {
+		await page.goto('/settings/display');
+		await expect(page.getByRole('heading', { name: 'Units & Display' })).toBeVisible({
+			timeout: 10_000,
+		});
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/user_device_settings*', (route) =>
+			failing && route.request().method() === 'GET'
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback(),
+		);
+
+		await page.goto('/settings/devices');
+		const error = page.getByTestId('devices-load-error');
+		await expect(error).toContainText('Something went wrong. Try again.', { timeout: 15_000 });
+		await expect(page.getByText('No devices registered yet')).toHaveCount(0);
+
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error.getByRole('button', { name: 'Retry' })).toBeFocused();
+
+		failing = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.locator('.device.current')).toBeVisible({ timeout: 10_000 });
+		await expect(error).toHaveCount(0);
+	});
+
 	test('current device label is editable inline + persists across reload', async ({ page }) => {
 		await page.goto('/settings/display');
 		await expect(page.getByRole('heading', { name: 'Units & Display' })).toBeVisible({

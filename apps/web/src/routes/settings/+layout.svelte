@@ -34,17 +34,16 @@
 		if (!auth.user) return;
 		const checks: string[] = [];
 		if (!auth.user.display_name) checks.push(m('settingsLayout.fieldDisplayName'));
-		try {
-			const { data } = await supabase
-				.from('user_settings')
-				.select('prefs')
-				.eq('user_id', auth.user.id)
-				.maybeSingle();
+		const { data, error } = await supabase
+			.from('user_settings')
+			.select('prefs')
+			.eq('user_id', auth.user.id)
+			.maybeSingle();
+		// Unread is not unset: a failed read asks for neither.
+		if (!error) {
 			const p = (data?.prefs ?? {}) as Record<string, unknown>;
 			if (!p.body_weight_kg) checks.push(m('settingsLayout.fieldBodyWeight'));
 			if (!p.privacy_default) checks.push(m('settingsLayout.fieldPrivacyDefault'));
-		} catch (_) {
-			/* L4 — if the read fails, just don't surface the nudge. */
 		}
 		unsetFields = checks;
 	});
