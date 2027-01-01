@@ -2835,10 +2835,6 @@
 		transform: translateX(calc(2px * var(--dir-sign)));
 	}
 
-	.event-row.past {
-		opacity: 0.75;
-	}
-
 	.event-date {
 		display: flex;
 		flex-direction: column;
@@ -2847,6 +2843,10 @@
 		font-weight: 700;
 		font-size: 0.95rem;
 		line-height: 1.15;
+	}
+
+	.event-row.past .event-date {
+		color: var(--color-text-secondary);
 	}
 
 	.event-date .time {

@@ -2124,7 +2124,7 @@
 	}
 	.chip-muted { background: var(--color-bg-tertiary); color: var(--color-text-tertiary); }
 	.chip .material-symbols { font-size: 0.85rem; line-height: 1; }
-	.chip-meta { color: inherit; opacity: 0.75; font-weight: 400; }
+	.chip-meta { font-weight: 400; }
 	/* Settings shortcuts (HR zones, weekly goal) render as anchors so
 	   tapping the chip jumps to /settings/training with the right
 	   anchor. Match .chip styling exactly — no link-default underline,

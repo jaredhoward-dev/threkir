@@ -6246,7 +6246,6 @@
 		margin: 0.4rem 0 0.6rem;
 	}
 	.result.held { border: 1px dashed var(--color-border); }
-	.result.pending { opacity: 0.7; }
 	.result.pending .rank { color: var(--color-text-tertiary); }
 	.pending-tag {
 		background: var(--color-warning-light);

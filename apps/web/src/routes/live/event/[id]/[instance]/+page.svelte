@@ -1643,8 +1643,8 @@
 		border-style: dashed;
 		border-color: var(--color-border);
 	}
-	.runner.pending {
-		opacity: 0.75;
+	.runner.pending .pos {
+		color: var(--color-text-tertiary);
 	}
 	.dnf-row {
 		grid-template-columns: 2.2rem 2rem 1fr auto;
