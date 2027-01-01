@@ -141,6 +141,7 @@ void main() {
       List<LiveCheckpointMark> checkpoints = const [],
       double top = 0,
       double foot = 0,
+      Waypoint? keep = _start,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -168,7 +169,7 @@ void main() {
             courseBoxes: (start: gate, finish: gate),
             courseWalkIn: walk,
             liveCheckpoints: checkpoints,
-            keepInView: _start,
+            keepInView: keep,
             interactive: !still,
             controlStack: !still,
             controlStackTop: top,
@@ -226,27 +227,36 @@ void main() {
         'it stands clear of the map controls, in a column or folded into a row',
         (tester) async {
       final stack = find.byKey(const ValueKey('live-run-map-control-stack'));
-      var shown = 0;
-      for (final foot in const [0.0, 200.0, 300.0, 340.0, 380.0]) {
-        for (final top in const [0.0, 60.0, 120.0]) {
+      // Past the runner as the recording map follows them, at street zoom.
+      const past = [
+        (lat: _lat - 0.00115, lng: _lng - 0.0044),
+        (lat: _lat - 0.00095, lng: _lng - 0.0038),
+        (lat: _lat, lng: _lng),
+      ];
+      var folded = 0;
+      for (final foot in const [0.0, 300.0, 340.0, 380.0]) {
+        for (final top in const [0.0, 100.0, 150.0]) {
           for (final scale in const [1.0, 1.5, 2.0]) {
             await pumpNamed(tester,
                 size: const Size(360, 780),
                 scale: scale,
                 still: false,
+                walk: past,
+                keep: null,
                 top: top,
                 foot: foot);
             if (tag.evaluate().isEmpty) continue;
-            shown++;
+            final controls = tester.getRect(stack);
+            if (controls.width > controls.height) folded++;
             final box = tester.getRect(tag);
             final why = 'foot $foot, top $top, ${scale}x';
-            expect(box.overlaps(tester.getRect(stack)), isFalse, reason: why);
+            expect(box.overlaps(controls), isFalse, reason: why);
             expect(box.top, greaterThanOrEqualTo(top), reason: why);
             expect(box.bottom, lessThanOrEqualTo(780 - foot), reason: why);
           }
         }
       }
-      expect(shown, greaterThan(10), reason: '$shown shown');
+      expect(folded, greaterThan(0), reason: 'no folded row was met');
     });
 
     testWidgets('it stands clear of a checkpoint on its line', (tester) async {

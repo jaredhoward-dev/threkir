@@ -61,7 +61,8 @@ const List<Alignment> _sides = [
   Alignment.bottomRight,
 ];
 
-const List<double> _fractions = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
+/// How far apart along the visible walk the places tried for the tag are.
+const double _stepPx = 24;
 
 typedef _Seat = ({double fraction, Alignment side});
 
@@ -122,15 +123,43 @@ class _CourseWalkTagState extends State<CourseWalkTag> {
     return line.last;
   }
 
-  /// How much of [line] runs under [rect], in pixels, read every 6 px of
-  /// each stretch that comes near it.
-  static double _under(List<Offset> line, Rect rect) {
-    var px = 0.0;
+  /// Places along the part of [line] inside [view], as fractions of the whole
+  /// line, the middle of that part first.
+  static List<double> _fractionsIn(List<Offset> line, Rect view) {
+    final at = <double>[];
+    var before = 0.0;
     for (var i = 1; i < line.length; i++) {
       final a = line[i - 1], b = line[i];
+      final length = (b - a).distance;
+      if (length > 0 && Rect.fromPoints(a, b).inflate(1).overlaps(view)) {
+        final steps = math.min(2000, (length / _stepPx).ceil());
+        for (var k = 0; k < steps; k++) {
+          final t = (k + 0.5) / steps;
+          if (view.contains(Offset.lerp(a, b, t)!)) at.add(before + length * t);
+        }
+      }
+      before += length;
+    }
+    final middle = (at.length - 1) / 2;
+    final order = [for (var i = 0; i < at.length; i++) i]
+      ..sort((a, b) => (a - middle).abs().compareTo((b - middle).abs()));
+    return [for (final i in order) at[i] / before];
+  }
+
+  /// The stretches of [line] that come inside [view].
+  static List<(Offset, Offset)> _seen(List<Offset> line, Rect view) => [
+        for (var i = 1; i < line.length; i++)
+          if (Rect.fromPoints(line[i - 1], line[i]).inflate(1).overlaps(view))
+            (line[i - 1], line[i]),
+      ];
+
+  /// How much of [line] runs under [rect], in pixels, read every 6 px or so.
+  static double _under(List<(Offset, Offset)> line, Rect rect) {
+    var px = 0.0;
+    for (final (a, b) in line) {
       if (!Rect.fromPoints(a, b).inflate(1).overlaps(rect)) continue;
       final length = (b - a).distance;
-      final steps = math.min(200, math.max(1, (length / 6).ceil()));
+      final steps = math.min(2000, math.max(1, (length / 6).ceil()));
       for (var k = 0; k < steps; k++) {
         if (rect.contains(Offset.lerp(a, b, (k + 0.5) / steps)!)) {
           px += length / steps;
@@ -167,17 +196,20 @@ class _CourseWalkTagState extends State<CourseWalkTag> {
       final rect = whole(held);
       if (rect != null) return rect;
     }
-    final course = [
-      for (final p in widget.course) camera.latLngToScreenOffset(p),
+    final lines = [
+      ..._seen(walk, view),
+      ..._seen([
+        for (final p in widget.course) camera.latLngToScreenOffset(p),
+      ], view),
     ];
     Rect? best;
     _Seat? seat;
     var bestPx = double.infinity;
-    for (final fraction in _fractions) {
+    for (final fraction in _fractionsIn(walk, view)) {
       for (final side in _sides) {
         final rect = whole((fraction: fraction, side: side));
         if (rect == null) continue;
-        final px = _under(walk, rect) + _under(course, rect);
+        final px = _under(lines, rect);
         if (px < bestPx) {
           bestPx = px;
           best = rect;
