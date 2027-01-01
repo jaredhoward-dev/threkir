@@ -448,8 +448,18 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   /// The route's points as the open points list follows them: a loop or a
   /// routing pass can land while it is up, and a row edited over the older
-  /// points would put those back.
+  /// points would put those back. Ahead of [_waypoints] while a pass is out,
+  /// so an edit in the list keeps the point that pass is for.
   final ValueNotifier<List<cm.Waypoint>> _pins = ValueNotifier(const []);
+
+  /// The points an edit of the landed point [idx] starts from: the ones being
+  /// routed, unless that pass moved or removed this point.
+  List<cm.Waypoint> _pointsToEdit(int idx) {
+    final asked = _pins.value;
+    return idx < asked.length && identical(asked[idx], _waypoints[idx])
+        ? asked
+        : _waypoints;
+  }
 
   void _setPins(List<cm.Waypoint> pins) {
     final next = List.of(pins);
@@ -506,6 +516,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _loopNotice = null;
       _framingLoop = false;
     });
+    _pins.value = List.of(waypoints);
     try {
       final routed = await fetchRouteThrough(
         waypoints,
@@ -550,6 +561,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       // current generation owns the user-visible banner.
       if (myGen != _routeGeneration) return;
       setState(() => _routing = false);
+      _pins.value = List.of(_waypoints);
       showTopBanner(
           context, AppLocalizations.of(context).routeBuilderRoutingFailed(friendlyError(AppLocalizations.of(context), e)));
     }
@@ -622,7 +634,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       // so the user knows the drag didn't take and can retry.
       if (isTooCloseToOtherWaypoints(
         candidate: moved,
-        existing: _waypoints,
+        existing: _pointsToEdit(idx),
         excludeIndex: idx,
       )) {
         if (!mounted) return;
@@ -632,7 +644,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         );
         return;
       }
-      final next = List<cm.Waypoint>.from(_waypoints);
+      final next = List.of(_pointsToEdit(idx));
       next[idx] = moved;
       await _rerouteThrough(next);
       return;
@@ -645,9 +657,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // placement.
     if (shouldSnapToStart(
       tap: tapWaypoint,
-      existingWaypoints: _waypoints,
+      existingWaypoints: _pins.value,
     )) {
-      final next = [..._waypoints, _waypoints.first];
+      final next = [..._pins.value, _pins.value.first];
       await _rerouteThrough(next);
       return;
     }
@@ -668,7 +680,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // zero-length OSRM segment that breaks the polyline.
     if (isTooCloseToOtherWaypoints(
       candidate: next,
-      existing: _waypoints,
+      existing: _pins.value,
     )) {
       if (!mounted) return;
       showTopBanner(
@@ -677,7 +689,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       );
       return;
     }
-    await _rerouteThrough([..._waypoints, next]);
+    await _rerouteThrough([..._pins.value, next]);
   }
 
   Future<void> _undo() async {
@@ -707,7 +719,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final idx = _dragIndex;
     if (idx == null) return;
     setState(() => _dragIndex = null);
-    final next = List<cm.Waypoint>.from(_waypoints)..removeAt(idx);
+    final next = List.of(_pointsToEdit(idx))..removeAt(idx);
     await _rerouteThrough(next);
   }
 
@@ -721,7 +733,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => WaypointListSheet(
-        waypoints: List.of(_waypoints),
+        waypoints: List.of(_pins.value),
         landed: _pins,
         onApply: (next) {
           if (_saving) return;
@@ -1211,7 +1223,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _loopNotice = null;
       _framingLoop = false;
       _stroke.clear();
-      _waypoints.clear();
+      _setPins(const []);
       _polyline = const [];
       _distanceM = 0;
       _elevationGainM = 0;
@@ -1553,7 +1565,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _framingLoop = false;
       _artFidelity = null;
       _dragIndex = null;
-      _waypoints.clear();
+      _setPins(const []);
       _polyline = const [];
       _distanceM = 0;
       _elevationGainM = 0;
@@ -1639,8 +1651,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     setState(() => _mode = mode);
     // The polyline's shape depends on the OSRM profile, so a placed route
     // re-routes through its existing waypoints.
-    if (_waypoints.length >= 2) {
-      unawaited(_rerouteThrough(List.of(_waypoints)));
+    if (_pins.value.length >= 2) {
+      unawaited(_rerouteThrough(List.of(_pins.value)));
     }
     if (!stops) return;
     showTopBanner(

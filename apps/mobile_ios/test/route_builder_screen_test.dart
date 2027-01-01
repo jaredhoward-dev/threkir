@@ -2488,6 +2488,74 @@ void _registerOfflineSaveTests() {
     TextButton saveButton(WidgetTester tester) =>
         tester.widget<TextButton>(find.widgetWithText(TextButton, 'Save'));
 
+    testWidgets('the points list keeps a point whose road is still being found',
+        (tester) async {
+      Completer<void>? held;
+      await pumpDraw(tester, osrm: (u) async {
+        if (!u.path.contains('/nearest/')) await held?.future;
+        return _stubOsrm(u);
+      });
+      final centre = tester.getCenter(find.byType(FlutterMap));
+      for (final by in const [Offset(-60, 0), Offset(0, -40), Offset(60, 0)]) {
+        if (by.dx > 0) held = Completer<void>();
+        await tester.tapAt(centre + by);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Route points'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Delete point 3'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Delete point 1'));
+      await tester.pump();
+      held!.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Delete point 2'), findsOneWidget);
+      expect(find.byTooltip('Delete point 3'), findsNothing);
+    });
+
+    testWidgets('a tap while the last one is still being routed keeps both, '
+        'and a cleared route stays cleared', (tester) async {
+      Completer<void>? held;
+      await pumpDraw(tester, osrm: (u) async {
+        if (!u.path.contains('/nearest/')) await held?.future;
+        return _stubOsrm(u);
+      });
+      final centre = tester.getCenter(find.byType(FlutterMap));
+      Future<void> place(Offset by) async {
+        await tester.tapAt(centre + by);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await place(const Offset(-60, 0));
+      held = Completer<void>();
+      await place(const Offset(0, -40));
+      await place(const Offset(60, 0));
+      held.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('3 points'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Clear'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Clear').last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await place(const Offset(0, 40));
+      await place(const Offset(60, 40));
+      expect(find.textContaining('2 points'), findsOneWidget);
+    });
+
     testWidgets('the toggle swaps panning for drawing and shows the hint',
         (tester) async {
       await pumpDraw(tester);

@@ -1049,7 +1049,7 @@ void main() {
       await advanceUntil(
         tester,
         () => find
-            .textContaining("Couldn't generate a 5.00 km loop here")
+            .textContaining("Couldn't make a 5.00 km loop here")
             .evaluate()
             .isNotEmpty,
         describe: 'the failure banner',
@@ -1294,7 +1294,7 @@ void main() {
                   ),
         osrm: (_) => Future.error(const SocketException('offline')),
       );
-      final failed = find.textContaining("Couldn't generate a 5.00 km loop here");
+      final failed = find.textContaining("Couldn't make a 5.00 km loop here");
       final offer = find.byKey(const Key('route-builder-use-shorter-loop'));
 
       await generate(tester, preference: 'quiet_strict');
