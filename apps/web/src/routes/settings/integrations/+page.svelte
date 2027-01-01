@@ -1023,7 +1023,7 @@
 
 	.btn-connect {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 	}
 
@@ -1125,7 +1125,7 @@
 		display: inline-block;
 		padding: 0.5rem 0.9rem;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: var(--radius-md);
 		font-family: inherit;

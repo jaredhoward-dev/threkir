@@ -2180,7 +2180,7 @@
 	}
 	.style-btn.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 
 	.time-estimate {
@@ -2365,7 +2365,7 @@
 	.point-btn.active {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 	.point-btn.busy .material-symbols {
 		opacity: 0.5;
@@ -2385,7 +2385,7 @@
 	.pick-hint {
 		padding: var(--space-sm) var(--space-md);
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-radius: var(--radius-md);
 		font-size: 0.8rem;
 		font-weight: 500;
@@ -2562,7 +2562,7 @@
 	.target-btn.active {
 		border-style: solid;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 	.target-btn .material-symbols {
 		font-size: 1.5rem;
@@ -2653,7 +2653,7 @@
 		align-items: center;
 		justify-content: center;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-radius: 50%;
 		font-size: var(--font-size-section-label);
 		font-weight: 600;

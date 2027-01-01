@@ -937,7 +937,7 @@
 	}
 	.toggle-btn.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 	}
 	.unit-row { display: flex; align-items: center; gap: 0.4rem; }

@@ -461,22 +461,7 @@ test('app.css pairs a --color-primary fill with --color-on-primary, not a litera
 // The same frozen white in a component's own style, by file. White on the dark
 // theme's coral is 2.47:1. Each one left is a rule to move onto
 // --color-on-primary; the counts only fall.
-const FROZEN_ON_PRIMARY: Record<string, number> = {
-	'lib/components/CoachChat.svelte': 1,
-	'lib/components/ImportRoute.svelte': 1,
-	'lib/components/NotificationsList.svelte': 2,
-	'lib/components/RunEditor.svelte': 1,
-	'lib/components/SocialFeed.svelte': 1,
-	'lib/components/SocialPeople.svelte': 1,
-	'routes/gym/exercise/+page.svelte': 1,
-	'routes/plans/[id]/+page.svelte': 1,
-	'routes/routes/[id]/roadbook/+page.svelte': 1,
-	'routes/routes/new/+page.svelte': 5,
-	'routes/settings/devices/+page.svelte': 1,
-	'routes/settings/integrations/+page.svelte': 2,
-	'routes/settings/upgrade/+page.svelte': 1,
-	'routes/u/[id]/+page.svelte': 1,
-};
+const FROZEN_ON_PRIMARY: Record<string, number> = {};
 
 function frozenOnPrimary(source: string): number {
 	const style = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]

@@ -337,7 +337,7 @@
 		top: -0.6rem;
 		inset-inline-end: var(--space-lg);
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		padding: 0.2rem 0.7rem;

@@ -3487,7 +3487,7 @@
 	}
 	.phase-step.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 	}
 	.plan-progress-stats {

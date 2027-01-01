@@ -1335,7 +1335,7 @@
 
 	.tab.active .tab-badge {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 
 	/* Runs tab — card grid that mirrors /runs, so the two read as one product. */

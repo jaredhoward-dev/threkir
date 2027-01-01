@@ -752,7 +752,7 @@
 	}
 	.model-toggle button.active {
 		background: var(--color-primary);
-		color: #fff;
+		color: var(--color-on-primary);
 	}
 	.rb-summary {
 		color: var(--color-text-secondary);

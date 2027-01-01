@@ -2142,7 +2142,7 @@
 	.header-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 	.header-btn.primary-btn {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 		flex: 1;
 	}
