@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
+import { openAtTextSize } from '../fixtures/large-text';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
@@ -133,6 +134,51 @@ test.describe('/coach — stick to bottom while a reply streams', () => {
 		await expect(page.locator('.bubble', { hasText: 'e2e second turn' })).toBeVisible();
 		await expect.poll(() => distanceFromBottom(log)).toBeLessThanOrEqual(STICK_THRESHOLD_PX);
 		await expect(page.getByRole('button', { name: 'Jump to latest' })).toBeHidden();
+
+		await page.evaluate(() => (window as unknown as { __coachEnd: () => void }).__coachEnd());
+	});
+
+	test('the same where the page scrolls instead of the log, at 200 % text on a phone', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 320, height: 640 });
+		await openAtTextSize(page, '/messages/coach', 32);
+		const composer = page.locator('form.composer textarea');
+		await expect(composer).toBeVisible({ timeout: 10_000 });
+		await installControllableStream(page);
+		await composer.fill('e2e page scroll');
+		await page.locator('form.composer button[type="submit"]').click();
+
+		const jump = page.getByRole('button', { name: 'Jump to latest' });
+		const belowFold = () =>
+			page.locator('.usage-bar').evaluate((el) => el.getBoundingClientRect().top - innerHeight);
+
+		await streamParagraphs(page, 1, 40);
+		await expect.poll(belowFold).toBeLessThanOrEqual(STICK_THRESHOLD_PX);
+		await expect(jump).toBeHidden();
+
+		await page.locator('.bubble').last().hover();
+		await page.mouse.wheel(0, -2000);
+		await expect.poll(belowFold).toBeGreaterThan(1000);
+		const held = await page.evaluate(() => scrollY);
+
+		await streamParagraphs(page, 41, 60);
+		expect(await page.evaluate(() => scrollY)).toBe(held);
+		await expect(jump).toBeInViewport({ ratio: 1 });
+		expect(
+			await jump.evaluate(
+				(el) =>
+					el.getBoundingClientRect().bottom <=
+					document.querySelector('form.composer')!.getBoundingClientRect().top
+			),
+			'the jump button is under the composer'
+		).toBe(true);
+
+		await jump.click();
+		await expect.poll(belowFold).toBeLessThanOrEqual(STICK_THRESHOLD_PX);
+		await expect(jump).toBeHidden();
+		await streamParagraphs(page, 61, 80);
+		await expect.poll(belowFold).toBeLessThanOrEqual(STICK_THRESHOLD_PX);
 
 		await page.evaluate(() => (window as unknown as { __coachEnd: () => void }).__coachEnd());
 	});

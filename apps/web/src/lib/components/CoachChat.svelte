@@ -6,6 +6,7 @@
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
 	import { onMount, onDestroy, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { renderCoachMarkdown } from '#lib/coach/markdown.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -132,6 +133,12 @@
 	let error = $state<string | null>(null);
 	let scrollEl: HTMLDivElement | null = $state(null);
 	let composerEl: HTMLTextAreaElement | null = $state(null);
+	let usageEl: HTMLDivElement | null = $state(null);
+	let composerHeight = $state(0);
+	// Text so large that a log of its own would be a line or two tall: the page
+	// scrolls instead and the composer stays at its foot. The styles below ask
+	// the same query.
+	const pageScrolls = new MediaQuery('(max-width: 17rem)');
 	let showArchiveConfirm = $state(false);
 	let deleteArchiveAt = $state<string | null>(null);
 	let viewingArchiveAt = $state<string | null>(null);
@@ -1213,11 +1220,17 @@
 	let lastScrollTop = 0;
 	let hasUnseen = $state(false);
 
+	// On a page that scrolls as one the composer covers what is under it, so the
+	// end of the chat is where the usage line meets the foot of the screen.
+	function belowFold(log: HTMLDivElement): number {
+		if (!pageScrolls.current) return log.scrollHeight - log.scrollTop - log.clientHeight;
+		return usageEl ? usageEl.getBoundingClientRect().top - window.innerHeight : 0;
+	}
+
 	function onScroll() {
 		if (!scrollEl) return;
-		const top = scrollEl.scrollTop;
-		const atBottom = scrollEl.scrollHeight - top - scrollEl.clientHeight <= STICK_THRESHOLD_PX;
-		if (atBottom) {
+		const top = pageScrolls.current ? window.scrollY : scrollEl.scrollTop;
+		if (belowFold(scrollEl) <= STICK_THRESHOLD_PX) {
 			stickToBottom = true;
 			hasUnseen = false;
 		} else if (top < lastScrollTop) {
@@ -1237,10 +1250,12 @@
 			hasUnseen = true;
 			return;
 		}
-		scrollEl.scrollTo({
-			top: scrollEl.scrollHeight,
-			behavior: opts.smooth && !motion.reduced ? 'smooth' : 'auto',
-		});
+		const behavior = opts.smooth && !motion.reduced ? 'smooth' : 'auto';
+		if (pageScrolls.current) {
+			if (shown.length > 0) window.scrollBy({ top: Math.max(belowFold(scrollEl), 0), behavior });
+			return;
+		}
+		scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior });
 	}
 
 	function jumpToLatest() {
@@ -1376,7 +1391,9 @@
 	});
 </script>
 
-<div class="shell">
+<svelte:window onscroll={() => pageScrolls.current && onScroll()} />
+
+<div class="shell" style:--composer-height="{composerHeight}px">
 	<aside class={['sidebar', { collapsed: !sidebarOpen }]} aria-hidden={!sidebarOpen}>
 		<div class="sidebar-header">
 			<button
@@ -1791,6 +1808,7 @@
 		{:else}
 			<form
 				class="composer"
+				bind:offsetHeight={composerHeight}
 				onsubmit={(e) => {
 					e.preventDefault();
 					send();
@@ -1798,7 +1816,11 @@
 			>
 				<textarea
 					bind:this={composerEl}
-					placeholder={busy ? t('coachChat.composerBusy') : t('coachChat.composerIdle')}
+					placeholder={pageScrolls.current
+						? t('messages.composerPlaceholder')
+						: busy
+							? t('coachChat.composerBusy')
+							: t('coachChat.composerIdle')}
 					bind:value={draft}
 					oninput={autoGrowComposer}
 					onkeydown={onComposerKeydown}
@@ -1810,7 +1832,7 @@
 				</button>
 			</form>
 		{/if}
-		<div class="usage-bar">
+		<div class="usage-bar" bind:this={usageEl}>
 			<span class="usage-count">
 				{#if tier === 'pro'}
 					<span class="tier-badge tier-pro">Pro</span>
@@ -2292,5 +2314,28 @@
 	@media (max-width: 48rem) {
 		.sidebar { flex-basis: 12rem; }
 		.bubble { max-width: 92%; }
+	}
+
+	/* The page scrolls as one (see `pageScrolls`). `clip` keeps the corners
+	   without making a scroller, which the sticky composer would hold to. */
+	@media (max-width: 17rem) {
+		.shell {
+			flex-direction: column;
+			height: auto;
+			overflow: clip;
+		}
+		.sidebar { flex-basis: auto; border-inline-end: none; border-bottom: 1px solid var(--color-border); }
+		.sidebar.collapsed { height: 0; border-bottom: none; }
+		.scroll { overflow: visible; }
+		.scroll :global(:is(a, button)) { scroll-margin-bottom: calc(var(--composer-height) + 0.5rem); }
+		.composer {
+			position: sticky; bottom: 0; flex-wrap: wrap; justify-content: flex-end;
+			background: var(--color-surface);
+		}
+		.composer textarea { flex: 1 1 8rem; }
+		.jump-latest {
+			position: sticky; bottom: calc(var(--composer-height) + 0.5rem); left: auto; transform: none;
+			align-self: center; margin-top: -2.75rem;
+		}
 	}
 </style>

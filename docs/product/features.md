@@ -685,6 +685,8 @@ Chat surface delivered two ways: as a conversation pinned at the top of Messages
 
 **Grounding strip:** Above the chat, a "Grounded in:" row shows what `buildContext()` actually loaded — plan name + week count, run count, HR-zones-loaded indicator, weekly-mileage goal — so the user can see exactly what the model has in front of it before asking. The runs-count chip is a `<select>` (10 / 20 / 50 / 100) that updates the limit on the next message.
 
+**Very large text on a phone (web):** where the screen is under 17rem wide (320 px from about 120 % text, 390 px from about 145 %), the chat's log stops being its own scroller: the page scrolls as one, the composer stays at the foot of the screen with a one-word placeholder, and the usage line and Guided runs follow the conversation. Held by `tests-e2e/coach/large-text-conversation.spec.ts`.
+
 **Personality tones:** The `coach_personality` user setting (`supportive` / `drill_sergeant` / `analytical`) injects a tone override into the system prompt. Default is `supportive`.
 
 **Usage limits:** Free users get 2 messages per user per day, Pro users get 10 — both enforced server-side by the same `increment_coach_usage` RPC + `usedToday > TIER_LIMITS[tier].dailyLimit` gate; only the resolved cap differs by tier. The UI shows "N of M messages remaining today" for both tiers, plus a "priority context window" note on Pro. `BYPASS_PAYWALL=true` skips the limit entirely in dev.
