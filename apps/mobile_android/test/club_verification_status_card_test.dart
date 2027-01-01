@@ -1,8 +1,12 @@
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/social_service.dart';
 import '../lib/widgets/club_verification_status_card.dart';
+import 'app_font.dart';
+import 'prompt_whole.dart';
 
 ClubVerificationRequestRow _row({
   String id = 'r1',
@@ -34,6 +38,13 @@ ClubVerificationRequestRow _row({
       'close_reason': closeReason,
       'created_at': created,
     });
+
+class _ApprovedSocial extends SocialService {
+  @override
+  Future<List<ClubVerificationRequestRow>> fetchClubVerificationRequests(
+          String clubId) async =>
+      [_row(status: 'approved')];
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -103,4 +114,30 @@ void main() {
       'The last request was withdrawn.',
     );
   });
+
+  for (final scale in kPromptTextScales) {
+    testWidgets('the card shows its whole line in German at ${scale}x text',
+        (tester) async {
+      await loadAppFont();
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ClubVerificationStatusCard(
+              social: _ApprovedSocial(),
+              clubId: 'c1',
+              isVerified: true,
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final line = find.textContaining('race.example.org');
+      expectPromptWhole(tester, tester.widget<Text>(line).data!);
+    });
+  }
 }
