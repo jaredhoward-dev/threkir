@@ -27,10 +27,9 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  * stays until all of the sentence has one (decisions § 3203, § 3218).
  *
  * The nutrition writes are three abilities, each with its own switches
- * (decisions § 3227, § 3228, § 3285). The Privacy Policy gives each its own
- * item, and since consent page 5 so does the consent screen (decisions
- * § 3571); the help guide still says all three in one sentence, which is off
- * until every one of them is on (decisions § 3551).
+ * (decisions § 3227, § 3228, § 3285). The Privacy Policy, the consent screen
+ * (since page 5, decisions § 3571) and the help guide each give them a line
+ * apiece; the health-data notice says all three in one sentence.
  *
  * `runNotes` is also each app's own choice, off until the runner turns it on
  * (decisions § 3551); its switch is named here once `prod_config.json` has it.
@@ -111,8 +110,10 @@ const HELP_LINES: Record<string, Abilities> = {
 	's1.b0.i7': 'moreHealthReads',
 	's2.b1.i5': 'gymWorkouts',
 	's2.b1.i6': 'bodyWeight',
-	's2.b1.i7': 'planUpkeep',
-	's2.b1.i8': NUTRITION,
+	's2.b1.i7': ['planUpkeep', 'gear'],
+	's2.b1.i8': 'water',
+	's2.b1.i9': 'savedMealLog',
+	's2.b1.i10': 'nutritionPlan',
 	's3.b0': 'editOwn',
 	's3.b1.i0': 'levels',
 	's3.b1.i1': 'chatQuestion',

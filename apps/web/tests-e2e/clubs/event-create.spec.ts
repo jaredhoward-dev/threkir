@@ -59,10 +59,10 @@ test.describe('/clubs/[slug] — admin event create', () => {
 
 		// The typed-events segmented picker (slice E) is the first control and
 		// defaults to "Group run" — an athletic category, so the distance input
-		// (the only step="0.1" input) stays visible. The title placeholder the
+		// (found by its own hint) stays visible. The title placeholder the
 		// rest of this test relies on is unchanged by the new control.
 		await expect(modal.getByRole('radio', { name: 'Group run' })).toBeChecked();
-		await expect(modal.locator('input[step="0.1"]')).toBeVisible();
+		await expect(modal.locator('input[aria-describedby="event-distance-hint"]')).toBeVisible();
 
 		// EventEditor exposes title / description / date / time /
 		// duration / meet point / route / capacity / pace. Title +

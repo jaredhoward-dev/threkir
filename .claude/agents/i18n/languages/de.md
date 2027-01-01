@@ -67,6 +67,8 @@ other{{count} …}}`; web: `{n, plural, one {# …} other {# …}}`.
 | English | German | Evidence / note |
 |---|---|---|
 | run (noun) | Lauf / Läufe | `nav.runs` "Läufe"; activity type `activityType.run` "Laufen"; nav verb `navRun` "Lauf" |
+| target pace | **Zieltempo** | settled 2027-01-01, both surfaces; never "Zielpace" (`cross_platform_terms.test.ts`) |
+| caption (of a photo) | **Bildunterschrift** | settled 2027-01-01, both surfaces; never "Beschriftung" (a label) or "Fototitel" |
 | pace | **Tempo** | 4 mobile + 8 web stat labels (`runStatPace`, `runDetail.pace`). See inconsistency 1 |
 | split | Splits | `runDetailSectionSplits`, `prefs.cue.splits` |
 | lap | Runde / Runden | |
@@ -114,6 +116,7 @@ other{{count} …}}`; web: `{n, plural, one {# …} other {# …}}`.
 | auto-pause | — | no catalogue string yet; build from "Pause" / "pausieren" ("Lauf pausiert") → "Auto-Pause", and flag it as a new term |
 | kudos | Kudos ("Kudos geben", "Kudos zurücknehmen") | |
 | workout | Training (dominant) / Workout | |
+| skip a workout / skipped | **Überspringen** / **übersprungen** (Einheit, Training, Workout) — un-skip **Überspringen aufheben** | settled 2027-01-01, both surfaces and help; never "ausgelassen" / "auslassen" for the status or the action. "lieber … als ganz auslassen" stays in coaching advice; activities an import leaves out stay "ausgelassen" |
 | warm-up / cool-down / recovery | Aufwärmen / Auslaufen / Erholung | cool-down also "Abwärmen", "Abkühlen" — inconsistency 6 |
 | save / settings / feed | Speichern / Einstellungen / Feed | |
 | chat message | **Chatnachricht** (closed compound, Duden) | settled 2026-10-21; never "Chat-Nachricht" |

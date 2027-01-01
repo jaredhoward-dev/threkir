@@ -415,7 +415,7 @@
 			<div class="error-banner" role="alert" data-testid="run-social-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
-					<strong>{t('runs.loadFailed')}</strong>
+					<strong>{t('socialFeed.engagementLoadFailed')}</strong>
 					{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 				</div>
 				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => load(), ['[data-testid="run-social-error"] button', '[data-testid="run-comment-count"]'])}>{t('runs.retry')}</button>

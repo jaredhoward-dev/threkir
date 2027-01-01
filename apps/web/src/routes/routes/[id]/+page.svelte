@@ -2022,10 +2022,6 @@
 		font-size: 0.8rem;
 		color: var(--color-text-secondary);
 	}
-	.desc-upgrade a {
-		color: var(--color-primary-text);
-		font-weight: 600;
-	}
 
 	.desc-error {
 		margin: var(--space-2xs, 0.25rem) 0 0;

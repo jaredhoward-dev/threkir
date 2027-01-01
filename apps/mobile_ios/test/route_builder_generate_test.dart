@@ -1253,6 +1253,79 @@ void main() {
       expect(failed, findsNothing);
     });
 
+    /// A quiet loop on the map, then an ask that finds no road.
+    Future<void> failAfterQuietLoop(WidgetTester tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            asked.length == 1
+                ? first
+                : const RouteGenerateReply(
+                    strictFallbackReason: StrictFallbackReason.distance,
+                    shorterQuietLoop: ServedLoop(
+                      coordinates: _shorter,
+                      distanceM: 1500,
+                      crossings: [],
+                    ),
+                  ),
+        osrm: (_) => Future.error(const SocketException('offline')),
+        theme: AppTheme.light,
+      );
+      await generate(tester, preference: 'quiet_strict');
+      await run(tester, 2);
+      expect(find.text('High Street: traffic signal'), findsOneWidget);
+      await generate(tester, preference: 'quiet_strict');
+      await advanceUntil(tester, () => offer.evaluate().isNotEmpty,
+          describe: 'the shorter loop on offer');
+      await run(tester, 2);
+      final other = find.byKey(const Key('route-builder-try-other-start'));
+      await tester.ensureVisible(other);
+      await tester.pump();
+      await tester.tap(other);
+      await run(tester, 1);
+      expect(find.textContaining('Move the map until its centre'),
+          findsOneWidget);
+    }
+
+    testWidgets(
+        'closing the ask for another start after a failed loop brings back '
+        'the notice of the route on the map', (tester) async {
+      await tester.runAsync(loadAppFont);
+      const inset = FakeViewPadding(top: 24, bottom: 24);
+      tester.view.physicalSize = const Size(568, 320);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = inset;
+      tester.view.viewPadding = inset;
+      // The one screen where that notice has a close button.
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await failAfterQuietLoop(tester);
+      await tester.tap(find.byTooltip('Dismiss'));
+      await run(tester, 1);
+      expect(find.textContaining('Move the map until its centre'),
+          findsNothing);
+      expect(find.text('High Street: traffic signal'), findsOneWidget);
+      expect(draftPoints(tester), _served.length);
+    });
+
+    testWidgets(
+        'a second failed loop, from another start, closes to the notice of '
+        'the route on the map', (tester) async {
+      await failAfterQuietLoop(tester);
+      await tester.tap(find.byKey(const Key('route-builder-generate-here')));
+      await run(tester, 1);
+      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
+      await advanceUntil(tester, () => offer.evaluate().isNotEmpty,
+          describe: 'the shorter loop on offer again');
+      await run(tester, 2);
+      await tester.tap(find.byTooltip('Dismiss'));
+      await run(tester, 1);
+      expect(find.textContaining('Move the map until its centre'),
+          findsNothing);
+      expect(find.text('High Street: traffic signal'), findsOneWidget);
+    });
+
     testWidgets('a cancelled ask answering late does not end the next one',
         (tester) async {
       final replies = [

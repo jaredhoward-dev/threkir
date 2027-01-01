@@ -34,7 +34,7 @@ test.describe('/routes/[id] — SegmentsPanel load failure', () => {
 
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
 
-		const banner = page.locator('.error-banner', { hasText: "Couldn't load your routes." });
+		const banner = page.locator('.error-banner', { hasText: "Couldn't load the segments." });
 		await expect(banner).toBeVisible({ timeout: 10_000 });
 		await expect(banner.getByRole('button', { name: 'Retry' })).toBeVisible();
 		await expect(banner).not.toContainText('simulated segments failure');
@@ -93,6 +93,7 @@ test.describe('/routes/[id] — SegmentsPanel load failure', () => {
 			const openSeg = page.locator('.seg.open');
 			const banner = openSeg.locator('.error-banner');
 			await expect(banner).toBeVisible({ timeout: 10_000 });
+			await expect(banner).toContainText('load the leaderboard.');
 			await expect(banner.getByRole('button', { name: 'Retry' })).toBeVisible();
 			await expect(openSeg).not.toContainText('No efforts yet');
 			await expect(openSeg.getByText('Loading…', { exact: true })).toHaveCount(0);

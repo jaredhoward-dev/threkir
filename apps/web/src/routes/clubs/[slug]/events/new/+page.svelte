@@ -11,6 +11,7 @@
 	import EventEditor from '#lib/components/EventEditor.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let slug = $derived(page.params.slug as string);
 	let club = $state<ClubWithMeta | null>(null);
@@ -25,7 +26,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClub) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
@@ -95,7 +96,7 @@
 			clubName={club.name}
 			clubIsPublic={club.is_public}
 			oncreated={(event) => goto(`/clubs/${slug}/events/${event.id}`)}
-			oncancel={() => history.back()}
+			oncancel={() => leavePage()}
 		/>
 	</div>
 {/if}

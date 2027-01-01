@@ -5981,6 +5981,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityTypeStroller => 'Stroller';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => 'Commute';
+
+  @override
+  String get disciplineCyclocross => 'Cyclocross';
+
+  @override
+  String get disciplineDownhill => 'Downhill';
+
+  @override
+  String get disciplineEasyWalk => 'Casual walk';
+
+  @override
+  String get disciplineEbike => 'E-bike';
+
+  @override
+  String get disciplineGravel => 'Gravel';
+
+  @override
+  String get disciplineHandcycle => 'Handcycle';
+
+  @override
+  String get disciplineIndoor => 'Indoor';
+
+  @override
+  String get disciplineMountain => 'Mountain bike';
+
+  @override
+  String get disciplineObstacle => 'Obstacle course';
+
+  @override
+  String get disciplineRecumbent => 'Recumbent bike';
+
+  @override
+  String get disciplineRucking => 'Rucking';
+
+  @override
+  String get disciplineSpeedWalk => 'Speed walk';
+
+  @override
+  String get disciplineSwimrun => 'Swimrun';
+
+  @override
+  String get disciplineTrack => 'Track';
+
+  @override
+  String get disciplineTransition => 'Transition';
+
+  @override
+  String get disciplineTreadmill => 'Treadmill';
+
+  @override
+  String get disciplineUltra => 'Ultra';
+
+  @override
+  String get disciplineVirtual => 'Virtual';
+
+  @override
+  String get disciplineWheelchair => 'Wheelchair';
+
+  @override
   String get feedActivityAll => 'All';
 
   @override
@@ -7038,7 +7101,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count going';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count going',
+      one: '$count going',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7244,6 +7313,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get eventLoadError =>
       'Couldn\'t load this event. Tap retry to try again.';
+
+  @override
+  String get eventDateLoadError => 'Couldn\'t load this date.';
 
   @override
   String get eventTimeoutError =>
@@ -9777,6 +9849,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'Your backup was made, but it couldn\'t be saved or shared. Keep the app open and try again.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -11730,6 +11806,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesAdd => 'Add';
+
+  @override
+  String devicesCuesOff(int count) {
+    return '$count off';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => 'Preferred unit';
@@ -27623,10 +27704,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailSaveAsRouteDescription => 'Run the same way again later';
 
   @override
-  String get runDetailMakePublicDescription => 'Others can see this run';
+  String get runDetailMakePublicDescription =>
+      'Others will be able to see this run';
 
   @override
-  String get runDetailMakePrivateDescription => 'Only you can see this run';
+  String get runDetailMakePrivateDescription =>
+      'Only you will be able to see this run';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -27709,6 +27792,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'Couldn\'t load collections. Check your connection and try again.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Couldn\'t load this collection. Check your connection and try again.';
 
   @override
   String get collectionsEmptyTitle => 'No collections yet';
@@ -28505,7 +28592,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?';
+      'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance, target pace and race start settings are cleared. Continue?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Change type';

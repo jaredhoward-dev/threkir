@@ -182,7 +182,13 @@ test.describe('/settings/devices', () => {
 			device_id: plantedDeviceId,
 			platform: 'android',
 			label: 'Override fixture',
-			prefs: { map_style: 'satellite', voice_feedback_interval_km: 0.5, not_in_this_build: 'x' },
+			prefs: {
+				map_style: 'satellite',
+				voice_feedback_interval_km: 0.5,
+				voice_cue_types: { splits: false, off_route: true, guided_run: false },
+				safety_nudge_dismissed_at: '2026-12-01T20:00:00Z',
+				not_in_this_build: 'x',
+			},
 		});
 
 		await page.goto('/settings/display');
@@ -198,9 +204,15 @@ test.describe('/settings/devices', () => {
 		await plantedRow.locator('.override-link').click();
 		const override = (name: string) => plantedRow.locator('.overrides li', { hasText: name });
 		await expect(override('Map style').locator('.override-value')).toHaveText('Satellite');
-		await expect(override('Voice interval').locator('.override-value')).toHaveText('0.5 km');
-		// Only a key this build has no name for is shown as it is stored.
-		await expect(plantedRow.locator('.overrides code')).toHaveText(['not_in_this_build']);
+		await expect(override('Voice feedback interval').locator('.override-value')).toHaveText('0.5 km');
+		await expect(override('Spoken cues').locator('.override-value')).toHaveText('2 off');
+		await expect(plantedRow.locator('.override-clear')).toHaveCount(3);
+		await expect(plantedRow.locator('.overrides')).not.toContainText('_');
+
+		await plantedRow.locator('button.override-add-btn').click();
+		const dialog = page.getByRole('dialog', { name: 'Add override' });
+		await expect(dialog).toContainText('This value applies only to Override fixture.');
+		await expect(dialog).not.toContainText('_');
 	});
 
 	test('clearing an override keeps a pref the device wrote after the page loaded', async ({ page }) => {

@@ -82,7 +82,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'La lista de espera funciona sola. Indica un **Aforo** en la clase y el resto ocurre automáticamente; el plazo de 12 horas no se puede cambiar por clase.',
 						'Una plaza reservada cuenta para tu aforo, así que nunca acabas con más personas que esterillas.',
-						'Si alguien cancela con reembolso, su plaza pasa a la lista de espera. Si cancelas una ocurrencia, nadie de la lista de espera pasa a ella: consulta [[guide:cancel-a-class|Cancelar una clase]].',
+						'Si alguien cancela con reembolso, su plaza pasa a la lista de espera. Si cancelas una fecha, nadie de la lista de espera pasa a ella: consulta [[guide:cancel-a-class|Cancelar una clase]].',
 					],
 				},
 			],

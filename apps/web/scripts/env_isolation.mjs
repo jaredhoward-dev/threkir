@@ -69,8 +69,6 @@ export const NOT_ISOLATED_URL_VARS = {
 		'A read-only elevation tile template for the 3D course preview (MapTiler or the AWS Open Data bucket), or a loopback tileserver when a developer runs one. Reading elevation tiles writes nothing and touches no user data, the same reasoning as PUBLIC_TILE_STYLE_URL.',
 	PUBLIC_REVENUECAT_WEB_CHECKOUT_URL:
 		'A RevenueCat-hosted checkout page with no loopback form. The dev/prod split is which RevenueCat project the link belongs to, which a URL-shape guard cannot see.',
-	PUBLIC_REVENUECAT_WEB_PORTAL_URL:
-		'The same hosted-page shape as the checkout link above.',
 	PUBLIC_DONATE_URL:
 		'A Stripe-hosted Payment Link with no loopback form. The dev/prod split is whether the link was made in test mode, which a URL-shape guard cannot see.',
 };

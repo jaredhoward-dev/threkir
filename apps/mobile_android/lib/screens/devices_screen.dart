@@ -83,8 +83,8 @@ String overrideKeyLabel(AppLocalizations l10n, OverrideKeySpec spec) =>
 String overrideKeyHint(AppLocalizations l10n, OverrideKeySpec spec) =>
     overrideKeyText(l10n, spec.hintKey);
 
-/// An override's stored value as the rest of Settings names it. A key or value
-/// this build doesn't know reads as stored.
+/// An override's stored value as the rest of Settings names it. A value this
+/// build doesn't know reads as stored.
 @visibleForTesting
 String overrideValueLabel(AppLocalizations l10n, String key, Object? value) =>
     switch ((key, value)) {
@@ -100,24 +100,34 @@ String overrideValueLabel(AppLocalizations l10n, String key, Object? value) =>
       ('units_pace_format', 'mph') => l10n.prefsPaceFormatMph,
       ('voice_feedback_interval_km', final num v) =>
         UnitFormat.distance(v * 1000, activeDistanceUnit),
+      ('voice_cue_types', final Map cues) =>
+        cues.containsValue(false)
+            ? l10n.devicesCuesOff(
+                cues.values.where((on) => on == false).length)
+            : l10n.commonOn,
       _ => '$value',
     };
 
-String _overrideTitle(AppLocalizations l10n, String key) {
+/// The name of a setting in a device's own bag. Null for what is no setting
+/// (a browser's push subscription, the safety nudge's time stamp) and for a key
+/// this build has no name for: neither is listed or counted.
+@visibleForTesting
+String? devicePrefName(AppLocalizations l10n, String key) {
   for (final spec in overrideKeyRegistry) {
     if (spec.key == key) return overrideKeyLabel(l10n, spec);
   }
-  return key;
+  return switch (key) {
+    SettingsKeys.voiceCueTypes => l10n.prefsVoiceCueTypesLabel,
+    SettingsKeys.dimScreenWhileRecording => l10n.prefsDimScreenWhileRecording,
+    SettingsKeys.autoLiveShare => l10n.safetyAutoLiveShareTitle,
+    _ => null,
+  };
 }
 
-/// A device's stored preferences without its push subscription: that is a
-/// browser's credential for sending notifications, and clearing it here would
-/// stop them while that browser's own switch still said on.
-Map<String, dynamic> _overridesOf(Object? prefs) => {
-      for (final MapEntry(:key, :value)
-          in ((prefs as Map?) ?? const {}).entries)
-        if (key != 'push_subscription') key as String: value,
-    };
+Map<String, dynamic> _overridesOf(
+        AppLocalizations l10n, UserDeviceSettingRow d) =>
+    Map<String, dynamic>.from((d.prefs as Map?) ?? const <String, dynamic>{})
+      ..removeWhere((key, _) => devicePrefName(l10n, key) == null);
 
 /// Settings → Devices: the list of devices the current user has signed
 /// in on, with rename + remove + per-device override-editor surfaces.
@@ -233,7 +243,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _editOverrides(UserDeviceSettingRow d) async {
-    final prefs = _overridesOf(d.prefs);
+    final prefs = _overridesOf(AppLocalizations.of(context), d);
     // Another account on this phone has this device id too.
     final owner = widget.api.userId;
     final next = await showFormSheet<Map<String, dynamic>>(
@@ -292,7 +302,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           final d = _devices[index - 1];
                           final isCurrent =
                               d.deviceId == widget.currentDeviceId;
-                          final overrideCount = _overridesOf(d.prefs).length;
+                          final overrideCount = _overridesOf(l10n, d).length;
                           return ListCard.row(
                             margin: EdgeInsets.zero,
                             leading: Icon(
@@ -561,7 +571,7 @@ class _OverridesSheetState extends State<_OverridesSheet> {
             for (final entry in _current.entries.toList())
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(_overrideTitle(l10n, entry.key)),
+                title: Text(devicePrefName(l10n, entry.key) ?? ''),
                 subtitle: Text(overrideValueLabel(l10n, entry.key, entry.value)),
                 trailing: IconButton(
                   tooltip: l10n.settingsDevicesRemoveOverride,

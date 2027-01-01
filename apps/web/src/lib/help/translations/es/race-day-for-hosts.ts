@@ -33,7 +33,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre el evento y, si se repite, elige la ocurrencia de hoy.',
+						'Abre el evento y, si se repite, elige la fecha de hoy.',
 						'Deja marcada **Aprobar automáticamente los resultados enviados** para publicar los resultados según llegan, o desmárcala para aprobar cada uno tú mismo. (En la app del móvil dice **Aprobar automáticamente los tiempos enviados**.)',
 						'Elige **Preparar carrera** cuando estén todos reunidos.',
 					],

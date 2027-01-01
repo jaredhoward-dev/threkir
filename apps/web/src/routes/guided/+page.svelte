@@ -3,6 +3,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { guidedRunLibrary } from '#lib/training/guided_runs.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	// $derived so the library re-renders when the active locale changes.
 	let guidedLibrary = $derived(guidedRunLibrary(t));
@@ -26,7 +27,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromCoach) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 </script>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../l10n/gen/app_localizations.dart';
+import 'destructive_alert_dialog.dart';
 
 /// What the runner chose in [showExpectedReturnDialog]: a new deadline, or
 /// clearing the armed one. Null out of the dialog means "changed my mind" —
@@ -57,7 +58,8 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
     context: context,
     builder: (ctx) {
       final theme = Theme.of(ctx);
-      return AlertDialog(
+      return DestructiveAlertDialog(
+        destructive: armed != null,
         scrollable: true,
         title: Text(l10n.runExpectedReturnTitle),
         content: Column(

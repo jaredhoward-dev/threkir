@@ -7,6 +7,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { fetchClublessGroupRunsEnabled } from '#lib/core/data.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	// "Post a group run" (issue #1623, docs/features/clubless_group_runs.md).
 	// Signed-out readers are sent to sign in by the root layout, which keeps
@@ -19,7 +20,7 @@
 	});
 
 	function cancel(): void {
-		if (history.length > 1) history.back();
+		if (history.length > 1) leavePage();
 		else goto('/dashboard');
 	}
 </script>

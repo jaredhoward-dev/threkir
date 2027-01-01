@@ -1296,8 +1296,9 @@ void main() {
       await unmount(tester);
     });
 
+    // Both end midway between the legs, where the last fix alone is on neither.
     for (final (leg, way, left) in const [
-      ('way back', [(-24.0, 20.0), (-24.0, 120.0), (0.0, 120.0), (-5.0, 40.0)], 45),
+      ('way back', [(-24.0, 20.0), (-24.0, 120.0), (0.0, 120.0), (-12.0, 40.0)], 52),
       ('way out', [(-24.0, 20.0), (-24.0, 60.0), (-12.0, 62.0)], 214),
     ]) {
       testWidgets('a run killed on the $leg resumes on it', (tester) async {

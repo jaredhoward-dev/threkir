@@ -134,12 +134,25 @@ select is(
 );
 
 -- 8. The season record is A, not the faster excluded time.
+--    park_course_records() reads the season now() is in, so the efforts are
+--    moved to now() for this one read: a fixed date passes only in its own year.
+reset role;
+create temp table season_dates on commit drop as
+  select id, started_at from global_segment_efforts
+   where global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1';
+update global_segment_efforts set started_at = now()
+ where global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1';
+set local role authenticated;
 select results_eq(
   $$ select user_id::text, time_seconds from park_course_records()
      where course_id = 'f1f1f1f1-0000-0000-0000-0000000000c1' $$,
   $$ values ('00000000-0000-0000-0000-0000000f0001', 300) $$,
   'park_course_records: the record is the ok effort, not a faster excluded one'
 );
+reset role;
+update global_segment_efforts e set started_at = d.started_at
+  from season_dates d where d.id = e.id;
+set local role authenticated;
 
 -- 9. The base table shows V only the ok effort.
 select results_eq(

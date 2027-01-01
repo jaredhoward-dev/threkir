@@ -5,6 +5,7 @@
 	import { findGuidedRun } from '#lib/training/guided_runs.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let id = $derived(page.params.id ?? '');
 	// findGuidedRun reads the catalogue via `t`, so the $derived re-runs
@@ -21,7 +22,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromCoach) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 

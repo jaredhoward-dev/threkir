@@ -39,7 +39,7 @@
 		width: 3rem;
 		height: 3rem;
 		border-radius: 50%;
-		background: rgba(79, 70, 229, 0.08);
+		background: var(--color-primary-light);
 		display: flex;
 		align-items: center;
 		justify-content: center;

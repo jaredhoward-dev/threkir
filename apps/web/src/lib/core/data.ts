@@ -5557,8 +5557,8 @@ export async function updateEvent(
 /// Whether an event carries any race session or finisher result across ANY of
 /// its instances. Drives the editor's warning before an organiser switches an
 /// athletic event to a non-athletic category — the athletic surfaces gate on
-/// isAthleticCategory, so the switch hides the leaderboard/race controls and
-/// orphans those rows. Fail-safe: a read error returns true so we still warn
+/// isAthleticCategory, so the switch hides the leaderboard/race controls while
+/// those rows stay stored. Fail-safe: a read error returns true so we still warn
 /// when we can't be sure.
 export async function eventHasAthleticData(eventId: string): Promise<boolean> {
 	try {
@@ -5883,7 +5883,8 @@ export async function setEventPricing(
 export async function startEventCheckout(
 	eventId: string,
 	instanceStart: string,
-	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>
+	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>,
+	returnTo: { success: string; cancel: string }
 ): Promise<{ url: string }> {
 	const { data, error } = await supabase.functions.invoke('events-checkout', {
 		body: {
@@ -5893,7 +5894,9 @@ export async function startEventCheckout(
 				price_cents: shown.price_cents,
 				currency: shown.currency,
 				refund_policy: shown.refund_policy
-			}
+			},
+			success_url: returnTo.success,
+			cancel_url: returnTo.cancel
 		}
 	});
 	if (error) {

@@ -26,7 +26,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Abre tu club y elige **Nuevo evento**.',
 						'En **Tipo de evento**, elige **Salida en grupo** (o **Ciclismo**). Los eventos de clase y sociales no tienen ruta, distancia, controles de carrera ni resultados.',
-						'Ponle un **Título** y una **Fecha**. Configura una repetición solo si la carrera de verdad se repite; cada ocurrencia se corre por separado.',
+						'Ponle un **Título** y una **Fecha**. Configura una repetición solo si la carrera de verdad se repite; cada una de esas veces es una carrera aparte.',
 						'Elige una **Ruta** y rellena la **Distancia**. Juntas forman tu *recorrido principal*.',
 						'Si quieres, escribe un **Nombre del recorrido principal** en **Recorridos de la carrera** (por ejemplo, «Media maratón»). Si lo dejas en blanco, se usa el nombre de la ruta.',
 						'Elige **Crear evento**.',
@@ -114,7 +114,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Cada ocurrencia de la carrera tiene una página en directo con un mapa y paneles. En la página del evento, la tarjeta de control de carrera tiene un enlace **Vista de espectador** que la abre en una pestaña nueva. Copia esa dirección y compártela con familia, amigos y el canal de tu carrera.',
+					text: 'Cada fecha de la carrera tiene una página en directo con un mapa y paneles. En la página del evento, la tarjeta de control de carrera tiene un enlace **Vista de espectador** que la abre en una pestaña nueva. Copia esa dirección y compártela con familia, amigos y el canal de tu carrera.',
 				},
 				{
 					type: 'note',

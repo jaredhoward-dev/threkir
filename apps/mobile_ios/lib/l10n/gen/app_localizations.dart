@@ -8941,6 +8941,132 @@ abstract class AppLocalizations {
   /// **'Stroller'**
   String get activityTypeStroller;
 
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (bmx)
+  ///
+  /// In en, this message translates to:
+  /// **'BMX'**
+  String get disciplineBmx;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (commute)
+  ///
+  /// In en, this message translates to:
+  /// **'Commute'**
+  String get disciplineCommute;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (cyclocross)
+  ///
+  /// In en, this message translates to:
+  /// **'Cyclocross'**
+  String get disciplineCyclocross;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (downhill)
+  ///
+  /// In en, this message translates to:
+  /// **'Downhill'**
+  String get disciplineDownhill;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (easyWalk)
+  ///
+  /// In en, this message translates to:
+  /// **'Casual walk'**
+  String get disciplineEasyWalk;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ebike)
+  ///
+  /// In en, this message translates to:
+  /// **'E-bike'**
+  String get disciplineEbike;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (gravel)
+  ///
+  /// In en, this message translates to:
+  /// **'Gravel'**
+  String get disciplineGravel;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (handcycle)
+  ///
+  /// In en, this message translates to:
+  /// **'Handcycle'**
+  String get disciplineHandcycle;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (indoor)
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor'**
+  String get disciplineIndoor;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (mountain)
+  ///
+  /// In en, this message translates to:
+  /// **'Mountain bike'**
+  String get disciplineMountain;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (obstacle)
+  ///
+  /// In en, this message translates to:
+  /// **'Obstacle course'**
+  String get disciplineObstacle;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (recumbent)
+  ///
+  /// In en, this message translates to:
+  /// **'Recumbent bike'**
+  String get disciplineRecumbent;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (rucking)
+  ///
+  /// In en, this message translates to:
+  /// **'Rucking'**
+  String get disciplineRucking;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (speedWalk)
+  ///
+  /// In en, this message translates to:
+  /// **'Speed walk'**
+  String get disciplineSpeedWalk;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (swimrun)
+  ///
+  /// In en, this message translates to:
+  /// **'Swimrun'**
+  String get disciplineSwimrun;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (track)
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get disciplineTrack;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (transition)
+  ///
+  /// In en, this message translates to:
+  /// **'Transition'**
+  String get disciplineTransition;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (treadmill)
+  ///
+  /// In en, this message translates to:
+  /// **'Treadmill'**
+  String get disciplineTreadmill;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ultra)
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra'**
+  String get disciplineUltra;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (virtual)
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual'**
+  String get disciplineVirtual;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (wheelchair)
+  ///
+  /// In en, this message translates to:
+  /// **'Wheelchair'**
+  String get disciplineWheelchair;
+
   /// Feed activity filter chip — all activity types
   ///
   /// In en, this message translates to:
@@ -10612,7 +10738,7 @@ abstract class AppLocalizations {
   /// Attendee count line on event cards
   ///
   /// In en, this message translates to:
-  /// **'{count} going'**
+  /// **'{count, plural, one{{count} going} other{{count} going}}'**
   String clubDetailGoingCount(int count);
 
   /// Empty feed for members
@@ -10908,6 +11034,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load this event. Tap retry to try again.'**
   String get eventLoadError;
+
+  /// Banner on the event page when the picked date of a repeating event could not be read; the page goes back to the date it had, and the banner offers Retry. First sentence of web key clubEvent.instanceLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this date.'**
+  String get eventDateLoadError;
 
   /// Error shown when loading the event times out
   ///
@@ -14797,6 +14929,12 @@ abstract class AppLocalizations {
   /// **'Backup failed: {error}'**
   String settingsAccountBackupFailed(Object error);
 
+  /// Shown under a finished backup, above Try again, when the share sheet could not open. The file is held only while the app is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Your backup was made, but it couldn\'t be saved or shared. Keep the app open and try again.'**
+  String get settingsAccountBackupShareFailed;
+
   /// Banner shown after a server-built export that came back short of the account run history
   ///
   /// In en, this message translates to:
@@ -17561,6 +17699,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get devicesAdd;
+
+  /// Per-device settings list: value of Spoken cues, how many of them are turned off
+  ///
+  /// In en, this message translates to:
+  /// **'{count} off'**
+  String devicesCuesOff(int count);
 
   /// Override key label: preferred unit
   ///
@@ -42474,13 +42618,13 @@ abstract class AppLocalizations {
   /// Run menu row description under Make public
   ///
   /// In en, this message translates to:
-  /// **'Others can see this run'**
+  /// **'Others will be able to see this run'**
   String get runDetailMakePublicDescription;
 
   /// Run menu row description under Make private
   ///
   /// In en, this message translates to:
-  /// **'Only you can see this run'**
+  /// **'Only you will be able to see this run'**
   String get runDetailMakePrivateDescription;
 
   /// Run menu row description under Recalculate distance
@@ -42615,11 +42759,17 @@ abstract class AppLocalizations {
   /// **'Loading collections…'**
   String get collectionsLoading;
 
-  /// Error state when the collections or a checklist could not be read
+  /// Error state when the collections list could not be read
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load collections. Check your connection and try again.'**
   String get collectionsFailed;
+
+  /// Error state on one collection's page when it could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this collection. Check your connection and try again.'**
+  String get collectionsDetailFailed;
 
   /// Empty state title when no collection is committed yet
   ///
@@ -43884,7 +44034,7 @@ abstract class AppLocalizations {
   /// Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning.
   ///
   /// In en, this message translates to:
-  /// **'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?'**
+  /// **'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance, target pace and race start settings are cleared. Continue?'**
   String get eventEditCategoryChangeWarning;
 
   /// Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm.

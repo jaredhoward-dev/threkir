@@ -779,8 +779,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
           shorterLoop: reply!.shorterQuietLoop,
           allowedNotFound: reply.allowedStreetsNotFound ?? const [],
           offersOtherStart: true,
-          earlier:
-              _loopNotice?.failed != null ? _loopNotice?.earlier : _loopNotice,
+          earlier: _loopNotice?.ofRoute,
         ));
         _announceA11yState(failed);
         return;
@@ -958,7 +957,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// is the runner's from here.
   void _tryOtherStart() {
     _claimCamera();
-    setState(() => _loopNotice = const _LoopNotice(movingStart: true));
+    setState(() => _loopNotice =
+        _LoopNotice(movingStart: true, earlier: _loopNotice?.kept()));
   }
 
   void _showCrossing(LoopCrossing crossing) {
@@ -3029,13 +3029,17 @@ class _LoopNotice {
   /// No loop was drawn, in the runner's words, with a [shorterLoop] on offer.
   final String? failed;
 
-  /// What was said about the route still on the map, back once a [failed]
-  /// notice is put away.
+  /// What was said about the route still on the map, back once a [failed] or
+  /// [movingStart] notice is put away.
   final _LoopNotice? earlier;
+
+  /// What is said about the route on the map: this, or the [earlier] notice
+  /// where this one is about a loop that is not there.
+  _LoopNotice? get ofRoute => failed != null || movingStart ? earlier : this;
 
   /// The runner keeps this loop: the choices go, and what is true of the loop
   /// (its crossings, that it may run along a busy road) stays.
-  _LoopNotice? kept() => failed != null
+  _LoopNotice? kept() => failed != null || movingStart
       ? earlier
       : _LoopNotice(
           servedStrict: servedStrict,

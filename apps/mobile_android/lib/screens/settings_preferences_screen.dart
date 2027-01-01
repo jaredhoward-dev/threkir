@@ -46,6 +46,7 @@ import '../widgets/top_banner.dart';
 import 'follow_requests_screen.dart';
 import 'nearby_area_screen.dart';
 import 'privacy_zones_screen.dart';
+import 'sign_in_screen.dart';
 import '../screen_names.dart';
 
 export '../preferences_page.dart';
@@ -1279,6 +1280,33 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     }
   }
 
+  /// Zones live on the account, so a guest signs in first.
+  Future<void> _openPrivacyZones(SettingsSyncService sync) async {
+    final api = widget.apiClient;
+    if (api == null) {
+      showTopBanner(
+          context, AppLocalizations.of(context).settingsBackendNotConfigured);
+      return;
+    }
+    if (api.userId == null) {
+      final ok = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          settings: ScreenName.signIn.settings,
+          builder: (_) => SignInScreen(apiClient: api),
+        ),
+      );
+      if (ok != true || !mounted) return;
+      setState(() {});
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        settings: ScreenName.privacyZones.settings,
+        builder: (_) => PrivacyZonesScreen(settingsSync: sync),
+      ),
+    );
+  }
+
   Future<void> _openFollowRequests() async {
     final api = widget.apiClient;
     if (api == null) return;
@@ -1312,6 +1340,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   List<Widget> _hrMedicationTiles(AppLocalizations l10n) {
     final on = _bagValue<bool>(SettingsKeys.hrMedicationAffected) ?? false;
     final consented = _healthConsentAt != null;
+    final consentUnread = widget.apiClient != null && !_healthProfileRead;
     return [
       if (_bagReady && _healthProfileFailed && !on)
         AsyncSwitchTile(
@@ -1328,7 +1357,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
           key: const Key('prefsHrMedicationAffected'),
           title: l10n.prefsHrMedicationAffected,
           anchor: PreferencesRow.hrMedicationAffected.name,
-          subtitle: consented
+          subtitle: consented || consentUnread
               ? l10n.prefsHrMedicationAffectedHint
               : l10n.prefsHrMedicationNeedsConsent,
           value: on,
@@ -2278,13 +2307,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
               title: l10n.privacyZonesTitle,
               anchor: PreferencesRow.privacyZones.name,
               subtitle: l10n.privacyZonesSubtitle,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  settings: ScreenName.privacyZones.settings,
-                  builder: (_) => PrivacyZonesScreen(settingsSync: sync),
-                ),
-              ),
+              onTap: () => _openPrivacyZones(sync),
             ),
           ],
         ),

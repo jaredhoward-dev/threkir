@@ -80,6 +80,7 @@ import '../screen_names.dart';
 import 'profile_screen.dart';
 import 'public_run_screen.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/destructive_alert_dialog.dart';
 
 /// Host-only attendance marking is offered iff the viewer organises the
 /// event's club AND the event is a `class` (instructor_business.md M6).
@@ -2072,7 +2073,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (seq != _pickSeq) return;
       showTopBanner(
         context,
-        l10n.eventLoadError,
+        l10n.eventDateLoadError,
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: () => _pickInstance(dt),
@@ -3677,7 +3678,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     try {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => DestructiveAlertDialog(
           scrollable: true,
           title: Text(title),
           content: Column(

@@ -17,7 +17,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'**Qualquer pessoa pode entrar**: as pessoas selecionam **Entrar no clube** na página do clube e entram na hora.',
 						'**Requer aprovação**: as pessoas selecionam **Solicitar entrada** e esperam em uma fila até que um administrador as aprove.',
-						'**Somente por convite**: as pessoas precisam de um link de convite de um administrador.',
+						'**Apenas por convite**: as pessoas precisam de um link de convite de um administrador.',
 					],
 				},
 			],
@@ -54,7 +54,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Aprovar ou rejeitar solicitações de entrada',
+			heading: 'Aprovar ou recusar solicitações de entrada',
 			blocks: [
 				{
 					type: 'p',
@@ -63,7 +63,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Na web, selecione **Aprovar** ou **Rejeitar** em cada solicitação, ou **Aprovar todas** quando houver várias esperando. Rejeitar pede que você confirme antes.',
+						'Na web, selecione **Aprovar** ou **Recusar** em cada solicitação, ou **Aprovar todas** quando houver várias esperando. Recusar pede que você confirme antes.',
 						'No app para celular, abra a aba **Membros** do clube e toque em **Aprovar** ou **Recusar** em cada solicitação.',
 					],
 				},

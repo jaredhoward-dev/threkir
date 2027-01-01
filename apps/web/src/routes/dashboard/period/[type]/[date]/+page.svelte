@@ -11,6 +11,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import PeriodSummary from '#lib/components/PeriodSummary.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	type PeriodType = 'week' | 'month' | 'all';
 
@@ -58,7 +59,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromDashboard) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 

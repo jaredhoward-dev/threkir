@@ -76,7 +76,9 @@
               "Só quando o Threkir ativar: registrar um treino de academia ou uma sessão guiada que você contar a ele, e remover o que ele registrou se você não tiver alterado desde então.",
               "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: salvar um peso corporal que você informar.",
               "Só quando o Threkir ativar: marcar um treino planejado como feito ou não feito; pausar, retomar ou renomear um plano; adicionar ou alterar uma prova e seu tempo-alvo; e adicionar tênis e bicicletas.",
-              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar água, registrar uma das suas refeições salvas ou receitas e criar um plano de nutrição."
+              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar a água que você disser que bebeu. Isso não permite que ele altere a água que você adicionou por conta própria.",
+              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: registrar uma das suas refeições salvas ou receitas. Isso não permite que ele altere a refeição salva nem a receita.",
+              "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: criar um plano de nutrição se você não estiver seguindo nenhum. Ele não pode alterar nem excluir um plano de nutrição."
             ]
           }
         ]
@@ -683,7 +685,7 @@
               "Preencha o **Nome**. Os membros procuram o clube por esse nome, e o endereço web do clube é criado a partir dele quando você cria o clube. Renomear o clube depois não muda esse endereço.",
               "Adicione uma **Descrição** e um **Local**, se quiser. Os dois são opcionais, mas uma cidade e um país em **Local** ajudam corredores próximos a encontrar você quando buscam a própria região.",
               "Escolha uma **Visibilidade**: clubes **Público** aparecem em **Explorar**, enquanto clubes **Privado** ficam ocultos e as pessoas só podem entrar por um link de convite.",
-              "Em **Quem pode entrar?**, escolha **Qualquer pessoa pode entrar**, **Requer aprovação** ou **Somente por convite**.",
+              "Em **Quem pode entrar?**, escolha **Qualquer pessoa pode entrar**, **Requer aprovação** ou **Apenas por convite**.",
               "Marque **Exigir o reconhecimento dos riscos da atividade para entrar** se quiser que cada novo membro confirme que entende os riscos das corridas em grupo. Isso só pode ser definido agora, enquanto o clube está sendo criado.",
               "Selecione **Criar clube**. Você é levado à página do novo clube, e você é o proprietário dele."
             ]
@@ -799,7 +801,7 @@
             "items": [
               "**Qualquer pessoa pode entrar**: as pessoas selecionam **Entrar no clube** na página do clube e entram na hora.",
               "**Requer aprovação**: as pessoas selecionam **Solicitar entrada** e esperam em uma fila até que um administrador as aprove.",
-              "**Somente por convite**: as pessoas precisam de um link de convite de um administrador."
+              "**Apenas por convite**: as pessoas precisam de um link de convite de um administrador."
             ]
           }
         ]
@@ -836,7 +838,7 @@
         ]
       },
       {
-        "heading": "Aprovar ou rejeitar solicitações de entrada",
+        "heading": "Aprovar ou recusar solicitações de entrada",
         "blocks": [
           {
             "type": "p",
@@ -845,7 +847,7 @@
           {
             "type": "list",
             "items": [
-              "Na web, selecione **Aprovar** ou **Rejeitar** em cada solicitação, ou **Aprovar todas** quando houver várias esperando. Rejeitar pede que você confirme antes.",
+              "Na web, selecione **Aprovar** ou **Recusar** em cada solicitação, ou **Aprovar todas** quando houver várias esperando. Recusar pede que você confirme antes.",
               "No app para celular, abra a aba **Membros** do clube e toque em **Aprovar** ou **Recusar** em cada solicitação."
             ]
           }
@@ -3261,7 +3263,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Ajustar com IA transforma um pedido como *muda meu longão para sábado* ou *deixa a próxima semana mais leve* em mudanças em um plano que você salvou. Ele pode mover um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou pular um treino."
+            "text": "Ajustar com IA transforma um pedido como *passe meu longão para sábado* ou *deixe a próxima semana mais leve* em mudanças em um plano que você salvou. Ele pode mover um treino para outro dia da mesma semana, trocar dois dias, aumentar ou reduzir um pouco uma semana, transformar uma semana em semana de recuperação ou ignorar um treino."
           },
           {
             "type": "p",
@@ -3283,7 +3285,7 @@
               "Abra seu plano na web e selecione **Ajustar plano**.",
               "Escolha **Ajustar com IA**.",
               "Digite o que você quer mudar e selecione **Sugerir mudanças**.",
-              "Leia as **Mudanças sugeridas**: cada treino que muda de dia, é pulado ou fica mais leve, e cada meta semanal que muda, antes e depois.",
+              "Leia as **Mudanças sugeridas**: cada treino que muda de dia, é ignorado ou fica mais leve, e cada meta semanal que muda, antes e depois.",
               "Selecione **Aplicar mudanças sugeridas pela IA** para salvá-las. Até lá, nada mudou no seu plano; selecione **Cancelar** para deixá-lo como estava."
             ]
           }
@@ -3633,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As corridas de um arquivo do Strava chegam privadas, e você pode mudar isso em cada corrida. As outras importações seguem a privacidade padrão das suas corridas, então confira essa configuração antes de uma importação grande se você não quiser que anos de corridas apareçam publicamente de uma vez. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]]."
+            "text": "As corridas de uma exportação do Strava ou da Garmin, da Conexão Saúde ou do app Saúde da Apple chegam privadas, e você pode mudar isso em cada corrida. As de uma conta do Strava conectada seguem a privacidade padrão das suas corridas, mas nunca são importadas com uma visibilidade mais ampla do que a que têm no Strava. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]]."
           }
         ]
       }
@@ -4591,7 +4593,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Se preferir a semana como estava, escolha manter a semana original no local onde a mudança é mostrada. Suas sessões voltam aos dias e distâncias que tinham antes, exceto as que você já correu, pulou ou mudou desde então, ou cujo dia já passou."
+            "text": "Se preferir a semana como estava, escolha manter a semana original no local onde a mudança é mostrada. Suas sessões voltam aos dias e distâncias que tinham antes, exceto as que você já correu, ignorou ou mudou desde então, ou cujo dia já passou."
           },
           {
             "type": "p",

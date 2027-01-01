@@ -186,7 +186,7 @@
 		<div class="error-banner" role="alert">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('routesPage.loadError')}</strong>
+				<strong>{m('runPhotos.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline btn-sm photos-retry" onclick={handsFocus(load, ['.photos-retry', '.photos .hd h3'])}>{m('routesPage.retry')}</button>

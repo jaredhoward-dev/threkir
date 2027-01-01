@@ -104,6 +104,7 @@ guards (`l10n_parity_test.dart`, `messages_parity.test.ts`).
 | club | Clube / Clubes | |
 | event | Evento / Eventos | |
 | RSVP answers | **Eu vou** / Talvez / **Não posso** (`clubEvent.imIn`, `clubEvent.cantMakeIt`, `eventRsvpGoing`, `eventRsvpDeclined`, every help guide) | settled 2026-12-30, phone aligned to web; not "Não posso ir" |
+| one-off (an event that does not repeat) | **Único** | settled 2027-01-01, both surfaces; never "Avulso" |
 | impersonation (report reason) | **Falsa identidade** | settled 2026-12-31 (decisions § 3655), both surfaces; never "Falsidade ideológica" (false statements in a document) |
 | update (a post to the club feed) | **novidade** — "Publicar uma novidade", "Publicar novidade" | settled 2026-12-31 (decisions § 3655), both surfaces; never "atualização" |
 | gym | **Academia** | |

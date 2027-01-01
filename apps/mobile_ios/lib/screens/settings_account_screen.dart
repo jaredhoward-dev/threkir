@@ -46,6 +46,7 @@ import 'recently_deleted_screen.dart';
 import 'waiting_for_you_screen.dart';
 import 'sign_in_screen.dart';
 import '../screen_names.dart';
+import '../widgets/destructive_alert_dialog.dart';
 
 class SettingsAccountScreen extends StatefulWidget {
   final ApiClient? apiClient;
@@ -592,7 +593,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
           final met =
               challengeCtl.text.trim().toLowerCase() ==
               challengeTarget.trim().toLowerCase();
-          return AlertDialog(
+          return DestructiveAlertDialog(
             scrollable: true,
             title: Text(l10n.settingsAccountDeleteTitle),
             content: Column(

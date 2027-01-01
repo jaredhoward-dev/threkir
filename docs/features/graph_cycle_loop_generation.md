@@ -1251,6 +1251,7 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   When the server had refused a quiet-streets ask with a shorter quiet loop, that
   offer outlives the phone's own failure: the notice says the same sentence
   beside the offer, and Dismiss brings back what was said about the earlier route.
+  Closing the notice that asks for another start brings it back too.
   Map taps, Undo, Clear, a drawing and the point list stay live: each stops the
   loop first, then acts on the earlier route, and Generate is on again at once.
   Changing Trail / Road / Straight stops it, and a banner says why. A late answer changes
