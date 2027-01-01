@@ -84,6 +84,9 @@ Every item below is one of: (a) blocked on an external credential / account, (b)
 - [ ] **Accepting or declining a safety contact request that fails says "Could not add contact" (web and phone).** Needs a line for each in seven languages.
 - [ ] **"Only you" leaves out a runner's coach (web and phone, decisions § 3721).** The policy "active coach reads athlete runs" lets an active coach read private runs, so "Only you will be able to see this run" and `audience.levelPrivateHint` are not true for a runner with a coach. Read in the code, not run.
 - [ ] **Someone who joined while a race was a class has an RSVP with no course after the type is changed back (decisions § 3729).** Nothing asks them to pick one until they answer again.
+- [ ] **Coach with the chat list open at 150 % and 200 % text: the conversation is a scroll away (decisions § 3738).** At 390 x 844 it has 32 % of the first screen at 150 % and none at 200 %. The composer stays on screen. Shortening the chat header's subtitle and chips at large text would help.
+- [ ] **Grey text dimmed by opacity is not covered by the contrast guard (decisions § 3737).** Rest days in a plan week are at 0.55 and past races at 0.6.
+- [ ] **Messages shows two panes on a window 769 to 1000 px wide, which leaves the Coach chat about 164 px at 844 px.** One pane at a time there too is the likely fix.
 - [ ] **Until the first read of who a run or route is shared with finishes, its page can briefly show the private wording (decisions § 3724, § 3734).** Web and phone; only a failed read is worded as unread.
 - [ ] **`/u/[id]`'s Back and `/group-runs/new`'s Cancel can do nothing in a fresh tab (web, decisions § 3717).** They go back whenever `history.length > 1`, which the skip link alone makes true. Read in the code, not run.
 - [ ] **A failed check of whether audience sharing is on counts as off (web and phone, decisions § 3724),** so a shared run can still read "Private".
