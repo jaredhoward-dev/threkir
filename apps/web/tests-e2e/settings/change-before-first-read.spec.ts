@@ -138,6 +138,18 @@ test.describe('a change made before the settings were ever read', () => {
 		await page.getByTestId('safety-choices-retry').click();
 		await expect(page.getByTestId('safety-overdue-select')).toHaveValue('60', { timeout: 15_000 });
 		await expect(page.getByTestId('safety-overdue-select')).toBeFocused();
+
+		// A refused save goes back to the choice the Retry read, not to Off.
+		await page.route('**/rest/v1/rpc/merge_my_settings**', (route) =>
+			route.fulfill({
+				status: 400,
+				contentType: 'application/json',
+				body: '{"code":"23514","message":"simulated refusal"}',
+			}),
+		);
+		await page.getByTestId('safety-overdue-select').selectOption('30');
+		await expect(page.getByText('Could not save setting:')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('safety-overdue-select')).toHaveValue('60');
 	});
 });
 

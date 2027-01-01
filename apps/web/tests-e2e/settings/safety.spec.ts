@@ -1,7 +1,10 @@
+import type { Page, Route } from '@playwright/test';
+
+import type { MockRoute } from '../fixtures/mock-route';
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
-import { USER_A, USER_B } from '../fixtures/users';
+import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
 
 /**
@@ -466,6 +469,180 @@ test.describe('/settings/safety — you are a safety contact for', () => {
 	});
 });
 
+// An answer to a request is only what the server holds: a lost reply may hide a
+// saved one, and `false` means no row matched. Each case asks what the page
+// claims, because its reader decides from it whether somebody relies on them.
+test.describe('/settings/safety — an answer says what the server holds', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	const NOW_CONTACT = "You're now a safety contact.";
+
+	async function clean() {
+		await getAdminClient()
+			.from('safety_contacts')
+			.delete()
+			.in('owner_id', [USER_A.id, USER_B.id, USER_C_PRO.id]);
+	}
+	test.beforeEach(clean);
+	test.afterEach(clean);
+
+	async function plant(ownerId: string, confirmed = false) {
+		const { error } = await getAdminClient()
+			.from('safety_contacts')
+			.insert({ owner_id: ownerId, contact_email: USER_B.email });
+		expect(error).toBeNull();
+		if (!confirmed) return;
+		const { error: linkError } = await getAdminClient()
+			.from('safety_contacts')
+			.update({ confirmed_at: new Date().toISOString(), contact_user_id: USER_B.id })
+			.eq('owner_id', ownerId);
+		expect(linkError).toBeNull();
+	}
+
+	async function openRequest(page: Page, name: 'Confirm' | 'Decline') {
+		await page.goto('/settings/safety');
+		const button = page
+			.getByTestId('safety-incoming')
+			.getByRole('button', { name, exact: true });
+		await expect(button).toBeVisible({ timeout: 10_000 });
+		return button;
+	}
+
+	const down = (route: Route) =>
+		route.fulfill({
+			status: 500,
+			contentType: 'application/json',
+			body: JSON.stringify({ message: 'simulated failure' }),
+		});
+
+	const saveThenDrop = async (route: Route) => {
+		await route.fetch();
+		await route.abort('connectionreset');
+	};
+
+	async function failReads(page: Page, mockRoute: MockRoute) {
+		await mockRoute(page, '**/rest/v1/rpc/my_pending_safety_requests**', down);
+		await mockRoute(page, '**/rest/v1/safety_contacts**', down);
+	}
+
+	for (const { name, rpc, says } of [
+		{
+			name: 'Confirm',
+			rpc: '**/rest/v1/rpc/confirm_safety_contact**',
+			says: "Could not confirm the request. You are not this runner's safety contact yet.",
+		},
+		{
+			name: 'Decline',
+			rpc: '**/rest/v1/rpc/decline_safety_contact**',
+			says: 'Could not decline the request. It is still open.',
+		},
+	] as const) {
+		test(`${name} that did not land says so, and keeps the request`, async ({ page, mockRoute }) => {
+			await plant(USER_A.id);
+			await mockRoute(page, rpc, down);
+			const button = await openRequest(page, name);
+			await button.click();
+
+			await expect(page.getByText(says)).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByText('Could not add contact')).toHaveCount(0);
+			await expect(button).toHaveAttribute('aria-disabled', 'false');
+		});
+
+		test(`${name} that cannot be read back claims neither outcome`, async ({ page, mockRoute }) => {
+			await plant(USER_A.id);
+			await mockRoute(page, rpc, saveThenDrop);
+			const button = await openRequest(page, name);
+			await failReads(page, mockRoute);
+			await button.click();
+
+			await expect(page.getByText("We couldn't tell whether that was saved.")).toBeVisible({
+				timeout: 10_000,
+			});
+			await expect(page.getByText('Could not')).toHaveCount(0);
+			await expect(page.getByText(NOW_CONTACT)).toHaveCount(0);
+			await expect(page.getByText('Request declined.')).toHaveCount(0);
+			await expect(button).toBeVisible();
+		});
+
+		test(`${name} that saved is not denied by a reload that fails`, async ({ page, mockRoute }) => {
+			await plant(USER_A.id);
+			await plant(USER_C_PRO.id, true);
+			const button = await openRequest(page, name);
+			await expect(page.getByTestId('safety-contact-of-row')).toHaveCount(1);
+			await failReads(page, mockRoute);
+			await button.click();
+
+			await expect(
+				page.getByText(name === 'Confirm' ? NOW_CONTACT : 'Request declined.'),
+			).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('safety-load-error')).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByText('Could not')).toHaveCount(0);
+			await expect(button).toHaveCount(0);
+			// The relationship already on the page did not end because a read failed.
+			await expect(page.getByTestId('safety-contact-of-row')).toHaveCount(1);
+		});
+	}
+
+	test('Confirm saved with its reply lost says the reader is a contact', async ({ page, mockRoute }) => {
+		await plant(USER_A.id);
+		await mockRoute(page, '**/rest/v1/rpc/confirm_safety_contact**', saveThenDrop);
+		await (await openRequest(page, 'Confirm')).click();
+
+		await expect(page.getByText(NOW_CONTACT)).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('safety-contact-of-row')).toBeVisible();
+		await expect(page.getByTestId('safety-incoming')).toHaveCount(0);
+		await expect(page.getByText('Could not')).toHaveCount(0);
+	});
+
+	test('Decline saved with its reply lost says the request is closed', async ({ page, mockRoute }) => {
+		await plant(USER_A.id);
+		await mockRoute(page, '**/rest/v1/rpc/decline_safety_contact**', saveThenDrop);
+		await (await openRequest(page, 'Decline')).click();
+
+		await expect(page.getByText('This request is no longer open.')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('safety-incoming')).toHaveCount(0);
+		await expect(page.getByText('Could not')).toHaveCount(0);
+	});
+
+	test('Confirm on a withdrawn request never says contact', async ({ page }) => {
+		await plant(USER_A.id);
+		const button = await openRequest(page, 'Confirm');
+		await clean();
+		await button.click();
+
+		await expect(
+			page.getByText('Nothing was confirmed. This request is no longer open.'),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText(NOW_CONTACT)).toHaveCount(0);
+		await expect(page.getByTestId('safety-incoming')).toHaveCount(0);
+	});
+
+	test('Decline on a withdrawn request does not claim the decline', async ({ page }) => {
+		await plant(USER_A.id);
+		const button = await openRequest(page, 'Decline');
+		await clean();
+		await button.click();
+
+		await expect(page.getByText('This request is no longer open.')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText('Request declined.')).toHaveCount(0);
+	});
+
+	test('a withdrawal saved with its reply lost is not denied', async ({ page, mockRoute }) => {
+		await plant(USER_A.id, true);
+		await mockRoute(page, '**/rest/v1/rpc/decline_safety_contact**', saveThenDrop);
+		await page.goto('/settings/safety');
+		await page.getByTestId('safety-contact-of-withdraw').click();
+		await page
+			.getByTestId('safety-withdraw-dialog')
+			.getByRole('button', { name: 'Withdraw' })
+			.click();
+
+		await expect(page.getByText("You're no longer a safety contact.")).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText('Could not')).toHaveCount(0);
+		await expect(page.getByTestId('safety-contact-of-row')).toHaveCount(0);
+	});
+});
+
 test.describe('/settings/safety — overdue alert pref', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
@@ -534,5 +711,24 @@ test.describe('/settings/safety — overdue alert pref', () => {
 		await expect(page.getByTestId('safety-overdue-select')).toHaveValue('60', {
 			timeout: 10_000,
 		});
+	});
+
+	test('a refused save names the setting and puts the saved choice back', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/rpc/merge_my_settings**', (route) =>
+			route.fulfill({
+				status: 400,
+				contentType: 'application/json',
+				body: JSON.stringify({ code: '23514', message: 'simulated refusal' }),
+			}),
+		);
+		await page.goto('/settings/safety');
+		const select = page.getByTestId('safety-overdue-select');
+		await expect(page.getByTestId('safety-contact-list')).toBeVisible({ timeout: 10_000 });
+		await expect(select).toHaveValue('off');
+		await select.selectOption('30');
+
+		await expect(page.getByText('Could not save setting:')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText('Could not add contact')).toHaveCount(0);
+		await expect(select).toHaveValue('off');
 	});
 });

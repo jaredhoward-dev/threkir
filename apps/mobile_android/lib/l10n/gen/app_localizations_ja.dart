@@ -1824,6 +1824,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get safetyDeclinedToast => '依頼を辞退しました。';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return '依頼を承認できませんでした。まだこのランナーの緊急連絡先にはなっていません。$error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return '依頼を辞退できませんでした。依頼はまだ残っています。$error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      '承認されませんでした。この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。';
+
+  @override
+  String get safetyRequestGone => 'この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return '保存されたかどうか確認できませんでした。必ずここでもう一度確認してください。$error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'Threkir のランナー';
 
   @override
@@ -2415,10 +2437,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runLiveShareStop => '共有を停止';
 
   @override
-  String get runLiveShareExpectedReturn => '指定時刻までに未帰還';
+  String get runLiveShareExpectedReturn => '戻り時刻アラート';
 
   @override
-  String get runExpectedReturnTitle => '指定時刻までに未帰還';
+  String get runExpectedReturnTitle => '戻り時刻アラート';
 
   @override
   String get runExpectedReturnIntro =>
@@ -2446,28 +2468,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runExpectedReturnBy(String time) {
-    return '$timeまでに帰還';
+    return '$timeまでに戻る';
   }
 
   @override
   String runExpectedReturnActive(String time) {
-    return '$timeに通知を設定済みです。';
+    return '$timeのアラートを設定済みです。';
   }
 
   @override
-  String get runExpectedReturnClear => '通知を解除';
+  String get runExpectedReturnClear => 'アラートを解除';
 
   @override
-  String get runExpectedReturnSetToast => '帰還時刻の通知を設定しました。';
+  String get runExpectedReturnSetToast => '戻り時刻アラートを設定しました。';
 
   @override
-  String get runExpectedReturnClearedToast => '帰還時刻の通知を解除しました。';
+  String get runExpectedReturnClearedToast => '戻り時刻アラートを解除しました。';
 
   @override
-  String get runExpectedReturnFailed => '帰還時刻の通知を更新できませんでした。';
+  String get runExpectedReturnFailed => '戻り時刻アラートを更新できませんでした。';
 
   @override
-  String get runExpectedReturnUnavailable => 'サーバーに接続できず、帰還時刻の通知を設定できません。';
+  String get runExpectedReturnUnavailable => 'サーバーに接続できず、戻り時刻アラートを設定できません。';
 
   @override
   String get runLiveShareStopped => 'ライブ共有を停止しました';
