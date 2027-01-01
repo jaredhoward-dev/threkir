@@ -37,10 +37,39 @@ Position _fakePosition({double lat = 37.53, double lng = -77.45}) => Position(
 
 Future<({SettingsSyncService sync})> _makeSync() async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues({});
-  final prefs = Preferences();
-  await prefs.init();
-  return (sync: SettingsSyncService(preferences: prefs));
+  return (sync: _ZonesSync(_ZonesService([])));
+}
+
+/// A phone whose settings have not been read: [answers] is what each read of
+/// the server finds, null while it cannot be reached.
+class _UnreadService extends SettingsService {
+  _UnreadService(this.answers) : super(deviceId: 'd', platform: 'android');
+
+  final List<List<Map<String, dynamic>>?> answers;
+  List<Map<String, dynamic>>? _zones;
+  int writes = 0;
+
+  @override
+  Future<SettingsService> load() async {
+    _zones = answers.removeAt(0);
+    return this;
+  }
+
+  @override
+  bool get isServerHydrated => _zones != null;
+
+  @override
+  bool isUniversalKnown(String key) => _zones != null;
+
+  @override
+  bool isUniversalQueued(String key) => false;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      key == 'privacy_zones' && _zones != null ? _zones as T : fallback;
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) async => writes++;
 }
 
 Future<void> _pump(
@@ -914,6 +943,7 @@ void main() {
             cache: SharedPrefsSettingsCache(
                 await SharedPreferences.getInstance()),
           );
+          await service.load();
         });
         final sync = _ZonesSync(service);
         await pushScreen(tester, sync, theme: AppTheme.light);
@@ -1047,6 +1077,43 @@ void main() {
     });
   });
 
+  group('PrivacyZonesScreen — zones that were not read', () {
+    final save = find.byKey(const ValueKey('privacy-zones-save'));
+    const home = {'lat': 37.5, 'lng': -77.4, 'radius_m': 300};
+
+    testWidgets('says so and offers no map to draw on and no Save, which would '
+        'replace the zones the account has', (tester) async {
+      final service = _UnreadService([null, [home]]);
+      await _pump(tester, sync: _ZonesSync(service));
+      expect(save, findsNothing);
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.text("Couldn't load this section."), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(save, findsOneWidget);
+      expect(
+          tester.widget<CircleLayer>(find.byType(CircleLayer)).circles.single
+              .radius,
+          300);
+      expect(service.writes, 0);
+    });
+
+    testWidgets('are drawn when another read of the settings lands',
+        (tester) async {
+      final service = _UnreadService([null, [home]]);
+      final sync = _ZonesSync(service);
+      await _pump(tester, sync: sync);
+      expect(save, findsNothing);
+      await service.load();
+      sync.synced_();
+      await tester.pump(const Duration(seconds: 1));
+      expect(save, findsOneWidget);
+      expect(find.byType(CircleLayer), findsOneWidget);
+    });
+  });
+
   // Locate me is MapFirstPage's map control, above the zone footer: as a
   // Scaffold FAB it sat on Clear all (issue #1374 IK-3).
   group('PrivacyZonesScreen — insets', () {
@@ -1150,6 +1217,9 @@ class _ZonesService extends SettingsService {
   bool queued = false;
 
   @override
+  bool isUniversalKnown(String key) => true;
+
+  @override
   bool isUniversalQueued(String key) => key == 'privacy_zones' && queued;
 
   @override
@@ -1173,6 +1243,9 @@ class _ZonesSync extends SettingsSyncService {
 
   @override
   SettingsService? get service => _service;
+
+  @override
+  Future<SettingsService> reloadedService() => _service.load();
 
   void synced_() => notifyListeners();
 }

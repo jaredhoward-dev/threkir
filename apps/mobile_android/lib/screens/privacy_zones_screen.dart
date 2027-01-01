@@ -7,9 +7,16 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
+    show
+        ListSkeleton,
+        MapBarTitle,
+        MapFirstPage,
+        MapRoundButton,
+        ReaderPlaceDot,
+        SkeletonBlock;
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../map_zoom_step.dart';
@@ -17,6 +24,7 @@ import '../privacy.dart';
 import '../quiet_location.dart';
 import '../settings_sync.dart';
 import '../widgets/confirm_discard.dart';
+import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart'
     show
         basemapTileLayer,
@@ -60,6 +68,10 @@ class PrivacyZonesScreen extends StatefulWidget {
 
 class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   List<PrivacyZone> _zones = [];
+  // Save replaces the whole list, so nothing can be drawn or saved over zones
+  // that were never read.
+  bool _zonesRead = false;
+  bool _readFailed = false;
   // Web's default, inside the 100-1000 m range both platforms offer.
   double _draftRadius = 250;
   // Zones saved under the floor when this app offered 50 m, read as the
@@ -106,17 +118,46 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   @override
   void initState() {
     super.initState();
-    _loadZones();
+    if (_zonesKnown) {
+      _loadZones();
+    } else {
+      unawaited(_readZones());
+    }
     _onPhoneOnly = _zonesQueued();
     widget.settingsSync.addListener(_onSync);
     unawaited(_backgroundLocate());
+  }
+
+  bool get _zonesKnown =>
+      widget.settingsSync.service?.isUniversalKnown(privacyZonesKey) ?? false;
+
+  Future<void> _readZones() async {
+    if (_readFailed) setState(() => _readFailed = false);
+    try {
+      await widget.settingsSync.reloadedService().timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('[PrivacyZonesScreen] zones not read: $e');
+    }
+    if (!mounted || _zonesRead) return;
+    setState(() {
+      if (_zonesKnown) {
+        _loadZones();
+      } else {
+        _readFailed = true;
+      }
+    });
   }
 
   bool _zonesQueued() =>
       widget.settingsSync.service?.isUniversalQueued(privacyZonesKey) ?? false;
 
   void _onSync() {
-    if (!mounted || !_onPhoneOnly || _saving || _zonesQueued()) return;
+    if (!mounted) return;
+    if (!_zonesRead) {
+      if (_zonesKnown) setState(_loadZones);
+      return;
+    }
+    if (!_onPhoneOnly || _saving || _zonesQueued()) return;
     setState(() => _onPhoneOnly = false);
   }
 
@@ -129,6 +170,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   }
 
   void _loadZones() {
+    _zonesRead = true;
+    _readFailed = false;
     final raw = widget.settingsSync.service?.effective<List<dynamic>>(
       privacyZonesKey,
       fallback: const <dynamic>[],
@@ -340,6 +383,25 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final appBar = AppBar(title: MapBarTitle(l10n.privacyZonesTitle));
+    if (!_zonesRead) {
+      return MapFirstPage(
+        appBar: appBar,
+        map: _readFailed
+            ? const SizedBox.expand()
+            : const SkeletonBlock(height: double.infinity, radius: 0),
+        panel: _readFailed
+            ? AppErrorState(
+                message: l10n.profileSectionError,
+                onRetry: _readZones,
+              )
+            : ListSkeleton.section(
+                label: l10n.commonLoading,
+                rows: 1,
+                hasLeading: false,
+              ),
+      );
+    }
     final darkBasemap = currentBasemapIsDark(context);
     final saveFailure = _saveFailure;
     final status = _saving
@@ -362,7 +424,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       // Locate me is a map control above the zone count, not a Scaffold FAB:
       // as one it sat on the footer and covered Clear all (issue #1374 IK-3).
       child: MapFirstPage(
-        appBar: AppBar(title: MapBarTitle(l10n.privacyZonesTitle)),
+        appBar: appBar,
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

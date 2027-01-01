@@ -66,6 +66,23 @@ class _Server extends http.BaseClient {
   }
 }
 
+/// Answers no read and takes no write. The reads are refused rather than
+/// unreachable because the client retries an unreachable one for seconds.
+class _DeadServer extends _Server {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.contains('/rpc/')) {
+      throw http.ClientException('Failed host lookup');
+    }
+    return http.StreamedResponse(
+      Stream.value(utf8.encode('{"code":"42501","message":"refused"}')),
+      403,
+      headers: {'content-type': 'application/json'},
+      request: request,
+    );
+  }
+}
+
 /// Storage as the phone has it: everything is JSON text, so what is read back
 /// is never the object that was written.
 class _StoredCache implements SettingsCache {
@@ -359,6 +376,31 @@ void main() {
       {'keep_screen_on': true},
     ]);
     expect(cache.queued, isEmpty);
+  });
+
+  test('a key is known to be unset only from a bag the server gave', () async {
+    final dead = _DeadServer();
+    final cache = _StoredCache();
+    final first = await _open(dead, cache);
+    await first.load();
+    expect(first.isUniversalKnown('privacy_zones'), isFalse);
+    await first.updateUniversal({'preferred_unit': 'mi'});
+
+    // The saved copy now holds the unit alone, which the server never gave.
+    final restarted = await _open(dead, cache);
+    await restarted.load();
+    expect(restarted.isServerHydrated, isFalse);
+    expect(restarted.isUniversalKnown('preferred_unit'), isTrue);
+    expect(restarted.isUniversalKnown('privacy_zones'), isFalse);
+
+    final online = await _open(_Server(), cache);
+    await online.load();
+    expect(online.isUniversalKnown('privacy_zones'), isTrue);
+
+    final later = await _open(dead, cache);
+    await later.load();
+    expect(later.isServerHydrated, isFalse);
+    expect(later.isUniversalKnown('privacy_zones'), isTrue);
   });
 
   test('an id survives storage, and an entry stored without one says so', () {
