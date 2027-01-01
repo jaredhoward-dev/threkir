@@ -29,8 +29,13 @@ export function referrerBack(fallback: BackTarget): {
 	readonly place: BackTarget['place'];
 	handle: (e: MouseEvent) => void;
 } {
-	let target = $state<BackTarget>(fallback);
-	let pop = false;
+	const savedBack = () => (isBackTarget(page.state.back?.target) ? page.state.back : undefined);
+
+	// The layout mounts a page only once the sign-in is read, which can be after
+	// the navigation that opened it was announced; no other follows.
+	const mounted = savedBack();
+	let target = $state<BackTarget>(mounted?.target ?? fallback);
+	let pop = mounted?.pop === true;
 	// Coming back to the entry written below is itself a shallow navigation, on
 	// a page that has just mounted, so only a later one is skipped.
 	let placed = false;
@@ -38,8 +43,8 @@ export function referrerBack(fallback: BackTarget): {
 	afterNavigate((nav) => {
 		if (nav.shallow && placed) return;
 		placed = true;
-		const saved = page.state.back;
-		if (saved && isBackTarget(saved.target)) {
+		const saved = savedBack();
+		if (saved) {
 			target = saved.target;
 			pop = saved.pop === true;
 			// A reload hands the state over once; the entry needs it again for the next.
