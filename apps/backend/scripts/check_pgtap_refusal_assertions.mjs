@@ -2979,6 +2979,33 @@ export const UNOBSERVED_RPC_WRITES = [
  */
 export const CONDITIONALLY_STAMPED_ASSERTIONS = [
   {
+    file: 'course_rsvp_guard_event_type_test.sql',
+    description: 'a class that still has two courses takes a going RSVP with no course',
+    columns: ['event_attendees.status'],
+    readBack: 'every accepted RSVP is stored as sent, with no course',
+    reason:
+      'the claim is that the course guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'course_rsvp_guard_event_type_test.sql',
+    description: 'a class that still has two courses takes a waitlisted RSVP with no course',
+    columns: ['event_attendees.status'],
+    readBack: 'every accepted RSVP is stored as sent, with no course',
+    reason:
+      'the claim is that the course guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'course_rsvp_guard_event_type_test.sql',
+    description: 'a social event that still has two courses takes a going RSVP with no course',
+    columns: ['event_attendees.status'],
+    readBack: 'every accepted RSVP is stored as sent, with no course',
+    reason:
+      'the claim is that the course guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
     file: 'event_rsvp_called_off_test.sql',
     description: 'an occurrence that is on takes an RSVP',
     columns: ['event_attendees.status'],

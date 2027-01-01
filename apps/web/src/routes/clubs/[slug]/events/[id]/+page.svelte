@@ -916,9 +916,10 @@
 			// Courses are a layer over the event, not the event: a failed read
 			// leaves the page working as a single-course event rather than
 			// failing the whole load.
+			// A class or social event may still hold the courses it had as a race.
 			try {
-				courses = await fetchEventCourses(event.id);
-				coursesKnown = true;
+				courses = isAthletic ? await fetchEventCourses(event.id) : [];
+				coursesKnown = isAthletic;
 			} catch (ce) {
 				console.warn('fetchEventCourses failed', ce);
 				if (!coursesKnown) courses = [];

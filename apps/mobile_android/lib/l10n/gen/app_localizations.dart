@@ -44034,7 +44034,7 @@ abstract class AppLocalizations {
   /// Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning.
   ///
   /// In en, this message translates to:
-  /// **'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn\'t come back. Continue?'**
+  /// **'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance, target pace and race start settings are cleared. Continue?'**
   String get eventEditCategoryChangeWarning;
 
   /// Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm.

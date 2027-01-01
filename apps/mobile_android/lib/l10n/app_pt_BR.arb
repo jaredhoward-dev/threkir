@@ -7615,7 +7615,7 @@
   "eventEditSave": "Salvar alterações",
   "eventEditUpdated": "Evento atualizado",
   "eventEditCategoryChangeTitle": "Alterar o tipo de evento?",
-  "eventEditCategoryChangeWarning": "Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?",
+  "eventEditCategoryChangeWarning": "Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância, o ritmo alvo e as configurações de largada são apagados. Continuar?",
   "eventEditCategoryChangeConfirm": "Alterar tipo",
   "courseClaimLine": "Você também correu {course} em {time}",
   "courseClaimAdd": "Adicionar à classificação",
