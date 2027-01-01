@@ -365,8 +365,11 @@ class _ReadSettings extends SettingsService {
   @override
   bool isDeviceKnown(String key) => true;
 
+  final Map<String, dynamic> written = {};
+
   @override
-  T? effective<T>(String key, {T? fallback}) => fallback;
+  T? effective<T>(String key, {T? fallback}) =>
+      written[key] as T? ?? fallback;
 }
 
 /// Settings the phone has not read until [online].
@@ -431,12 +434,14 @@ class _FakeSettingsSync extends SettingsSyncService {
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
     universalWrites.add(changes);
+    _service.written.addAll(changes);
     notifyListeners();
   }
 
   @override
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     deviceWrites.add(changes);
+    _service.written.addAll(changes);
     notifyListeners();
   }
 }
@@ -486,8 +491,7 @@ class _KeptSettingsSync extends SettingsSyncService {
   }
 }
 
-class _KeptService extends SettingsService {
-  _KeptService() : super(deviceId: 'd', platform: 'android');
+class _KeptService extends _ReadSettings {
   int? minutes;
 
   @override

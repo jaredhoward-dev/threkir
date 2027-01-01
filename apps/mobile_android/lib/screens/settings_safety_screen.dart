@@ -119,11 +119,6 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     _probeSafetyAudience();
   }
 
-  /// A change that waited offline may have been sent, and not taken.
-  void _onSync() {
-    if (mounted) setState(_loadPrefs);
-  }
-
   Future<void> _probeSafetyAudience() async {
     final api = widget.api;
     if (api == null || api.userId == null) return;
@@ -184,8 +179,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     });
   }
 
+  /// A change that waited offline may have been sent, and not taken.
   void _onSync() {
-    if (mounted && !_prefsRead && _prefsKnown) setState(_loadPrefs);
+    if (mounted && (_prefsRead || _prefsKnown)) setState(_loadPrefs);
   }
 
   void _loadPrefs() {
