@@ -81,7 +81,7 @@ class _ParkPartOfState extends State<ParkPartOf> {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final link = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.primary,
+      color: AppSemanticColors.ofTheme(theme).primaryText,
       fontWeight: FontWeight.w600,
     );
     return Padding(

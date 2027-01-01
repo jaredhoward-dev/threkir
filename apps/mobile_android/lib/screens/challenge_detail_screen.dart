@@ -279,7 +279,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                                     _parksLine(l10n, c),
                                     key: const Key('challenge-parks-line'),
                                     style: TextStyle(
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color: AppSemanticColors.of(context).primaryText,
                                     ),
                                   ),
                                 ),
@@ -341,7 +341,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         if (c.completedAt != null) ...[
           const SizedBox(height: 8),
           Text(l10n.challengesBadgeEarned,
-              style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+              style: TextStyle(color: AppSemanticColors.of(context).primaryText)),
         ],
       ],
     );

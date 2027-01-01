@@ -964,7 +964,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
       visibilityIcon(isPublic: isPublic),
       isPublic ? l10n.gymPublic : l10n.gymPrivate,
       isPublic
-          ? theme.colorScheme.primary
+          ? AppSemanticColors.ofTheme(theme).primaryText
           : theme.colorScheme.onSurfaceVariant,
       theme,
     );

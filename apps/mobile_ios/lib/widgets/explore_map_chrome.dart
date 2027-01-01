@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppRadius,
         AppSearchField,
+        AppSemanticColors,
         AppSpace,
         EmptyState,
         ListCard,
@@ -167,7 +168,7 @@ class ExploreOfficialLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+    final color = AppSemanticColors.ofTheme(theme).primaryText;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Text.rich(

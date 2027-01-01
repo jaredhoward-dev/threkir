@@ -835,7 +835,7 @@ class _RoadbookScreenState extends State<RoadbookScreen>
                 l10n.roadbookFluidValue(fuelLeg.fluidMl.round().toString())),
           ].join(' · '),
           style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.primary),
+              ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
         ),
       ),
       if (carry != null && (carry.gels > 0 || carry.fluidMl > 0))
@@ -847,7 +847,7 @@ class _RoadbookScreenState extends State<RoadbookScreen>
               carry.fluidMl.round().toString(),
             ),
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.primary,
+              color: AppSemanticColors.ofTheme(theme).primaryText,
               fontWeight: FontWeight.w600,
             ),
           ),

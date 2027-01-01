@@ -192,7 +192,7 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
               Text(
                 WeightFormat.format(p.latestEst1RmKg, activeWeightUnit),
                 style: theme.textTheme.headlineMedium?.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: AppSemanticColors.ofTheme(theme).primaryText,
                   fontWeight: FontWeight.w700,
                 ),
               ),

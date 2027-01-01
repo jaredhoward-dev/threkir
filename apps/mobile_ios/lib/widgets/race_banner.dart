@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../a11y_announce.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -227,7 +228,7 @@ class _RaceBannerState extends State<RaceBanner> {
                 Text(
                   heading,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: primary,
+                    color: AppSemanticColors.ofTheme(theme).primaryText,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
                   ),

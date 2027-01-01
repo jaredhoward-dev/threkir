@@ -101,7 +101,7 @@ class ChallengeProgressBar extends StatelessWidget {
             if (complete)
               Text(l10n.challengesProgressComplete,
                   style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+                      color: AppSemanticColors.of(context).primaryText,
                       fontWeight: FontWeight.w600)),
           ],
         ),
@@ -134,7 +134,10 @@ class ChallengeProgressBar extends StatelessWidget {
     final (label, color) = switch (p.verdict!) {
       PaceVerdict.ahead => (l10n.challengesPaceAhead, scheme.tertiary),
       PaceVerdict.behind => (l10n.challengesPaceBehind, scheme.error),
-      PaceVerdict.onTrack => (l10n.challengesPaceOnTrack, scheme.primary),
+      PaceVerdict.onTrack => (
+          l10n.challengesPaceOnTrack,
+          AppSemanticColors.of(context).primaryText
+        ),
     };
     return Padding(
       padding: const EdgeInsets.only(top: 8),

@@ -1598,7 +1598,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       _MetaChip(
                         icon: Icons.directions_run,
                         label: l10n.routeDetailRunCount(route.runCount),
-                        color: theme.colorScheme.primary,
+                        color: AppSemanticColors.ofTheme(theme).primaryText,
                       ),
                     if (route.featured)
                       _MetaChip(

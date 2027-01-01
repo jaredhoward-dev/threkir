@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppInsets,
+        AppSemanticColors,
         AppSpace,
         IdentityAvatar,
         ListCard,
@@ -651,7 +652,7 @@ class _KudosPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = viewerHas
-        ? theme.colorScheme.primary
+        ? AppSemanticColors.ofTheme(theme).primaryText
         : theme.colorScheme.onSurfaceVariant;
     return Semantics(
       excludeSemantics: true,
@@ -1002,7 +1003,7 @@ class _MentionText extends StatelessWidget {
                     child: Text(
                       seg.text,
                       style: base?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: AppSemanticColors.ofTheme(theme).primaryText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

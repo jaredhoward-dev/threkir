@@ -3124,7 +3124,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                             ? FontWeight.w700
                             : FontWeight.w400,
                         color: phases[i] == currentPhase
-                            ? theme.colorScheme.primary
+                            ? AppSemanticColors.ofTheme(theme).primaryText
                             : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -3274,7 +3274,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                 const SizedBox(height: 4),
                 Text(_adaptiveBadgeText(l10n),
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.primary,
+                      color: AppSemanticColors.ofTheme(theme).primaryText,
                       fontWeight: FontWeight.w600,
                     )),
               ],
@@ -3701,7 +3701,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                         Text(planPhaseLabel(l10n, phase).toUpperCase(),
                             key: ValueKey('planDetailWeekPhase-${w.weekIndex}'),
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.primary,
+                              color: AppSemanticColors.ofTheme(theme).primaryText,
                               letterSpacing: 0.6,
                               fontWeight: FontWeight.w700,
                             )),

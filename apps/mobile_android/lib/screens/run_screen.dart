@@ -7117,7 +7117,7 @@ class _RunScreenState extends State<RunScreen>
                     child: Text(
                       l10n.planImportLoad,
                       style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(ctx).colorScheme.primary),
+                          color: AppSemanticColors.of(ctx).primaryText),
                     ),
                   ),
                 ),

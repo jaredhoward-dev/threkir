@@ -125,7 +125,7 @@ class _Band extends StatelessWidget {
             child: Text(
               l10n.gymSessionComplete,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
                 fontWeight: FontWeight.w600,
               ),
             ));
@@ -212,7 +212,7 @@ class _Band extends StatelessWidget {
                     Text(
                       l10n.gymSessionRestRemaining(state.restRemainingS),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: AppSemanticColors.ofTheme(theme).primaryText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
