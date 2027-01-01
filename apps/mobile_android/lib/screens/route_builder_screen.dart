@@ -2046,6 +2046,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
                     child: TextButton(
                       key: const Key('route-builder-cancel-generating'),
                       style: TextButton.styleFrom(
+                        // The button's own coral is 3.7:1 on this panel.
+                        foregroundColor: theme.colorScheme.onSurface,
                         alignment: AlignmentDirectional.centerStart,
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppInsets.gutter),

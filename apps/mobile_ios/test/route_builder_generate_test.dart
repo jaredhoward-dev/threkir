@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
@@ -773,6 +774,32 @@ void main() {
       for (var i = 0; i < seconds * 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
+    }
+
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      testWidgets('Cancel reads on its panel in ${theme.brightness.name}',
+          (tester) async {
+        await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) =>
+              Completer<RouteGenerateReply>().future,
+          theme: theme,
+        );
+        await generate(tester);
+        await tester.pump();
+        final ink = tester
+            .renderObject<RenderParagraph>(
+                find.descendant(of: cancel, matching: find.byType(RichText)))
+            .text
+            .style!
+            .color!
+            .computeLuminance();
+        final panel =
+            theme.colorScheme.surfaceContainerHighest.computeLuminance();
+        final ratio =
+            (math.max(ink, panel) + 0.05) / (math.min(ink, panel) + 0.05);
+        expect(ratio, greaterThanOrEqualTo(4.5));
+      });
     }
 
     for (final onServer in [true, false]) {
