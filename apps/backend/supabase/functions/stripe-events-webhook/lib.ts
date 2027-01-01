@@ -229,6 +229,8 @@ export interface ConnectAccount {
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
   detailsSubmitted: boolean;
+  country: string | null;
+  defaultCurrency: string | null;
 }
 
 /// Stripe serialises a reference either as the bare id or, when the webhook
@@ -407,6 +409,10 @@ export function readConnectAccount(object: Record<string, unknown>): ConnectAcco
     chargesEnabled: object.charges_enabled === true,
     payoutsEnabled: object.payouts_enabled === true,
     detailsSubmitted: object.details_submitted === true,
+    country: typeof object.country === 'string' && object.country ? object.country : null,
+    defaultCurrency: typeof object.default_currency === 'string' && object.default_currency
+      ? object.default_currency
+      : null,
   };
 }
 

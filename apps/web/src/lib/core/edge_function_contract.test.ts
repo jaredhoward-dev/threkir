@@ -234,7 +234,7 @@ test('the terms the page sends are the ones events-checkout compares (decisions 
 		'async function register()',
 		'async function joinWaitlist(',
 	);
-	assert.match(register, /startEventCheckout\(event\.id, activeInstance, pricing\)/);
+	assert.match(register, /startEventCheckout\(event\.id, activeInstance, pricing, \{/);
 	assert.match(
 		register,
 		/if \(code === 'checkout_changed' \|\| code === 'event_not_priced'\) \{\s*readingTerms = true;\s*await load\(\{ inPlace: true \}\)/,
