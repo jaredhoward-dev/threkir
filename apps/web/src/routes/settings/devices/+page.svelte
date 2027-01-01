@@ -86,8 +86,7 @@
 		if (pushBusy) return;
 		pushBusy = true;
 		try {
-			const subscription = await subscribeToPush();
-			showPushOnThisDevice({ ...subscription });
+			await subscribeToPush();
 			await refreshPushState();
 			showToast(m('settingsDevices.pushEnabledToast'), 'success');
 		} catch (e) {
@@ -102,7 +101,6 @@
 		pushBusy = true;
 		try {
 			await unsubscribeFromPush();
-			showPushOnThisDevice(null);
 			await refreshPushState();
 			showToast(m('settingsDevices.pushDisabledToast'), 'success');
 		} catch (e) {
@@ -110,15 +108,6 @@
 		} finally {
 			pushBusy = false;
 		}
-	}
-
-	/// What `set_push_subscription` just stored: that one key, set or removed.
-	function showPushOnThisDevice(subscription: Json) {
-		devices = devices.map((d) => {
-			if (d.device_id !== currentDeviceId) return d;
-			const { push_subscription: _, ...prefs } = d.prefs;
-			return { ...d, prefs: subscription ? { ...prefs, push_subscription: subscription } : prefs };
-		});
 	}
 
 	function hasPushSubscription(prefs: PrefsBag): boolean {
@@ -219,8 +208,11 @@
 		});
 	}
 
-	function overrideCount(prefs: PrefsBag): number {
-		return Object.keys(prefs).length;
+	/// The push subscription is this browser's sending credential, kept in the
+	/// same bag. Clearing it here would stop another device's notifications
+	/// while its own switch still said on.
+	function overridesOf(prefs: PrefsBag): [string, unknown][] {
+		return Object.entries(prefs).filter(([key]) => key !== 'push_subscription');
 	}
 
 	let expanded = $state<string | null>(null);
@@ -487,17 +479,6 @@
 							<span>{platformLabel(d.platform)}</span>
 							<span class="sep">&middot;</span>
 							<span>{m('settingsDevices.lastSeen', { date: formatDate(d.last_seen_at) })}</span>
-							<span class="sep">&middot;</span>
-							<button
-								type="button"
-								class="override-link"
-								onclick={() => toggleExpand(d.device_id)}
-							>
-								{m('settingsDevices.overrideCount', { count: overrideCount(d.prefs) })}
-								<span class="material-symbols chev" aria-hidden="true">
-									{expanded === d.device_id ? 'expand_less' : 'expand_more'}
-								</span>
-							</button>
 							{#if d.device_id !== currentDeviceId && hasPushSubscription(d.prefs)}
 								<span class="sep">&middot;</span>
 								<span class="push-state" title={m('settingsDevices.pushOnTitle')}>
@@ -505,6 +486,17 @@
 									{m('settingsDevices.pushOn')}
 								</span>
 							{/if}
+							<span class="sep">&middot;</span>
+							<button
+								type="button"
+								class="override-link"
+								onclick={() => toggleExpand(d.device_id)}
+							>
+								{m('settingsDevices.overrideCount', { count: overridesOf(d.prefs).length })}
+								<span class="material-symbols chev" aria-hidden="true">
+									{expanded === d.device_id ? 'expand_less' : 'expand_more'}
+								</span>
+							</button>
 						</div>
 						{#if d.device_id === currentDeviceId}
 							<div class="device-push" data-testid="device-push-row">
@@ -537,7 +529,7 @@
 						{/if}
 						{#if expanded === d.device_id}
 							<ul class="overrides">
-								{#each Object.entries(d.prefs) as [k, v]}
+								{#each overridesOf(d.prefs) as [k, v]}
 									{const editor = $derived(overridableKeys.find((o) => o.key === k))}
 									<li>
 										{#if editor}
@@ -768,9 +760,6 @@
 		font-size: 0.8rem;
 		color: var(--color-text-tertiary);
 		margin-top: 0.2rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.sep { margin: 0 0.3rem; }
 	.remove-btn {
@@ -792,11 +781,13 @@
 		padding: 0;
 		font: inherit;
 		font-size: inherit;
+		text-align: start;
+		overflow-wrap: anywhere;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.2rem;
 	}
-	.override-link .chev { font-size: 1rem; }
+	.override-link .chev { font-size: 1rem; flex-shrink: 0; }
 	.overrides {
 		list-style: none;
 		margin: 0.5rem 0 0;
@@ -808,10 +799,11 @@
 	}
 	.overrides li {
 		display: grid;
-		grid-template-columns: minmax(8rem, 1fr) auto auto;
+		grid-template-columns: minmax(8rem, 1fr) minmax(0, auto) auto;
 		align-items: center;
 		gap: 0.8rem;
 		font-size: 0.82rem;
+		overflow-wrap: anywhere;
 	}
 	.overrides code {
 		font-family: ui-monospace, monospace;
@@ -850,6 +842,26 @@
 	.override-add-btn:hover {
 		border-color: var(--color-primary);
 		background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+	}
+
+	@media (max-width: 40rem) {
+		.device {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			gap: 0 1rem;
+		}
+		.device-info { display: contents; }
+		.device-info > :not(.device-name) { grid-column: 1 / -1; }
+		.remove-btn { grid-area: 1 / 3; }
+		.sep:has(+ .override-link) { display: none; }
+		.override-link { display: flex; min-height: var(--tap-target-min); }
+		.overrides li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.8rem; }
+		.override-value { grid-row: 2; }
+		.override-clear { grid-area: 1 / 2 / span 2; }
+	}
+	@media (max-width: 19rem) {
+		.overrides li { grid-template-columns: minmax(0, 1fr); }
+		.override-clear { grid-area: auto; justify-self: start; }
 	}
 
 	/* Add-override reuses canonical .modal-* classes from app.css. */
