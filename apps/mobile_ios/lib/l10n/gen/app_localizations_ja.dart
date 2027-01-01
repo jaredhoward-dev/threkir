@@ -9101,6 +9101,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'バックアップは作成されましたが、保存も共有もできませんでした。アプリを開いたまま、もう一度お試しください。';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     return 'エクスポートは一部のみです — $total件中$count件のラン。';
   }
@@ -25991,6 +25995,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsFailed => 'コレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
+  String get collectionsDetailFailed =>
+      'このコレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
 
   @override
   String get collectionsEmptyTitle => 'コレクションはまだありません';

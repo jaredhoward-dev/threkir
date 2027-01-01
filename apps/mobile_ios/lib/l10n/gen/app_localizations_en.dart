@@ -9777,6 +9777,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountBackupShareFailed =>
+      'Your backup was made, but it couldn\'t be saved or shared. Keep the app open and try again.';
+
+  @override
   String settingsAccountBackupPartial(int count, int total) {
     String _temp0 = intl.Intl.pluralLogic(
       total,
@@ -27709,6 +27713,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionsFailed =>
       'Couldn\'t load collections. Check your connection and try again.';
+
+  @override
+  String get collectionsDetailFailed =>
+      'Couldn\'t load this collection. Check your connection and try again.';
 
   @override
   String get collectionsEmptyTitle => 'No collections yet';

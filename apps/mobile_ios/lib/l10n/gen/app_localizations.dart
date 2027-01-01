@@ -14797,6 +14797,12 @@ abstract class AppLocalizations {
   /// **'Backup failed: {error}'**
   String settingsAccountBackupFailed(Object error);
 
+  /// Shown under a finished backup, above Try again, when the share sheet could not open. The file is held only while the app is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Your backup was made, but it couldn\'t be saved or shared. Keep the app open and try again.'**
+  String get settingsAccountBackupShareFailed;
+
   /// Banner shown after a server-built export that came back short of the account run history
   ///
   /// In en, this message translates to:
@@ -42615,11 +42621,17 @@ abstract class AppLocalizations {
   /// **'Loading collections…'**
   String get collectionsLoading;
 
-  /// Error state when the collections or a checklist could not be read
+  /// Error state when the collections list could not be read
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load collections. Check your connection and try again.'**
   String get collectionsFailed;
+
+  /// Error state on one collection's page when it could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this collection. Check your connection and try again.'**
+  String get collectionsDetailFailed;
 
   /// Empty state title when no collection is committed yet
   ///
