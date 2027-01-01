@@ -660,15 +660,23 @@
 			flex-wrap: wrap;
 		}
 	}
-	/* Very large text on a narrow screen (app.css, the same query): the heading,
-	   the chat's own header and the composer would leave the conversation a line
-	   or two, so the page scrolls as one and only the composer stays. */
-	@media (max-width: 17rem) {
+	/* Very large text on a narrow screen, or a short screen (CoachChat asks the
+	   same query): the heading, the chat's own header and the composer would leave
+	   the conversation a line or two, so the page scrolls as one and only the
+	   composer stays. Beside it, the inbox keeps to one screen. */
+	@media (max-width: 17rem), (max-height: 30rem) {
 		:global(.page:has(> .layout .coach-pane)) {
 			height: auto;
+			padding-inline: var(--page-padding-x);
 		}
 		:global(section.conversation:has(> .coach-pane)) {
 			overflow: clip;
+		}
+		:global(.threads:has(+ section.conversation > .coach-pane)) {
+			position: sticky;
+			top: 0;
+			align-self: start;
+			max-height: 100vh;
 		}
 		.coach-pane {
 			overflow: visible;

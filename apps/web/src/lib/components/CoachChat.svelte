@@ -135,10 +135,10 @@
 	let composerEl: HTMLTextAreaElement | null = $state(null);
 	let usageEl: HTMLDivElement | null = $state(null);
 	let composerHeight = $state(0);
-	// Text so large that a log of its own would be a line or two tall: the page
-	// scrolls instead and the composer stays at its foot. The styles below ask
-	// the same query.
-	const pageScrolls = new MediaQuery('(max-width: 17rem)');
+	// Text so large, or a screen so short, that a log of its own would be a line
+	// or two tall: the page scrolls instead and the composer stays at its foot.
+	// The styles below ask the same query.
+	const pageScrolls = new MediaQuery('(max-width: 17rem), (max-height: 30rem)');
 	let showArchiveConfirm = $state(false);
 	let deleteArchiveAt = $state<string | null>(null);
 	let viewingArchiveAt = $state<string | null>(null);
@@ -2320,7 +2320,7 @@
 
 	/* The page scrolls as one (see `pageScrolls`). `clip` keeps the corners
 	   without making a scroller, which the sticky composer would hold to. */
-	@media (max-width: 17rem) {
+	@media (max-width: 17rem), (max-height: 30rem) {
 		.shell {
 			flex-direction: column;
 			height: auto;
@@ -2334,10 +2334,14 @@
 			position: sticky; bottom: 0; flex-wrap: wrap; justify-content: flex-end;
 			background: var(--color-surface);
 		}
-		.composer textarea { flex: 1 1 8rem; }
+		.composer textarea { flex: 1 1 8rem; max-height: min(10rem, 40vh); }
 		.jump-latest {
 			position: sticky; bottom: calc(var(--composer-height) + 0.5rem); left: auto; transform: none;
 			align-self: center; margin-top: -2.75rem;
 		}
+	}
+	@media (max-height: 12rem) {
+		.composer { gap: var(--space-xs); padding: var(--space-xs); }
+		.composer textarea { min-height: 0; padding: 0.2rem 0.5rem; }
 	}
 </style>
