@@ -487,6 +487,13 @@
 							<span>{platformLabel(d.platform)}</span>
 							<span class="sep">&middot;</span>
 							<span>{m('settingsDevices.lastSeen', { date: formatDate(d.last_seen_at) })}</span>
+							{#if d.device_id !== currentDeviceId && hasPushSubscription(d.prefs)}
+								<span class="sep">&middot;</span>
+								<span class="push-state" title={m('settingsDevices.pushOnTitle')}>
+									<span class="material-symbols" aria-hidden="true">notifications_active</span>
+									{m('settingsDevices.pushOn')}
+								</span>
+							{/if}
 							<span class="sep">&middot;</span>
 							<button
 								type="button"
@@ -498,13 +505,6 @@
 									{expanded === d.device_id ? 'expand_less' : 'expand_more'}
 								</span>
 							</button>
-							{#if d.device_id !== currentDeviceId && hasPushSubscription(d.prefs)}
-								<span class="sep">&middot;</span>
-								<span class="push-state" title={m('settingsDevices.pushOnTitle')}>
-									<span class="material-symbols" aria-hidden="true">notifications_active</span>
-									{m('settingsDevices.pushOn')}
-								</span>
-							{/if}
 						</div>
 						{#if d.device_id === currentDeviceId}
 							<div class="device-push" data-testid="device-push-row">
@@ -768,9 +768,6 @@
 		font-size: 0.8rem;
 		color: var(--color-text-tertiary);
 		margin-top: 0.2rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.sep { margin: 0 0.3rem; }
 	.remove-btn {
@@ -792,11 +789,13 @@
 		padding: 0;
 		font: inherit;
 		font-size: inherit;
+		text-align: start;
+		overflow-wrap: anywhere;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.2rem;
 	}
-	.override-link .chev { font-size: 1rem; }
+	.override-link .chev { font-size: 1rem; flex-shrink: 0; }
 	.overrides {
 		list-style: none;
 		margin: 0.5rem 0 0;
@@ -850,6 +849,19 @@
 	.override-add-btn:hover {
 		border-color: var(--color-primary);
 		background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+	}
+
+	@media (max-width: 40rem) {
+		.device {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			gap: 0 1rem;
+		}
+		.device-info { display: contents; }
+		.device-info > :not(.device-name) { grid-column: 1 / -1; }
+		.remove-btn { grid-area: 1 / 3; }
+		.sep:has(+ .override-link) { display: none; }
+		.override-link { display: flex; min-height: var(--tap-target-min); }
 	}
 
 	/* Add-override reuses canonical .modal-* classes from app.css. */
