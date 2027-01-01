@@ -14,9 +14,11 @@
 --   13-16. The row policy: a signed-out reader sees a public club's race and
 --          not a private club's; a member of the private club sees it; a
 --          signed-in stranger does not.
+--   17.   A later page checks the row policy on its own runners, not on every
+--         ping of the runners before it (migration 20280821100100).
 
 begin;
-select plan(16);
+select plan(17);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('e3489000-0000-0000-0000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
@@ -202,6 +204,20 @@ select is(
   (select count(*)::int from latest_race_pings(
      'e3489000-0000-0000-0000-0000000000e2', '2026-07-04 10:00:00+00')),
   0, 'a signed-in stranger does not'
+);
+
+set local role anon;
+set local "request.jwt.claims" = '{"role":"anon"}';
+set local enable_seqscan = off;
+set local enable_bitmapscan = off;
+create function pg_temp.policy_checks() returns bigint language sql volatile as
+  $$select coalesce(idx_scan, 0) from pg_stat_xact_all_tables where relid = 'public.race_sessions'::regclass$$;
+select set_config('test.before', pg_temp.policy_checks()::text, true);
+select count(*) from latest_race_pings('e3489000-0000-0000-0000-0000000000e1',
+  '2026-07-04 10:00:00+00', 'e3489000-0000-0000-0000-000000000002');
+select cmp_ok(
+  pg_temp.policy_checks() - current_setting('test.before')::bigint, '<=', 12::bigint,
+  'the page after the second runner does not check the 400 pings before it'
 );
 
 reset role;
