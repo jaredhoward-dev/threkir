@@ -370,7 +370,7 @@
 		{:else if choices === 'failed'}
 			<div class="error-banner" role="alert" data-testid="safety-choices-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
-				<div><strong>{m('prefs.loadFailed')}</strong></div>
+				<div><strong>{m('profile.sectionLoadError')}</strong></div>
 				<button
 					class="btn btn-outline"
 					onclick={handsFocus(loadChoices, ['[data-testid="safety-choices-retry"]', '[data-testid="safety-overdue-select"]'])}
@@ -549,6 +549,7 @@
 
 	.error-banner {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding: var(--space-md) var(--space-lg);
@@ -558,7 +559,7 @@
 		color: var(--color-text);
 	}
 	.error-banner > div {
-		flex: 1;
+		flex: 1 1 10rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;

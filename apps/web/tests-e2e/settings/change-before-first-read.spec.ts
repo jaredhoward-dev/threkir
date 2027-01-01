@@ -120,6 +120,20 @@ test.describe('a change made before the settings were ever read', () => {
 		await expect(page.getByTestId('safety-choices-error')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('safety-overdue-select')).toHaveCount(0);
 
+		for (const width of [320, 390]) {
+			await page.setViewportSize({ width, height: 800 });
+			await expect
+				.poll(
+					async () => {
+						const card = await page.getByTestId('safety-overdue-card').boundingBox();
+						const retry = await page.getByTestId('safety-choices-retry').boundingBox();
+						return card!.x + card!.width - retry!.x - retry!.width;
+					},
+					{ message: `Retry stays inside its card at ${width} px` },
+				)
+				.toBeGreaterThan(0);
+		}
+
 		readsFail = false;
 		await page.getByTestId('safety-choices-retry').click();
 		await expect(page.getByTestId('safety-overdue-select')).toHaveValue('60', { timeout: 15_000 });
