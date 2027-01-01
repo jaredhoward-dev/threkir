@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { acceptCookieConsent } from '../fixtures/helpers';
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { brokenIcons, itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { expect, test } from '../fixtures/test';
@@ -270,6 +270,52 @@ for (const { width, height, px } of SCREENS) {
 				await expect(dialog).toHaveCount(0);
 			});
 		}
+	});
+}
+
+// A phase name is longer than its share of the row on a phone at ordinary text.
+for (const { locale, width, px } of [
+	{ locale: 'en', width: 320, px: 16 },
+	{ locale: 'en', width: 360, px: 16 },
+	{ locale: 'de', width: 390, px: 16 },
+	{ locale: 'de', width: 390, px: 24 }
+]) {
+	test.describe(`a new plan's weeks [${locale}] at ${px / 0.16} % on ${width} px`, () => {
+		test.use({ viewport: { width, height: 844 } });
+
+		test('no word lies over another', async ({ page }) => {
+			await setStorageOnLoad(page, { local: { locale } });
+			await openAtTextSize(page, '/plans', px);
+			await page.getByTestId('plans-new').click();
+			const rows = page.getByRole('dialog').locator('.week-row');
+			await expect(rows.first()).toBeVisible();
+			const met = await rows.evaluateAll((all) =>
+				all.flatMap((row) => {
+					const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+					const words: { text: string; r: DOMRect }[] = [];
+					while (walk.nextNode()) {
+						const text = walk.currentNode.textContent?.trim();
+						if (!text) continue;
+						const range = document.createRange();
+						range.selectNodeContents(walk.currentNode);
+						words.push({ text, r: range.getBoundingClientRect() });
+					}
+					return words.flatMap((a, i) =>
+						words
+							.slice(i + 1)
+							.filter(
+								(b) =>
+									a.r.left < b.r.right - 1 &&
+									b.r.left < a.r.right - 1 &&
+									a.r.top < b.r.bottom - 1 &&
+									b.r.top < a.r.bottom - 1
+							)
+							.map((b) => `"${a.text}" over "${b.text}"`)
+					);
+				})
+			);
+			expect(met).toEqual([]);
+		});
 	});
 }
 
