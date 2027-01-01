@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * `/` — the landing page's motion contract (conventions.md § Motion).
@@ -156,9 +157,6 @@ test.describe('/ (landing) motion', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/');
 		await scrollThrough(page);
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-		);
-		expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0);
+		await expectNoSidewaysScroll(page, '/ at 390px');
 	});
 });

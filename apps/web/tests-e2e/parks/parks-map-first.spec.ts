@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * Park courses are map-first at phone width (decisions § 2612): the parks map
@@ -578,8 +579,7 @@ test.describe('park courses on a phone', () => {
 		for (const path of ['/parks?view=list', PARK_PATH]) {
 			await page.goto(path);
 			await expect(page.getByTestId('park-back').or(page.getByTestId('parks-back-to-races'))).toBeVisible({ timeout: 15_000 });
-			const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-			expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
+			await expectNoSidewaysScroll(page, `${path} at 320px`);
 		}
 	});
 });

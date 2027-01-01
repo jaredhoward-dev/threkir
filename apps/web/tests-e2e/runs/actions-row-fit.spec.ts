@@ -1,8 +1,8 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * /runs/[id]: the owner's row of icon actions stays inside a narrow phone.
@@ -13,24 +13,6 @@ import { USER_A } from '../fixtures/users';
  * neighbours sat past the right edge. The row now drops under the title and
  * wraps. A public run is planted because it shows every action at once.
  */
-
-async function sidewaysOverflow(page: Page) {
-	return page.evaluate(() => {
-		const de = document.documentElement;
-		const offenders: string[] = [];
-		if (de.scrollWidth > de.clientWidth) {
-			for (const el of Array.from(document.querySelectorAll('#main-content *'))) {
-				const r = el.getBoundingClientRect();
-				if (r.width > 0 && r.right > de.clientWidth + 0.5) {
-					offenders.push(
-						`${el.tagName.toLowerCase()}.${el.className.toString().split(' ').filter(Boolean).join('.')} right=${r.right.toFixed(1)}`,
-					);
-				}
-			}
-		}
-		return { scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, offenders: offenders.slice(0, 20) };
-	});
-}
 
 for (const width of [320, 360]) {
 	test.describe(`/runs/[id] actions row at ${width}px`, () => {
@@ -89,11 +71,7 @@ for (const width of [320, 360]) {
 			expect(toolbarBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
 			expect(titleBox!.width).toBeGreaterThan(width / 2);
 
-			const measured = await sidewaysOverflow(page);
-			expect(
-				measured.scrollWidth,
-				`/runs/[id] scrolls sideways at ${width}px:\n${measured.offenders.join('\n')}`,
-			).toBeLessThanOrEqual(measured.clientWidth);
+			await expectNoSidewaysScroll(page, `/runs/[id] at ${width}px`);
 		});
 	});
 }

@@ -5,6 +5,7 @@ import { acceptCookieConsent } from '../fixtures/helpers';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { MIN_TAP_TARGET_PX } from '../fixtures/tap-targets';
 import { expect, test } from '../fixtures/test';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * /settings/account/waiting — Waiting for you (issue #1684 P3.3, decisions
@@ -373,8 +374,7 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 			expect(box?.height ?? 0).toBeGreaterThan(MIN_TAP_TARGET_PX);
 			expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
 		}
-		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoSidewaysScroll(page, '/settings/account/waiting at 320px');
 	});
 
 	test('while the switch is off, nothing leads here and the address says it is not available', async ({ mockRoute }) => {

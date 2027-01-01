@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { itemsWiderThanScreen } from './large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from './map-tiles';
 
 /**
@@ -9,7 +10,7 @@ import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from './map-tiles';
  * different definitions of "conforms".
  *
  * The assertion is the derivation, never a pixel (§ 500): a page conforms when
- * `documentElement.scrollWidth` is no wider than its `clientWidth`. Content
+ * `documentElement.scrollWidth` is no wider than the root's own box. Content
  * that genuinely cannot reflow — a data table, a segmented control, a course
  * editor's set grid — is allowed to scroll *inside its own* `overflow-x: auto`
  * box, which is exactly what that comparison tolerates and a hard px bound
@@ -61,6 +62,33 @@ export const STATIC_ROUTES = [
 export const MIN_MAIN_NODES = 10;
 
 /**
+ * Launch options for `test.use` at the top of a spec. macOS draws its
+ * scrollbars over the page, so a run there has no reserved gutter and misses
+ * what CI's Linux browser measures; this gives both the same page width.
+ */
+export const RESERVED_GUTTER = { args: ['--disable-features=OverlayScrollbar'] };
+
+/**
+ * Assert the page as it stands does not scroll sideways, naming what is too
+ * wide when it does.
+ *
+ * The limit is the root's box, never `clientWidth`: with overlay scrollbars off
+ * and hidden, as headless Chromium runs on Linux, `clientWidth` counts the 10px
+ * that `scrollbar-gutter: stable` reserves and `scrollWidth` does not.
+ */
+export async function expectNoSidewaysScroll(page: Page, what: string) {
+	const { scrollWidth, width } = await page.evaluate(() => ({
+		scrollWidth: document.documentElement.scrollWidth,
+		width: document.documentElement.offsetWidth
+	}));
+	const wide = scrollWidth > width ? (await itemsWiderThanScreen(page)).wide : [];
+	expect(
+		scrollWidth,
+		`${what} scrolls sideways: ${scrollWidth}px of page on ${width}px\n${wide.join('\n')}`
+	).toBeLessThanOrEqual(width);
+}
+
+/**
  * Measure one route at every viewport and assert it reflows.
  *
  * `populated` is the § 534 half that a node floor alone does not give. Every
@@ -107,54 +135,14 @@ export async function expectReflows(
 			).toBeGreaterThanOrEqual(populated.min ?? 1);
 		}
 
-		const measured = await page.evaluate(() => {
-			const de = document.documentElement;
-			const main = document.querySelector('#main-content') ?? document.body;
-			return {
-				scrollWidth: de.scrollWidth,
-				clientWidth: de.clientWidth,
-				mainNodes: main.querySelectorAll('*').length
-			};
-		});
-
+		const mainNodes = await page.evaluate(
+			() => (document.querySelector('#main-content') ?? document.body).querySelectorAll('*').length
+		);
 		expect(
-			measured.mainNodes,
-			`${route} at ${viewport.width}px rendered ${measured.mainNodes} nodes — too few to be measuring the real page`
+			mainNodes,
+			`${route} at ${viewport.width}px rendered ${mainNodes} nodes — too few to be measuring the real page`
 		).toBeGreaterThanOrEqual(MIN_MAIN_NODES);
 
-		// A bare "scrollWidth 302 vs 300" says a page overflowed but not by what,
-		// and the two causes need opposite fixes: a BOX wider than the viewport is
-		// a rule (a fixed width, a flex item at its min-content floor), whereas a
-		// container whose SCROLL extent exceeds its client width is content (an
-		// unbreakable token in user-supplied text). Both were live on these routes
-		// and neither was findable from the assertion message alone.
-		if (measured.scrollWidth > measured.clientWidth) {
-			const offenders = await page.evaluate((limit) => {
-				const out: string[] = [];
-				const name = (el: Element) =>
-					`${el.tagName.toLowerCase()}.${(el.className || '').toString().split(' ').filter(Boolean).join('.')}`;
-				for (const el of Array.from(document.querySelectorAll('*'))) {
-					const r = el.getBoundingClientRect();
-					if (r.right > limit + 0.5 || r.left < -0.5) {
-						out.push(
-							`BOX ${name(el)} left=${r.left.toFixed(1)} right=${r.right.toFixed(1)} w=${r.width.toFixed(1)}`
-						);
-					}
-					if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
-						const cs = getComputedStyle(el);
-						out.push(
-							`SCROLL ${name(el)} scrollW=${el.scrollWidth} clientW=${el.clientWidth} overflowX=${cs.overflowX} minW=${cs.minWidth}`
-						);
-					}
-				}
-				return out.slice(0, 30);
-			}, measured.clientWidth);
-			console.log(`OFFENDERS ${route} @${viewport.width}:\n` + offenders.join('\n'));
-		}
-
-		expect(
-			measured.scrollWidth,
-			`${route} scrolls horizontally at ${viewport.width}px: scrollWidth ${measured.scrollWidth} vs clientWidth ${measured.clientWidth}`
-		).toBeLessThanOrEqual(measured.clientWidth);
+		await expectNoSidewaysScroll(page, `${route} at ${viewport.width}px`);
 	}
 }
