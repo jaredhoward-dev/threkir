@@ -260,6 +260,7 @@
 	let savingRoute = $state(false);
 	let shareConfirmIntersectsZone = $state(false);
 	let shareConfirmHasZones = $state(false);
+	let shareConfirmLineUnread = $state(false);
 	// Whether confirming make-public also copies the share link: true from
 	// Share, false from the visibility chip.
 	let shareConfirmCopiesLink = $state(true);
@@ -269,12 +270,19 @@
 	/// share link render only when the server says it is on.
 	let audienceSharingOn = $state(false);
 	let shareCount = $state(0);
+	let sharesFailed = $state(false);
 	let showAudience = $state(false);
 	let audienceLevel = $derived(run ? audienceOf(run, shareCount) : 'private');
+	/// Named people could still open a run that reads as private.
+	let audienceUnknown = $derived(sharesFailed && audienceLevel === 'private');
+	/// What a public run is once it stops being public.
+	let afterPrivate = $derived(
+		sharesFailed ? m('audience.loadFailed') : shareCount > 0 ? m('audience.levelSpecificHint') : null
+	);
 	let visibilityIcon = $derived(
 		audienceLevel === 'public'
 			? 'public'
-			: audienceLevel === 'followers'
+			: audienceLevel === 'followers' || audienceUnknown
 				? 'group'
 				: audienceLevel === 'specific'
 					? 'person_add'
@@ -287,7 +295,7 @@
 				? m('audience.chipFollowers')
 				: audienceLevel === 'specific'
 					? m('audience.chipShared')
-					: m('runDetail.private')
+					: m(audienceUnknown ? 'audience.button' : 'runDetail.private')
 	);
 	let visibilityChipAria = $derived(
 		audienceSharingOn
@@ -828,7 +836,7 @@
 					: run.is_public
 						? m('runDetail.menu.shareLink')
 						: audienceSharingOn
-							? m(AUDIENCE_HINT[audienceLevel])
+							? m(audienceUnknown ? 'audience.loadFailed' : AUDIENCE_HINT[audienceLevel])
 							: m('runDetail.menu.makePublic'),
 				icon: 'share',
 				disabled: shareBusy,
@@ -840,7 +848,7 @@
 			items.push({
 				id: 'audience',
 				label: m('audience.button'),
-				description: visibilityLabel,
+				description: audienceUnknown ? m('audience.loadFailed') : visibilityLabel,
 				icon: 'group',
 				onSelect: () => (showAudience = true),
 				testid: 'run-audience-btn',
@@ -850,7 +858,7 @@
 			items.push({
 				id: 'make-private',
 				label: m('runDetail.makePrivate'),
-				description: m(shareBusy ? 'runDetail.saving' : 'runDetail.menu.makePrivate'),
+				description: shareBusy ? m('runDetail.saving') : (afterPrivate ?? m('runDetail.menu.makePrivate')),
 				icon: 'lock',
 				disabled: shareBusy,
 				onSelect: () => (showMakePrivateConfirm = true),
@@ -935,7 +943,9 @@
 		if (!audienceSharingOn || !run) return;
 		try {
 			shareCount = (await fetchShares('run', run.id)).length;
+			sharesFailed = false;
 		} catch (e) {
+			sharesFailed = true;
 			console.warn('run shares unknown', e);
 		}
 	}
@@ -1023,6 +1033,7 @@
 		shareConfirmIntersectsZone =
 			zones.length > 0 && !!run.track && trackEntersAnyZone(trackLine(run.track), zones);
 		shareConfirmHasZones = zones.length > 0;
+		shareConfirmLineUnread = run.line_unavailable === true;
 		shareConfirmCopiesLink = copyLink;
 		showShareConfirm = true;
 	}
@@ -1058,7 +1069,7 @@
 		try {
 			await setRunPublic(run.id, false);
 			run = { ...run, is_public: false } as Run;
-			showToast(m('runDetail.madePrivate'), 'success');
+			showToast(m(afterPrivate ? 'audience.updated' : 'runDetail.madePrivate'), 'success');
 		} catch (e) {
 			showToast(m('runDetail.makePrivateFailed', { error: errorCopy(e, m, 'runDetail.makePrivateFailed') }), 'error');
 		} finally {
@@ -1222,7 +1233,7 @@
 		if (!run) return null;
 		const time = boardPromptTime({
 			owner: parkCourseAttemptsRunId != null,
-			isPrivate: audienceLevel === 'private',
+			isPrivate: audienceLevel === 'private' && !audienceUnknown,
 			dismissed: boardPromptDismissed.includes(run.id),
 			times: parkCourseTimes,
 		});
@@ -3368,7 +3379,9 @@
 	message={shareConfirmIntersectsZone
 		? m('runDetail.shareDialogMessageIntersects')
 		: shareConfirmHasZones
-			? m('runDetail.shareDialogMessageNoIntersect')
+			? shareConfirmLineUnread
+				? `${m('routeDetail.lineLoadFailed')} ${m('audience.clipNote')}`
+				: m('runDetail.shareDialogMessageNoIntersect')
 			: m('runDetail.shareDialogMessageNoZones')}
 	confirmLabel={shareConfirmCopiesLink ? m('runDetail.makePublicConfirm') : m('runDetail.makePublic')}
 	onconfirm={proceedShare}
@@ -3392,7 +3405,7 @@
 <ConfirmDialog
 	open={showMakePrivateConfirm}
 	title={m('runDetail.makePrivateDialogTitle')}
-	message={m('runDetail.makePrivateDialogMessage')}
+	message={afterPrivate ?? m('runDetail.makePrivateDialogMessage')}
 	confirmLabel={m('runDetail.makePrivate')}
 	onconfirm={confirmMakePrivate}
 	oncancel={() => (showMakePrivateConfirm = false)}

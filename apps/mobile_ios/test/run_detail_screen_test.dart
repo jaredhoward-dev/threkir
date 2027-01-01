@@ -305,6 +305,29 @@ class _VisibilityApi extends _MakePrivateApi {
   }
 }
 
+/// Audience sharing on, with [shares] named people on the run; null fails the
+/// read.
+class _SharesApi extends _VisibilityApi {
+  _SharesApi(this.shares, {super.public});
+
+  final List<ShareRecipient>? shares;
+
+  @override
+  Future<bool> audienceSharingEnabled() async => true;
+
+  @override
+  Future<List<ShareRecipient>> fetchShares(
+          ShareableKind kind, String id) async =>
+      shares ?? (throw Exception('down'));
+}
+
+/// A private run whose line is in the cloud and cannot be downloaded.
+class _LineUnreadApi extends _VisibilityApi {
+  @override
+  Future<List<Waypoint>> fetchTrack(Run run) async =>
+      throw Exception('offline');
+}
+
 /// A private run that holds one park course time the boards count, so run
 /// detail's "Show this run on the board?" prompt can be driven.
 class _BoardPromptApi extends _VisibilityApi {
@@ -1331,6 +1354,101 @@ void main() {
         expect(find.byKey(const ValueKey('make-private-confirm-dialog')),
             findsOneWidget);
         expect(api.calls, 0);
+      });
+
+      const picked = 'Only the people you pick can open it. You can stop '
+          'sharing with anyone at any time.';
+      const unread = "Couldn't load who this is shared with.";
+
+      for (final (name, shares, line) in const [
+        ('names a person', [ShareRecipient(recipientId: 'user-2')], picked),
+        ('has an unread share list', null, unread),
+      ]) {
+        testWidgets('Make private on a run that $name does not promise only you',
+            (tester) async {
+          final api = _SharesApi(shares, public: true);
+          await pumpVisibility(tester, api);
+
+          await tester.tap(find.byTooltip('More'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text(line), findsOneWidget);
+          await tester.tap(find.text('Make private'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          final dialog =
+              find.byKey(const ValueKey('make-private-confirm-dialog'));
+          expect(find.descendant(of: dialog, matching: find.text(line)),
+              findsOneWidget);
+          await tester.tap(find.descendant(
+            of: dialog,
+            matching: find.widgetWithText(FilledButton, 'Make private'),
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(api.calls, 1);
+          expect(find.text('Updated who can see this.'), findsOneWidget);
+          expect(find.text('Run is now private'), findsNothing);
+          expect(
+            find.descendant(
+              of: find.byKey(const ValueKey('run-visibility-chip')),
+              matching: find.text('Private'),
+            ),
+            findsNothing,
+          );
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
+
+      testWidgets('a share list that could not be read is not called private',
+          (tester) async {
+        await pumpVisibility(tester, _SharesApi(null));
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(
+          find.descendant(of: chip, matching: find.text('Who can see this')),
+          findsOneWidget,
+        );
+        expect(find.descendant(of: chip, matching: find.text('Private')),
+            findsNothing);
+      });
+
+      testWidgets('the consent does not claim the zones were checked against a '
+          'line that did not load', (tester) async {
+        await _pump(
+          tester,
+          _cloudOnly(),
+          apiClient: _LineUnreadApi(),
+          settingsSync: _FakeSettingsSync(
+            Preferences(),
+            _FakeSettingsService({
+              'privacy_zones': [
+                {'lat': 1.0, 'lng': 1.0, 'radius_m': 200},
+              ],
+            }),
+          ),
+        );
+        await tapAsync(tester, find.byKey(const ValueKey('run-visibility-chip')));
+        await pumpUntil(
+          tester,
+          () => consentConfirm.evaluate().isNotEmpty,
+          describe: 'the make-public consent',
+        );
+        final dialog = find.byKey(const ValueKey('share-confirm-dialog'));
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.textContaining("Couldn't load the route line."),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.textContaining('None of your privacy zones'),
+          ),
+          findsNothing,
+        );
+        await _dropTree(tester);
       });
 
       testWidgets('the overflow offers Make public on a private run, through '
