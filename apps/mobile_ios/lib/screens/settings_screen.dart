@@ -18,7 +18,7 @@ import '../preferences.dart';
 import '../settings_sync.dart';
 import '../sim_watch_link.dart';
 import '../social_service.dart';
-import '../widgets/top_banner.dart';
+import '../widgets/sign_in_required_state.dart';
 import 'devices_screen.dart';
 import 'follow_requests_screen.dart';
 import 'gear_screen.dart';
@@ -31,7 +31,6 @@ import 'settings_integrations_screen.dart';
 import 'settings_preferences_screen.dart';
 import 'settings_pro_screen.dart';
 import 'settings_safety_screen.dart';
-import 'sign_in_screen.dart';
 import 'sim_watch_screen.dart';
 import 'your_shares_screen.dart';
 import '../screen_names.dart';
@@ -192,26 +191,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _openAfterSignIn(
       ScreenName name, Widget Function(BuildContext) builder) async {
-    final api = widget.apiClient;
-    if (api == null) {
-      showTopBanner(
-          context, AppLocalizations.of(context).settingsBackendNotConfigured);
-      return;
-    }
-    if (api.userId != null) {
-      _open(name, builder);
-      return;
-    }
-    final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        settings: ScreenName.signIn.settings,
-        builder: (_) => SignInScreen(apiClient: api),
-      ),
-    );
-    if (ok == true && mounted) {
-      setState(() {});
-      _open(name, builder);
-    }
+    final guest = widget.apiClient?.userId == null;
+    if (!await signInToOpen(context, widget.apiClient) || !mounted) return;
+    if (guest) setState(() {});
+    _open(name, builder);
   }
 
   void _openPreferences(PreferencesPage page, {PreferencesRow? focus}) =>

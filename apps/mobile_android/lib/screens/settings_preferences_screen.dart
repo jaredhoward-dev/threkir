@@ -42,11 +42,11 @@ import '../weekly_goal.dart';
 import '../widgets/async_switch_tile.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/option_dialog.dart';
+import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import 'follow_requests_screen.dart';
 import 'nearby_area_screen.dart';
 import 'privacy_zones_screen.dart';
-import 'sign_in_screen.dart';
 import '../screen_names.dart';
 
 export '../preferences_page.dart';
@@ -1282,22 +1282,9 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
 
   /// Zones live on the account, so a guest signs in first.
   Future<void> _openPrivacyZones(SettingsSyncService sync) async {
-    final api = widget.apiClient;
-    if (api == null) {
-      showTopBanner(
-          context, AppLocalizations.of(context).settingsBackendNotConfigured);
-      return;
-    }
-    if (api.userId == null) {
-      final ok = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          settings: ScreenName.signIn.settings,
-          builder: (_) => SignInScreen(apiClient: api),
-        ),
-      );
-      if (ok != true || !mounted) return;
-      setState(() {});
-    }
+    final guest = widget.apiClient?.userId == null;
+    if (!await signInToOpen(context, widget.apiClient) || !mounted) return;
+    if (guest) setState(() {});
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
