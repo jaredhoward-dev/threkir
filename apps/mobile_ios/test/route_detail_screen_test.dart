@@ -12,7 +12,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppInsets, AppTheme, MapControlSeat, MapRoundButton, SectionHeader;
+    show AppInsets, AppTheme, MapRoundButton, SectionHeader;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -24,6 +24,7 @@ import '../lib/social_service.dart' show ClubView;
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
+import 'map_page_seat.dart';
 import 'pump_until.dart';
 import 'screen_rules.dart';
 import 'shell_harness.dart';
@@ -439,13 +440,7 @@ void main() {
             cm.Waypoint(lat: 51.51, lng: -0.13),
           ]));
       final map = tester.getRect(find.byType(LiveRunMap));
-      final zoomOut = tester
-          .getRect(find.byKey(const ValueKey('live-run-map-zoom-out')));
-      final foot = LiveRunMap.controlStackBase(
-          tester.element(find.byType(LiveRunMap)), map.width);
-      expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
-      expect(foot, greaterThanOrEqualTo(MapControlSeat.gap));
-      expect(map.bottom - zoomOut.bottom, closeTo(foot, 0.5));
+      expectFramedMapSeat(tester);
       final start =
           tester.getRect(find.byKey(const Key('route-detail-start-run')));
       expect(start.bottom, lessThanOrEqualTo(800 - 48));
