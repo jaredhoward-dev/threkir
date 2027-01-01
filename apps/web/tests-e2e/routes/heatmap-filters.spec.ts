@@ -605,6 +605,18 @@ test.describe('Explore routes list (web)', () => {
 		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected');
 	});
 
+	test('the open card closes on one press after the skip link', async ({ page }) => {
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		const [id] = await routeRowIds(page);
+		await page.getByTestId(`explore-row-routes-${id}`).click();
+		const sheet = page.getByTestId('explore-sheet');
+		await expect(sheet).toHaveAttribute('data-state', 'selected');
+		await skipToMain(page);
+		await page.getByTestId('explore-card-close').click();
+		await expect(sheet).not.toHaveAttribute('data-state', 'selected');
+	});
+
 	test('a route opened cold keeps a plain back link, which opens the Explore view fresh', async ({ page }) => {
 		await openExploreAt(page, ROUTES_UNDER_TAB, VA, 6);
 		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);

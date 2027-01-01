@@ -1,6 +1,7 @@
 import { afterNavigate, goto } from '$app/navigation';
 import { page } from '$app/state';
 import { lastDeparture } from './nav_departure.ts';
+import { leavePage } from './step_back.ts';
 import { backTargetFrom, isBackTarget, type BackTarget } from './back_target.ts';
 
 /**
@@ -69,13 +70,7 @@ export function referrerBack(fallback: BackTarget): {
 			if (!pop || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
 			const stacked = page.state.stacked;
-			const here = location.pathname;
-			const step = () => {
-				if (location.pathname === here) history.back();
-				else removeEventListener('popstate', step);
-			};
-			addEventListener('popstate', step);
-			history.go(-1 - (typeof stacked === 'number' && stacked > 0 ? Math.floor(stacked) : 0));
+			leavePage(1 + (typeof stacked === 'number' && stacked > 0 ? Math.floor(stacked) : 0));
 		},
 	};
 }

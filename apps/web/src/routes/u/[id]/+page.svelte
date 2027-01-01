@@ -53,6 +53,7 @@
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
 	import type { Run } from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let userId = $derived(page.params.id as string);
 	// Fold this in-app (CSR, often login-gated) profile onto the public,
@@ -551,12 +552,12 @@
 
 	function goBack() {
 		// Profile pages can be reached from many entry points (feed,
-		// kudos givers, club members, follower lists). history.back()
+		// kudos givers, club members, follower lists). Going back
 		// preserves the user's mental flow; the /dashboard fallback
 		// covers direct navigation / fresh tabs where there's nothing
 		// to go back to.
 		if (typeof history !== 'undefined' && history.length > 1) {
-			history.back();
+			leavePage();
 		} else {
 			location.href = '/dashboard';
 		}
