@@ -393,6 +393,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   int _shareCount = 0;
   bool _sharesFailed = false;
 
+  /// Whether the read of who else may open the run has answered, either way.
+  /// Until it has, [_afterPrivate] is not known, so no control offers to make
+  /// the run private.
+  bool _audienceRead = false;
+  int _visibilityLoads = 0;
+
   /// Whether audience sharing is live (decisions § 1874). When it is, the
   /// visibility chip opens the "Who can see this" sheet instead of flipping
   /// public / private itself.
@@ -401,6 +407,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _loadVisibility() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final load = ++_visibilityLoads;
+    bool current() => mounted && load == _visibilityLoads;
+    if (_audienceRead) setState(() => _audienceRead = false);
     final ({bool isPublic, bool followersOnly})? cols;
     try {
       cols = await api
@@ -408,9 +417,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           .timeout(kBackendLoadTimeout);
     } catch (e) {
       debugPrint('run visibility fetch failed: $e');
+      if (current()) {
+        setState(() {
+          _sharesFailed = true;
+          _audienceRead = true;
+        });
+      }
       return;
     }
-    if (!mounted) return;
+    if (!current()) return;
     final isPublic = cols?.isPublic ?? false;
     final followersOnly = cols?.followersOnly ?? false;
     final before = _isPublic;
@@ -438,7 +453,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       sharesFailed = true;
       debugPrint('run shares fetch failed: $e');
     }
-    if (!mounted) return;
+    if (!current()) return;
     setState(() {
       if (!isPublic && _isPublic == before) {
         _isPublic = false;
@@ -447,6 +462,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       _audienceOn = audienceOn != false;
       _shareCount = shareCount;
       _sharesFailed = sharesFailed;
+      _audienceRead = true;
     });
   }
 
@@ -463,7 +479,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       _sharesFailed && _visibility == AudienceLevel.private;
 
   /// What a public run is once it stops being public, or null when that is
-  /// plainly private.
+  /// plainly private. Only an answer once [_audienceRead].
   String? _afterPrivate(AppLocalizations l10n) => _sharesFailed
       ? l10n.audienceLoadFailed
       : _shareCount > 0
@@ -1629,9 +1645,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           AppBarAction(
             icon: const Icon(Icons.lock_outline),
             label: l10n.runDetailMakePrivate,
-            description:
-                _afterPrivate(l10n) ?? l10n.runDetailMakePrivateDescription,
-            onPressed: _visibilityBusy ? null : _makePrivate,
+            description: _audienceRead
+                ? _afterPrivate(l10n) ?? l10n.runDetailMakePrivateDescription
+                : l10n.commonLoading,
+            onPressed:
+                _visibilityBusy || !_audienceRead ? null : _makePrivate,
           ),
         if (_canRecomputeDistance)
           AppBarAction(
@@ -3731,11 +3749,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       AudienceLevel.private =>
         _audienceUnknown ? Icons.group : Icons.lock_outline,
     };
-    final semantics = _audienceOn
-        ? l10n.runDetailVisibilityAudienceSemantics(label)
-        : isPublic
-            ? l10n.runDetailVisibilityPublicSemantics
-            : l10n.runDetailVisibilityPrivateSemantics;
+    final semantics = !_audienceRead
+        ? '$label, ${l10n.commonLoading}'
+        : _audienceOn
+            ? l10n.runDetailVisibilityAudienceSemantics(label)
+            : isPublic
+                ? l10n.runDetailVisibilityPublicSemantics
+                : l10n.runDetailVisibilityPrivateSemantics;
     final fg = isPublic
         ? AppSemanticColors.ofTheme(theme).primaryText
         : theme.colorScheme.onSurfaceVariant;
@@ -3745,6 +3765,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         alignment: AlignmentDirectional.centerStart,
         child: Semantics(
           button: true,
+          enabled: !_visibilityBusy && _audienceRead,
           label: semantics,
           excludeSemantics: true,
           child: wrappingActionChip(
@@ -3753,7 +3774,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             label: label,
             trailing: Icon(Icons.expand_more, size: 18, color: fg),
             labelStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
-            onPressed: _visibilityBusy ? null : _changeVisibility,
+            onPressed:
+                _visibilityBusy || !_audienceRead ? null : _changeVisibility,
           ),
         ),
       ),
@@ -3882,9 +3904,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         debugPrint('run visibility fetch failed: $e');
       }
       if (!mounted) return;
-      if (mounted && _isPublic != alreadyPublic) {
-        setState(() => _isPublic = alreadyPublic);
-      }
+      // With audience sharing off nobody is named.
+      setState(() {
+        _isPublic = alreadyPublic;
+        _shareCount = 0;
+        _sharesFailed = false;
+        _audienceRead = true;
+      });
       if (alreadyPublic) {
         await shareTextFrom(context, text: link, subject: _title);
         return;
@@ -4098,6 +4124,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _makePrivate() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null || _visibilityBusy) return;
+    if (!_audienceRead) return;
     // Busy from the confirm until the write settles, so a second tap on the
     // chip or the menu cannot open a second confirm (issue #1374 FS-13).
     _visibilityBusy = true;
@@ -4201,7 +4228,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// image out unclipped and told the make-public confirm the track entered
   /// no zone, whenever the settings bag had not loaded yet. Signed out there
   /// is no account and so no zone. Signed in, the bag is loaded first when
-  /// sign-in never loaded it; a failure to load it is null.
+  /// sign-in never loaded it, and read again when it was loaded with nothing
+  /// from the server or a saved copy of its answer (a first start offline);
+  /// still not known after that is null.
   ///
   /// [fromServer] re-reads the bags first and treats a fetch that fell back
   /// to the cache as unknown: the make-public confirm must see a zone added
@@ -4212,12 +4241,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (api == null || api.userId == null) return const [];
     final sync = widget.settingsSync;
     if (sync == null) return null;
-    final SettingsService svc;
+    SettingsService svc;
     try {
       svc = fromServer
           ? await sync.reloadedService()
           : sync.service ?? await sync.loadedService();
       if (fromServer && !svc.isServerHydrated) return null;
+      if (!fromServer && !svc.isUniversalKnown(privacyZonesKey)) {
+        svc = await sync.reloadedService().timeout(kBackendLoadTimeout);
+      }
+      if (!svc.isUniversalKnown(privacyZonesKey)) return null;
     } catch (e) {
       debugPrint('run_detail: privacy zones unknown — $e');
       return null;

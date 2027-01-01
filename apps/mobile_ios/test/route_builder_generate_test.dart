@@ -130,6 +130,7 @@ void main() {
     WidgetTester tester,
     _Answer generate, {
     Future<String> Function(Uri url) osrm = _stubOsrm,
+    Future<String> Function(Uri url) elevation = _stubElev,
     ThemeData? theme,
     Locale? locale,
     Future<bool> Function()? routeGenAvailable,
@@ -155,7 +156,7 @@ void main() {
             routeStore: store,
             initialCenter: const LatLng(51.5, -0.1),
             osrmFetcher: osrm,
-            elevationFetcher: _stubElev,
+            elevationFetcher: elevation,
             snapAvailableOverride: snapAvailable,
             routeGenAvailableFn: routeGenAvailable ?? () async => false,
             routeGenerateFn: ({
@@ -503,6 +504,48 @@ void main() {
     await tester.pump();
     expect(draftPoints(tester), _shorter.length);
     expect(find.text('This loop crosses no busy roads.'), findsOneWidget);
+  });
+
+  testWidgets('a line never shows the climb of the line before it',
+      (tester) async {
+    final answers = <Completer<String>>[];
+    String climbing(List<num> metres) => jsonEncode({'elevation': metres});
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          const RouteGenerateReply(
+        loop: ServedLoop(coordinates: _served, distanceM: 4200),
+      ),
+      elevation: (_) {
+        answers.add(Completer<String>());
+        return answers.last.future;
+      },
+    );
+    final climb = find.descendant(
+      of: find.byKey(const Key('route-builder-status')),
+      matching: find.textContaining('↑'),
+    );
+
+    await generate(tester);
+    await pumpUntil(tester, () => answers.length == 1, describe: 'first line');
+    answers[0].complete(climbing([0, 100, 200, 300, 400]));
+    await pumpUntil(tester, () => climb.evaluate().isNotEmpty,
+        describe: 'the climb of the first line');
+
+    await generate(tester);
+    await pumpUntil(tester, () => answers.length == 2, describe: 'second line');
+    await tester.pump();
+    expect(climb, findsNothing);
+
+    await generate(tester);
+    await pumpUntil(tester, () => answers.length == 3, describe: 'third line');
+    answers[2].complete(climbing([5, 5, 5, 5, 5]));
+    await tester.pump();
+    answers[1].complete(climbing([0, 100, 200, 300, 400]));
+    await tester.pump();
+    await tester.pump();
+    expect(climb, findsNothing);
+    await tester.pump(const Duration(seconds: 20));
   });
 
   testWidgets('a map tap withdraws the crossings notice', (tester) async {
@@ -893,6 +936,40 @@ void main() {
         expectEarlier();
         await land();
         expectEarlier();
+      });
+
+      testWidgets(
+          'an open points list follows the loop built $where, so an edit there '
+          'changes the loop and not the route before it', (tester) async {
+        final land = await open(tester, withRoute: true);
+        await generate(tester);
+        await tester.pump();
+        await tester.tap(find.byTooltip('More'));
+        await run(tester, 1);
+        await tester.tap(find.text('Route points'));
+        await run(tester, 1);
+        final sheet = find.byType(WaypointListSheet);
+        final old = find.descendant(
+            of: sheet, matching: find.text('51.51000, -0.09000'));
+        expect(old, findsOneWidget);
+
+        await land();
+        expect(cancel, findsNothing);
+        expect(sheet, findsOneWidget);
+        expect(old, findsNothing);
+        final loop = tester
+            .widget<PolylineLayer>(draft)
+            .polylines
+            .last
+            .points
+            .toList();
+
+        await tester.tap(find.byTooltip('Delete point 2'));
+        await run(tester, 1);
+        final edited =
+            tester.widget<PolylineLayer>(draft).polylines.last.points;
+        expect(edited, isNot(contains(const LatLng(51.51, -0.09))));
+        expect(edited.every(loop.contains), isTrue);
       });
 
       testWidgets(

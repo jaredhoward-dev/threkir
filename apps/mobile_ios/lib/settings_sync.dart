@@ -507,6 +507,12 @@ class SettingsSyncService extends ChangeNotifier {
       await _showKept(s);
       rethrow;
     }
+    // Settings -> Devices can change one this phone keeps its own copy of.
+    final now = <String, dynamic>{
+      for (final key in changes.keys) key: s.device[key] ?? s.universal[key],
+    };
+    _applyUniversal(now);
+    _applyDevice(now);
     _mirrorAppleWatchHrZones(s);
     notifyListeners();
   }

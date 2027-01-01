@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme, ListSkeleton;
 
+import '../lib/auth_error.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_safety_screen.dart';
@@ -224,6 +225,12 @@ class _ContactOfApi extends ApiClient {
   final bool optInResult;
   bool optedIn = false;
   bool withdrawn = false;
+
+  /// The SMS choice throws: after saving it, or without.
+  bool optInReplyLost = false;
+  bool optInRefused = false;
+  bool readsFail = false;
+  int reads = 0;
   final List<({String id, bool optIn})> optInCalls = [];
   final List<String> declines = [];
   final List<String> removes = [];
@@ -239,22 +246,31 @@ class _ContactOfApi extends ApiClient {
       const [];
 
   @override
-  Future<List<SafetyContactOf>> fetchSafetyContactOf() async => withdrawn
-      ? const []
-      : [
-          SafetyContactOf(
-            id: 'rel-1',
-            ownerId: 'owner-1',
-            ownerName: 'Jordan',
-            hasPhone: hasPhone,
-            smsOptInAt: optedIn ? DateTime.utc(2026, 5, 2) : null,
-            createdAt: DateTime.utc(2026, 5, 1),
-          ),
-        ];
+  Future<List<SafetyContactOf>> fetchSafetyContactOf() async {
+    reads++;
+    if (readsFail) throw Exception('network down');
+    return withdrawn
+        ? const []
+        : [
+            SafetyContactOf(
+              id: 'rel-1',
+              ownerId: 'owner-1',
+              ownerName: 'Jordan',
+              hasPhone: hasPhone,
+              smsOptInAt: optedIn ? DateTime.utc(2026, 5, 2) : null,
+              createdAt: DateTime.utc(2026, 5, 1),
+            ),
+          ];
+  }
 
   @override
   Future<bool> setSafetySmsOptIn(String id, bool optIn) async {
     optInCalls.add((id: id, optIn: optIn));
+    if (optInRefused) throw Exception('network down');
+    if (optInReplyLost) {
+      optedIn = optIn;
+      throw Exception('network down');
+    }
     if (optInResult) optedIn = optIn;
     return optInResult;
   }
@@ -369,6 +385,12 @@ class _ReadSettings extends SettingsService {
 
   final Map<String, dynamic> written = {};
 
+  /// Writes stay on this phone: nothing reaches the server.
+  bool offline = false;
+
+  @override
+  bool isUniversalQueued(String key) => offline && written.containsKey(key);
+
   @override
   T? effective<T>(String key, {T? fallback}) =>
       written[key] as T? ?? fallback;
@@ -472,6 +494,20 @@ class _ThrowingSettingsSync extends SettingsSyncService {
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     deviceAttempts++;
     throw Exception('network down');
+  }
+}
+
+/// Every settings write waits for [answers] and is then refused, as two quick
+/// changes are when the first is still on its way as the second is made.
+class _SlowRefusalSync extends _ThrowingSettingsSync {
+  _SlowRefusalSync(super.prefs);
+
+  final List<Completer<void>> answers = [];
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) {
+    answers.add(Completer<void>());
+    return answers.last.future;
   }
 }
 
@@ -1307,6 +1343,63 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
+    testWidgets('two refused windows in a row leave the stored one on screen',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final sync = _SlowRefusalSync(prefs);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: null, settingsSync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final window = find.byType(DropdownButton<int?>);
+      await _scrollTo(tester, window);
+      for (final choice in ['30 min', '60 min']) {
+        await tester.tap(window);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice).last);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.widget<DropdownButton<int?>>(window).value, 60);
+
+      for (final answer in sync.answers) {
+        answer.completeError(Exception('refused'));
+        await tester.pumpAndSettle();
+      }
+      expect(sync.answers, hasLength(2));
+      expect(tester.widget<DropdownButton<int?>>(window).value, isNull);
+      expect(find.textContaining('Could not save setting'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('an alert change that waits on this phone is not called updated',
+        (tester) async {
+      final sync = await _fakeSync();
+      sync._service.offline = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: null, settingsSync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(await _scrollTo(tester, find.text('Off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('30 min').last);
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.commonSavedOnPhone), findsOneWidget);
+      expect(find.text(l10n.safetyOverdueSaved), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
     testWidgets('when the server kept another window the dropdown shows that one',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -1475,6 +1568,41 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 6));
     });
+
+    for (final (name, saved, readsFail, on) in const [
+      ('saved with its reply lost is shown and said as saved', true, false, true),
+      ('not saved is shown as it was, and said to have failed', false, false,
+        false),
+      ('that cannot be read back is claimed neither way', true, true, false),
+    ]) {
+      testWidgets('an SMS choice $name', (tester) async {
+        final api = await pumpContactOf(tester);
+        api
+          ..optInReplyLost = saved
+          ..optInRefused = !saved
+          ..readsFail = readsFail;
+        final toggle = find.widgetWithText(
+            SwitchListTile, 'Alert me by SMS as well as email');
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final error = friendlyError(l10n, Exception('network down'));
+        final lines = {
+          l10n.safetyContactOfSmsOnToast: saved && !readsFail,
+          l10n.safetyContactOfSmsFailed(error): !saved,
+          l10n.safetyAnswerUnread(error): readsFail,
+        };
+        for (final MapEntry(key: line, value: shown) in lines.entries) {
+          expect(find.text(line), shown ? findsOneWidget : findsNothing);
+        }
+        expect(tester.widget<SwitchListTile>(toggle).value, on);
+        if (!saved) {
+          expect(api.reads, 2, reason: 'the failure is said over a fresh read');
+        }
+        await tester.pump(const Duration(seconds: 7));
+      });
+    }
 
     testWidgets('withdrawing declines, never the owner-scoped remove',
         (tester) async {

@@ -347,6 +347,7 @@ channel-agnostic scan rather than forking it.
   removed the request), so both platforms read the pending requests and the
   contact-of list again and report that: still open, now a contact, or no
   longer open. If that read fails too, the line says it could not tell.
+  The phone reads the SMS choice back the same way when saving it throws.
   Pinned in `tests-e2e/settings/safety.spec.ts` and
   `settings_safety_screen_test.dart`.
 - **Still deferred.** The native-push leg still waits on FCM/APNs.

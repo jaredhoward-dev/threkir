@@ -162,10 +162,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       if (_zonesKnown) setState(_loadZones);
       return;
     }
-    if (!_onPhoneOnly || _saving || _zonesQueued()) return;
+    if (_saving || !_zonesKnown) return;
     setState(() {
-      _onPhoneOnly = false;
-      // What waited has been sent, and the server may have kept more zones.
+      if (!_zonesQueued()) _onPhoneOnly = false;
+      // What waited has been sent, or another device changed the zones. Ones
+      // edited here stay: the save merges them into what the server holds.
       if (!_dirty) _loadZones();
     });
   }
@@ -281,6 +282,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // shares, so removing one — or clearing all — confirms first.
   Future<void> _confirmRemoveZone(int index) async {
     final l10n = AppLocalizations.of(context);
+    // Found again after the question: the list can change while it is asked.
+    final asked = _zones[index];
     final ok = await confirmDestructive(
       context,
       title: l10n.privacyZonesRemoveTitle,
@@ -289,14 +292,20 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     );
     if (ok && mounted) {
       setState(() {
+        final at = _zones.indexWhere((z) => _same(z, asked));
+        if (at == -1) return;
         _dirty = true;
-        _zones = [..._zones]..removeAt(index);
+        _zones = [..._zones]..removeAt(at);
       });
     }
   }
 
+  static bool _same(PrivacyZone a, PrivacyZone b) =>
+      a.lat == b.lat && a.lng == b.lng && a.radiusM == b.radiusM;
+
   Future<void> _confirmClearAll() async {
     final l10n = AppLocalizations.of(context);
+    final asked = _zones;
     final ok = await confirmDestructive(
       context,
       title: l10n.privacyZonesClearAllTitle,
@@ -306,7 +315,10 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     if (ok && mounted) {
       setState(() {
         _dirty = true;
-        _zones = [];
+        _zones = [
+          for (final z in _zones)
+            if (!asked.any((a) => _same(a, z))) z,
+        ];
       });
     }
   }

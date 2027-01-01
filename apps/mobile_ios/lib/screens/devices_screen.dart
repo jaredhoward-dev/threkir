@@ -24,6 +24,7 @@ import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../activity_type_labels.dart' show activityTypeLabelFor;
 import '../preferences.dart' show UnitFormat, activeDistanceUnit;
+import '../settings_sync.dart';
 import '../typed_decimal.dart';
 import 'settings_preferences_screen.dart' show mapStyleLabel;
 import '../widgets/char_limit_counter.dart';
@@ -137,10 +138,15 @@ class DevicesScreen extends StatefulWidget {
   final ApiClient api;
   final String currentDeviceId;
 
+  /// What this phone reads its own settings through, so an override changed
+  /// here for this phone holds at once.
+  final SettingsSyncService? settingsSync;
+
   const DevicesScreen({
     super.key,
     required this.api,
     required this.currentDeviceId,
+    this.settingsSync,
   });
 
   @override
@@ -255,14 +261,42 @@ class _DevicesScreenState extends State<DevicesScreen> {
     try {
       // Diff-based write: any key dropped on the client clears the
       // server-side override; any key with a new value sets it.
-      final changed = <String>{...prefs.keys, ...next.keys};
-      for (final k in changed) {
-        if (next[k] != prefs[k]) {
+      final changes = <String, Object?>{
+        for (final k in <String>{...prefs.keys, ...next.keys})
+          if (next[k] != prefs[k]) k: next[k],
+      };
+      if (changes.isEmpty) return;
+      final sync =
+          d.deviceId == widget.currentDeviceId ? widget.settingsSync : null;
+      if (sync != null) {
+        if (widget.api.userId != owner) throw const ImportAccountChanged();
+        await sync.updateDevice(changes);
+        if (!mounted) return;
+        if (changes.keys.any((k) => sync.service?.isDeviceQueued(k) ?? false)) {
+          // Offline the list cannot be read again, and it holds the old values.
+          setState(() => _devices = [
+                for (final row in _devices)
+                  row.deviceId == d.deviceId
+                      ? row.copyWith(
+                          prefs: SettingsService.applyPrefsChanges(
+                              Map<String, dynamic>.from(
+                                  (row.prefs as Map?) ?? const {}),
+                              changes))
+                      : row,
+              ]);
+          showTopBanner(
+              context, AppLocalizations.of(context).commonSavedOnPhone);
+          return;
+        }
+      } else {
+        for (final MapEntry(:key, :value) in changes.entries) {
           if (widget.api.userId != owner) throw const ImportAccountChanged();
           await widget.api.setDeviceOverride(
             deviceId: d.deviceId,
-            key: k,
-            value: next[k],
+            platform: d.platform,
+            label: d.label,
+            key: key,
+            value: value,
           );
         }
       }
@@ -270,6 +304,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     } catch (e) {
       debugPrint('[DevicesScreen] override save failed: $e');
       if (!mounted) return;
+      if (e is SettingsNotAppliedException) _load();
       final l10n = AppLocalizations.of(context);
       showTopBanner(context, l10n.devicesSaveFailed(friendlyError(l10n, e)));
     }

@@ -356,6 +356,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 (_) => DevicesScreen(
                   api: widget.apiClient!,
                   currentDeviceId: widget.preferences.deviceId,
+                  settingsSync: widget.settingsSync,
                 ),
               ),
           ),

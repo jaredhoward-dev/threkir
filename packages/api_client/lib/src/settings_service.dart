@@ -1066,11 +1066,16 @@ class SettingsService {
   /// the queue for the next successful [load]. A change still being sent, or
   /// waiting its turn to be, is in the queue too but is not counted, so a
   /// healthy save never reads as "on this phone only".
-  bool isUniversalQueued(String key) {
+  bool isUniversalQueued(String key) => _isQueued(key, isDevice: false);
+
+  /// [isUniversalQueued] for a key this device keeps its own value of.
+  bool isDeviceQueued(String key) => _isQueued(key, isDevice: true);
+
+  bool _isQueued(String key, {required bool isDevice}) {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return false;
     return _cache.readPending(userId, _deviceId).any((c) =>
-        !c.isDevice &&
+        c.isDevice == isDevice &&
         c.changes.containsKey(key) &&
         !_sending.contains(c.id));
   }

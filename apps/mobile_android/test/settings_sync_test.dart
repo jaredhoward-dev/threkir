@@ -713,6 +713,20 @@ void main() {
       expect(svc.service, same(fake));
     });
 
+    test('an override changed for this phone holds here at once', () async {
+      final prefs = await freshPrefs();
+      await prefs.setKeepScreenOn(true);
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(
+            deviceBag: {SettingsKeys.keepScreenOn: false}),
+      );
+
+      await svc.updateDevice({SettingsKeys.keepScreenOn: false});
+
+      expect(prefs.keepScreenOn, isFalse);
+    });
+
     test('a write recovers after onSignedIn failed to load', () async {
       final prefs = await freshPrefs();
       final fake = _FakeSettingsService();

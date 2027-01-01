@@ -26,6 +26,7 @@ import '../lib/screens/recently_deleted_screen.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/settings_sync.dart';
 import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/run_share_card.dart' show RunShareCard;
 import 'pump_until.dart';
 import 'screen_rules.dart';
 import 'store_write_watch.dart';
@@ -643,14 +644,17 @@ class _DeleteOkApi extends ApiClient {
 /// falls through to the caller's fallback. Never touches Supabase.
 class _FakeSettingsService extends SettingsService {
   _FakeSettingsService(this._values,
-      {this.serverValues, this.serverReachable = true})
+      {this.serverValues, this.serverReachable = true, this.known = true})
       : super(deviceId: 'test-device', platform: 'android');
+
+  /// False until a [load] the server answers: nothing was ever read.
+  bool known;
 
   final Map<String, dynamic> _values;
 
   /// What a server re-read replaces the bags with; null keeps them.
   final Map<String, dynamic>? serverValues;
-  final bool serverReachable;
+  bool serverReachable;
   int loads = 0;
 
   @override
@@ -660,6 +664,7 @@ class _FakeSettingsService extends SettingsService {
   Future<SettingsService> load() async {
     loads++;
     final fresh = serverValues;
+    if (serverReachable) known = true;
     if (serverReachable && fresh != null) {
       _values
         ..clear()
@@ -667,6 +672,9 @@ class _FakeSettingsService extends SettingsService {
     }
     return this;
   }
+
+  @override
+  bool isUniversalKnown(String key) => known || _values[key] != null;
 
   @override
   T? effective<T>(String key, {T? fallback}) =>
@@ -1007,6 +1015,70 @@ void main() {
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('share is refused when settings loaded with nothing from the '
+        'server, so an image never goes out unclipped', (tester) async {
+      _tallView(tester);
+      final service =
+          _FakeSettingsService({}, serverReachable: false, known: false);
+      await _pump(
+        tester,
+        _run(title: 'Morning Tempo', track: _straightTrack(1)),
+        apiClient: _SlowShareApi(),
+        settingsSync: _FakeSettingsSync(Preferences(), service),
+      );
+
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithIcon(IconButton, Icons.share_outlined));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      });
+      await pumpUntil(
+        tester,
+        () => find
+            .textContaining("Couldn't load your privacy zones")
+            .evaluate()
+            .isNotEmpty,
+        describe: 'the zones-unknown banner',
+      );
+      expect(service.loads, 2, reason: 'once as the page opens, once to share');
+      expect(find.byKey(const ValueKey('share-run-link')), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
+      await _dropTree(tester);
+    });
+
+    testWidgets('share reads zones never read before, and the image withholds '
+        'them', (tester) async {
+      _tallView(tester);
+      final track = _straightTrack(1);
+      final service = _FakeSettingsService(
+        <String, dynamic>{},
+        known: false,
+        serverReachable: false,
+        serverValues: {
+          'privacy_zones': [
+            {'lat': track.first.lat, 'lng': track.first.lng, 'radius_m': 200},
+          ],
+        },
+      );
+      await _pump(tester, _run(title: 'Morning Tempo', track: track),
+          apiClient: _SlowShareApi(),
+          settingsSync: _FakeSettingsSync(Preferences(), service));
+
+      service.serverReachable = true;
+      await _openShareSheet(tester);
+
+      expect(service.loads, 2, reason: 'once as the page opens, once to share');
+      expect(
+        tester
+            .widget<RunShareCard>(find.byType(RunShareCard).first)
+            .privacyZones
+            .single
+            .radiusM,
+        200,
+      );
+      await _dropTree(tester);
     });
 
     testWidgets('Share link re-reads the zones from the server, so a zone '
@@ -1483,6 +1555,44 @@ void main() {
         final chip = find.byKey(const ValueKey('run-visibility-chip'));
         expect(
             find.descendant(of: chip, matching: find.text('Who can see this')),
+            findsOneWidget);
+      });
+
+      testWidgets('Make private waits for who the run is shared with',
+          (tester) async {
+        final api = _PendingAudienceApi(public: true);
+        await pumpVisibility(tester, api);
+
+        final chip = find.byKey(const ValueKey('run-visibility-chip'));
+        expect(find.bySemanticsLabel('Public, Loading…'), findsOneWidget);
+        await tester.tap(chip, warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('will be able to see this run'), findsNothing);
+        await tester.tap(find.text('Make private'), warnIfMissed: false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const ValueKey('make-private-confirm-dialog')),
+            findsNothing);
+
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        api.answer.complete(false);
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+            find.textContaining('will be able to see this run'), findsOneWidget);
+        await tester.tap(find.text('Make private'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const ValueKey('make-private-confirm-dialog')),
             findsOneWidget);
       });
 

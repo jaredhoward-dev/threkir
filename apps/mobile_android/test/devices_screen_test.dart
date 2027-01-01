@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/devices_screen.dart';
+import '../lib/settings_sync.dart';
 import 'app_font.dart';
 import 'prompt_whole.dart';
 import 'supabase_test_init.dart';
@@ -76,10 +77,38 @@ class _SwitchDevicesApi extends _DevicesApi {
   @override
   Future<void> setDeviceOverride({
     required String deviceId,
+    required String platform,
+    String? label,
     required String key,
     required Object? value,
   }) async =>
       saved[key] = value;
+}
+
+class _ThisPhoneApi extends _SwitchDevicesApi {
+  int reads = 0;
+
+  @override
+  Future<List<UserDeviceSettingRow>> fetchMyDevices() {
+    reads++;
+    return super.fetchMyDevices();
+  }
+}
+
+class _PhoneSettings extends SettingsService {
+  _PhoneSettings({required this.offline})
+      : super(deviceId: 'this-device-id', platform: 'android');
+
+  final bool offline;
+  final List<Map<String, dynamic>> writes = [];
+
+  @override
+  Future<void> updateDevice(Map<String, dynamic> changes) async =>
+      writes.add(changes);
+
+  @override
+  bool isDeviceQueued(String key) =>
+      offline && writes.any((w) => w.containsKey(key));
 }
 
 class _FailingDevicesApi extends ApiClient {
@@ -125,6 +154,53 @@ void main() {
         findsOneWidget);
     await tester.pump(const Duration(seconds: 7));
   });
+
+  for (final offline in [false, true]) {
+    testWidgets(
+        'an override cleared for this phone ${offline ? 'offline is said to '
+            'wait here, and leaves the list' : 'goes through its own settings'}',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final settings = _PhoneSettings(offline: offline);
+      final sync = SettingsSyncService(
+          preferences: prefs, serviceLoader: () async => settings);
+      final api = _ThisPhoneApi();
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DevicesScreen(
+            api: api, currentDeviceId: 'this-device-id', settingsSync: sync),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(
+          find.textContaining(l10n.devicesOverrideCount(1)), findsOneWidget);
+      await tester.tap(find.byType(AppMenuButton).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.devicesEditOverrides));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.settingsDevicesRemoveOverride));
+      await tester.pump();
+      await tester.tap(find.text(l10n.devicesSave));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(settings.writes, [
+        {'preferred_unit': null},
+      ]);
+      expect(api.written, isEmpty);
+      expect(find.text(l10n.commonSavedOnPhone),
+          offline ? findsOneWidget : findsNothing);
+      expect(api.reads, offline ? 1 : 2);
+      if (offline) {
+        expect(
+            find.textContaining(l10n.devicesOverrideCount(1)), findsNothing);
+      }
+      await tester.pump(const Duration(seconds: 7));
+    });
+  }
 
   testWidgets('a failed read is an error with Retry, never "no devices"',
       (tester) async {

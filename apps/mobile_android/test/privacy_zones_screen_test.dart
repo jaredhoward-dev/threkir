@@ -1002,6 +1002,55 @@ void main() {
       });
     });
 
+    testWidgets('a zone changed elsewhere is shown on an open page, and one '
+        'drawn here is not lost to it', (tester) async {
+      Map<String, dynamic> zone(double lat) =>
+          {'lat': lat, 'lng': -0.12, 'radius_m': 250};
+      final stored = [zone(51.5)];
+      final sync = _ZonesSync(_ZonesService(stored));
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      expect(drawn(tester), hasLength(1));
+
+      stored.add(zone(51.501));
+      sync.synced_();
+      await tester.pump();
+      expect(drawn(tester), hasLength(2));
+
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), hasLength(3));
+      stored.removeAt(0);
+      sync.synced_();
+      await tester.pump();
+      expect(drawn(tester), hasLength(3));
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('Clear all leaves a zone added elsewhere while it was asked',
+        (tester) async {
+      Map<String, dynamic> zone(double lat) =>
+          {'lat': lat, 'lng': -0.12, 'radius_m': 250};
+      final stored = [zone(51.5)];
+      final sync = _ZonesSync(_ZonesService(stored));
+      await pushScreen(tester, sync, theme: AppTheme.light);
+      final l10n = l10nFor(const Locale('en'));
+      await tester.ensureVisible(find.text(l10n.privacyZonesClearAll));
+      await tester.pump();
+      await tester.tap(find.text(l10n.privacyZonesClearAll));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      stored.add(zone(51.501));
+      sync.synced_();
+      await tester.pump();
+      await tester.tap(find.text(l10n.privacyZonesClearAll).last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), hasLength(1));
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('zones the account holds are kept by a save after a setting '
         'changed during the first read', (tester) async {
       final home = {'lat': 51.5, 'lng': -0.12, 'radius_m': 250};
