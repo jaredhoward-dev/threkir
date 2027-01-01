@@ -71,18 +71,55 @@ class MapFirstSheet {
 /// still has: [coveredPx] answers that. [settle] puts back the height
 /// [raiseTo] found once the card closes, unless the reader has moved the
 /// sheet since.
+///
+/// Beside the map ([MapFirstSheet.sideWidth]) there is no height to move: the
+/// sheet covers nothing of the map's foot, and a raise shows the top of its
+/// list. Back over the foot it opens at the height last asked for.
 class MapSheetController extends DraggableScrollableController {
   double? _target;
   double? _before;
   double? _raisedTo;
+  double? _asked;
+  ScrollController? _side;
+
+  /// Whether the sheet stands beside the map.
+  bool get beside => _side != null;
 
   /// The map height the sheet covers once it has finished moving.
-  double get coveredPx =>
-      isAttached ? sizeToPixels(math.max(_target ?? 0, size)) : 0;
+  double get coveredPx => isAttached && !beside
+      ? sizeToPixels(math.max(_target ?? 0, size))
+      : 0;
+
+  void _standBeside(ScrollController side) {
+    if (beside) return;
+    final asked = _asked;
+    // A sheet the reader has lowered since stays lowered.
+    if (asked != null && isAttached && (_target ?? size) < asked - 0.01) {
+      _asked = null;
+    }
+    _side = side;
+    _target = _before = _raisedTo = null;
+  }
+
+  /// The height to open at, back over the foot; null for the sheet's own.
+  double? _standOverFoot() {
+    if (!beside) return null;
+    _side = null;
+    if (_asked == null) return null;
+    _before = 0;
+    return _raisedTo = _asked;
+  }
 
   /// Raises the sheet to [to], a share of the map; a higher one stays.
   Future<void> raiseTo(double to, {required bool reduceMotion}) async {
-    if (!isAttached || (_target ?? size) >= to) return;
+    if (_side case final side?) {
+      _asked = to;
+      if (side.hasClients) side.jumpTo(0);
+      return;
+    }
+    if (!isAttached) return;
+    _asked = to;
+    if ((_target ?? size) >= to) return;
     _before ??= size;
     _raisedTo = to;
     await _go(to, reduceMotion: reduceMotion);
@@ -94,7 +131,8 @@ class MapSheetController extends DraggableScrollableController {
     final raised = _raisedTo;
     _before = null;
     _raisedTo = null;
-    if (before == null || raised == null || !isAttached) return;
+    _asked = null;
+    if (before == null || raised == null || !isAttached || beside) return;
     if (((_target ?? size) - raised).abs() > 0.01) return;
     await _go(before, reduceMotion: reduceMotion);
   }
@@ -143,6 +181,7 @@ class MapFirstPage extends StatefulWidget {
     required this.map,
     this.appBar,
     this.header,
+    this.topBar,
     this.overlays = const [],
     this.controls = const [],
     this.footer,
@@ -164,6 +203,11 @@ class MapFirstPage extends StatefulWidget {
   /// Solid controls above the map (a hint, a search field, a slider).
   /// Scrolls when it outgrows its share of the page, as [panel] does.
   final Widget? header;
+
+  /// A row of controls floating at the map's top edge, under [overlays]: a
+  /// search field. Beside a sheet at the map's side the [controls] keep below
+  /// it.
+  final Widget? topBar;
 
   /// Laid over the top of the map, full width, later ones on top: a status
   /// pill, a search-results dropdown. Each brings its own padding.
@@ -214,7 +258,8 @@ abstract final class MapControlSeat {
 /// with nothing of the page's over them, and on a page with a sheet the
 /// sheet, up to the height the page's own controls ride to (above it the
 /// sheet has the page, and covers the chrome as it hides those controls).
-/// [MapFirstPage] provides it to its map, which runs edge to edge; outside
+/// [MapFirstPage] provides it to its map, which runs edge to edge, or beside
+/// a sheet at its side to just under that sheet's rounded corners; outside
 /// one it is zero, and a host that covers the map's foot says so through the
 /// map's own parameters.
 class MapChromeInsets extends InheritedWidget {
@@ -271,6 +316,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
     // A lower limit moves the sheet without a notification of its own.
     final max = widget.sheet?.maxSize;
     if (max != null && _extent.value > max) _extent.value = max;
+    if (_reopenAt case final at? when max != null && at > max) _reopenAt = max;
   }
 
   /// Whether the sheet has left its opening size; until then it follows the
@@ -281,12 +327,49 @@ class _MapFirstPageState extends State<MapFirstPage> {
   /// foot it is a new sheet, at its opening size.
   bool _beside = false;
 
+  final ScrollController _sideScroll = ScrollController();
+
+  /// Where a sheet back over the foot opens, when its controller was asked
+  /// for a height while it stood beside the map.
+  double? _reopenAt;
+
+  double _topBarHeight = 0;
+
+  /// The rule's answer for the map as it is with no keyboard up: a tablet's
+  /// map is as short as a turned phone's while someone types over it.
+  double _sideWidth(MapFirstSheet? sheet, BoxConstraints box) {
+    final rule = sheet?.sideWidth;
+    if (rule == null) return 0;
+    final view = View.of(context);
+    return rule(box.copyWith(
+        maxHeight: box.maxHeight +
+            view.viewInsets.bottom / view.devicePixelRatio));
+  }
+
+  void _place(MapFirstSheet? sheet, {required bool beside}) {
+    if (_beside && !beside) _sheetMoved = false;
+    _beside = beside;
+    final controller = sheet?.controller;
+    if (controller is! MapSheetController) return;
+    if (beside) {
+      controller._standBeside(_sideScroll);
+      _reopenAt = null;
+    } else if (controller.beside) {
+      _reopenAt = controller._standOverFoot();
+    }
+  }
+
   /// The peek's height, as last laid out.
   double? _peekHeight;
 
   void _onPeekSize(Size size) {
     if (!mounted || size.height == _peekHeight) return;
     setState(() => _peekHeight = size.height);
+  }
+
+  void _onTopBarSize(Size size) {
+    if (!mounted || size.height == _topBarHeight) return;
+    setState(() => _topBarHeight = size.height);
   }
 
   /// The drag handle's band: its 4 dp bar and its margins.
@@ -301,10 +384,12 @@ class _MapFirstPageState extends State<MapFirstPage> {
         .clamp(0.0, sheet.maxSize);
   }
 
-  double _openSize(MapFirstSheet sheet, double rest) =>
-      sheet.initialSize <= sheet.minSize
-          ? rest
-          : math.max(sheet.initialSize, rest);
+  double _openSize(MapFirstSheet sheet, double rest) {
+    if (_reopenAt case final at?) return math.max(at, rest);
+    return sheet.initialSize <= sheet.minSize
+        ? rest
+        : math.max(sheet.initialSize, rest);
+  }
 
   List<double>? _snaps;
 
@@ -319,7 +404,12 @@ class _MapFirstPageState extends State<MapFirstPage> {
 
   @override
   void dispose() {
+    final controller = widget.sheet?.controller;
+    if (controller is MapSheetController && controller._side == _sideScroll) {
+      controller._side = null;
+    }
     _extent.dispose();
+    _sideScroll.dispose();
     super.dispose();
   }
 
@@ -337,12 +427,17 @@ class _MapFirstPageState extends State<MapFirstPage> {
 
   /// One map control at the end edge, inside both gutters, so a long label
   /// wraps inside the map's width rather than running off its start edge.
-  static Widget _control(Widget control) => Padding(
+  /// With [hug] it is no wider than the control, so columns can stand beside
+  /// each other.
+  static Widget _control(Widget control, {required bool hug}) => Padding(
         padding: const EdgeInsetsDirectional.only(
             start: AppInsets.gutter,
             end: MapControlSeat.end,
             bottom: MapControlSeat.gap),
-        child: Align(alignment: AlignmentDirectional.centerEnd, child: control),
+        child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            widthFactor: hug ? 1 : null,
+            child: control),
       );
 
   /// The floating column: the [MapFirstPage.controls], the footer, the
@@ -350,8 +445,10 @@ class _MapFirstPageState extends State<MapFirstPage> {
   /// covers its top and the sheet), the controls show as many as fit, from
   /// the bottom up, so the one nearest the thumb (Near me) stays and none is
   /// drawn half under what covers the map; the rest return as the sheet is
-  /// lowered. The footer and the credit always show.
-  Widget _floating({required bool showControls}) {
+  /// lowered. The footer and the credit always show. Beside the sheet
+  /// ([columns]) nothing can be lowered, so the ones that do not fit stand in
+  /// further columns instead.
+  Widget _floating({required bool showControls, bool columns = false}) {
     final controls = widget.controls;
     final footer = widget.footer;
     final attribution = widget.attribution;
@@ -370,8 +467,11 @@ class _MapFirstPageState extends State<MapFirstPage> {
     return _FitFromBottom(
       key: const ValueKey('map-first-controls'),
       pinned: pinned.length,
+      columns: columns,
+      textDirection: Directionality.of(context),
       children: [
-        for (final c in controls) _faded(showControls, _control(c)),
+        for (final c in controls)
+          _faded(showControls, _control(c, hug: columns)),
         ...pinned,
       ],
     );
@@ -388,10 +488,9 @@ class _MapFirstPageState extends State<MapFirstPage> {
     final ltr = Directionality.of(context) == TextDirection.ltr;
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight - covered;
-      final side = sheet?.sideWidth?.call(box) ?? 0;
+      final side = _sideWidth(sheet, box);
       final beside = side > 0;
-      if (_beside && !beside) _sheetMoved = false;
-      _beside = beside;
+      _place(sheet, beside: beside);
       final overFoot = sheet != null && !beside;
       final standsOnSystemBar = widget.panel == null && !overFoot;
       final chrome = EdgeInsets.only(
@@ -399,6 +498,13 @@ class _MapFirstPageState extends State<MapFirstPage> {
         right: beside && !ltr ? side : system.right,
         bottom: standsOnSystemBar ? system.bottom + widget.bottomClearance : 0,
       );
+      // The map is laid out in the part beside the sheet, so its centre, its
+      // bounds and its follow are those of the map in sight. It runs on under
+      // the sheet's rounded corners, which would show the page behind it.
+      final under = beside ? side - AppRadius.xl : 0.0;
+      final mapInset = EdgeInsets.only(
+          left: ltr ? under : 0, right: ltr ? 0 : under);
+      final mapChrome = chrome - mapInset;
       final rest = sheet == null ? 0.0 : _restSize(context, sheet, height);
       double extentNow(double extent) => sheet == null
           ? 0
@@ -419,20 +525,20 @@ class _MapFirstPageState extends State<MapFirstPage> {
               valueListenable: _extent,
               builder: (context, extent, map) => MapChromeInsets(
                 insets: !overFoot
-                    ? chrome
-                    : chrome.copyWith(
+                    ? mapChrome
+                    : mapChrome.copyWith(
                         bottom: math.min(
                                 extentNow(extent), _kControlsRideLimit) *
                             height),
                 child: map!,
               ),
-              child: widget.map,
+              child: Padding(padding: mapInset, child: widget.map),
             ),
             if (!overFoot)
               Positioned(
                 left: 0,
                 right: 0,
-                top: beside ? covered : null,
+                top: beside ? covered + _topBarHeight : null,
                 bottom: 0,
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -444,7 +550,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
                       removeLeft: true,
                       removeRight: true,
                       removeBottom: standsOnSystemBar,
-                      child: _floating(showControls: true),
+                      child: _floating(showControls: true, columns: beside),
                     ),
                   ),
                 ),
@@ -465,7 +571,11 @@ class _MapFirstPageState extends State<MapFirstPage> {
                   ),
                 ),
               ),
-            for (final overlay in widget.overlays)
+            for (final overlay in [
+              if (widget.topBar case final bar?)
+                ReportSize(onSize: _onTopBarSize, child: bar),
+              ...widget.overlays,
+            ])
               Positioned(
                   top: covered,
                   left: beside && ltr ? side : 0,
@@ -548,6 +658,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
         child: _surface(
           context,
           sheet,
+          scroll: _sideScroll,
           shape: const RoundedRectangleBorder(
               borderRadius: BorderRadiusDirectional.horizontal(
                   end: Radius.circular(AppRadius.xl))),
@@ -658,24 +769,34 @@ class _MapFirstPageState extends State<MapFirstPage> {
 /// last [pinned] children (the footer, the credit) always, then as many of
 /// the others (the controls) as fit the height left, nearest the thumb first.
 /// A control that does not fit is neither painted, hit nor read, rather than
-/// drawn half under what covers the map. Unbounded, every child shows.
+/// drawn half under what covers the map. Unbounded, every child shows. With
+/// [columns] the others that do not fit go on in a further column toward the
+/// start edge, while the width lasts.
 class _FitFromBottom extends MultiChildRenderObjectWidget {
   const _FitFromBottom({
     super.key,
     required this.pinned,
+    required this.columns,
+    required this.textDirection,
     required super.children,
   });
 
   final int pinned;
+  final bool columns;
+  final TextDirection textDirection;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderFitFromBottom(pinned: pinned);
+      _RenderFitFromBottom(
+          pinned: pinned, columns: columns, textDirection: textDirection);
 
   @override
   void updateRenderObject(
           BuildContext context, _RenderFitFromBottom renderObject) =>
-      renderObject.pinned = pinned;
+      renderObject
+        ..pinned = pinned
+        ..columns = columns
+        ..textDirection = textDirection;
 }
 
 class _FitParentData extends ContainerBoxParentData<RenderBox> {
@@ -686,7 +807,13 @@ class _RenderFitFromBottom extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _FitParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _FitParentData> {
-  _RenderFitFromBottom({required int pinned}) : _pinned = pinned;
+  _RenderFitFromBottom({
+    required int pinned,
+    required bool columns,
+    required TextDirection textDirection,
+  })  : _pinned = pinned,
+        _columns = columns,
+        _textDirection = textDirection;
 
   int _pinned;
   set pinned(int value) {
@@ -694,6 +821,24 @@ class _RenderFitFromBottom extends RenderBox
     _pinned = value;
     markNeedsLayout();
   }
+
+  bool _columns;
+  set columns(bool value) {
+    if (value == _columns) return;
+    _columns = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (value == _textDirection) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  /// A control's two side gutters ([_MapFirstPageState._control]); columns
+  /// stand one [MapControlSeat.gap] apart instead.
+  static const double _gutters = AppInsets.gutter + MapControlSeat.end;
 
   @override
   void setupParentData(RenderBox child) {
@@ -707,28 +852,57 @@ class _RenderFitFromBottom extends RenderBox
     final children = getChildrenAsList();
     final width = constraints.maxWidth;
     final each = BoxConstraints.tightFor(width: width);
+    final controls = children.length - _pinned;
     var used = 0.0;
-    var full = false;
-    for (var i = children.length - 1; i >= 0; i--) {
-      final c = children[i];
+    for (final c in children.skip(controls)) {
       c.layout(each, parentUsesSize: true);
-      final data = c.parentData! as _FitParentData;
-      final pinned = i >= children.length - _pinned;
-      data.shown = pinned ||
-          (!full && used + c.size.height <= constraints.maxHeight);
-      if (data.shown) {
-        used += c.size.height;
-      } else {
-        full = true;
-      }
+      used += c.size.height;
     }
-    final height = constraints.constrainHeight(used);
+    // From the foot up: how far each control's bottom is above it, and how
+    // far its column is in from the end edge.
+    final foot = used;
+    final seats = List<Offset?>.filled(controls, null);
+    var tallest = used;
+    var inFromEnd = 0.0;
+    var columnWidth = 0.0;
+    var full = false;
+    for (var i = controls - 1; i >= 0; i--) {
+      final c = children[i];
+      c.layout(_columns ? BoxConstraints(maxWidth: width) : each,
+          parentUsesSize: true);
+      if (full) continue;
+      if (used + c.size.height > constraints.maxHeight) {
+        full = !_columns || used == foot;
+        if (full) continue;
+        inFromEnd += columnWidth - _gutters + MapControlSeat.gap;
+        columnWidth = 0;
+        used = foot;
+      }
+      full = inFromEnd + c.size.width > width;
+      if (full) continue;
+      seats[i] = Offset(inFromEnd, used);
+      used += c.size.height;
+      columnWidth = math.max(columnWidth, c.size.width);
+      tallest = math.max(tallest, used);
+    }
+    final height = constraints.constrainHeight(tallest);
+    for (final (i, c) in children.indexed.take(controls)) {
+      final data = c.parentData! as _FitParentData;
+      final seat = seats[i];
+      data.shown = seat != null;
+      if (seat == null) continue;
+      data.offset = Offset(
+          _textDirection == TextDirection.ltr
+              ? width - seat.dx - c.size.width
+              : seat.dx,
+          height - seat.dy - c.size.height);
+    }
     var y = height;
-    for (var i = children.length - 1; i >= 0; i--) {
+    for (var i = children.length - 1; i >= controls; i--) {
       final c = children[i];
       final data = c.parentData! as _FitParentData;
-      if (!data.shown) continue;
       y -= c.size.height;
+      data.shown = true;
       data.offset = Offset(0, y);
     }
     size = Size(width, height);

@@ -362,18 +362,23 @@ Future<void> _pump(
   MapFacets facets = anyFacets,
   double textScale = 1,
   SocialService? social,
+  FakeViewPadding bars = FakeViewPadding.zero,
+  TextDirection direction = TextDirection.ltr,
 }) async {
   SharedPreferences.setMockInitialValues(stored);
   final prefs = Preferences();
   await prefs.init();
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = bars;
+  tester.view.viewPadding = bars;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
+    builder: (_, child) => Directionality(textDirection: direction, child: child!),
     home: ExploreScreen(
       apiClient: api,
       preferences: prefs,
@@ -643,6 +648,194 @@ void main() {
     await pumpUntilStoreWritesSettle(tester);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  group('a phone on its side', () {
+    Rect sheetRect(WidgetTester tester) => tester.getRect(find
+        .descendant(
+            of: find.byKey(const ValueKey('map-first-sheet')),
+            matching: find.byType(Material))
+        .first);
+
+    /// The map in sight beside the sheet, under the search bar.
+    Rect free(WidgetTester tester, Size size, FakeViewPadding bars,
+        {bool rtl = false}) {
+      final sheet = sheetRect(tester);
+      final map = tester.getRect(find.byType(FlutterMap));
+      final top = tester
+          .getRect(find.byKey(const ValueKey('explore-search')))
+          .bottom;
+      return rtl
+          ? Rect.fromLTRB(bars.left, top, sheet.left, map.bottom)
+          : Rect.fromLTRB(
+              sheet.right, top, size.width - bars.right, map.bottom);
+    }
+
+    void expectInside(Rect outer, Rect inner, String what) {
+      expect(outer.contains(inner.topLeft) && outer.contains(inner.bottomRight),
+          isTrue,
+          reason: '$what $inner outside $outer');
+    }
+
+    for (final (size, bars) in const [
+      (Size(640, 360), FakeViewPadding(top: 24, right: 48)),
+      (Size(800, 360), FakeViewPadding(top: 24, left: 48)),
+      (Size(800, 360), FakeViewPadding(top: 24, left: 32, right: 32, bottom: 21)),
+    ]) {
+      for (final textScale in const [1.0, 1.5]) {
+        for (final rtl in const [false, true]) {
+          testWidgets(
+              '${size.width.toInt()}x${size.height.toInt()} bars '
+              '${bars.left.toInt()}/${bars.right.toInt()} at ${textScale}x'
+              '${rtl ? ', right to left' : ''}: the sheet stands beside the '
+              'map, and a pick, its card and the controls are in sight',
+              (tester) async {
+            await _pump(tester, _Api(pins: [_pin('a', 'Alpha')]),
+                layers: const [MapLayerId.routes],
+                size: size,
+                bars: bars,
+                textScale: textScale,
+                direction: rtl ? TextDirection.rtl : TextDirection.ltr);
+            await _settle(tester, _count(1), 'a route in view');
+            await _raised(tester);
+
+            final sheet = sheetRect(tester);
+            expect(sheet.width, size.width / 2);
+            expect(sheet.bottom, size.height);
+            expect(rtl ? sheet.right : sheet.left, rtl ? size.width : 0);
+            final room = free(tester, size, bars, rtl: rtl);
+            void expectControls() {
+              for (final key in const ['explore-search', 'explore-filters']) {
+                final r = tester.getRect(find.byKey(ValueKey(key)));
+                expect(r.left, greaterThanOrEqualTo(room.left), reason: key);
+                expect(r.right, lessThanOrEqualTo(room.right), reason: key);
+                expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
+              }
+              for (final f in [
+                find.byKey(const ValueKey('explore-locate')),
+                find.byTooltip('Zoom in'),
+                find.byTooltip('Zoom out'),
+              ]) {
+                expect(f.hitTestable(), findsOneWidget);
+                expectInside(room, tester.getRect(f), '$f');
+              }
+            }
+
+            expectControls();
+            if (bars.bottom > 0 && !rtl) expectMapPageSeat(tester);
+
+            await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+            await _settle(tester, find.byKey(const ValueKey('explore-card-a')),
+                'the card');
+            await _raised(tester);
+            expect(sheetRect(tester), sheet, reason: 'a pick moves nothing');
+            expectInside(
+                room,
+                tester.getRect(find.byKey(const ValueKey('explore-pin-a'))),
+                'the picked pin');
+            expectControls();
+            final card =
+                tester.getRect(find.byKey(const ValueKey('explore-card-a')));
+            expect(card.left, greaterThanOrEqualTo(rtl ? sheet.left : bars.left));
+            expect(card.right,
+                lessThanOrEqualTo(rtl ? size.width - bars.right : sheet.right));
+            final run = find.byKey(const ValueKey('explore-card-run'));
+            await tester.ensureVisible(run);
+            await tester.pump();
+            expect(run.hitTestable(), findsOneWidget);
+            expect(tester.getRect(run).bottom,
+                lessThanOrEqualTo(size.height - bars.bottom));
+            expect(tester.takeException(), isNull);
+            await _unmount(tester);
+          });
+        }
+      }
+    }
+
+    testWidgets('everything found is framed in the map beside the sheet',
+        (tester) async {
+      const size = Size(640, 360);
+      const bars = FakeViewPadding(top: 24, right: 48);
+      await _pump(
+          tester,
+          _Api(parks: [
+            _park('p1', 'Alpha Park'),
+            _park('p2', 'Alpha Woods', lat: 31, lng: 12),
+            _park('p3', 'Bravo Park', lng: 100),
+          ]),
+          layers: const [MapLayerId.parks],
+          query: 'alpha',
+          size: size,
+          bars: bars);
+      await _settle(tester, _count(2), 'both parks the search names');
+      await _raised(tester);
+      final room = free(tester, size, bars);
+      for (final id in const ['p1', 'p2']) {
+        expect(
+            room.contains(
+                tester.getCenter(find.byKey(ValueKey('explore-pin-$id')))),
+            isTrue,
+            reason: id);
+      }
+      await _unmount(tester);
+    });
+
+    testWidgets('turning the phone with a pin picked keeps it picked and in '
+        'sight both ways, and Close returns the sheet to its peek',
+        (tester) async {
+      const upright = Size(360, 800);
+      const turned = Size(800, 360);
+      const bars = FakeViewPadding(top: 24, right: 48);
+      await _pump(tester, _Api(pins: [_pin('a', 'Alpha')]),
+          layers: const [MapLayerId.routes], size: upright);
+      await _settle(tester, _count(1), 'a route in view');
+      await tester.pump(const Duration(milliseconds: 400));
+      final peek = sheetRect(tester);
+      await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+      await _settle(
+          tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+      await _raised(tester);
+      expectPinClear(tester, 'a');
+      final raised = sheetRect(tester);
+
+      tester.view.physicalSize = turned;
+      tester.view.padding = tester.view.viewPadding = bars;
+      await _raised(tester);
+      expect(find.byKey(const ValueKey('explore-card-a')), findsOneWidget);
+      expectInside(
+          free(tester, turned, bars),
+          tester.getRect(find.byKey(const ValueKey('explore-pin-a'))),
+          'the picked pin');
+
+      tester.view.physicalSize = upright;
+      tester.view.padding = tester.view.viewPadding = FakeViewPadding.zero;
+      await _raised(tester);
+      expect(sheetRect(tester), raised);
+      expectPinClear(tester, 'a');
+      await tester.tap(find.byKey(const ValueKey('explore-card-close')));
+      await _raised(tester);
+      await _raised(tester);
+      expect(sheetRect(tester), peek);
+      await _unmount(tester);
+    });
+
+    testWidgets('a map the reader has moved since the pick stays where they '
+        'put it', (tester) async {
+      await _pump(tester, _Api(pins: [_pin('a', 'Alpha')]),
+          layers: const [MapLayerId.routes], size: const Size(360, 800));
+      await _settle(tester, _count(1), 'a route in view');
+      await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+      await _settle(
+          tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+      await _raised(tester);
+      await tester.dragFrom(const Offset(100, 200), const Offset(60, 120));
+      await _raised(tester);
+      final at = _mapOf(tester).camera.center;
+      tester.view.physicalSize = const Size(800, 360);
+      await _raised(tester);
+      expect(_mapOf(tester).camera.center, at);
+      await _unmount(tester);
+    });
   });
 
   testWidgets('a park pin is a card whose one action opens the park',

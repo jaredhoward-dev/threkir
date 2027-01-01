@@ -16,6 +16,7 @@ import 'package:ui_kit/ui_kit.dart'
         HubTabBody,
         MapBrowsePage,
         MapBrowseSheet,
+        MapChromeInsets,
         MapLayerSwitch,
         MapLayersSection,
         MapSheetController,
@@ -74,6 +75,7 @@ import '../widgets/live_run_map.dart'
 import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/map_pin_dot.dart';
+import '../widgets/run_side_panel.dart' show mapSheetSideWidth;
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
@@ -381,6 +383,12 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       widget.lastRunStart == null ? MapOpening.world : MapOpening.lastRun;
   bool _ready = false;
   bool _moved = false;
+
+  /// The reader has moved the map since they picked what is open.
+  bool _movedSincePick = false;
+
+  /// The pick was framed by its whole line, not only brought into view.
+  bool _lineFramed = false;
   bool _recalled = false;
   bool _searchAnswered = false;
   bool _openedOnSearch = false;
@@ -526,9 +534,16 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
 
   void _fitTo(List<LatLng> points, double maxZoom) {
     try {
+      const top = 96.0;
+      final sides = _mapSides;
+      // Clear of the resting sheet, and with a strip of map left to fit in.
+      final room = _map.camera.nonRotatedSize.height - top - 80;
+      final foot =
+          _sheet.beside ? 40.0 : math.max(0.0, math.min(200.0, room));
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(points),
-        padding: const EdgeInsets.fromLTRB(40, 96, 40, 200),
+        padding: EdgeInsets.fromLTRB(
+            40 + sides.left, top, 40 + sides.right, foot),
         maxZoom: maxZoom,
       ));
     } catch (e) {
@@ -748,7 +763,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     if (_heatSource != HeatSource.mine) return;
     final b = _heat.mine?.bounds;
     if ((_heat.mineFailed || (_heat.mine != null && b == null)) &&
-        _sheet.isAttached) {
+        (_sheet.isAttached || _sheet.beside)) {
       _raiseSheet();
     }
     if (b == null || _mineFramed) return;
@@ -1015,22 +1030,42 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   void _settleSheet() =>
       unawaited(_sheet.settle(reduceMotion: reduceMotion(context)));
 
+  BuildContext? _mapContext;
+
+  /// What covers the map's two sides: a bar or cutout on a phone on its side,
+  /// and the corners of a sheet standing there.
+  EdgeInsets get _mapSides {
+    final chrome = _mapContext
+        ?.getInheritedWidgetOfExactType<MapChromeInsets>()
+        ?.insets;
+    return EdgeInsets.only(left: chrome?.left ?? 0, right: chrome?.right ?? 0);
+  }
+
   /// Room the floating search bar takes at the map's top.
   static const double _searchBand = 72;
 
   /// Moves the picked thing out from under the raised sheet, to the middle
-  /// of the map still showing; one already in clear view stays put.
+  /// of the map still showing; one already in clear view stays put. Beside
+  /// the sheet, a pin at the map's very edge is not in clear view.
   void _reveal(LatLngPoint at) {
     try {
       final camera = _map.camera;
       final height = camera.nonRotatedSize.height;
       final foot = height - _sheet.coveredPx;
       final point = LatLng(at.lat, at.lng);
-      final y = camera.latLngToScreenOffset(point).dy;
-      if (foot <= _searchBand || (y >= _searchBand && y <= foot - 48)) return;
+      final Offset(:dx, :dy) = camera.latLngToScreenOffset(point);
+      final sides = _mapSides;
+      final inSight = !_sheet.beside ||
+          (dx >= sides.left + 24 &&
+              dx <= camera.nonRotatedSize.width - sides.right - 24);
+      if (foot <= _searchBand ||
+          (inSight && dy >= _searchBand && dy <= foot - 48)) {
+        return;
+      }
       _claim();
       _map.move(point, camera.zoom,
-          offset: Offset(0, (_searchBand + foot) / 2 - height / 2));
+          offset: Offset((sides.left - sides.right) / 2,
+              (_searchBand + foot) / 2 - height / 2));
     } catch (e) {
       debugPrint('ExploreScreen: map not ready to reveal: $e');
     }
@@ -1046,8 +1081,29 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     if (_selected != null) _reveal(at);
   }
 
+  /// Turning the phone moves the sheet between the map's foot and its side,
+  /// and leaves the picked thing where neither shows it: it is brought back,
+  /// unless the reader has moved the map since the pick.
+  void _onMapEvent(MapEvent event) {
+    if (event is! MapEventNonRotatedSizeChange ||
+        event.oldCamera.nonRotatedSize.width ==
+            event.camera.nonRotatedSize.width) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final picked = _selected;
+      if (!mounted || picked == null || _movedSincePick) return;
+      if (_lineFramed && _selectedLine.length > 1) {
+        _frame(_selectedLine);
+      } else {
+        _reveal(LatLngPoint(picked.lat, picked.lng));
+      }
+    });
+  }
+
   void _zoomBy(double delta) {
     _claim();
+    _movedSincePick = true;
     try {
       final camera = _map.camera;
       _map.move(camera.center, mapZoomStep(camera, delta));
@@ -1060,12 +1116,13 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     _claim();
     try {
       const top = _searchBand + 24;
+      final sides = _mapSides;
       // At least a strip of map is left to frame in, on a short screen too.
       final room = _map.camera.nonRotatedSize.height - top - 80;
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(line),
-        padding: EdgeInsets.fromLTRB(
-            40, top, 40, math.max(0, math.min(_sheet.coveredPx + 40, room))),
+        padding: EdgeInsets.fromLTRB(40 + sides.left, top, 40 + sides.right,
+            math.max(0, math.min(_sheet.coveredPx + 40, room))),
         maxZoom: 15,
       ));
     } catch (e) {
@@ -1123,6 +1180,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   Future<void> _select(ExploreItem item, {bool frame = false}) async {
     setState(() {
       _selected = item;
+      _movedSincePick = false;
+      _lineFramed = false;
       _selectedLine = const [];
       _viewable = null;
     });
@@ -1144,7 +1203,10 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         _viewable = viewable;
         _selectedLine = line;
       });
-      if (frame && line.length > 1) _frame(line);
+      if (frame && line.length > 1) {
+        _lineFramed = true;
+        _frame(line);
+      }
     } catch (e) {
       debugPrint('explore route line read failed: $e');
     }
@@ -2090,8 +2152,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
           _fitAll();
           _refresh();
         },
+        onMapEvent: _onMapEvent,
         onPositionChanged: (_, hasGesture) {
-          if (hasGesture) _moved = true;
+          if (hasGesture) _moved = _movedSincePick = true;
           _schedule();
         },
       ),
@@ -2323,7 +2386,10 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       }
     }
     final page = MapBrowsePage(
-      map: _mapWidget(context, inView),
+      map: Builder(builder: (map) {
+        _mapContext = map;
+        return _mapWidget(context, inView);
+      }),
       query: _query,
       searchLabel: l10n.exploreSearchHint,
       layerSummary: layerSummary(
@@ -2347,6 +2413,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       bottomClearance: DockedFabInset.of(context),
       sheet: MapBrowseSheet(
         controller: _sheet,
+        sideWidth: mapSheetSideWidth,
         // Nothing has answered yet, or nothing could: either is not "0".
         countLabel: inView.isEmpty && _loading
             ? l10n.commonLoading

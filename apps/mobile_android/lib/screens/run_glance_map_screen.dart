@@ -13,6 +13,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppSpace,
         MapBarTitle,
         MapBrowseSheet,
+        MapChromeInsets,
         MapFirstPage,
         MapFirstSheet,
         MapSheetController,
@@ -30,6 +31,7 @@ import '../run_stats.dart' show haversineMetres;
 import '../widgets/explore_map_chrome.dart' show ExploreSelectedCard;
 import '../widgets/live_run_map.dart';
 import '../widgets/map_pin_dot.dart';
+import '../widgets/run_side_panel.dart' show mapSheetSideWidth;
 
 /// What the idle Run page's glance is showing: the runner's place, whether
 /// it is a current fix and a weak one, and the course start it holds in view.
@@ -181,6 +183,12 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
     unawaited(_read(v.lat, v.lng));
   }
 
+  /// The credit and the system bar at the foot of a map beside the sheet: at
+  /// large text the credit takes two lines, and hid the runner framed there.
+  static double _creditFoot(BuildContext map) =>
+      MapChromeInsets.of(map).bottom +
+      LiveRunMap.controlStackBase(map, MediaQuery.sizeOf(map).width / 2);
+
   // Raised before the pick is drawn, so the map frames the course above the
   // height the sheet is going to.
   void _raise() => unawaited(_sheet.raiseTo(MapBrowseSheet.listSize,
@@ -281,13 +289,19 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
         ],
       );
     }
-    return Semantics(
-      button: open,
-      child: InkWell(
-        key: const ValueKey('glance-courses-peek'),
-        onTap: open ? _showList : null,
-        child: text,
-      ),
+    // Beside the map the list is already open under the count.
+    return Builder(
+      builder: (context) {
+        final opens = open && !_sheet.beside;
+        return Semantics(
+          button: opens,
+          child: InkWell(
+            key: const ValueKey('glance-courses-peek'),
+            onTap: opens ? _showList : null,
+            child: text,
+          ),
+        );
+      },
     );
   }
 
@@ -459,7 +473,8 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
                   ? null
                   : Waypoint(lat: keep.lat, lng: keep.lng),
               controlStack: true,
-              coveredBottom: () => _sheet.coveredPx,
+              coveredBottom: () =>
+                  _sheet.beside ? _creditFoot(context) : _sheet.coveredPx,
               coarsePosition: !v.current,
               weakPosition: v.weak,
               pinLayers: [
@@ -485,6 +500,7 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
             : MapFirstSheet(
                 peek: picked == null ? _peek(context, l10n, unit) : null,
                 controller: _sheet,
+                sideWidth: mapSheetSideWidth,
                 initialSize: MapBrowseSheet.peekSize,
                 minSize: MapBrowseSheet.peekSize,
                 maxSize: MapBrowseSheet.fullSize,
