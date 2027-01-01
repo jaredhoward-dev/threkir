@@ -38,6 +38,7 @@
 
 	let devices = $state<DeviceRow[]>([]);
 	let loading = $state(true);
+	let loadError = $state<string | null>(null);
 	let currentDeviceId = $state('');
 	let storageOff = $state(false);
 	let confirmingRemove = $state<string | null>(null);
@@ -57,17 +58,23 @@
 		const identity = deviceIdentity();
 		storageOff = !identity.saved;
 		currentDeviceId = identity.saved ? identity.id : '';
-		const { data } = await supabase
-			.from('user_device_settings')
-			.select('device_id, platform, label, last_seen_at, prefs, updated_at')
-			.eq('user_id', auth.user.id)
-			.order('last_seen_at', { ascending: false });
-		devices = (data as DeviceRow[]) ?? [];
-		loading = false;
+		await loadDevices();
 
 		pushSupported = isPushSupported();
 		await refreshPushState();
 	});
+
+	async function loadDevices() {
+		if (!auth.user) return;
+		const { data, error } = await supabase
+			.from('user_device_settings')
+			.select('device_id, platform, label, last_seen_at, prefs, updated_at')
+			.eq('user_id', auth.user.id)
+			.order('last_seen_at', { ascending: false });
+		loadError = error ? errorCopy(error, m, 'settings/devices: devices read failed') : null;
+		if (!error) devices = data as DeviceRow[];
+		loading = false;
+	}
 
 	async function refreshPushState() {
 		pushPermissionState = pushPermission();
@@ -79,9 +86,9 @@
 		if (pushBusy) return;
 		pushBusy = true;
 		try {
-			await subscribeToPush();
+			const subscription = await subscribeToPush();
+			showPushOnThisDevice({ ...subscription });
 			await refreshPushState();
-			await refreshCurrentDeviceRow();
 			showToast(m('settingsDevices.pushEnabledToast'), 'success');
 		} catch (e) {
 			showToast(m('settingsDevices.pushEnableFailedToast', { message: errorCopy(e, m, 'settingsDevices.pushEnableFailedToast') }), 'error');
@@ -95,8 +102,8 @@
 		pushBusy = true;
 		try {
 			await unsubscribeFromPush();
+			showPushOnThisDevice(null);
 			await refreshPushState();
-			await refreshCurrentDeviceRow();
 			showToast(m('settingsDevices.pushDisabledToast'), 'success');
 		} catch (e) {
 			showToast(m('settingsDevices.pushDisableFailedToast', { message: errorCopy(e, m, 'settingsDevices.pushDisableFailedToast') }), 'error');
@@ -105,20 +112,13 @@
 		}
 	}
 
-	async function refreshCurrentDeviceRow() {
-		if (!auth.user || !currentDeviceId) return;
-		const { data } = await supabase
-			.from('user_device_settings')
-			.select('prefs')
-			.eq('user_id', auth.user.id)
-			.eq('device_id', currentDeviceId)
-			.maybeSingle();
-		if (!data) return;
-		devices = devices.map((d) =>
-			d.device_id === currentDeviceId
-				? { ...d, prefs: (data.prefs as PrefsBag | null) ?? {} }
-				: d,
-		);
+	/// What `set_push_subscription` just stored: that one key, set or removed.
+	function showPushOnThisDevice(subscription: Json) {
+		devices = devices.map((d) => {
+			if (d.device_id !== currentDeviceId) return d;
+			const { push_subscription: _, ...prefs } = d.prefs;
+			return { ...d, prefs: subscription ? { ...prefs, push_subscription: subscription } : prefs };
+		});
 	}
 
 	function hasPushSubscription(prefs: PrefsBag): boolean {
@@ -441,6 +441,18 @@
 			{/each}
 		</div>
 		<p class="visually-hidden" role="status">{m('settingsDevices.loadingDevices')}</p>
+	{:else if loadError}
+		<EmptyState icon="error" tone="danger" role="alert" title={loadError} data-testid="devices-load-error">
+			{#snippet actions()}
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(loadDevices, ['[data-testid="devices-load-error"] button', '#main-content h1'])}
+				>
+					{m('settingsAccount.retry')}
+				</button>
+			{/snippet}
+		</EmptyState>
 	{:else if devices.length === 0}
 		<EmptyState icon="devices_other" title={m('settingsDevices.emptyTitle')} text={m('settingsDevices.emptyText')} />
 	{:else}

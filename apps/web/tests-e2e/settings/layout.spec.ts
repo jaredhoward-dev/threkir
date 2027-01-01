@@ -63,6 +63,32 @@ test.describe('/settings — side-nav structure', () => {
 		);
 	});
 
+	test('the setup nudge asks for nothing it could not read', async ({ page, mockRoute }) => {
+		let answer: { status: number; body: string } = {
+			status: 200,
+			body: JSON.stringify([{ prefs: {} }]),
+		};
+		let reads = 0;
+		await mockRoute(page, '**/rest/v1/user_settings*', async (route) => {
+			if (route.request().method() !== 'GET') return route.fallback();
+			await route.fulfill({ contentType: 'application/json', ...answer });
+			reads++;
+		});
+		const nudge = page.locator('.finish-setup');
+
+		await page.goto('/settings/licenses');
+		await expect(nudge).toContainText('body weight', { timeout: 10_000 });
+		await expect(nudge).toContainText('default visibility for new runs');
+
+		answer = { status: 500, body: '{"message":"simulated"}' };
+		reads = 0;
+		await page.reload();
+		await expect(page.locator('.settings-nav')).toBeVisible({ timeout: 10_000 });
+		await expect.poll(() => reads, { timeout: 10_000 }).toBeGreaterThan(0);
+		await page.waitForLoadState('networkidle');
+		await expect(nudge).toHaveCount(0);
+	});
+
 	test('side-nav stays pinned to the viewport as the page scrolls', async ({
 		page
 	}) => {
