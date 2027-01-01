@@ -10909,6 +10909,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load this event. Tap retry to try again.'**
   String get eventLoadError;
 
+  /// Banner on the event page when the picked date of a repeating event could not be read; the page goes back to the date it had, and the banner offers Retry. First sentence of web key clubEvent.instanceLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this date.'**
+  String get eventDateLoadError;
+
   /// Error shown when loading the event times out
   ///
   /// In en, this message translates to:
@@ -42474,14 +42480,20 @@ abstract class AppLocalizations {
   /// Run menu row description under Make public
   ///
   /// In en, this message translates to:
-  /// **'Others can see this run'**
+  /// **'Others will be able to see this run'**
   String get runDetailMakePublicDescription;
 
   /// Run menu row description under Make private
   ///
   /// In en, this message translates to:
-  /// **'Only you can see this run'**
+  /// **'Only you will be able to see this run'**
   String get runDetailMakePrivateDescription;
+
+  /// Under Make private in a public run's More menu, when the run was also shared with specific people: they keep their access after it is made private.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you and the people you shared it with will be able to see this run'**
+  String get runDetailMakePrivateSharedDescription;
 
   /// Run menu row description under Recalculate distance
   ///
@@ -43884,7 +43896,7 @@ abstract class AppLocalizations {
   /// Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning.
   ///
   /// In en, this message translates to:
-  /// **'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?'**
+  /// **'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn\'t come back. Continue?'**
   String get eventEditCategoryChangeWarning;
 
   /// Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm.

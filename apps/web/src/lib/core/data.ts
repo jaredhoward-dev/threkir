@@ -5557,8 +5557,8 @@ export async function updateEvent(
 /// Whether an event carries any race session or finisher result across ANY of
 /// its instances. Drives the editor's warning before an organiser switches an
 /// athletic event to a non-athletic category — the athletic surfaces gate on
-/// isAthleticCategory, so the switch hides the leaderboard/race controls and
-/// orphans those rows. Fail-safe: a read error returns true so we still warn
+/// isAthleticCategory, so the switch hides the leaderboard/race controls while
+/// those rows stay stored. Fail-safe: a read error returns true so we still warn
 /// when we can't be sure.
 export async function eventHasAthleticData(eventId: string): Promise<boolean> {
 	try {

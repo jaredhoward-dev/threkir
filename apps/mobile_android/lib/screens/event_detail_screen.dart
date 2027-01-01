@@ -2072,7 +2072,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (seq != _pickSeq) return;
       showTopBanner(
         context,
-        l10n.eventLoadError,
+        l10n.eventDateLoadError,
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: () => _pickInstance(dt),

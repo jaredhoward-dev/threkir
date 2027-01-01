@@ -141,6 +141,11 @@ const PAIRS: [web: string, arb: string][] = [
 	['reportDialog.reasonHarassmentLabel', 'reportReasonHarassment'],
 	['reportDialog.reasonInappropriateLabel', 'reportReasonInappropriate'],
 	['reportDialog.reasonImpersonationLabel', 'reportReasonImpersonation'],
+	// What changing an event's type does to its results, and what making a run
+	// public or private will do.
+	['eventEditor.categoryChangeWarning', 'eventEditCategoryChangeWarning'],
+	['runDetail.menu.makePublic', 'runDetailMakePublicDescription'],
+	['runDetail.menu.makePrivate', 'runDetailMakePrivateDescription'],
 ];
 
 // The phone sets these headings in capitals; the words are the web's.

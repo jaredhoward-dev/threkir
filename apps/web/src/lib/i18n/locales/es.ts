@@ -3607,7 +3607,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Guardar cambios",
 	"eventEditor.updateFailed": "No se pudo actualizar el evento",
 	"eventEditor.categoryChangeTitle": "¿Cambiar el tipo de evento?",
-	"eventEditor.categoryChangeWarning": "Este evento tiene sesiones de carrera o resultados registrados. Cambiarlo a un tipo de clase o social oculta su clasificación y sus controles de carrera, dejando esos registros huérfanos. ¿Continuar?",
+	"eventEditor.categoryChangeWarning": "Los resultados de carrera ya registrados se conservan, pero la página de una clase o de un encuentro social no los muestra, ni tampoco el control de carrera. Vuelven a aparecer si recuperas el tipo anterior. La ruta, la distancia y el ritmo objetivo que haya se borran y no vuelven. ¿Continuar?",
 	"eventEditor.categoryChangeConfirm": "Cambiar tipo",
 	"eventNew.loadingAria": "Cargando",
 	"eventNew.backToClub": "Volver al club",

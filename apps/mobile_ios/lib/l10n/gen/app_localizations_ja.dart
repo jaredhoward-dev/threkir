@@ -6710,6 +6710,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventLoadError => 'このイベントを読み込めませんでした。再試行してください。';
 
   @override
+  String get eventDateLoadError => 'この日付を読み込めませんでした。';
+
+  @override
   String get eventTimeoutError => '接続がタイムアウトしました。ネットワークを確認して再試行してください。';
 
   @override
@@ -25922,6 +25925,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailMakePrivateDescription => 'このランを自分だけが見られるようにする';
 
   @override
+  String get runDetailMakePrivateSharedDescription =>
+      'このランを自分と共有相手だけが見られるようにする';
+
+  @override
   String get runDetailRecalculateDistanceDescription => 'GPSの軌跡から測り直す';
 
   @override
@@ -26749,7 +26756,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？';
+      '記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。設定済みのルート、距離、目標ペースは消去され、種類を戻しても復元されません。続行しますか？';
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';

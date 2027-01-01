@@ -7328,6 +7328,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar este evento. Toque em Tentar novamente.';
 
   @override
+  String get eventDateLoadError => 'Não foi possível carregar esta data.';
+
+  @override
   String get eventTimeoutError =>
       'A ligação expirou. Verifique a sua rede e tente novamente.';
 
@@ -27970,11 +27973,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runDetailMakePublicDescription =>
-      'Os outros podem ver esta corrida';
+      'Os outros poderão ver esta corrida';
 
   @override
   String get runDetailMakePrivateDescription =>
       'Esta corrida fica visível só para si';
+
+  @override
+  String get runDetailMakePrivateSharedDescription =>
+      'Esta corrida fica visível só para si e para as pessoas com quem a partilhou';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28866,7 +28873,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Este evento tem sessões de prova ou resultados registados. Alterá-lo para um tipo de aula ou social oculta a classificação e os controlos de prova, deixando esses registos órfãos. Continuar?';
+      'Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Alterar tipo';
@@ -37467,6 +37474,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventLoadError =>
       'Não foi possível carregar este evento. Toque em Tentar novamente.';
+
+  @override
+  String get eventDateLoadError => 'Não foi possível carregar esta data.';
 
   @override
   String get eventTimeoutError =>
@@ -58094,10 +58104,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailMakePublicDescription =>
-      'Outras pessoas podem ver esta corrida';
+      'Outras pessoas poderão ver esta corrida';
 
   @override
-  String get runDetailMakePrivateDescription => 'Só você pode ver esta corrida';
+  String get runDetailMakePrivateDescription =>
+      'Só você poderá ver esta corrida';
+
+  @override
+  String get runDetailMakePrivateSharedDescription =>
+      'Só você e as pessoas com quem você a compartilhou poderão ver esta corrida';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -58990,7 +59005,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Este evento tem sessões de corrida ou resultados registrados. Alterá-lo para um tipo de aula ou social oculta sua classificação e os controles de corrida, deixando esses registros órfãos. Continuar?';
+      'Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Alterar tipo';
