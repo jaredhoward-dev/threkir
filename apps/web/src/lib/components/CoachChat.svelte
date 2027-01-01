@@ -2240,6 +2240,7 @@
 		.typing-dots span { animation: none; opacity: 0.7; }
 	}
 
+	.md { white-space: normal; }
 	.md :global(p) { margin: 0 0 0.4rem; }
 	.md :global(p:last-child) { margin-bottom: 0; }
 	.md :global(ul), .md :global(ol) { margin: 0.2rem 0 0.4rem 1.2rem; padding: 0; }
