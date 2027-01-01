@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
-import { browserDate, pastBrowserInstant, SEEDED_YEAR } from '../fixtures/dates';
-import { withCleanCurrentWeek } from '../fixtures/simulate';
+import { noonOnBrowserDay } from '../fixtures/dates';
+import { deleteRun, insertRun, withCleanCurrentWeek } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 
@@ -272,13 +272,6 @@ test.describe('/runs — filters', () => {
 	});
 
 	test.describe('Date range', () => {
-		// The seeded runs carry fixed dates, and the last 30 days only
-		// sit inside this year from the end of January on.
-		test.beforeEach(async ({ page }) => {
-			const days = (Date.parse(`${SEEDED_YEAR}-06-15`) - Date.parse(browserDate())) / 86_400_000;
-			await page.clock.setFixedTime(pastBrowserInstant(days, 12));
-		});
-
 		// Settle the run-card count after a date-range selection. The
 		// filtered list is derived synchronously but the DOM update
 		// runs on the next microtask; an immediate `.count()` can land
@@ -305,26 +298,43 @@ test.describe('/runs — filters', () => {
 			expect(await stableCardCount(page)).toBeGreaterThanOrEqual(13);
 		});
 
-		test('This year is bounded + returns the seeded rows', async ({
-			page
-		}) => {
-			// Year filter is full-fetch within bounds [Jan 1 of current
-			// year, ∞). Asserting that some rows come back proves the
-			// filter wires through to the query AND the seeded 2026
-			// runs are reachable. No narrow-vs-all comparison — that
-			// breaks across the pagination boundary.
-			await page.getByLabel('Date range').selectOption('year');
-			expect(await stableCardCount(page)).toBeGreaterThan(0);
+		// Seeded per test, because the seed's own runs leave the current year
+		// and the last 30 days as the calendar moves.
+		async function withRuns(daysAgo: number[], check: (ids: string[]) => Promise<void>) {
+			const ids: string[] = [];
+			try {
+				for (const d of daysAgo) {
+					ids.push(
+						await insertRun({
+							user_id: USER_A.id,
+							started_at: d === 0 ? new Date().toISOString() : noonOnBrowserDay(-d),
+							duration_s: 1800,
+							distance_m: 5000,
+						}),
+					);
+				}
+				await check(ids);
+			} finally {
+				for (const id of ids) await deleteRun(id);
+			}
+		}
+
+		test('This year keeps a run from today and drops one from last year', async ({ page }) => {
+			await withRuns([0, 366], async ([today, lastYear]) => {
+				await page.reload();
+				await page.getByLabel('Date range').selectOption('year');
+				await expect(page.locator(`.run-card[href$="/runs/${today}"]`)).toBeVisible();
+				await expect(page.locator(`.run-card[href$="/runs/${lastYear}"]`)).toHaveCount(0);
+			});
 		});
 
-		test('Last 30 days narrows further than (or equals) This year', async ({
-			page
-		}) => {
-			await page.getByLabel('Date range').selectOption('year');
-			const yearCount = await stableCardCount(page);
-			await page.getByLabel('Date range').selectOption('month');
-			const monthCount = await stableCardCount(page);
-			expect(monthCount).toBeLessThanOrEqual(yearCount);
+		test('Last 30 days keeps a run from today and drops one from 40 days ago', async ({ page }) => {
+			await withRuns([0, 40], async ([today, older]) => {
+				await page.reload();
+				await page.getByLabel('Date range').selectOption('month');
+				await expect(page.locator(`.run-card[href$="/runs/${today}"]`)).toBeVisible();
+				await expect(page.locator(`.run-card[href$="/runs/${older}"]`)).toHaveCount(0);
+			});
 		});
 
 		test('This week narrows further than (or equals) Last 30 days', async ({
