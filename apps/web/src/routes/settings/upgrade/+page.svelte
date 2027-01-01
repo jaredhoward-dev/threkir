@@ -224,7 +224,7 @@
 				<button
 					class="btn btn-outline"
 					onclick={handleManageSubscription}
-					disabled={openingManagement}
+					aria-disabled={openingManagement}
 				>
 					{m('upgrade.manageSubscription')}
 				</button>
