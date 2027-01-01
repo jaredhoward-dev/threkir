@@ -610,6 +610,36 @@ test('a checkpoint that could not be moved keeps focus on the button pressed', a
 	answers.fetchEventCheckpoints = read;
 });
 
+test('checkpoints that could not be read are not "none yet", and nothing is written until they are', async () => {
+	const answers = checkpointServer();
+	const read = answers.fetchEventCheckpoints;
+	answers.fetchEventCheckpoints = () => Promise.reject(new Error('offline'));
+	await open('CheckpointManager', { eventId: 'e' }, answers);
+	assert.ok(!document.body.textContent!.includes('checkpoint.none'));
+	assert.ok(find(testid('checkpoint-load-error')).textContent!.includes('checkpoint.listLoadFailed'));
+	await press(testid('checkpoint-add'));
+	assert.equal(document.querySelector(testid('checkpoint-name')), null);
+
+	answers.fetchEventCheckpoints = read;
+	await press(`${testid('checkpoint-load-error')} button`);
+	assert.deepEqual(rows(), ['A', 'B', 'C']);
+	holds(testid('checkpoint-add'));
+	await press(testid('checkpoint-add'));
+	assert.ok(document.querySelector(testid('checkpoint-name')));
+});
+
+test('a list that could not be read again keeps its rows and refuses a write until it is', async () => {
+	const answers = checkpointServer();
+	await open('CheckpointManager', { eventId: 'e' }, answers);
+	answers.fetchEventCheckpoints = () => Promise.reject(new Error('offline'));
+	await press(moveButton(0, 1));
+	assert.deepEqual(rows(), ['A', 'B', 'C']);
+	let writes = 0;
+	answers.updateEventCheckpoint = async () => void writes++;
+	await press(moveButton(0, 1));
+	assert.equal(writes, 0);
+});
+
 test('a person who moved on during a checkpoint move is left where they went', async () => {
 	const answers = checkpointServer();
 	const update = answers.updateEventCheckpoint;

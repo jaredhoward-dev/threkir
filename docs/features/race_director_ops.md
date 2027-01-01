@@ -13,6 +13,8 @@
 >   `apps/web/src/routes/clubs/[slug]/events/[id]/board/+page.svelte` over the
 >   `checkpoint_board` + `checkpoint_projection` helpers, including DNF marking
 >   behind a `ConfirmDialog`. Web-only per decisions §24.
+>   Checkpoints are edited in `CheckpointManager.svelte`; when they could not be
+>   read it says so with Retry and refuses every change until they are.
 > - **P3 — weigh-in / medical (Art 9) — code-complete, fail-closed:** the whole
 >   surface exists (`_WeighInSheet` on the mobile check-in screen, the weigh-in
 >   column + entry dialog on the web board, `CheckpointManager.svelte`'s

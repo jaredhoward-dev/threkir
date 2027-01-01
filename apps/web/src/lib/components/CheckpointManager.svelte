@@ -6,7 +6,7 @@
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { focusWasDropped } from '#lib/util/focus_handoff.ts';
+	import { focusWasDropped, handsFocus } from '#lib/util/focus_handoff.ts';
 	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import {
@@ -27,6 +27,10 @@
 
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let loading = $state(true);
+	let loadError = $state<string | null>(null);
+	/// Ordinals are worked out from the list, so nothing is written over one
+	/// that was not read.
+	const blocked = $derived(held || loading || loadError !== null);
 	let busy = $state(false);
 	let showEditor = $state(false);
 	let editing = $state<EventCheckpoint | null>(null);
@@ -45,8 +49,9 @@
 	async function read() {
 		try {
 			checkpoints = await fetchEventCheckpoints(eventId);
+			loadError = null;
 		} catch (e) {
-			showToast(errorCopy(e, m, 'checkpoint.listLoadFailed', 'checkpoint.listLoadFailed'), 'error');
+			loadError = errorCopy(e, m, 'checkpoint.listLoadFailed');
 		}
 	}
 	async function load() {
@@ -164,7 +169,7 @@
 	/// Enter, which would press straight back.
 	async function move(index: number, dir: -1 | 1, button: HTMLElement) {
 		const other = index + dir;
-		if (held || busy || other < 0 || other >= checkpoints.length) return;
+		if (blocked || busy || other < 0 || other >= checkpoints.length) return;
 		busy = true;
 		const { id } = checkpoints[index];
 		try {
@@ -191,7 +196,7 @@
 			<h3>{m('checkpoint.sectionTitle')}</h3>
 			<p class="sub">{m('checkpoint.sectionSub')}</p>
 		</div>
-		<button type="button" class="btn btn-outline btn-sm" onclick={() => (held ? undefined : openAdd())} aria-disabled={held} data-testid="checkpoint-add">
+		<button type="button" class="btn btn-outline btn-sm" onclick={() => (blocked ? undefined : openAdd())} aria-disabled={blocked} data-testid="checkpoint-add">
 			<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 			{m('checkpoint.add')}
 		</button>
@@ -199,9 +204,19 @@
 
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
+	{:else if loadError !== null}
+		<div class="error-banner" role="alert" data-testid="checkpoint-load-error">
+			<span class="material-symbols" aria-hidden="true">error</span>
+			<div>
+				<strong>{m('checkpoint.listLoadFailed')}</strong>
+				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
+			</div>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="checkpoint-load-error"] button', '[data-testid="checkpoint-add"]'])}>{m('runs.retry')}</button>
+		</div>
 	{:else if checkpoints.length === 0}
 		<p class="muted">{m('checkpoint.none')}</p>
-	{:else}
+	{/if}
+	{#if !loading && checkpoints.length > 0}
 		<ol class="cp-list" bind:this={list}>
 			{#each checkpoints as cp, i (cp.id)}
 				<li class="cp-row" data-testid="checkpoint-row">
@@ -223,14 +238,14 @@
 						</span>
 					</div>
 					<div class="cp-actions">
-						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={held || busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
+						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={blocked || busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
 							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
 						</button>
-						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={held || busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
+						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={blocked || busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
 							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
 						</button>
-						<button type="button" class="btn-link" onclick={() => (held ? undefined : openEdit(cp))} aria-disabled={held}>{m('checkpoint.edit')}</button>
-						<button type="button" class="btn-link danger" onclick={() => (held ? undefined : (toDelete = cp))} aria-disabled={held}>{m('checkpoint.delete')}</button>
+						<button type="button" class="btn-link" onclick={() => (blocked ? undefined : openEdit(cp))} aria-disabled={blocked}>{m('checkpoint.edit')}</button>
+						<button type="button" class="btn-link danger" onclick={() => (blocked ? undefined : (toDelete = cp))} aria-disabled={blocked}>{m('checkpoint.delete')}</button>
 					</div>
 				</li>
 			{/each}
@@ -300,6 +315,27 @@
 		color: var(--color-text-tertiary);
 		font-size: 0.9rem;
 		max-width: 48ch;
+	}
+	.error-banner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-md);
+		margin-top: var(--space-md);
+		padding: var(--space-sm) var(--space-md);
+		background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+		border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
+		border-radius: var(--radius-md);
+	}
+	.error-banner > div {
+		flex: 1;
+	}
+	.error-banner .material-symbols {
+		color: var(--color-danger-text);
+	}
+	.error-detail {
+		display: block;
+		font-size: 0.78rem;
+		color: var(--color-text-tertiary);
 	}
 	.cp-list {
 		list-style: none;
