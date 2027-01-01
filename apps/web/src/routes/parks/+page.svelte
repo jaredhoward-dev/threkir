@@ -32,17 +32,20 @@
 	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesState = $state<'loading' | 'ok' | 'failed'>('loading');
 	// The parks the reader has done (`park_ticks()`), a third auxiliary read:
-	// signed out or failed, no card carries a tick.
+	// signed out or failed, no card carries a tick, and a failure says so.
 	let ticked = $state<Set<string>>(new Set());
 	let ticksUnread = $state(false);
+	let ticksFailed = $state(false);
 	async function loadTicks() {
 		ticksUnread = false;
+		ticksFailed = false;
 		if (!auth.loggedIn) return;
 		try {
 			ticked = tickedParkIds(await fetchParkTicks());
 		} catch (e) {
 			console.error('park ticks read failed', e);
 			ticksUnread = isSignInUnread(e);
+			ticksFailed = !ticksUnread;
 		}
 	}
 	$effect(() => {
@@ -200,6 +203,14 @@
 				<p class="courses-failed" data-testid="parks-courses-failed">
 					<span>{m('parks.coursesFailed')}</span>
 					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadCourses, ['[data-testid="parks-courses-retry"]', '[data-testid="parks-list"]'])} data-testid="parks-courses-retry">
+						{m('parks.retry')}
+					</button>
+				</p>
+			{/if}
+			{#if ticksFailed}
+				<p class="courses-failed" data-testid="parks-ticks-failed">
+					<span>{m('collections.ticksFailed')}</span>
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadTicks, ['[data-testid="parks-ticks-failed"] button', '[data-testid="parks-search"]'])}>
 						{m('parks.retry')}
 					</button>
 				</p>

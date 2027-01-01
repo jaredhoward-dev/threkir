@@ -51,6 +51,12 @@ export function mustSignIn(state: {
 	return state.gatedPath && !state.loading && !state.loggedIn && !state.signInUnread;
 }
 
+/// Whether this browser keeps a sign-in, from `document.cookie`. Read before the
+/// session is, so a visitor is never kept waiting for a check that is not theirs.
+export function keepsSignIn(cookies: string): boolean {
+	return /(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=[^;]/.test(cookies);
+}
+
 /// A resolver registry the auth store drives. `markSettled()` flushes
 /// every pending `ready()` waiter exactly once per settle; new waiters
 /// after a settle resolve immediately (the gate re-checks `isSettled`).

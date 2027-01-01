@@ -5,12 +5,20 @@ import { readsAsVisitor } from './public_paths';
 import { readSessionFrom, type SessionSource } from './session_read';
 import { visitorFetch } from './visitor_fetch';
 
+let runner: string | null = null;
+
+/// Told by the auth store, which cannot be imported here: it imports this.
+export function setRunner(userId: string | null): void {
+	runner = userId;
+}
+
 export const supabase = createBrowserClient<AppDatabase>(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
 	global: {
 		fetch: visitorFetch({
 			anonKey: PUBLIC_SUPABASE_ANON_KEY,
 			readSignIn: () => readSessionFrom(authSource()),
 			openToVisitors: () => typeof window === 'undefined' || readsAsVisitor(window.location.pathname),
+			runner: () => runner,
 			// Looked up per request: Sentry and the e2e stubs replace the global.
 			send: (input, init) => fetch(input, init),
 		}),

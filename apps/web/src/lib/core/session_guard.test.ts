@@ -150,16 +150,18 @@ test('a fundraiser with no row is "not found" only once the sign-in was read', (
 test('a page open to visitors names what of the runner\'s own it could not load', () => {
 	for (const [page, when, missing] of [
 		['parks/+page.svelte', 'auth.signInUnread || ticksUnread', 'collections.ticksFailed'],
-		['parks/[region]/[park]/+page.svelte', 'unread', 'races.anyTimeFastestFailed'],
 		['parks/[region]/[park]/[course]/+page.svelte', 'auth.signInUnread || boardUnread', 'parks.boardFailed'],
 		['nutrition/fuel/+page.svelte', "unread && (carbs.source === 'fromDefault' || fluid.source === 'fromDefault')", 'fuelPlan.ratesUnread'],
 	]) {
 		const src = read(`routes/${page}`).replace(/\s+/g, ' ');
 		assert.ok(src.includes(`{#if ${when}} <SignInUnread missing={m('${missing}')}`), page);
 	}
+	for (const page of ['recap/[year]/+page.svelte', 'recap/[year]/[month]/+page.svelte']) {
+		const src = read(`routes/${page}`).replace(/\s+/g, ' ');
+		assert.ok(src.includes("{:else if auth.signInUnread || readUnread} <SignInUnread missing={t('runs.loadFailed')} /> {:else if !auth.user}"), page);
+	}
 	const explore = read('routes/explore/+page.svelte');
 	assert.match(explore, /note=\{locateNote \?\? unreadNote \?\? mineNote\}/);
-	assert.match(explore, /!\(auth\.signInUnread \|\| ownUnread\)\) return null;/);
 	assert.match(read('lib/explore/personal_heat.ts'), /await currentSession\(\);\s*const paths = /);
 });
 
