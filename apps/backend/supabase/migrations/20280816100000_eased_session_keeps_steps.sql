@@ -18,9 +18,14 @@
 -- the key wrote none. without_pause_ease and put_back_pause_eases also bring
 -- back the kind and the paces of a day that became easy.
 --
--- Both put-backs leave heart-rate targets out once the runner has withdrawn
--- health-data consent: plan_workouts_check_hr_target refused them, which failed
--- the whole Keep the original week, and would have failed Shift dates.
+-- Both put-backs, and a session moved to another day, leave heart-rate targets
+-- out while heart-rate prescription is off or the runner's health-data consent
+-- is withdrawn: plan_workouts_check_hr_target refused them, which failed the
+-- whole Keep the original week, and would have failed Shift dates.
+--
+-- Keep the original week leaves a day alone when the runner has given it a
+-- pace, a heart rate or an effort since the adjustment cleared them, as
+-- without_pause_ease already did.
 --
 -- The four bodies are otherwise those of 20280807100000. No signature changes,
 -- so the grants stand.
@@ -61,7 +66,7 @@ begin
       p_workout.target_pace_sec_per_km := (ch -> 'restore' ->> 'target_pace_sec_per_km')::integer;
       p_workout.target_pace_end_sec_per_km := (ch -> 'restore' ->> 'target_pace_end_sec_per_km')::integer;
       p_workout.target_pace_tolerance_sec := (ch -> 'restore' ->> 'target_pace_tolerance_sec')::integer;
-      if exists (
+      if private.hr_prescription_enabled() and exists (
         select 1
         from public.training_plans tp
         join public.user_profiles up on up.id = tp.user_id
@@ -430,8 +435,8 @@ begin
           'target_pace_sec_per_km', src.target_pace_sec_per_km,
           'target_pace_end_sec_per_km', src.target_pace_end_sec_per_km,
           'target_pace_tolerance_sec', src.target_pace_tolerance_sec,
-          'target_hr_min_bpm', src.target_hr_min_bpm,
-          'target_hr_max_bpm', src.target_hr_max_bpm,
+          'target_hr_min_bpm', case when private.caller_may_carry_hr_targets() then src.target_hr_min_bpm end,
+          'target_hr_max_bpm', case when private.caller_may_carry_hr_targets() then src.target_hr_max_bpm end,
           'target_rpe_min', src.target_rpe_min,
           'target_rpe_max', src.target_rpe_max)
         into v_carry
@@ -629,9 +634,7 @@ begin
     v_today := v_today - 1;
   end if;
 
-  v_hr_allowed := exists (
-    select 1 from public.user_profiles up
-    where up.id = caller and up.health_data_consent_at is not null);
+  v_hr_allowed := private.caller_may_carry_hr_targets();
 
   foreach v_with_dates in array array[true, false] loop
     begin
@@ -690,6 +693,11 @@ begin
         and (c.carried or not c.retargeted
              or (wo.target_duration_seconds is null
                  and wo.structure is not distinct from c.steps))
+        and (c.carried or not c.rekinded
+             or num_nonnulls(
+                  wo.pace_zone, wo.target_pace_sec_per_km, wo.target_pace_end_sec_per_km,
+                  wo.target_pace_tolerance_sec, wo.target_hr_min_bpm, wo.target_hr_max_bpm,
+                  wo.target_rpe_min, wo.target_rpe_max) = 0)
         and wo.completed_run_id is null
         and not wo.manually_completed
         and wo.skipped_at is null

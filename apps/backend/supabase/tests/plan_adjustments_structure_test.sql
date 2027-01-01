@@ -8,7 +8,7 @@
 -- take one without becoming a key session (22023).
 
 begin;
-select plan(71);
+select plan(79);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -538,6 +538,54 @@ set local role authenticated;
 select is(pg_temp.keep(), 0, 'steps changed since are the runner''s and are not replaced');
 select is(pg_temp.steps('05')->'repeats'->>'count', '4', 'so they stay');
 
+-- A day that became easy and that the runner has given a target of their own.
+create function pg_temp.edit(p_set text) returns void language plpgsql security definer as $$
+begin
+  execute 'update public.plan_workouts set ' || p_set || ' where id = ''d3add3ad-0000-0000-0000-000000000005''';
+end;
+$$;
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.edit('target_pace_sec_per_km = 360');
+select is(pg_temp.keep(), 0, 'a pace set since on the easy day is the runner''s and is not replaced');
+select is(pg_temp.shape('05'), '2:easy:5000.00:-:-:360:-:---:---', 'so the day stays as they left it');
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.edit('target_hr_min_bpm = 120, target_hr_max_bpm = 135');
+select is(pg_temp.keep(), 0, 'nor is a heart rate');
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.edit('target_rpe_min = 2, target_rpe_max = 3');
+select is(pg_temp.keep(), 0, 'nor an effort');
+
+-- Heart-rate prescription switched off between the ease and the put back.
+reset role;
+create function pg_temp.hr_flag(p_on boolean) returns void language sql security definer as $$
+  update private.feature_flags set enabled = p_on where name = 'hr_prescription';
+$$;
+set local role authenticated;
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.hr_flag(false);
+select is(pg_temp.keep(), 1, 'with heart-rate prescription off the session still goes back');
+select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:---:6-7', 'without its heart-rate targets');
+select pg_temp.hr_flag(true);
+
+-- A missed session that has targets is taken by a day while it is off.
+reset role;
+update plan_workouts set kind = 'easy', target_distance_m = 8000, target_duration_seconds = null, structure = null,
+  pace_zone = null, target_pace_sec_per_km = null, target_pace_tolerance_sec = null,
+  target_hr_min_bpm = null, target_hr_max_bpm = null, target_rpe_min = null, target_rpe_max = null
+ where id = 'd3add3ad-0000-0000-0000-000000000003';
+select pg_temp.hr_flag(false);
+set local role authenticated;
+select lives_ok($$
+  select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-hr-off',
+    jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('01')))) $$,
+  'a missed session with heart-rate targets can be moved while prescription is off');
+select is(pg_temp.shape('03'), '0:tempo:8000.00:2400:T:300:10:---:6-7', 'and arrives without them');
+select pg_temp.hr_flag(true);
+
 -- Consent withdrawn between the ease and the put back.
 select pg_temp.session('interval', 10000, reps) from padj_steps;
 select pg_temp.ease('interval', 10000, 'interval', 5000);
@@ -552,6 +600,12 @@ select is((select string_agg(pa.changes::text, ' ') from plan_adjustments pa
 select is((select pa.changes #- '{0,restore,target_hr_min_bpm}' #- '{0,restore,target_hr_max_bpm}'
            from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
   (select changes from padj_kept), 'and nothing else of the record changes');
+-- A target left in the record all the same, so the put back decides alone.
+reset role;
+update plan_adjustments set changes = jsonb_set(jsonb_set(changes,
+  '{0,restore,target_hr_min_bpm}', '150'), '{0,restore,target_hr_max_bpm}', '165')
+ where occurrence_key = 'w0-eased';
+set local role authenticated;
 select is(pg_temp.keep(), 1, 'a session whose heart-rate targets may no longer be stored still goes back');
 select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:---:6-7', 'without them');
 

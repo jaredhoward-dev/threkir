@@ -8,7 +8,7 @@
 -- has two easy runs of 6 km ahead, so moving it by 42 starts it over today.
 
 begin;
-select plan(83);
+select plan(85);
 
 create function pg_temp.runner(p_n int) returns uuid language sql immutable as $$
   select ('ad7ad7ad-0000-0000-0000-0000000001' || lpad(p_n::text, 2, '0'))::uuid;
@@ -28,10 +28,10 @@ $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.runner(n), 'authenticated', 'authenticated', 'plr-' || n || '@plr.local', '', now(), now()
-from generate_series(1, 38) n
+from generate_series(1, 39) n
 on conflict (id) do nothing;
 insert into user_profiles (id, display_name, subscription_tier)
-select pg_temp.runner(n), 'Plr', 'pro' from generate_series(1, 38) n
+select pg_temp.runner(n), 'Plr', 'pro' from generate_series(1, 39) n
 on conflict (id) do nothing;
 
 -- p_kept: how many days the break they answered "Keep the plan as it is" ran,
@@ -86,7 +86,9 @@ insert into plr_case values
   (34, 'active', 28, 0, null, null),
   (35, 'active', 28, 0, null, null),
   (36, 'active', 28, 0, null, null),
-  (37, 'active', 28, 0, null, null);
+  (37, 'active', 28, 0, null, null),
+  (38, 'active', 28, 0, null, null),
+  (39, 'active', 28, 0, null, null);
 
 select pg_temp.settings(n, kept_days, kept_ago) from plr_case;
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status,
@@ -480,6 +482,42 @@ select is(pg_temp.sessions(pg_temp.the_plan(37)), 'tempo 3000 - T 300 - 3000, ea
 select is((select restored_count from plan_adjustments where plan_id = pg_temp.the_plan(37)), 0, 'and not counted');
 select is((select count(*)::int from private.pause_eased_workouts where workout_id in (pg_temp.workout(37, 1), pg_temp.workout(37, 2))),
   2, 'and are not eased again');
+
+-- The intervals became easy; what may not be stored now stays out. 38 withdrew
+-- consent and 39's plan is started over with heart-rate prescription off. The
+-- target is put back into 38's record, which the withdrawal had cleared, so
+-- the put back decides alone.
+insert into private.feature_flags (name, enabled) values ('hr_prescription', true)
+  on conflict (name) do update set enabled = true;
+select set_config('app.consent_write', 'on', true);
+update user_profiles set health_data_consent_at = now() where id in (pg_temp.runner(38), pg_temp.runner(39));
+update plan_workouts set kind = 'interval', pace_zone = 'I', target_pace_sec_per_km = 270,
+  target_hr_min_bpm = 150, target_hr_max_bpm = 165,
+  structure = '{"warmup":{"distance_m":1000,"pace":"easy"},"repeats":{"count":4,"distance_m":800,"pace_sec_per_km":270,"recovery_distance_m":200,"recovery_pace":"jog"},"cooldown":{"distance_m":1000,"pace":"easy"}}'
+ where id in (pg_temp.workout(38, 2), pg_temp.workout(39, 2));
+select pg_temp.ease(n) from generate_series(38, 39) n;
+update user_profiles set health_data_consent_at = null where id = pg_temp.runner(38);
+update plan_adjustments set changes = jsonb_set(jsonb_set(changes,
+  '{1,restore,target_hr_min_bpm}', '150'), '{1,restore,target_hr_max_bpm}', '165')
+ where plan_id = pg_temp.the_plan(38);
+create function pg_temp.start_over(p_n int) returns text language plpgsql as $$
+begin
+  perform pg_temp.act_as(p_n);
+  set local role authenticated;
+  perform public.shift_training_plan(pg_temp.the_plan(p_n), 42);
+  reset role;
+  return (select concat_ws(' ', wo.kind, wo.target_distance_m::int, wo.target_pace_sec_per_km,
+                           coalesce(wo.target_hr_min_bpm::text, '-'), coalesce(wo.target_hr_max_bpm::text, '-'))
+          from public.plan_workouts wo where wo.id = pg_temp.workout(p_n, 2));
+exception when others then
+  return sqlerrm;
+end;
+$$;
+select is(pg_temp.start_over(38), 'interval 6000 270 - -',
+  'starting over after consent is withdrawn puts the intervals back without a heart rate');
+update private.feature_flags set enabled = false where name = 'hr_prescription';
+select is(pg_temp.start_over(39), 'interval 6000 270 - -', 'and so it does with heart-rate prescription off');
+update private.feature_flags set enabled = true where name = 'hr_prescription';
 
 -- ── Not for clients ────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'private.put_back_pause_eases(uuid)', 'execute'),
