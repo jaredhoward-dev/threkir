@@ -43,6 +43,7 @@ import '../widgets/async_switch_tile.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/option_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import 'follow_requests_screen.dart';
 import 'nearby_area_screen.dart';
@@ -1280,8 +1281,13 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     }
   }
 
+  final _privacyZonesFlight = SingleFlight();
+
   /// Zones live on the account, so a guest signs in first.
-  Future<void> _openPrivacyZones(SettingsSyncService sync) async {
+  Future<void> _openPrivacyZones(SettingsSyncService sync) =>
+      _privacyZonesFlight.openOnce(() => _privacyZonesSignedIn(sync));
+
+  Future<void> _privacyZonesSignedIn(SettingsSyncService sync) async {
     final guest = widget.apiClient?.userId == null;
     if (!await signInToOpen(context, widget.apiClient) || !mounted) return;
     if (guest) setState(() {});
