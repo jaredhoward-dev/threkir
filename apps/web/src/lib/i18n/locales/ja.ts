@@ -5676,7 +5676,7 @@ export const messages = {
 	"upgrade.proFeatPlanAdjustSub": "ポイント練習やロング走、または数日続けて休んだときは、プランを開いたときにProが次のランを自動で変更します。無料版では、プランが変更を提案し、タップして受け入れます。",
 	"upgrade.proTrialNote": "ストアから無料トライアルが提供される場合は、開始前にアプリで料金、更新日、解約方法を確認できます。",
 	"upgrade.signInToUpgrade": "Proにアップグレードするにはサインインしてください。",
-	"upgrade.manageWhereStarted": "開始した場所でサブスクリプションを管理してください — App Store / Play Store / 請求ポータル。",
+	"upgrade.manageFailed": "サブスクリプションを開けませんでした。しばらくしてからもう一度お試しください。",
 	"upgrade.noActiveWebSub": "アクティブなWebのサブスクリプションが見つかりません — App Store / Play Store で管理してください。",
 	"upgrade.heroTitle": "Proとサポート",
 	"upgrade.heroTagline": "Threkirは大切な機能 — 記録、ルート、プラン、クラブ、インポート — を無料で使えます。Proはポイント練習やロング走、または数日続けて休んだときにレースプランを自動で調整し、1日のコーチ上限（2 → 10メッセージ）を引き上げます。",

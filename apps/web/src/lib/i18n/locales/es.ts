@@ -5681,7 +5681,7 @@ export const messages = {
 	"upgrade.proFeatPlanAdjustSub": "Si te saltas una sesión clave, una tirada larga o varios días seguidos, Pro cambia tus próximas carreras por ti cuando abres tu plan. En la versión gratuita, el plan te propone un cambio y tú lo aceptas con un toque.",
 	"upgrade.proTrialNote": "Si la tienda te ofrece una prueba gratis, la app muestra el precio, la fecha de renovación y cómo cancelar antes de que empieces.",
 	"upgrade.signInToUpgrade": "Inicia sesión para pasar a Pro.",
-	"upgrade.manageWhereStarted": "Gestiona tu suscripción donde la iniciaste: App Store / Play Store / portal de facturación.",
+	"upgrade.manageFailed": "No se pudo abrir tu suscripción. Inténtalo de nuevo en un momento.",
 	"upgrade.noActiveWebSub": "No se encontró una suscripción web activa: gestiónala en la App Store / Play Store.",
 	"upgrade.heroTitle": "Pro y apoyo",
 	"upgrade.heroTagline": "Threkir es gratis en lo que importa: grabación, rutas, planes, clubes, importaciones. Pro ajusta tu plan de carrera por ti cuando te saltas una sesión clave, una tirada larga o varios días seguidos, y sube el límite diario del Entrenador IA (2 → 10 mensajes).",

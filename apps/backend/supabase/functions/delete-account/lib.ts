@@ -9,12 +9,7 @@
 export const STRAVA_DEAUTHORIZE_URL =
 	'https://www.strava.com/oauth/deauthorize';
 
-export function revenueCatSubscriberUrl(userId: string): string {
-	// RevenueCat REST API: DELETE /v1/subscribers/{app_user_id}.
-	// userId is a Supabase UUID — URL-safe but encode defensively in
-	// case a future scheme uses non-URL chars.
-	return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`;
-}
+export { revenueCatCustomerUrl } from '../_shared/revenuecat.ts';
 
 export function stripeAccountUrl(accountId: string): string {
 	// Stripe REST API: DELETE /v1/accounts/{id} closes an Express

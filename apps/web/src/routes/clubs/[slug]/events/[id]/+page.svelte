@@ -750,6 +750,11 @@
 	// viewer's answer is unknown, which is not "no answer".
 	let summaryFor = $state<string | null>(null);
 	let summaryKnown = $derived(summaryFor !== null && summaryFor === activeInstance);
+	// `attendee_count` is the next date's, as of the last full load; the summary
+	// is the date on screen, and realtime keeps it current.
+	let goingCount = $derived(
+		event?.attendee_count != null && summaryKnown ? rsvpSummary.going : (event?.attendee_count ?? null)
+	);
 	let viewerRsvpForActive = $derived.by(() => {
 		if (!event || !activeInstance) return null;
 		return summaryKnown ? rsvpSummary.viewerStatus : null;
@@ -2149,6 +2154,8 @@
 		// real owner, which collapses every admin affordance.
 		// Same shape we patch on every authed page.
 		await auth.ready();
+		const returnedTo = page.url.searchParams.get('instance');
+		if (returnedTo && !Number.isNaN(Date.parse(returnedTo))) activeInstance = returnedTo;
 		await load();
 		// Destroyed while loading: onDestroy has already run, so a channel or
 		// poll started now would outlive the page.
@@ -2827,6 +2834,22 @@
 		}
 	}
 
+	/// Where Stripe sends the buyer back: this page, on the date they paid for.
+	function checkoutReturnUrl(instance: string, paid: boolean): string {
+		const url = new URL(`/clubs/${slug}/events/${eventId}`, window.location.origin);
+		if (paid) url.searchParams.set('paid', '1');
+		url.searchParams.set('instance', instance);
+		return url.href;
+	}
+
+	/// A reload would otherwise announce the same payment again, or wait for one
+	/// that has since been refunded.
+	function forgetPaymentReturn() {
+		const url = new URL(window.location.href);
+		url.searchParams.delete('paid');
+		history.replaceState(history.state, '', url);
+	}
+
 	async function register() {
 		if (!event || !activeInstance || !pricing || registering || eventGone) return;
 		if (!auth.user) {
@@ -2836,7 +2859,10 @@
 		registering = true;
 		const instance = activeInstance;
 		try {
-			const { url } = await startEventCheckout(event.id, activeInstance, pricing);
+			const { url } = await startEventCheckout(event.id, activeInstance, pricing, {
+				success: checkoutReturnUrl(instance, true),
+				cancel: checkoutReturnUrl(instance, false)
+			});
 			window.location.href = url;
 		} catch (e: unknown) {
 			void checkStillThere();
@@ -2971,11 +2997,13 @@
 			// The money arrived and bought no place: the reload says why.
 			if (order?.refund_owed_at) {
 				paymentState = 'idle';
+				forgetPaymentReturn();
 				await load({ inPlace: true });
 				return;
 			}
 			if (order?.status === 'paid' && order.seated_at) {
 				paymentState = 'confirmed';
+				forgetPaymentReturn();
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
 				await load({ inPlace: true });
 				return;
@@ -3430,7 +3458,7 @@
 					<div class="metric">
 						<span class="label">{rsvpStatusLabel('going')}</span>
 						<span class="value" data-testid="club-event-going-count">
-							{event.attendee_count ?? '—'}{event.capacity ? ` / ${event.capacity}` : ''}
+							{goingCount ?? '—'}{event.capacity ? ` / ${event.capacity}` : ''}
 						</span>
 						{#if rsvpCounts.waitlisted > 0}
 							<span class="waitlist-note">{m('clubEvent.waitlistNote', { n: rsvpCounts.waitlisted })}</span>

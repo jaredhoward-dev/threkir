@@ -640,7 +640,7 @@ See [paywall.md](../features/paywall.md) for the full tier matrix and feature ga
 |---|---|---|
 | Pro check | Sign in as a free user; sign in as a pro user | `is_pro()` returns false / true accordingly; pro-gated features (Coach high ceiling, advanced exports) reflect the difference. |
 | Upgrade flow (web) | Free user → `/settings/upgrade` → Get Pro | RevenueCat web SDK opens checkout; on success, `revenuecat-webhook` updates `user_profiles.subscription_tier='pro'` + `subscription_at`. |
-| Manage subscription | Pro user on `/settings/upgrade` → Manage | `managementUrl(userId)` (lib/revenuecat.ts) opens the billing portal in a new tab. Falls back to "manage where you bought it" toast for App Store / Play Store originated subs. |
+| Manage subscription | Pro user on `/settings/upgrade` → Manage | Opens your own subscription page (RevenueCat's portal, or the store's) in a new tab. Needs `REVENUECAT_SECRET_API_KEY` in `apps/backend/.env.local`; a Pro account with no purchase behind it gets a toast instead. |
 | Webhook signing | Send a `revenuecat-webhook` POST without the HMAC header | EF returns 401. |
 | Idempotency | Replay the same `event.id` | Second call is a no-op; tier doesn't double-grant. |
 | `BYPASS_PAYWALL` | Local dev only — set the env flag | Treats every user as Pro; never enable in prod. |
