@@ -2280,7 +2280,7 @@
 		padding: 0.1rem 0.4rem; border-radius: 9999px;
 		display: inline-block; margin-inline-end: 0.2rem;
 	}
-	.tier-pro { background: rgba(79, 70, 229, 0.12); color: var(--color-primary-text); }
+	.tier-pro { background: var(--color-primary-light); color: var(--color-primary-text); }
 	.tier-free { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
 	.cache-note { font-size: 0.72rem; color: var(--color-text-tertiary); }
 	.save-icon { font-size: 0.85rem; line-height: 1; vertical-align: -2px; margin-inline-end: 0.15rem; }
