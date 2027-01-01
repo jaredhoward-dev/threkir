@@ -24,7 +24,21 @@ Every runner who connects is offered these. These are the names the directory li
 | `list_upcoming_races` | Race calendar | Your upcoming races from your active and paused training plans, soonest first. | Reads | none |
 | `list_workout_sessions` | Follow-along sessions | Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first. | Reads | none |
 
-## Built, switched off (63)
+## On for testers only (7)
+
+Offered only to tester accounts. Not for the directory listing yet.
+
+| Name | Title | What it does | Kind | Switches it needs |
+|---|---|---|---|---|
+| `discard_training_plan_draft` | Discard a drafted plan | Drops a plan from draft_training_plan that the runner does not want, so it no longer waits in the app. | Changes or deletes | `mcp_training_write` |
+| `draft_plan_change` | Draft a change to planned workouts | Works out a change to one or more workouts in the runner's training plan and checks it, without changing the plan. | Changes or deletes | `mcp_training_write` |
+| `draft_training_plan` | Draft a whole training plan | Builds a whole training plan for a race and checks it, without starting it. | Changes or deletes | `mcp_training_write` |
+| `log_manual_run` | Log a run | Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does. | Adds | `mcp_training_write` |
+| `save_plan_change` | Save a drafted plan change | Saves a draft from draft_plan_change or draft_race_change to the runner's plan. | Changes or deletes | `mcp_training_write` |
+| `undo_manual_run` | Undo a run this app logged | Removes a run that this same app logged with log_manual_run, when the runner says it was wrong, did not happen or was logged twice. | Changes or deletes | `mcp_training_write` |
+| `undo_plan_change` | Undo a saved plan change | Puts the plan back exactly as it was before a change saved with save_plan_change. | Changes or deletes | `mcp_training_write` |
+
+## Built, switched off (56)
 
 Deployed, and offered to nobody until a switch is turned on in `prod_config.json`. Not for the directory listing yet.
 
@@ -38,10 +52,7 @@ Deployed, and offered to nobody until a switch is turned on in `prod_config.json
 | `delete_food_entry` | Delete a food log entry | Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was ... | Changes or deletes | `mcp_food_log`, `mcp_food_write` |
 | `delete_gym_routine` | Delete a gym routine a connected app made | Deletes a gym routine a connected app created (made_by_connected_app in list_gym_routines), when the runner asks to undo it or no longer wants it. | Changes or deletes | `mcp_gym_write` |
 | `delete_session_plan` | Delete a session plan | Deletes one of your own personal session plans. | Changes or deletes | `mcp_plan_write` |
-| `discard_training_plan_draft` | Discard a drafted plan | Drops a plan from draft_training_plan that the runner does not want, so it no longer waits in the app. | Changes or deletes | `mcp_training_write` |
-| `draft_plan_change` | Draft a change to planned workouts | Works out a change to one or more workouts in the runner's training plan and checks it, without changing the plan. | Changes or deletes | `mcp_training_write` |
 | `draft_race_change` | Draft a race or goal time change | Works out one change to the races in the runner's training plan, or to the plan's goal time, and checks it, without changing the plan. | Changes or deletes | `mcp_race_write`, `mcp_training_write` |
-| `draft_training_plan` | Draft a whole training plan | Builds a whole training plan for a race and checks it, without starting it. | Changes or deletes | `mcp_training_write` |
 | `get_nutrition_plan` | Get nutrition plan | The nutrition plan the runner follows today in Threkir. | Reads | `mcp_food_log` |
 | `get_nutrition_targets` | Nutrition targets and what is left | Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does. | Reads | `mcp_food_log` |
 | `get_saved_meal` | One saved meal or recipe | One of the runner's saved meals or recipes with everything list_saved_meals says of it, and "food_list". | Reads | `mcp_saved_meals` |
@@ -59,7 +70,6 @@ Deployed, and offered to nobody until a switch is turned on in `prod_config.json
 | `log_body_weight` | Save a body weight entry | Saves one body weight entry the runner told you, dated now, as Settings, Body metrics does in Threkir. | Adds | `mcp_food_log`, `mcp_food_write` |
 | `log_food` | Log food | Adds one meal to your Threkir food log. | Adds | `mcp_food_log`, `mcp_food_write` |
 | `log_gym_workout` | Log a gym workout | Adds one finished gym workout to the runner's Threkir gym log. | Adds | `mcp_gym_log_write` |
-| `log_manual_run` | Log a run | Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does. | Adds | `mcp_training_write` |
 | `log_saved_meal` | Log a saved meal or recipe | Adds one of the runner's saved meals or recipes to their Threkir food log, with the amounts Threkir's own Log button writes. | Adds | `mcp_food_log`, `mcp_food_write`, `mcp_saved_meals` |
 | `log_session` | Log a finished follow-along session | Adds one finished follow-along session (a yoga, pilates, mobility or circuit routine the runner did from one of their own session plans) to their Threkir ... | Adds | `mcp_gym_log_write` |
 | `mark_planned_workout` | Mark a planned workout done or not done | Ticks one workout in the runner's plan as done, or takes the tick away, like the button in Threkir. | Changes or deletes | `mcp_plan_upkeep` |
@@ -83,14 +93,11 @@ Deployed, and offered to nobody until a switch is turned on in `prod_config.json
 | `request_water_total` | Ask the runner to approve a new water total for a day | Asks the runner to approve a new water total for one whole day, their own taps included. | Changes or deletes | `mcp_food_log`, `mcp_own_data_write`, `mcp_water_write` |
 | `resume_training_plan` | Resume a paused training plan | Makes a paused plan the runner's active plan again. | Changes or deletes | `mcp_plan_upkeep` |
 | `retire_gear` | Retire a shoe or a bike | Retires one of the runner's shoes or bikes, or brings a retired one back with retired false. | Changes or deletes | `mcp_gear`, `mcp_gear_edit` |
-| `save_plan_change` | Save a drafted plan change | Saves a draft from draft_plan_change or draft_race_change to the runner's plan. | Changes or deletes | `mcp_training_write` |
 | `search_race_calendar` | Search the race calendar | Searches Threkir's public race calendar, the one anyone can open without an account, for upcoming races by name, place, distance and dates, soonest first. | Reads | `mcp_race_write` |
 | `set_goals` | Set goals | Sets, changes or removes the runner's weekly distance goal and their other run goals. | Changes or deletes | `mcp_goal_write` |
 | `set_nutrition_plan` | Save a nutrition plan | Saves a nutrition plan for a runner who follows none, with the fields of the plan form in Threkir, and they follow it from today. | Adds | `mcp_food_log`, `mcp_food_write` |
 | `tag_run_gear` | Tag a run with a shoe or a bike | Puts one of the runner's shoes or bikes on one of their own runs, or takes it off with tagged false. | Changes or deletes | `mcp_gear`, `mcp_gear_edit` |
 | `undo_gym_workout` | Undo a gym workout this app logged | Removes a gym workout that this same app logged with log_gym_workout, or a follow-along session it logged with log_session, when the runner says it was wrong or ... | Changes or deletes | `mcp_gym_log_write` |
-| `undo_manual_run` | Undo a run this app logged | Removes a run that this same app logged with log_manual_run, when the runner says it was wrong, did not happen or was logged twice. | Changes or deletes | `mcp_training_write` |
-| `undo_plan_change` | Undo a saved plan change | Puts the plan back exactly as it was before a change saved with save_plan_change. | Changes or deletes | `mcp_training_write` |
 | `update_food_entry` | Correct a food log entry | Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days. | Changes or deletes | `mcp_food_log`, `mcp_food_write` |
 | `update_session_plan` | Change a session plan | Changes one of your own personal session plans. | Changes or deletes | `mcp_plan_write` |
 

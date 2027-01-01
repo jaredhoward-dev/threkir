@@ -18,7 +18,7 @@
 		"mcp_saved_routes": "off",
 		"mcp_settings": "off",
 		"mcp_training_load_read": "off",
-		"mcp_training_write": "off",
+		"mcp_training_write": "testers",
 		"mcp_water_write": "off"
 	},
 	"tools": [
@@ -156,7 +156,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "draft_plan_change",
@@ -171,7 +171,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "draft_race_change",
@@ -202,7 +202,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "get_goals",
@@ -643,7 +643,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "log_saved_meal",
@@ -1016,7 +1016,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "search_race_calendar",
@@ -1108,7 +1108,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "undo_plan_change",
@@ -1123,7 +1123,7 @@
 			"switches": [
 				"mcp_training_write"
 			],
-			"state": "off"
+			"state": "testers"
 		},
 		{
 			"name": "update_food_entry",
