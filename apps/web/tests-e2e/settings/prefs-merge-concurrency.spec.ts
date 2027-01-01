@@ -102,6 +102,7 @@ test.describe('prefs bag — concurrent merges', () => {
 				p_change_id: id,
 				p_made_us: now - secondsAgo * 1_000_000,
 				p_sent_us: now,
+				p_certain: true,
 			});
 		// The fixture's own write is newer than both, so the key is one it did not set.
 		const newer = await send({ merge_probe: 'private' }, 'newer', 10);

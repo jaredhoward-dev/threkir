@@ -445,6 +445,28 @@ test('LocalStoragePrefsCache: what an earlier version left waiting is moved once
 	assert.equal(storage.length, 0);
 });
 
+test('LocalStoragePrefsCache: a change an old tab made later goes behind the ones made before it', () => {
+	const storage = makeStorageStub();
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const cache = new LocalStoragePrefsCache();
+	const id = (ms: number): string => `${ms.toString(36)}-0-x`;
+	const t = 1_700_000_000_000;
+	cache.appendPending('u', 'd', { id: id(t + 10), isDevice: false, changes: { a: 1 } });
+	cache.appendPending('u', 'd', { id: id(t + 30), isDevice: false, changes: { a: 2 } });
+	storage.setItem(
+		'settings_cache_pending_u_d',
+		JSON.stringify([
+			{ isDevice: false, changes: { a: 0 } },
+			{ id: id(t + 20), isDevice: false, changes: { a: 3 } },
+			{ id: id(t + 40), isDevice: false, changes: { a: 4 } },
+		]),
+	);
+	const order = [undefined, id(t + 10), id(t + 20), id(t + 30), id(t + 40)];
+	assert.deepEqual(cache.readPending('u', 'd').map((c) => c.id), order);
+	assert.deepEqual(new LocalStoragePrefsCache().readPending('u', 'd').map((c) => c.id), order, 'and stays there');
+	assert.equal(storage.getItem('settings_cache_pending_u_d'), null);
+});
+
 test('LocalStoragePrefsCache: with no room to move it, the old queue is still read and kept', () => {
 	const storage = makeStorageStub();
 	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;

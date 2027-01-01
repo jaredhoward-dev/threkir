@@ -12,7 +12,8 @@ import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
-import 'package:api_client/api_client.dart' show SettingsService;
+import 'package:api_client/api_client.dart'
+    show SettingsNotAppliedException, SettingsService;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import '../lib/settings_cache.dart';
@@ -976,6 +977,28 @@ void main() {
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
       expect(find.text(l10nFor(const Locale('en')).privacyZonesSavedOnPhone),
           findsOneWidget);
+    });
+
+    testWidgets('when the server kept other zones the page shows those, not the '
+        'ones it was asked to save', (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+      int drawn() => tester
+          .widgetList<CircleLayer>(find.byType(CircleLayer))
+          .fold(0, (n, l) => n + l.circles.length);
+      expect(drawn(), 1);
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-save')));
+      await tester.pump();
+      service.pending.completeError(
+          const SettingsNotAppliedException(['privacy_zones']));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(), 0);
+      expect(find.textContaining('Save failed'), findsOneWidget);
+      expect(find.text('Privacy zones saved.'), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('a failed save says so and back still asks', (tester) async {

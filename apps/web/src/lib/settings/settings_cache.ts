@@ -28,6 +28,25 @@ export interface PendingChange {
 	/// Names this entry so exactly it can be removed once it lands. Absent on
 	/// an entry stored before changes were queued ahead of being sent.
 	id?: string;
+	stamp?: ChangeStamp;
+}
+
+/// What a change is ordered by besides the time in its id. `n` counts this
+/// browser's changes along `line`, so between two of its own no clock is asked.
+/// `ahead` is how far the server's clock was known to be ahead of this device's
+/// when the change was made, and `heard` the last server time it had heard: a
+/// different `ahead` at the time of sending means the clock was moved.
+export interface ChangeStamp {
+	line: string;
+	n: number;
+	ahead?: number;
+	heard?: number;
+}
+
+/// When the change was made, in milliseconds on this device's clock, from its
+/// id, or NaN for an id of another form.
+export function madeAt(id: string | undefined): number {
+	return /^[0-9a-z]+-[0-9a-z]+-[0-9a-z]+$/.test(id ?? '') ? parseInt(id ?? '', 36) : NaN;
 }
 
 export type QueueChange = (queue: PendingChange[]) => readonly PendingChange[];
@@ -54,6 +73,8 @@ function decodeIds(raw: string | null): string[] {
 function stored(change: PendingChange): PendingChange {
 	const copy: PendingChange = { isDevice: change.isDevice, changes: { ...change.changes } };
 	if (typeof change.id === 'string' && change.id !== '') copy.id = change.id;
+	const stamp = change.stamp;
+	if (stamp && typeof stamp.line === 'string' && Number.isFinite(stamp.n)) copy.stamp = { ...stamp };
 	return copy;
 }
 
@@ -75,8 +96,16 @@ export interface PrefsCache {
 	/// newer stored change replaced every key they held. Oldest first.
 	readSent(userId: string, deviceId: string): string[];
 	markSent(userId: string, deviceId: string, ids: readonly string[]): void;
+	/// The line this browser's changes are numbered on, and the last number.
+	readLine(userId: string, deviceId: string): ChangeLine | null;
+	writeLine(userId: string, deviceId: string, line: ChangeLine): void;
+	/// What was last known of the server's clock (`SettingsClock.state`).
+	readClock(userId: string): unknown;
+	writeClock(userId: string, state: unknown): void;
 	dropUser(userId: string): void;
 }
+
+export type ChangeLine = Pick<ChangeStamp, 'line' | 'n'>;
 
 const K_UNIVERSAL = 'settings_cache_universal_';
 const K_DEVICE = 'settings_cache_device_';
@@ -85,6 +114,8 @@ const K_CHANGE = 'settings_cache_change_';
 /// own. Only read, to move what it holds (`adopt`).
 const K_PENDING = 'settings_cache_pending_';
 const K_SENT = 'settings_cache_sent_';
+const K_LINE = 'settings_cache_line_';
+const K_CLOCK = 'settings_cache_clock_';
 
 function universalKey(userId: string): string {
 	return `${K_UNIVERSAL}${userId}`;
@@ -134,6 +165,10 @@ function textMark(text: string): string {
 
 function sentKey(userId: string, deviceId: string): string {
 	return `${K_SENT}${userId}_${deviceId}`;
+}
+
+function lineKey(userId: string, deviceId: string): string {
+	return `${K_LINE}${userId}_${deviceId}`;
 }
 
 function decodeMap(raw: string | null): PrefsBag | null {
@@ -280,7 +315,6 @@ export class LocalStoragePrefsCache implements PrefsCache {
 		const store = this.store;
 		if (!store) return [];
 		try {
-			const left = this.adopt(store, userId, deviceId);
 			const prefix = changePrefix(userId, deviceId);
 			const out: KeptChange[] = [];
 			for (let i = 0; i < store.length; i++) {
@@ -290,30 +324,75 @@ export class LocalStoragePrefsCache implements PrefsCache {
 				if (entry) out.push(entry);
 			}
 			out.sort((a, b) => a.place - b.place || (a.key < b.key ? -1 : 1));
-			const ids = new Set(out.map((k) => k.change.id));
-			return [...left.filter((k) => k.change.id === undefined || !ids.has(k.change.id)), ...out];
+			return this.adopt(store, userId, deviceId, out);
 		} catch {
 			return [];
 		}
 	}
 
-	/// Moves what an earlier version, or a tab still running one, left under the
-	/// one key into a key per change, ahead of everything queued since. What
-	/// could not be written stays where it was and is returned.
-	private adopt(store: Storage, userId: string, deviceId: string): KeptChange[] {
+	/// `held` with what an earlier version, or a tab still running one, left
+	/// under the one key, each moved to a key of its own: where the time in its
+	/// id puts it, or ahead of everything when it has none. What could not be
+	/// written stays under the one key as well.
+	private adopt(store: Storage, userId: string, deviceId: string, held: KeptChange[]): KeptChange[] {
 		const old = pendingKey(userId, deviceId);
 		const raw = store.getItem(old);
-		if (raw === null) return [];
+		if (raw === null) return held;
 		const prefix = changePrefix(userId, deviceId);
-		const queue = decodeQueue(raw).map((change, i): KeptChange => {
-			const name = change.id ?? `old-${i}-${textMark(JSON.stringify(change))}`;
-			return { key: `${prefix}${changeName(name)}`, place: (i + 1) / 1_000_000, change };
+		const out = [...held];
+		let from = 0;
+		let wrote = true;
+		decodeQueue(raw).forEach((change, i) => {
+			const key = `${prefix}${changeName(change.id ?? `old-${i}-${textMark(JSON.stringify(change))}`)}`;
+			const already = out.findIndex((k) => k.key === key);
+			if (already !== -1) {
+				from = Math.max(from, already + 1);
+				return;
+			}
+			const made = madeAt(change.id);
+			const later = made > 0 ? out.findIndex((k, j) => j >= from && madeAt(k.change.id) > made) : from;
+			const at = later === -1 ? out.length : later;
+			const before = out[at - 1]?.place ?? 0;
+			const place = at < out.length ? (before + out[at].place) / 2 : before + 1;
+			out.splice(at, 0, { key, place, change });
+			from = at + 1;
+			wrote = this.keep(key, place, change) && wrote;
 		});
-		if (queue.every((k) => store.getItem(k.key) !== null || this.keep(k.key, k.place, k.change))) {
-			this.drop(old);
-			return [];
+		if (wrote) this.drop(old);
+		return out;
+	}
+
+	readLine(userId: string, deviceId: string): ChangeLine | null {
+		try {
+			const kept = decodeMap(this.store?.getItem(lineKey(userId, deviceId)) ?? null);
+			return typeof kept?.line === 'string' && Number.isFinite(kept.n) ? { line: kept.line, n: Number(kept.n) } : null;
+		} catch {
+			return null;
 		}
-		return queue;
+	}
+
+	writeLine(userId: string, deviceId: string, line: ChangeLine): void {
+		try {
+			this.store?.setItem(lineKey(userId, deviceId), JSON.stringify(line));
+		} catch {
+			// silent
+		}
+	}
+
+	readClock(userId: string): unknown {
+		try {
+			return decodeMap(this.store?.getItem(`${K_CLOCK}${userId}`) ?? null);
+		} catch {
+			return null;
+		}
+	}
+
+	writeClock(userId: string, state: unknown): void {
+		try {
+			this.store?.setItem(`${K_CLOCK}${userId}`, JSON.stringify(state));
+		} catch {
+			// silent
+		}
 	}
 
 	readSent(userId: string, deviceId: string): string[] {
@@ -341,19 +420,21 @@ export class LocalStoragePrefsCache implements PrefsCache {
 			const stale: string[] = [];
 			// Boundary match matters: a `startsWith` sweep against
 			// `settings_cache_universal_a` would also catch
-			// `settings_cache_universal_ab`. Universal is a single
-			// key per user, so match exactly; the others always
+			// `settings_cache_universal_ab`. Universal and clock are a
+			// single key per user, so match exactly; the others always
 			// carry a `_<deviceId>` suffix, so anchor on the trailing
 			// underscore.
-			const exactUniversal = `${K_UNIVERSAL}${userId}`;
+			const exact = [`${K_UNIVERSAL}${userId}`, `${K_CLOCK}${userId}`];
 			const devicePrefix = `${K_DEVICE}${userId}_`;
 			const pendingPrefix = `${K_PENDING}${userId}_`;
 			const ownChanges = `${K_CHANGE}${userId}_`;
 			const sentPrefix = `${K_SENT}${userId}_`;
+			const linePrefix = `${K_LINE}${userId}_`;
 			for (let i = 0; i < store.length; i++) {
 				const k = store.key(i);
 				if (!k) continue;
-				if (k === exactUniversal || [devicePrefix, pendingPrefix, ownChanges, sentPrefix].some((p) => k.startsWith(p))) {
+				const prefixes = [devicePrefix, pendingPrefix, ownChanges, sentPrefix, linePrefix];
+				if (exact.includes(k) || prefixes.some((p) => k.startsWith(p))) {
 					stale.push(k);
 				}
 			}
@@ -372,6 +453,24 @@ export class InMemoryPrefsCache implements PrefsCache {
 	private device = new Map<string, PrefsBag>();
 	private pending = new Map<string, PendingChange[]>();
 	private sent = new Map<string, string[]>();
+	private lines = new Map<string, ChangeLine>();
+	private clocks = new Map<string, unknown>();
+
+	readLine(userId: string, deviceId: string): ChangeLine | null {
+		return this.lines.get(lineKey(userId, deviceId)) ?? null;
+	}
+
+	writeLine(userId: string, deviceId: string, line: ChangeLine): void {
+		this.lines.set(lineKey(userId, deviceId), { ...line });
+	}
+
+	readClock(userId: string): unknown {
+		return this.clocks.get(userId) ?? null;
+	}
+
+	writeClock(userId: string, state: unknown): void {
+		this.clocks.set(userId, state);
+	}
 
 	readUniversal(userId: string): PrefsBag | null {
 		const v = this.universal.get(userId);
@@ -438,6 +537,10 @@ export class InMemoryPrefsCache implements PrefsCache {
 		for (const k of Array.from(this.sent.keys())) {
 			if (k.startsWith(sentPrefix)) this.sent.delete(k);
 		}
+		for (const k of Array.from(this.lines.keys())) {
+			if (k.startsWith(`${K_LINE}${userId}_`)) this.lines.delete(k);
+		}
+		this.clocks.delete(userId);
 	}
 }
 
@@ -555,6 +658,14 @@ export function fenceWrites(inner: PrefsCache, live: () => boolean): PrefsCache 
 		readSent: (userId, deviceId) => inner.readSent(userId, deviceId),
 		markSent: (userId, deviceId, ids) => {
 			if (live()) inner.markSent(userId, deviceId, ids);
+		},
+		readLine: (userId, deviceId) => inner.readLine(userId, deviceId),
+		writeLine: (userId, deviceId, line) => {
+			if (live()) inner.writeLine(userId, deviceId, line);
+		},
+		readClock: (userId) => inner.readClock(userId),
+		writeClock: (userId, state) => {
+			if (live()) inner.writeClock(userId, state);
 		},
 		dropUser: (userId) => inner.dropUser(userId),
 	};

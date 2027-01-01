@@ -3,7 +3,8 @@
 	import ListRow from '#lib/components/ListRow.svelte';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { effective, updateUniversal } from '#lib/settings/settings.ts';
+	import { effective, peekCachedSettings, updateUniversal } from '#lib/settings/settings.ts';
+	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -224,6 +225,9 @@
 			});
 			privacyZones = next;
 		} catch (e) {
+			if (e instanceof SettingsNotAppliedError && auth.user) {
+				privacyZones = effective<PrivacyZone[]>(peekCachedSettings(auth.user.id), PRIVACY_ZONES_KEY) ?? [];
+			}
 			showToast(m('prefs.zoneSaveFailed', { error: errorCopy(e, m, 'prefs.zoneSaveFailed') }), 'error');
 		} finally {
 			zonesSaving--;

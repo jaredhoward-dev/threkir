@@ -12,10 +12,18 @@
 --
 --   * The times are on this database's clock. A client reads it once
 --     (settings_clock_us) and then from the `clock_us` in each answer, and sends
---     when the change was made and when it is being sent, both on that clock. When the second is more than 30 s from
---     the real time, the client's idea of the clock is wrong (or the request is
---     very late): nothing is applied and the answer holds only the clock. A
---     time ahead of the clock counts as now, so no device can lock a key.
+--     when the change was made and when it is being sent, both on that clock.
+--     When the second is more than 30 s from the real time, the client's idea of
+--     the clock is wrong (or the request is very late): nothing is applied and
+--     the answer holds only the clock. A time ahead of the clock counts as now,
+--     so no device can lock a key.
+--   * A device also numbers its changes (`p_line`, `p_n`). Over a key it was the
+--     last to change, its own numbers decide and no clock does.
+--   * `p_certain` false says the device's clock was moved, or may have been,
+--     since the change was made, so its time is a guess. A setting that decides
+--     who sees or reaches the runner then takes the narrower of the two values
+--     (private.settings_narrower) instead of trusting the guess.
+--   * An answer names the keys that do not hold what was asked (`not_applied`).
 --   * merge_my_settings(jsonb) and merge_my_device_settings(text, jsonb, text,
 --     text) stay for released clients and for mcp_set_goals. They send no time,
 --     so their changes count as made when they arrive, as before.
@@ -24,10 +32,11 @@
 --     trigger, with no change to the writer.
 --   * Withdrawing health-data consent also times the gated keys the bag did not
 --     hold, so one still waiting on a phone is not stored afterwards.
---   * `new_weekly_goal` is a question, not a value. It is ignored when its goal,
---     or the weekly figure it would fill, was changed after it was made, and
---     when the same change was already answered: a retry used to file the goal a
---     second time.
+--   * `new_weekly_goal` is a question, not a value. It is ignored when its
+--     goal was changed, or all goals cleared, after it was made, and when the
+--     same change was already answered: a retry used to file the goal a second
+--     time. When only the weekly figure was changed since, that is left alone
+--     and the goal is filed under its own id.
 --
 -- A key nothing has changed since this migration has no time, and any change to
 -- it applies.
@@ -47,7 +56,7 @@ create table private.settings_change_times (
 );
 
 comment on table private.settings_change_times is
-  'When each settings key last changed, in microseconds since 1970 on this database''s clock. bag is ''universal'' or ''device:<device id>''; a goal''s key is ''run_goals/<goal id>'', an answered new_weekly_goal''s is ''answered/<change id>''.';
+  'When each settings key last changed: [microseconds since 1970 on this database''s clock, the line of the device that changed it, its number there], the last two null when a trigger recorded it. bag is ''universal'' or ''device:<device id>''; a goal''s key is ''run_goals/<goal id>'', an answered new_weekly_goal''s is ''answered/<change id>''.';
 
 alter table private.settings_change_times enable row level security;
 revoke all on table private.settings_change_times from public, anon, authenticated;
@@ -98,22 +107,86 @@ $$;
 
 -- `p_times` with every key in `p_keys` at `p_at`, never moved back. Keys are the
 -- caller's, so only the newest 1000 are kept.
-create or replace function private.settings_times_with(p_times jsonb, p_keys text[], p_at bigint)
+create or replace function private.settings_times_with(
+  p_times jsonb, p_keys text[], p_at bigint, p_line text default null, p_n bigint default null)
 returns jsonb
 language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(jsonb_object_agg(t.key, t.at), '{}'::jsonb) from (
-    select m.key, max(m.at) as at from (
-      select e.key, (e.value #>> '{}')::bigint as at from jsonb_each(p_times) e
-      union all
-      select k, p_at from unnest(p_keys) k
-    ) m
-    group by m.key
-    order by max(m.at) desc, m.key
-    limit 1000
+  select coalesce(jsonb_object_agg(t.key, jsonb_build_array(t.at, t.line, t.n)), '{}'::jsonb) from (
+    select coalesce(k.key, e.key) as key,
+           case when k.key is null then (e.value ->> 0)::bigint
+                else greatest(p_at, (e.value ->> 0)::bigint) end as at,
+           case when k.key is null then e.value ->> 1 else p_line end as line,
+           case when k.key is null then (e.value ->> 2)::bigint else p_n end as n
+      from jsonb_each(p_times) e
+      full join (select distinct unnest(p_keys) as key) k on k.key = e.key
+     order by 2 desc, 1
+     limit 1000
   ) t;
+$$;
+
+-- Whether a change is newer than the last one recorded for a key.
+create or replace function private.settings_change_wins(p_last jsonb, p_at bigint, p_line text, p_n bigint)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when p_last is null then true
+    when p_last ->> 1 = p_line and p_last ->> 2 is not null and p_n is not null
+      then p_n >= (p_last ->> 2)::bigint
+    else p_at >= (p_last ->> 0)::bigint
+  end;
+$$;
+
+-- How many people a value lets see or reach the runner, higher for more; null
+-- for a setting that is not about that. JSON null is the setting's default.
+create or replace function private.settings_reach(p_key text, p_value jsonb)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when p_key = 'privacy_default'
+      then case p_value #>> '{}' when 'public' then 2 when 'followers' then 1 else 0 end
+    when p_key = 'discoverable_in_search'
+      then case when p_value #>> '{}' = 'false' then 0 else 1 end
+    when p_key in ('discoverable_nearby', 'strava_auto_share', 'auto_live_share')
+      then case when p_value #>> '{}' = 'true' then 1 else 0 end
+    when p_key in ('email_weekly_digest', 'email_lifecycle_drip')
+      then case when p_value #>> '{}' = 'on' then 1 else 0 end
+  end;
+$$;
+
+-- What to store when it is not known which of two values is newer: the one that
+-- shows the runner to fewer people, every zone of both lists, and no health
+-- value where the runner has removed it. SQL null for any other setting. JSON
+-- null is a removed value.
+create or replace function private.settings_narrower(p_key text, p_held jsonb, p_new jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when private.settings_reach(p_key, p_new) is not null
+      then case when private.settings_reach(p_key, p_new) <= private.settings_reach(p_key, p_held)
+                then p_new else p_held end
+    when p_key = 'privacy_zones' and jsonb_typeof(p_held) = 'array'
+      then p_held || coalesce(
+        (select jsonb_agg(z.value order by z.ordinality)
+           from jsonb_array_elements(case when jsonb_typeof(p_new) = 'array' then p_new else '[]'::jsonb end)
+                with ordinality z
+          where not exists (select 1 from jsonb_array_elements(p_held) h where h.value = z.value)),
+        '[]'::jsonb)
+    when p_key = 'privacy_zones' then p_new
+    when p_key = any (private.health_consent_pref_keys()) and jsonb_typeof(p_held) = 'null'
+      then p_held
+  end;
 $$;
 
 create or replace function private.stamp_settings_times()
@@ -179,13 +252,17 @@ create trigger user_profiles_settings_times_on_withdrawal
   execute function private.settings_times_on_consent_withdrawal();
 
 -- One change to one bag, `p_device_id` null for the universal one. `p_made_us`
--- null means now. Returns the bag as it stands afterwards.
+-- null means now. Returns {prefs, not_applied}: the bag as it stands afterwards,
+-- and the keys of the change that do not hold what it asked for.
 create or replace function private.merge_settings_in_order(
   p_user_id uuid,
   p_device_id text,
   p_changes jsonb,
   p_change_id text,
   p_made_us bigint,
+  p_certain boolean,
+  p_line text,
+  p_n bigint,
   p_platform text,
   p_label text
 )
@@ -200,15 +277,20 @@ declare
   v_prefs jsonb;
   v_new jsonb;
   v_times jsonb;
+  v_now bigint;
   v_at bigint;
-  v_cleared bigint;
+  v_certain boolean;
   v_key text;
   v_value jsonb;
+  v_held jsonb;
+  v_last jsonb;
+  v_narrower jsonb;
   v_id text;
   v_goal jsonb;
   v_goals jsonb;
   v_applied boolean;
   v_keys text[] := '{}';
+  v_not text[] := '{}';
   v_claim jsonb;
   v_before jsonb;
 begin
@@ -229,19 +311,49 @@ begin
   select t.times into v_times from private.settings_change_times t
    where t.user_id = p_user_id and t.bag = v_bag;
   v_times := coalesce(v_times, '{}'::jsonb);
-  v_at := private.settings_clock_us();
-  v_at := greatest(least(coalesce(p_made_us, v_at), v_at), 0);
-  v_cleared := coalesce((v_times ->> 'run_goals')::bigint, 0);
+  v_now := private.settings_clock_us();
+  v_at := greatest(least(coalesce(p_made_us, v_now), v_now), 0);
+  v_certain := coalesce(p_certain, false) and coalesce(p_made_us <= v_now + 30000000, true);
 
   for v_key, v_value in select e.key, e.value from jsonb_each(p_changes) e loop
     continue when v_key = 'new_weekly_goal' and p_device_id is null;
-    continue when v_at < coalesce((v_times ->> v_key)::bigint, 0);
+    v_last := v_times -> v_key;
+    v_held := coalesce(v_new -> v_key, 'null'::jsonb);
+
+    if not v_certain and (v_last is not null or v_new ? v_key)
+       and not coalesce(v_last ->> 1 = p_line and p_n >= (v_last ->> 2)::bigint, false) then
+      v_narrower := private.settings_narrower(v_key, v_held, v_value);
+      if v_narrower is not null then
+        if v_narrower is distinct from v_value then
+          v_not := v_not || v_key;
+        end if;
+        if v_narrower is distinct from v_held then
+          v_keys := v_keys || v_key;
+          v_new := case when jsonb_typeof(v_narrower) = 'null' then v_new - v_key
+                        else v_new || jsonb_build_object(v_key, v_narrower) end;
+        end if;
+        continue;
+      end if;
+    end if;
+
+    if not private.settings_change_wins(v_last, v_at, p_line, p_n) then
+      if v_held is distinct from v_value then
+        v_not := v_not || v_key;
+      end if;
+      continue;
+    end if;
 
     if v_key = 'run_goals' and p_device_id is null and jsonb_typeof(v_value) = 'object' then
       v_goals := private.json_object_or_empty(v_new -> v_key);
       v_applied := v_value = '{}'::jsonb;
       for v_id, v_goal in select e.key, e.value from jsonb_each(v_value) e loop
-        continue when v_at < coalesce((v_times ->> ('run_goals/' || v_id))::bigint, 0);
+        if not private.settings_change_wins(v_times -> ('run_goals/' || v_id), v_at, p_line, p_n) then
+          if coalesce(v_goals -> v_id, 'null'::jsonb) is distinct from v_goal
+             and not v_key = any (v_not) then
+            v_not := v_not || v_key;
+          end if;
+          continue;
+        end if;
         v_applied := true;
         v_keys := v_keys || ('run_goals/' || v_id);
         v_goals := case when jsonb_typeof(v_goal) = 'null' then v_goals - v_id
@@ -260,9 +372,12 @@ begin
       -- A goal changed after this clear was made outlives it.
       select jsonb_object_agg(e.key, e.value) into v_goals
         from jsonb_each(private.json_object_or_empty(v_new -> v_key)) e
-       where v_at < coalesce((v_times ->> ('run_goals/' || e.key))::bigint, 0);
+       where not private.settings_change_wins(v_times -> ('run_goals/' || e.key), v_at, p_line, p_n);
       v_new := case when v_goals is null then v_new - v_key
                     else v_new || jsonb_build_object(v_key, v_goals) end;
+      if v_goals is not null then
+        v_not := v_not || v_key;
+      end if;
     else
       v_new := v_new - v_key;
     end if;
@@ -272,12 +387,19 @@ begin
   if p_device_id is null and private.is_new_weekly_goal(v_claim)
      and not (p_change_id is not null and v_times ? ('answered/' || p_change_id)) then
     v_id := v_claim ->> 'id';
-    if v_at >= greatest(v_cleared, coalesce((v_times ->> ('run_goals/' || v_id))::bigint, 0))
-       and (v_at >= coalesce((v_times ->> 'weekly_mileage_goal_m')::bigint, 0)
-            or coalesce(jsonb_typeof(v_new -> 'weekly_mileage_goal_m') = 'number'
-                          and (v_new ->> 'weekly_mileage_goal_m')::numeric > 0, false)) then
+    if not private.settings_change_wins(v_times -> 'run_goals', v_at, p_line, p_n)
+       or not private.settings_change_wins(v_times -> ('run_goals/' || v_id), v_at, p_line, p_n) then
+      v_not := v_not || 'new_weekly_goal'::text;
+    else
       v_before := v_new;
-      v_new := private.apply_new_weekly_goal(v_new, v_claim);
+      if private.settings_change_wins(v_times -> 'weekly_mileage_goal_m', v_at, p_line, p_n)
+         or coalesce(jsonb_typeof(v_new -> 'weekly_mileage_goal_m') = 'number'
+                       and (v_new ->> 'weekly_mileage_goal_m')::numeric > 0, false) then
+        v_new := private.apply_new_weekly_goal(v_new, v_claim);
+      elsif v_claim ->> 'if_taken' is distinct from 'drop' then
+        v_new := v_new || jsonb_build_object('run_goals',
+          private.json_object_or_empty(v_new -> 'run_goals') || jsonb_build_object(v_id, v_claim -> 'entry'));
+      end if;
       v_keys := v_keys || private.settings_changed_keys(v_before, v_new) || ('run_goals/' || v_id);
     end if;
     if p_change_id is not null then
@@ -298,10 +420,10 @@ begin
   -- earlier than it arrived keeps its own time.
   if cardinality(v_keys) > 0 then
     insert into private.settings_change_times as t (user_id, bag, times)
-    values (p_user_id, v_bag, private.settings_times_with(v_times, v_keys, v_at))
+    values (p_user_id, v_bag, private.settings_times_with(v_times, v_keys, v_at, p_line, p_n))
     on conflict (user_id, bag) do update set times = excluded.times;
   end if;
-  return v_new;
+  return jsonb_build_object('prefs', v_new, 'not_applied', to_jsonb(v_not));
 end;
 $$;
 
@@ -319,7 +441,8 @@ begin
   if p_changes is null or jsonb_typeof(p_changes) <> 'object' then
     raise exception 'merge_my_settings: p_changes must be a JSON object' using errcode = '22023';
   end if;
-  return private.merge_settings_in_order(auth.uid(), null, p_changes, null, null, null, null);
+  return private.merge_settings_in_order(
+    auth.uid(), null, p_changes, null, null, true, null, null, null, null) -> 'prefs';
 end;
 $$;
 
@@ -345,7 +468,8 @@ begin
   if p_device_id is null then
     raise exception 'merge_my_device_settings: p_device_id is required' using errcode = '22023';
   end if;
-  return private.merge_settings_in_order(auth.uid(), p_device_id, p_changes, null, null, p_platform, p_label);
+  return private.merge_settings_in_order(
+    auth.uid(), p_device_id, p_changes, null, null, true, null, null, p_platform, p_label) -> 'prefs';
 end;
 $$;
 
@@ -370,13 +494,16 @@ as $$
     and abs(private.settings_clock_us()::numeric - p_sent_us) <= 30000000, false);
 $$;
 
--- Answers {clock_us, prefs}, or {clock_us} alone when nothing was applied because
+-- Answers {clock_us, prefs, not_applied}, or {clock_us} alone when nothing was applied because
 -- `p_sent_us` is missing or not close to the clock: the client sends again.
 create or replace function public.merge_my_settings_in_order(
   p_changes jsonb,
   p_change_id text,
   p_made_us bigint,
-  p_sent_us bigint
+  p_sent_us bigint,
+  p_certain boolean default false,
+  p_line text default null,
+  p_n bigint default null
 )
 returns jsonb
 language plpgsql
@@ -385,7 +512,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_prefs jsonb;
+  v_answer jsonb;
 begin
   if auth.uid() is null then
     raise exception 'not authenticated' using errcode = '42501';
@@ -396,9 +523,10 @@ begin
   if not private.settings_clock_agrees(p_made_us, p_sent_us) then
     return jsonb_build_object('clock_us', private.settings_clock_us());
   end if;
-  v_prefs := private.merge_settings_in_order(
-    auth.uid(), null, p_changes, left(p_change_id, 100), p_made_us, null, null);
-  return jsonb_build_object('clock_us', private.settings_clock_us(), 'prefs', v_prefs);
+  v_answer := private.merge_settings_in_order(
+    auth.uid(), null, p_changes, left(p_change_id, 100), p_made_us, p_certain,
+    left(p_line, 100), p_n, null, null);
+  return v_answer || jsonb_build_object('clock_us', private.settings_clock_us());
 end;
 $$;
 
@@ -409,7 +537,10 @@ create or replace function public.merge_my_device_settings_in_order(
   p_change_id text,
   p_made_us bigint,
   p_sent_us bigint,
-  p_label text default null
+  p_label text default null,
+  p_certain boolean default false,
+  p_line text default null,
+  p_n bigint default null
 )
 returns jsonb
 language plpgsql
@@ -418,7 +549,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_prefs jsonb;
+  v_answer jsonb;
 begin
   if auth.uid() is null then
     raise exception 'not authenticated' using errcode = '42501';
@@ -432,28 +563,32 @@ begin
   if not private.settings_clock_agrees(p_made_us, p_sent_us) then
     return jsonb_build_object('clock_us', private.settings_clock_us());
   end if;
-  v_prefs := private.merge_settings_in_order(
-    auth.uid(), p_device_id, p_changes, left(p_change_id, 100), p_made_us, p_platform, p_label);
-  return jsonb_build_object('clock_us', private.settings_clock_us(), 'prefs', v_prefs);
+  v_answer := private.merge_settings_in_order(
+    auth.uid(), p_device_id, p_changes, left(p_change_id, 100), p_made_us, p_certain,
+    left(p_line, 100), p_n, p_platform, p_label);
+  return v_answer || jsonb_build_object('clock_us', private.settings_clock_us());
 end;
 $$;
 
 revoke execute on function private.settings_clock_us() from public, anon, authenticated;
 revoke execute on function private.json_object_or_empty(jsonb) from public, anon, authenticated;
 revoke execute on function private.settings_changed_keys(jsonb, jsonb) from public, anon, authenticated;
-revoke execute on function private.settings_times_with(jsonb, text[], bigint) from public, anon, authenticated;
+revoke execute on function private.settings_times_with(jsonb, text[], bigint, text, bigint) from public, anon, authenticated;
+revoke execute on function private.settings_change_wins(jsonb, bigint, text, bigint) from public, anon, authenticated;
+revoke execute on function private.settings_reach(text, jsonb) from public, anon, authenticated;
+revoke execute on function private.settings_narrower(text, jsonb, jsonb) from public, anon, authenticated;
 revoke execute on function private.stamp_settings_times() from public, anon, authenticated;
 revoke execute on function private.settings_times_on_consent_withdrawal() from public, anon, authenticated;
 revoke execute on function private.settings_clock_agrees(bigint, bigint) from public, anon, authenticated;
-revoke execute on function private.merge_settings_in_order(uuid, text, jsonb, text, bigint, text, text) from public, anon, authenticated;
+revoke execute on function private.merge_settings_in_order(uuid, text, jsonb, text, bigint, boolean, text, bigint, text, text) from public, anon, authenticated;
 
 revoke execute on function public.settings_clock_us() from public, anon;
 revoke execute on function public.merge_my_settings(jsonb) from public, anon;
 revoke execute on function public.merge_my_device_settings(text, jsonb, text, text) from public, anon;
-revoke execute on function public.merge_my_settings_in_order(jsonb, text, bigint, bigint) from public, anon;
-revoke execute on function public.merge_my_device_settings_in_order(text, jsonb, text, text, bigint, bigint, text) from public, anon;
+revoke execute on function public.merge_my_settings_in_order(jsonb, text, bigint, bigint, boolean, text, bigint) from public, anon;
+revoke execute on function public.merge_my_device_settings_in_order(text, jsonb, text, text, bigint, bigint, text, boolean, text, bigint) from public, anon;
 grant execute on function public.settings_clock_us() to authenticated;
 grant execute on function public.merge_my_settings(jsonb) to authenticated;
 grant execute on function public.merge_my_device_settings(text, jsonb, text, text) to authenticated;
-grant execute on function public.merge_my_settings_in_order(jsonb, text, bigint, bigint) to authenticated;
-grant execute on function public.merge_my_device_settings_in_order(text, jsonb, text, text, bigint, bigint, text) to authenticated;
+grant execute on function public.merge_my_settings_in_order(jsonb, text, bigint, bigint, boolean, text, bigint) to authenticated;
+grant execute on function public.merge_my_device_settings_in_order(text, jsonb, text, text, bigint, bigint, text, boolean, text, bigint) to authenticated;

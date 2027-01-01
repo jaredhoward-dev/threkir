@@ -8,15 +8,26 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { InMemoryPrefsCache } from './settings_cache';
 import type { PrefsBag } from './settings_overlay';
+import { onSettingsReadAgain } from './settings_refresh';
+import { SettingsNotAppliedError } from './settings_write';
 
 type Answer = { data: unknown; error: { message: string; code?: string } | null; status?: number };
 const offline: Answer = { data: null, error: { message: 'Failed to fetch' } };
 
-type MergeParams = { p_changes: PrefsBag; p_change_id: string; p_made_us: number; p_sent_us: number };
+type MergeParams = {
+	p_changes: PrefsBag;
+	p_change_id: string;
+	p_made_us: number;
+	p_sent_us: number;
+	p_certain: boolean;
+	p_line?: string;
+	p_n?: number;
+};
 let merges: PrefsBag[] = [];
 let sends: (MergeParams & { name: string })[] = [];
 /// How far the server's clock is ahead of this device's.
 let serverAheadMs = 0;
+let notApplied: string[] = [];
 const serverNow = (): number => (Date.now() + serverAheadMs) * 1000;
 let readClock = (): Answer => ({ data: serverNow(), error: null });
 let onMerge: (call: number, changes: PrefsBag) => Promise<Answer> | Answer = () => offline;
@@ -58,7 +69,7 @@ const read = {
 				}
 				merges.push(params.p_changes);
 				const answer = await onMerge(merges.length, params.p_changes);
-				return answer.data === null ? answer : { ...answer, data: { clock_us: serverNow(), prefs: answer.data } };
+				return answer.data === null ? answer : { ...answer, data: { clock_us: serverNow(), prefs: answer.data, not_applied: notApplied } };
 			},
 		};
 		return request;
@@ -82,6 +93,8 @@ registerHooks({
 });
 
 const settings = await import('./settings');
+/// A query makes it a module of its own, as a newly opened page has.
+const freshPage = (name: string): string => `./settings.ts?fresh=${name}`;
 const { loadSettings, updateUniversal, withoutSuperseded } = settings;
 
 const user = 'user-1';
@@ -105,6 +118,7 @@ beforeEach(() => {
 	merges = [];
 	sends = [];
 	serverAheadMs = 0;
+	notApplied = [];
 	readClock = () => ({ data: serverNow(), error: null });
 	signedInAs = user;
 	getSession = readSignIn;
@@ -453,7 +467,16 @@ test('two changes made in one millisecond keep their order', async () => {
 
 test('a change the server holds a newer value for shows the newer one', async () => {
 	onMerge = () => ({ data: { privacy_default: 'private' }, error: null });
-	await updateUniversal(user, { privacy_default: 'public' });
+	notApplied = ['privacy_default'];
+	const shown: unknown[] = [];
+	const stop = onSettingsReadAgain((s) => shown.push(s.universal.privacy_default));
+	await assert.rejects(updateUniversal(user, { privacy_default: 'public' }), (e) => {
+		assert.ok(e instanceof SettingsNotAppliedError);
+		assert.deepEqual(e.keys, ['privacy_default']);
+		return true;
+	});
+	stop();
+	assert.deepEqual(shown, ['private'], 'the open page is given it');
 	assert.equal(cache.readUniversal(user)?.privacy_default, 'private');
 	assert.deepEqual(inQueue(), []);
 });
@@ -479,7 +502,106 @@ test('goals queued again behind a clear carry the time of the change that stored
 		[{ id: 'a', isDevice: false, changes: { run_goals: null } }],
 		false,
 		{ run_goals: { g1: { distance_m: 1 } } },
-		`${at.toString(36)}-4-xyz`,
+		{ id: `${at.toString(36)}-4-xyz`, stamp: { line: 'l', n: 4 } },
 	);
 	assert.equal(parseInt(kept[1].id ?? '', 36), at);
+	assert.deepEqual(kept[1].stamp, { line: 'l', n: 4 });
+});
+
+/// Two offline changes with the clock `firstAheadMs` ahead for the first one.
+async function offlineThenClockPutRight(firstAheadMs: number): Promise<void> {
+	onMerge = () => offline;
+	readClock = () => offline;
+	const realNow = Date.now.bind(Date);
+	try {
+		Date.now = () => realNow() + firstAheadMs;
+		await updateUniversal(user, { privacy_default: 'public' });
+	} finally {
+		Date.now = realNow;
+	}
+	await updateUniversal(user, { privacy_default: 'private' });
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	readClock = () => ({ data: serverNow(), error: null });
+	sends = [];
+	await loadSettings(user);
+}
+
+test('two changes of one browser are numbered in order, and a moved clock is said to be', async () => {
+	for (const ahead of [3_600_000, -3_600_000]) {
+		await offlineThenClockPutRight(ahead);
+		const [first, second] = sends.slice(-2);
+		assert.deepEqual([first.p_changes, second.p_changes], [{ privacy_default: 'public' }, { privacy_default: 'private' }]);
+		assert.equal(first.p_line, second.p_line);
+		assert.ok((second.p_n ?? 0) > (first.p_n ?? 0));
+		assert.equal(first.p_certain, false, 'made on another clock than the one it is sent on');
+		assert.equal(second.p_certain, true);
+	}
+});
+
+test('a change left by a closed tab is certain only when the clock is where it was', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await updateUniversal(user, { locale: 'fr' });
+	const at = Date.now() - 60_000;
+	const left = (n: number, ahead?: number) => ({
+		id: `${(at + n).toString(36)}-${n}-abc`,
+		isDevice: false,
+		changes: { [`k${n}`]: n },
+		stamp: { line: 'closed', n, ...(ahead !== undefined && { ahead, heard: Date.now() * 1000 - 5_000_000 }) },
+	});
+	cache.appendPending(user, deviceId, left(1, 0));
+	cache.appendPending(user, deviceId, left(2, 7_200_000_000));
+	cache.appendPending(user, deviceId, left(3));
+	sends = [];
+	await loadSettings(user);
+	assert.deepEqual(sends.map((c) => c.p_certain), [true, false, false]);
+	near(sends[0].p_made_us, at);
+	near(sends[1].p_made_us, Date.now() - 5000);
+});
+
+test('the numbers go on after a reload and start a new line after a sign-out', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await updateUniversal(user, { locale: 'fr' });
+	const before = sends.at(-1);
+	cache.writeLine(user, deviceId, { line: before?.p_line ?? '', n: 40 });
+	await updateUniversal(user, { locale: 'de' });
+	assert.deepEqual([sends.at(-1)?.p_line, sends.at(-1)?.p_n], [before?.p_line, 41], 'past what another tab has taken');
+	settings.dropUserCache(user);
+	await updateUniversal(user, { locale: 'es' });
+	assert.notEqual(sends.at(-1)?.p_line, before?.p_line);
+});
+
+test('a refused token on the clock reading reaches the person, and drops nothing that waits', async () => {
+	// Two clocks that contradict leave only a wide reading, so the next send reads.
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	const fresh = (await import(freshPage('clock'))) as typeof settings;
+	fresh.__setCacheForTests(cache);
+	readClock = () => ({ data: null, error: { message: 'JWT expired', code: 'PGRST301' } });
+	cache.appendPending(user, deviceId, { id: 'x', isDevice: false, changes: { locale: 'de' } });
+	await fresh.loadSettings(user);
+	assert.deepEqual(inQueue(), [{ locale: 'de' }], 'the drain keeps what waits');
+	await assert.rejects(fresh.updateUniversal(user, { privacy_default: 'private' }), { code: 'PGRST301' });
+	assert.deepEqual(merges, []);
+	assert.deepEqual(inQueue(), [{ locale: 'de' }]);
+});
+
+test('a slow first reading of the clock is taken again', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	const fresh = (await import(freshPage('slow'))) as typeof settings;
+	fresh.__setCacheForTests(new InMemoryPrefsCache());
+	const realNow = Date.now.bind(Date);
+	let late = 0;
+	let reads = 0;
+	Date.now = () => realNow() + late;
+	readClock = () => {
+		const data = Date.now() * 1000;
+		if (reads++ === 0) late += 8000;
+		return { data, error: null };
+	};
+	try {
+		await fresh.updateUniversal(user, { locale: 'de' });
+		assert.equal(reads, 2);
+		near(sends.at(-1)?.p_sent_us ?? 0, Date.now());
+	} finally {
+		Date.now = realNow;
+	}
 });

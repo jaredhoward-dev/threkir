@@ -15,20 +15,24 @@ import {
 	LocalStoragePrefsCache,
 	applyPrefsChanges,
 	fenceWrites,
+	madeAt,
+	type ChangeLine,
+	type ChangeStamp,
 	type PendingChange,
 	type PrefsCache,
 } from './settings_cache';
 import {
 	SIGNED_OUT,
+	SettingsNotAppliedError,
 	SettingsWriteError,
 	drainQueue,
 	pushOrQueue,
 	pushWithoutRefusedHealthPrefs,
 } from './settings_write';
-import { SettingsClock } from './settings_clock';
+import { CLOCK_SAME_US, SettingsClock } from './settings_clock';
 import { settingsPing } from './settings_ping';
 import { underSettingsLock } from './settings_lock';
-import { settingsSaved } from './settings_refresh';
+import { settingsMoment, settingsSaved, tellSettingsReadAgain } from './settings_refresh';
 import type { JsonObject } from '../types';
 
 /// Typed accessor for `user_settings` + `user_device_settings`.
@@ -84,6 +88,7 @@ export function dropUserCache(userId: string): void {
 	for (const key of [...serverBags.keys()]) {
 		if (key === userId || key.startsWith(`${userId}/`)) serverBags.delete(key);
 	}
+	lines.delete(userId);
 	savedCache.dropUser(userId);
 	pageCache.dropUser(userId);
 	cacheOverride?.dropUser(userId);
@@ -154,10 +159,76 @@ function newId(at: number = nextMade()): string {
 	return `${at.toString(36)}-${(made++).toString(36)}-${random}`;
 }
 
+const serverClock = new SettingsClock();
+
+/// The last number this page took, per user. The cache holds the one every tab
+/// shares; this is for a cache that keeps nothing.
+const lines = new Map<string, ChangeLine>();
+
+/// A reading of a clock nobody can move, taken as each change of this page is
+/// made. It stops while the computer sleeps, so the wall clock may gain on it
+/// innocently; nothing but a moved clock makes it lose.
+const steady = new Map<string, number>();
+
+/// How much more time passed on this device's clock than by the steady one
+/// since a moment, in microseconds.
+function gained(wallMs: number, steadyMs: number): number {
+	return (Date.now() - wallMs - (performance.now() - steadyMs)) * 1000;
+}
+
+/// Both clocks when the server last answered this page.
+let heardAt: { wall: number; steady: number } | null = null;
+
+function hearClock(clockUs: unknown, sentMs: number): void {
+	const received = Date.now();
+	serverClock.hear(clockUs, sentMs, received);
+	heardAt = { wall: received, steady: performance.now() };
+}
+
+function nextStamp(cache: PrefsCache, userId: string, deviceId: string): ChangeStamp {
+	serverClock.restore(cache.readClock(userId));
+	const mine = lines.get(userId);
+	const held = cache.readLine(userId, deviceId) ?? mine ?? { line: Math.random().toString(36).slice(2), n: 0 };
+	let next: ChangeLine = { line: held.line, n: Math.max(held.n, mine?.line === held.line ? mine.n : 0) + 1 };
+	cache.writeLine(userId, deviceId, next);
+	// Storage that refuses the number would let another tab overtake this one on
+	// the same line, so this page then counts on a line of its own.
+	if (cache.readLine(userId, deviceId)?.n !== next.n && mine?.line !== held.line) {
+		next = { line: Math.random().toString(36).slice(2), n: 1 };
+	}
+	lines.set(userId, next);
+	// A clock that moved since the server was heard no longer differs from it by
+	// what is known.
+	const unmoved = heardAt === null || Math.abs(gained(heardAt.wall, heardAt.steady)) <= CLOCK_SAME_US;
+	const clock = unmoved ? serverClock.state : null;
+	return { ...next, ...(clock && { ahead: serverClock.ahead ?? 0, heard: clock.heard }) };
+}
+
+/// When the change was made on the server's clock, and whether that is known.
+/// It is when the clock was not moved between the making and now: the
+/// difference from the server's is what it was then, or this page saw both
+/// moments and as much time passed by the steady clock. Otherwise it is a
+/// guess, no earlier than the last the server was heard before it.
+function dated({ id, stamp }: PendingChange): { madeUs: number; certain: boolean } {
+	const at = madeAt(id);
+	const ahead = serverClock.ahead;
+	if (!(at > 0) || ahead === null) return { madeUs: 0, certain: false };
+	const madeUs = serverClock.at(at) ?? 0;
+	const then = steady.get(id ?? '');
+	const gain = then === undefined ? null : gained(at, then);
+	const certain =
+		gain !== null && gain <= CLOCK_SAME_US
+			? gain >= -CLOCK_SAME_US
+			: stamp?.ahead !== undefined && Math.abs(stamp.ahead - ahead) <= CLOCK_SAME_US;
+	return { madeUs: certain ? madeUs : Math.max(madeUs, stamp?.heard ?? 0), certain };
+}
+
 /// The change takes its place in the queue before it is sent, so one still
 /// waiting its turn when the tab closes is replayed by the next load.
 function wait(cache: PrefsCache, userId: string, deviceId: string, isDevice: boolean, changes: PrefsBag): Waiting {
-	const waiting: Waiting = { userId, change: { id: newId(), isDevice, changes: wireDelta(changes) } };
+	const stamp = nextStamp(cache, userId, deviceId);
+	const waiting: Waiting = { userId, change: { id: newId(), isDevice, changes: wireDelta(changes), stamp } };
+	steady.set(waiting.change.id, performance.now());
 	unsettled.push(waiting);
 	sending.add(waiting.change.id);
 	cache.appendPending(userId, deviceId, waiting.change);
@@ -172,18 +243,20 @@ function settle(waiting: Waiting): void {
 	settledWrites.set(waiting.userId, (settledWrites.get(waiting.userId) ?? 0) + 1);
 }
 
-/// When the change was made, from its id, or NaN for an id of another form.
-function madeAt(id: string | undefined): number {
-	return /^[0-9a-z]+-[0-9a-z]+-[0-9a-z]+$/.test(id ?? '') ? parseInt(id ?? '', 36) : NaN;
+/// Whether `a` was made after `b`, by this browser's numbers when they share a
+/// line and otherwise by the times in their ids.
+function madeAfter(a: PendingChange, b: PendingChange): boolean {
+	if (a.stamp && a.stamp.line === b.stamp?.line) return a.stamp.n > b.stamp.n;
+	return madeAt(a.id) > madeAt(b.id);
 }
 
 /// Where this change stands in the queue, or, when its entry is missing, the
 /// place it would have: ahead of what this tab still has to send (which is sent
 /// in the order made) and of what another tab made later.
-function placeIn(queue: readonly PendingChange[], { id }: Waiting['change']): number {
-	const at = queue.findIndex((c) => c.id === id);
+function placeIn(queue: readonly PendingChange[], change: Waiting['change']): number {
+	const at = queue.findIndex((c) => c.id === change.id);
 	if (at !== -1) return at;
-	const next = queue.findIndex((c) => sending.has(c.id ?? '') || madeAt(c.id) > madeAt(id));
+	const next = queue.findIndex((c) => sending.has(c.id ?? '') || madeAfter(c, change));
 	return next === -1 ? queue.length : next;
 }
 
@@ -196,11 +269,10 @@ function dropQueued(cache: PrefsCache, userId: string, deviceId: string, ids: Re
 /// from before it was sent; one another tab's write overwrote goes back.
 function keepQueued(cache: PrefsCache, userId: string, deviceId: string, waiting: Waiting, left: PrefsBag): void {
 	settle(waiting);
-	const { id, isDevice } = waiting.change;
 	cache.updatePending(userId, deviceId, (queue) => {
-		if (queue.some((c) => c.id === id)) return queue;
+		if (queue.some((c) => c.id === waiting.change.id)) return queue;
 		const at = placeIn(queue, waiting.change);
-		return [...queue.slice(0, at), { id, isDevice, changes: left }, ...queue.slice(at)];
+		return [...queue.slice(0, at), { ...waiting.change, changes: left }, ...queue.slice(at)];
 	});
 }
 
@@ -243,13 +315,13 @@ function isBag(value: unknown): value is PrefsBag {
 /// becomes. An older entry that clears the whole `run_goals` key cannot be
 /// trimmed to spare the newer goals, so it is kept and the stored goals are
 /// queued again behind it: the replay clears, then puts back what was written
-/// after the clear, dated as the change that stored them (`storedId`). Mirrors `withoutSupersededSettings` in
-/// `packages/api_client/lib/src/settings_service.dart`.
+/// after the clear, dated as the change that stored them (`by`). Mirrors
+/// `withoutSupersededSettings` in `packages/api_client/lib/src/settings_service.dart`.
 export function withoutSuperseded(
 	queue: readonly PendingChange[],
 	isDevice: boolean,
 	stored: PrefsBag,
-	storedId?: string,
+	by?: Pick<PendingChange, 'id' | 'stamp'>,
 ): PendingChange[] {
 	const kept: PendingChange[] = [];
 	let clearedBefore = false;
@@ -275,14 +347,18 @@ export function withoutSuperseded(
 			if (goals.length > 0) rest[key] = Object.fromEntries(goals);
 		}
 		if (Object.keys(rest).length > 0) {
-			kept.push(entry.id === undefined ? { isDevice, changes: rest } : { id: entry.id, isDevice, changes: rest });
+			kept.push({ ...entry, changes: rest });
 		}
 	}
 	const newer = stored.run_goals;
 	if (clearedBefore && isBag(newer)) {
 		const again = Object.entries(newer).filter(([, goal]) => goal !== null && goal !== undefined);
 		if (again.length > 0) {
-			kept.push({ id: newId(madeAt(storedId) || undefined), isDevice, changes: { run_goals: Object.fromEntries(again) } });
+			const id = newId(madeAt(by?.id) || undefined);
+			const then = steady.get(by?.id ?? '');
+			if (then !== undefined) steady.set(id, then);
+			const stamp = by?.stamp && { stamp: by.stamp };
+			kept.push({ id, isDevice, changes: { run_goals: Object.fromEntries(again) }, ...stamp });
 		}
 	}
 	return kept;
@@ -317,7 +393,7 @@ function landed(
 		const at = placeIn(queue, waiting.change);
 		// Everything ahead of this change in the queue was made before it.
 		const newer = queue.slice(at).filter((c) => c.id !== id);
-		return [...withoutSuperseded(queue.slice(0, at), isDevice, sent, id), ...newer];
+		return [...withoutSuperseded(queue.slice(0, at), isDevice, sent, waiting.change), ...newer];
 	};
 	// Recorded before the entries go, so no tab can find one missing and unsent.
 	const queue = cache.readPending(userId, deviceId);
@@ -502,7 +578,15 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 	}
 }
 
-/// Rejects when the server refused the change (RLS, CHECK, expired JWT);
+/// The cache holds the server's values by now. Open settings pages are given
+/// them, and the caller hears that what it saved is not what is stored.
+function tellNotApplied(userId: string, keys: readonly string[]): never {
+	tellSettingsReadAgain(peekCachedSettings(userId), settingsMoment());
+	throw new SettingsNotAppliedError(keys);
+}
+
+/// Rejects when the server refused the change (RLS, CHECK, expired JWT), and
+/// with `SettingsNotAppliedError` when it kept another value for a key of it;
 /// resolves — having queued the change for a later drain — when the
 /// network is what failed. See `./settings_write` for why the two must
 /// not be treated alike.
@@ -519,14 +603,18 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 
 	// The change shows at once; its push waits for every earlier one.
 	const waiting = wait(cache, userId, deviceId, false, changes);
+	let lost: readonly string[] = [];
 	await inOrder(userId, async () => {
 		// Dropped at a sign-out while it waited for its turn.
 		if (!unsettled.includes(waiting)) return;
 		const left = stillToSend(cache, userId, deviceId, waiting);
 		if (left === null) return settle(waiting);
 		await pushOrQueue({
-			push: async () =>
-				landed(cache, userId, deviceId, waiting, left, await pushUniversal(cache, userId, waiting.change.id, left)),
+			push: async () => {
+				const answer = await pushUniversal(cache, userId, waiting.change, left);
+				lost = answer.lost;
+				landed(cache, userId, deviceId, waiting, left, answer.stamped);
+			},
 			// The change stays in the queue, verbatim, so a future
 			// `loadSettings` drains it against a fresh server bag. Storing the
 			// *changes* (not the merged result) means a concurrent write from
@@ -538,6 +626,7 @@ export async function updateUniversal(userId: string, changes: PrefsBag): Promis
 	});
 	settingsSaved();
 	settingsPing.announce();
+	if (lost.length > 0) tellNotApplied(userId, lost);
 
 	return merged;
 }
@@ -551,21 +640,18 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 	cache.writeDevice(userId, deviceId, merged);
 
 	const waiting = wait(cache, userId, deviceId, true, changes);
+	let lost: readonly string[] = [];
 	await inOrder(userId, async () => {
 		// Dropped at a sign-out while it waited for its turn.
 		if (!unsettled.includes(waiting)) return;
 		const left = stillToSend(cache, userId, deviceId, waiting);
 		if (left === null) return settle(waiting);
 		await pushOrQueue({
-			push: async () =>
-				landed(
-					cache,
-					userId,
-					deviceId,
-					waiting,
-					left,
-					await pushDevice(cache, userId, deviceId, waiting.change.id, left),
-				),
+			push: async () => {
+				const answer = await pushDevice(cache, userId, deviceId, waiting.change, left);
+				lost = answer.lost;
+				landed(cache, userId, deviceId, waiting, left, answer.stamped);
+			},
 			queue: () => keepQueued(cache, userId, deviceId, waiting, left),
 			rollback: () =>
 				cache.writeDevice(userId, deviceId, undone(cache, userId, deviceId, waiting, base)),
@@ -573,6 +659,7 @@ export async function updateDevice(userId: string, changes: PrefsBag): Promise<P
 	});
 	settingsSaved();
 	settingsPing.announce();
+	if (lost.length > 0) tellNotApplied(userId, lost);
 
 	return merged;
 }
@@ -618,7 +705,7 @@ async function sendAs<T>(
 	const late = new Promise<never>((_resolve, reject) => {
 		timer = setTimeout(() => {
 			limit.abort();
-			reject(new SettingsWriteError({ error: { message: 'The settings write was not answered in time' } }));
+			reject(new SettingsWriteError({ error: { message: 'settings_write_unanswered' } }));
 		}, PUSH_LIMIT_MS);
 	});
 	const answered = async (): Promise<T> => {
@@ -626,7 +713,7 @@ async function sendAs<T>(
 		if (error) throw new SettingsWriteError({ error: { message: error.message, code: SIGN_IN_UNREAD } });
 		if (!session) throw new SettingsWriteError({ error: { message: 'Not signed in', code: SIGNED_OUT } });
 		if (session.user.id !== userId) {
-			throw new SettingsWriteError({ error: { message: 'Another account is signed in' } });
+			throw new SettingsWriteError({ error: { message: 'settings_account_changed' } });
 		}
 		limit.signal.throwIfAborted();
 		return send(`Bearer ${session.access_token}`, limit.signal);
@@ -638,16 +725,43 @@ async function sendAs<T>(
 	}
 }
 
-const serverClock = new SettingsClock();
-
 /// How many times one send may be answered "your clock is wrong" before it is
 /// left queued for a later load.
 const CLOCK_TRIES = 3;
+
+/// How long a send may spend on reading the clock again when the answers are
+/// slow, out of `PUSH_LIMIT_MS`.
+const CLOCK_READ_MS = 4_000;
 
 interface MergeAnswer {
 	data: unknown;
 	error: { message: string; code?: string } | null;
 	status?: number;
+	unsent?: boolean;
+	lost?: readonly string[];
+}
+
+interface MergeTimes {
+	p_change_id: string;
+	p_made_us: number;
+	p_sent_us: number;
+	p_certain: boolean;
+	p_line?: string;
+	p_n?: number;
+}
+
+/// Reads the server's clock until it is known closely, or the time for that is
+/// up. Answers with the refusal when there was one and no reading is known.
+async function readClock(authorization: string, signal: AbortSignal): Promise<MergeAnswer | null> {
+	const until = performance.now() + CLOCK_READ_MS;
+	for (let reads = 0; reads < CLOCK_TRIES && serverClock.wide && performance.now() < until; reads++) {
+		const asked = Date.now();
+		const read = await supabase.rpc('settings_clock_us').setHeader('Authorization', authorization).abortSignal(signal);
+		signal.throwIfAborted();
+		if (read.error) return serverClock.state ? null : { ...read, unsent: true };
+		hearClock(read.data, asked);
+	}
+	return null;
 }
 
 /// One merge, dated by the server's clock (decisions § 3695). A change
@@ -656,32 +770,48 @@ interface MergeAnswer {
 /// was off and nothing was applied: the answer corrects it and the send is made
 /// again. Resolves with the bag as `data`.
 async function mergeInOrder(
-	id: string,
-	authorization: string,
-	signal: AbortSignal,
-	merge: (madeUs: number, sentUs: number) => PromiseLike<MergeAnswer>,
+	cache: PrefsCache,
+	userId: string,
+	change: PendingChange & { id: string },
+	merge: (times: MergeTimes, authorization: string, signal: AbortSignal) => PromiseLike<MergeAnswer>,
 ): Promise<MergeAnswer> {
-	for (let tries = 1; tries <= CLOCK_TRIES; tries++) {
-		signal.throwIfAborted();
-		if (serverClock.at(0) === null) {
-			const asked = Date.now();
-			const read = await supabase.rpc('settings_clock_us').setHeader('Authorization', authorization).abortSignal(signal);
-			serverClock.heard(read.data, asked, Date.now());
+	return sendAs(userId, async (authorization, signal) => {
+		serverClock.restore(cache.readClock(userId));
+		for (let tries = 1; tries <= CLOCK_TRIES; tries++) {
 			signal.throwIfAborted();
+			const refused = await readClock(authorization, signal);
+			if (refused) return refused;
+			const { madeUs, certain } = dated(change);
+			const sent = Date.now();
+			const sentUs = serverClock.at(sent);
+			if (sentUs === null) break;
+			const times: MergeTimes = {
+				p_change_id: change.id,
+				p_made_us: madeUs,
+				p_sent_us: sentUs,
+				p_certain: certain,
+				...(change.stamp && { p_line: change.stamp.line, p_n: change.stamp.n }),
+			};
+			const res = await merge(times, authorization, signal);
+			if (res.error) return res;
+			const answer = asBag(res.data);
+			hearClock(answer?.clock_us, sent);
+			cache.writeClock(userId, serverClock.state);
+			if (answer && 'prefs' in answer) {
+				const lost = Array.isArray(answer.not_applied) ? answer.not_applied.map(String) : [];
+				return { ...res, data: answer.prefs, lost };
+			}
 		}
-		const sent = Date.now();
-		const sentUs = serverClock.at(sent);
-		if (sentUs === null) break;
-		const at = madeAt(id);
-		const madeUs = at > 0 ? (serverClock.at(at) ?? 0) : 0;
-		const res = await merge(madeUs, sentUs);
-		if (res.error) return res;
-		const answer = asBag(res.data);
-		serverClock.heard(answer?.clock_us, sent, Date.now());
-		if (answer && 'prefs' in answer) return { ...res, data: answer.prefs };
-	}
-	// Nothing was stored, and nothing is wrong with the change: it stays queued.
-	return { data: null, error: { message: "The server's clock could not be read" } };
+		// Nothing was stored, and nothing is wrong with the change: it stays queued.
+		return { data: null, error: { message: 'settings_clock_unread' } };
+	});
+}
+
+/// `stamped` says the cache now holds the server's bag, and `lost` names the
+/// keys of the change that bag holds another value for.
+interface Pushed {
+	stamped: boolean;
+	lost: readonly string[];
 }
 
 /// The merge runs server-side in one statement (`merge_my_settings_in_order`,
@@ -691,63 +821,57 @@ async function mergeInOrder(
 /// write put the earlier one's key back. The RPC is also an upsert, so a
 /// missing client-provisioned row is created rather than 0-row no-op'd
 /// (#234).
-async function pushUniversal(cache: PrefsCache, userId: string, id: string, changes: PrefsBag): Promise<boolean> {
-	const res = await sendAs(userId, (authorization, signal) =>
-		mergeInOrder(id, authorization, signal, (madeUs, sentUs) =>
-			supabase
-				.rpc('merge_my_settings_in_order', {
-					p_changes: wireDelta(changes),
-					p_change_id: id,
-					p_made_us: madeUs,
-					p_sent_us: sentUs,
-				})
-				.setHeader('Authorization', authorization)
-				.abortSignal(signal),
-		),
+async function pushUniversal(
+	cache: PrefsCache,
+	userId: string,
+	change: PendingChange & { id: string },
+	changes: PrefsBag,
+): Promise<Pushed> {
+	const res = await mergeInOrder(cache, userId, change, (times, authorization, signal) =>
+		supabase
+			.rpc('merge_my_settings_in_order', { p_changes: wireDelta(changes), ...times })
+			.setHeader('Authorization', authorization)
+			.abortSignal(signal),
 	);
 	if (res.error) throw new SettingsWriteError(res);
 	// Stamp the cache with the server's union, so a device with a stale
 	// base picks up the other writers' keys, not just its own delta.
 	const merged = asBag(res.data);
-	if (!merged) return false;
+	if (!merged) return { stamped: false, lost: [] };
 	cache.writeUniversal(userId, merged);
 	serverBags.set(userId, merged);
-	return true;
+	return { stamped: true, lost: res.lost ?? [] };
 }
 
 async function pushDevice(
 	cache: PrefsCache,
 	userId: string,
 	deviceId: string,
-	id: string,
+	change: PendingChange & { id: string },
 	changes: PrefsBag,
-): Promise<boolean> {
+): Promise<Pushed> {
 	// The RPC upserts, so sending would create the row this browser must not have.
-	if (!deviceIsSaved()) return false;
+	if (!deviceIsSaved()) return { stamped: false, lost: [] };
 	// Same atomic merge as pushUniversal; the insert arm needs platform
 	// (NOT NULL) + label, matching the auto-provision row.
-	const res = await sendAs(userId, (authorization, signal) =>
-		mergeInOrder(id, authorization, signal, (madeUs, sentUs) =>
-			supabase
-				.rpc('merge_my_device_settings_in_order', {
-					p_device_id: deviceId,
-					p_changes: wireDelta(changes),
-					p_platform: detectPlatform(),
-					p_label: deviceLabel(),
-					p_change_id: id,
-					p_made_us: madeUs,
-					p_sent_us: sentUs,
-				})
-				.setHeader('Authorization', authorization)
-				.abortSignal(signal),
-		),
+	const res = await mergeInOrder(cache, userId, change, (times, authorization, signal) =>
+		supabase
+			.rpc('merge_my_device_settings_in_order', {
+				p_device_id: deviceId,
+				p_changes: wireDelta(changes),
+				p_platform: detectPlatform(),
+				p_label: deviceLabel(),
+				...times,
+			})
+			.setHeader('Authorization', authorization)
+			.abortSignal(signal),
 	);
 	if (res.error) throw new SettingsWriteError(res);
 	const merged = asBag(res.data);
-	if (!merged) return false;
+	if (!merged) return { stamped: false, lost: [] };
 	cache.writeDevice(userId, deviceId, merged);
 	serverBags.set(`${userId}/${deviceId}`, merged);
-	return true;
+	return { stamped: true, lost: res.lost ?? [] };
 }
 
 /// What a drain would act on: every entry but the ones this page is about to
@@ -771,13 +895,13 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 	const sent = new Set<string>();
 	const unsent = await drainQueue(queue, async (change) => {
 		let whole = true;
-		const id = change.id ?? newId(0);
+		const named = { ...change, id: change.id ?? newId(0) };
 		if (change.isDevice) {
-			if (await pushDevice(cache, userId, deviceId, id, change.changes)) answered.device = true;
+			if ((await pushDevice(cache, userId, deviceId, named, change.changes)).stamped) answered.device = true;
 		} else {
 			await pushWithoutRefusedHealthPrefs(change.changes, async (c) => {
 				whole = c === change.changes;
-				if (await pushUniversal(cache, userId, id, c)) answered.universal = true;
+				if ((await pushUniversal(cache, userId, named, c)).stamped) answered.universal = true;
 			});
 		}
 		// Only what was stored in full: a tab still waiting on a change that was
