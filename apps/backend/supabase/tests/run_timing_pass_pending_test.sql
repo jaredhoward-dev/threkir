@@ -152,7 +152,7 @@ select is(pg_temp.pending(), true, 'the walk''s first batch has no cursor');
 update jobs set status = 'running', locked_at = now(), attempts = 1;
 select is(pg_temp.pending(), true, 'nor does it stop counting while it runs');
 update jobs set locked_at = now() - interval '21 minutes';
-select is(pg_temp.pending(), false, 'unless its worker is lost');
+select is(pg_temp.pending(), false, 'unless the worker walking the segment is lost');
 update jobs set status = 'queued', locked_at = null, attempts = max_attempts;
 select is(pg_temp.pending(), false, 'or it has no attempt left');
 select pg_temp.walk(1, 4);

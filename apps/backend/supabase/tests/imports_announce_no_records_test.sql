@@ -67,7 +67,7 @@ select is((select count(*)::int from notifications where kind = 'personal_record
 select pg_temp.add(2, 'strava', interval '6 hours', 1400, '{"imported_from":"strava"}');
 select is((select count(*)::int from notifications where kind = 'personal_record'
             and user_id = '1a000000-0000-0000-0000-0000000000a2'), 1,
-  'a faster one from before it, as a walk over a gap delivers, is not');
+  'a faster one from before it, added late, is not');
 select is((select best_time_s from personal_records
             where user_id = '1a000000-0000-0000-0000-0000000000a2' and distance = '5k'), 1400,
   'though it is the record');

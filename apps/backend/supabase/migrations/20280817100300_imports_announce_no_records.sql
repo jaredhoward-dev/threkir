@@ -2,9 +2,8 @@
 -- (issue #1638, decisions § NUM-SRV2, replacing part of § 2266 and § 3209).
 --
 -- Both announcements went by age: a run under seven days old was news whoever
--- wrote it. Archives, health stores and the first sync of a linked account
--- arrive newest first, so each of last week's runs was compared with an empty
--- history and announced, in the app, by push and by email, as a record or a
+-- wrote it. An archive or a health store can arrive newest first, so each of last
+-- week's runs was compared with an empty history and announced, in the app, by push and by email, as a record or a
 -- first badge the runner had held for years.
 --
 -- private.run_is_news says what may be announced: a run that is no import, as
@@ -12,7 +11,9 @@
 -- is told from the sync that fills the history by three facts the database
 -- holds: that sync has been walked to its end at least once (last_sync_at,
 -- null until then), the run started after it, and no later Strava run is on the
--- account already, which is how a walk that catches up on a gap arrives.
+-- account already, so an activity added to Strava late stays quiet. A sync that
+-- catches up on a few missed days still announces their records: it walks oldest
+-- first, over a history already held.
 -- Everything is still earned, logged and counted.
 --
 -- Rejected: a mark in runs.metadata set by the worker, which would announce
