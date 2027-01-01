@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(66);
+select plan(81);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -177,7 +177,13 @@ reset role;
 create function pg_temp.in_order(p_changes jsonb, p_ago numeric, p_id text default 'c', p_sent_ago numeric default 0)
 returns jsonb language sql as $$
   select merge_my_settings_in_order(p_changes, p_id,
-    settings_clock_us() - (p_ago * 1000000)::bigint, settings_clock_us() - (p_sent_ago * 1000000)::bigint);
+    settings_clock_us() - (p_ago * 1000000)::bigint, settings_clock_us() - (p_sent_ago * 1000000)::bigint, true);
+$$;
+-- The same from a device that numbers its changes, its clock trusted or not.
+create function pg_temp.numbered(p_changes jsonb, p_ago numeric, p_line text, p_n bigint, p_certain boolean default true)
+returns jsonb language sql as $$
+  select merge_my_settings_in_order(p_changes, p_line || p_n,
+    settings_clock_us() - (p_ago * 1000000)::bigint, settings_clock_us(), p_certain, p_line, p_n);
 $$;
 create function pg_temp.pref(p_key text) returns jsonb language sql as $$
   select prefs -> p_key from user_settings where user_id = auth.uid();
@@ -320,10 +326,57 @@ select pg_temp.in_order('{"body_weight_kg": 71, "cycle_length_days": 30}', 20);
 select is(pg_temp.pref('body_weight_kg')::text, null, 'a weight from before a withdrawal is not stored after it');
 select is(pg_temp.pref('cycle_length_days')::text, null, 'nor a gated value the bag never held');
 
+-- A device's own changes apply in the order it made them, whatever its clock.
+select pg_temp.numbered('{"strava_auto_share": true}', -3600, 'phone', 1, false);
+select pg_temp.numbered('{"strava_auto_share": false}', 20, 'phone', 2);
+select is(pg_temp.pref('strava_auto_share'), 'false'::jsonb,
+  'a change made after the clock was put right beats one made while it ran fast');
+select is((pg_temp.numbered('{"strava_auto_share": true}', -3600, 'phone', 1, false)) -> 'not_applied',
+  '["strava_auto_share"]'::jsonb, 'and a retry of the first is refused, and said so');
+select is(pg_temp.pref('strava_auto_share'), 'false'::jsonb, 'leaving the second');
+select pg_temp.numbered('{"locale": "fr"}', 0, 'phone', 3);
+select pg_temp.numbered('{"locale": "de"}', 20, 'phone', 4);
+select is(pg_temp.pref('locale'), '"de"'::jsonb, 'for any setting');
+select pg_temp.numbered('{"locale": "es"}', 10, 'phone2', 9);
+select is(pg_temp.pref('locale'), '"de"'::jsonb, 'another device''s number says nothing');
+
+-- A time that cannot be trusted takes the narrower audience.
+select merge_my_settings('{"privacy_default": "public", "discoverable_in_search": true, "strava_auto_share": true,
+  "privacy_zones": [{"lat": 1, "lng": 0, "radius_m": 200}, {"lat": 2, "lng": 0, "radius_m": 200}]}');
+select is((pg_temp.numbered('{"privacy_default": "private", "discoverable_in_search": false, "strava_auto_share": null,
+    "privacy_zones": [{"lat": 2, "lng": 0, "radius_m": 200}, {"lat": 3, "lng": 0, "radius_m": 200}]}', 1000000000, 'slow', 1, false)) -> 'not_applied',
+  '["privacy_zones"]'::jsonb, 'a "private" from a clock far behind is applied; a zone list joined with the one held is named');
+select is(pg_temp.pref('privacy_default')::text || pg_temp.pref('discoverable_in_search')::text
+    || coalesce(pg_temp.pref('strava_auto_share')::text, '-') || pg_temp.pref('privacy_zones')::text,
+  '"private"false-[{"lat": 1, "lng": 0, "radius_m": 200}, {"lat": 2, "lng": 0, "radius_m": 200}, {"lat": 3, "lng": 0, "radius_m": 200}]', 'every narrower value is stored and no zone is lost');
+select is((pg_temp.numbered('{"privacy_default": "public", "discoverable_in_search": true}', -60, 'fast', 1, false)) -> 'not_applied',
+  '["privacy_default", "discoverable_in_search"]'::jsonb, 'a wider one from a clock running fast is refused and named');
+select is(pg_temp.pref('privacy_default'), '"private"'::jsonb, 'and is not stored');
+select is((pg_temp.numbered('{"privacy_default": "public"}', -60, 'fast', 1, true)) ->> 'not_applied',
+  '["privacy_default"]', 'a time well ahead of the clock is not trusted whatever the client says');
+select pg_temp.numbered('{"privacy_default": "followers"}', 0, 'fast', 2);
+select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb, 'and the runner can still widen it with a time that is known');
+
+-- What was not applied is named.
+select pg_temp.in_order('{"said": 1, "same": 1}', 5);
+select is((pg_temp.in_order('{"said": 2, "same": 1, "other": 3}', 50)) -> 'not_applied', '["said"]'::jsonb,
+  'a key that lost is named, one that already holds the value and one applied are not');
+select pg_temp.in_order('{"run_goals": {"n": {"period": "week", "run_count": 1}}}', 5);
+select is((pg_temp.in_order('{"run_goals": {"n": {"period": "week", "run_count": 2}}}', 50)) -> 'not_applied',
+  '["run_goals"]'::jsonb, 'and so is a goal that lost');
+
+-- A weekly goal made offline while the other figure was cleared elsewhere.
+create temp table made_at as select settings_clock_us() as us;
+select merge_my_settings('{"weekly_mileage_goal_m": 30000}');
+select merge_my_settings('{"weekly_mileage_goal_m": null}');
+select is((pg_temp.ask('w9', 50000, (select (settings_clock_us() - us) / 1000000.0 from made_at), 'ask-9')) -> 'not_applied', '[]'::jsonb, 'it is kept');
+select is(coalesce(pg_temp.pref('weekly_mileage_goal_m')::text, '-') || (pg_temp.pref('run_goals') -> 'w9' ->> 'distance_m'),
+  '-50000', 'under its own id, with the cleared figure left cleared');
+
 -- Out of reach, and gone with the account.
 select throws_ok($$ select * from private.settings_change_times $$, '42501', null, 'a runner cannot read the times');
 select throws_ok(
-  $$ select private.merge_settings_in_order('dddddddd-dddd-dddd-dddd-dddddddddd01', null, '{}', null, null, null, null) $$,
+  $$ select private.merge_settings_in_order('dddddddd-dddd-dddd-dddd-dddddddddd01', null, '{}', null, null, null, null, null, null, null) $$,
   '42501', null, 'nor merge into another account');
 reset role;
 select is(
