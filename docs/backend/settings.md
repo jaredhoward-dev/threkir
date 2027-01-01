@@ -227,7 +227,7 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
 - **The newer change wins, whatever order they arrive in** (decisions
   § 3695, migration `20280818100000`). The server keeps the time each
   key last changed (`private.settings_change_times`; one time per goal inside
-  `run_goals`) and applies a change to a key only when it was made at that time
+  `run_goals`, each with the line and number below) and applies a change to a key only when it was made at that time
   or later. So a request the client gave up on, a day-old change from a phone
   that was offline, or a replay cannot put "public" back over "private".
   - **One clock, the server's.** A client keeps how far the server's clock is
@@ -238,10 +238,35 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
     nothing when the second is more than 30 s off; it answers with its clock
     alone, and the client corrects itself and sends again (three tries, then the
     change stays queued). A time ahead of the clock counts as now: no device can
-    lock a key.
+    lock a key. A reading bounds the difference from both sides; each one
+    narrows the bounds, the middle is used, and while they are over 2 s apart
+    the clock is read again (three reads, 4 s at most). A reading refused before
+    any is known is the save's refusal: the person is told, and a drain keeps
+    what waits.
+  - **A device's own changes apply in the order it made them**, whatever its
+    clock did. Each change carries a line (one per browser or install, shared
+    by its tabs) and a number that only goes up; over a key last changed on the
+    same line the number decides, not the time.
+  - **A time the client cannot vouch for is sent as `p_certain: false`.** It
+    vouches when its clock differs from the server's by what it did when the
+    change was made, or when the same page or app run saw as much time pass on
+    a clock nobody can set. For `privacy_default`, `privacy_zones`, the two
+    discoverability keys, `strava_auto_share`, `auto_live_share`, the two
+    consent-gated emails and the health-gated keys, an uncertain change may only
+    narrow what others see (zones of both sides are kept, a withdrawn value
+    stays withdrawn). Any other key goes by the best guess: the later of the
+    converted time and the last server time heard before the change.
+  - **A change that is not applied is never reported as saved.** The answer's
+    `not_applied` names the keys; `updateUniversal` / `updateDevice` then throw
+    `SettingsNotAppliedError` (Dart `SettingsNotAppliedException`) with the
+    server's values already in the saved copy, and the screen shows those. A
+    drain in the background takes the server's values without an error.
   - **When a change was made is in its queue id**, whose first part is the
     device's time. An entry queued before ids existed counts as older than
-    anything timed.
+    anything timed. On web, entries an older version's tab left in the old list
+    are placed among the others by that time; only those without one go first.
+  - **A weekly goal made while the weekly figure changed elsewhere** keeps its
+    own id and becomes an ordinary goal; the newer figure stays as it is.
   - **Released clients send no time**: their change counts as made when it
     arrives, as it always did.
   - **Every other writer is timed by a trigger** on the two tables (a connected
@@ -251,8 +276,10 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   - **A retry is harmless**: the same value at the same time, and
     `new_weekly_goal` is answered once per change id.
   - Limits: a key nothing has changed since the migration has no time, so any
-    change to it applies; and a device whose clock is moved between making a
-    change offline and sending it dates that change wrongly by as much.
+    change to it applies; between two devices, a key that is not about privacy
+    can be ordered wrongly when one of their clocks was moved while it was
+    offline; and a phone that loses its stored number starts a new line, so its
+    earlier changes are then ordered by time alone.
 - **On read**: merge `user_device_settings.prefs` on top of
   `user_settings.prefs`, fall back to the default in this doc.
 - **Web: tell the runner's other open tabs** (decisions § 3559).
