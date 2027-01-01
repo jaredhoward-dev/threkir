@@ -457,15 +457,17 @@
 							{m('login.inAppCopyLink')}
 						</button>
 						{#if copyFailed && externalLink}
-							<label for="in-app-link" class="visually-hidden">{m('login.inAppLinkLabel')}</label>
-							<input
-								id="in-app-link"
-								class="in-app-link"
-								type="text"
-								readonly
-								value={externalLink}
-								onfocus={(e) => e.currentTarget.select()}
-							/>
+							<div class="login-field">
+								<label for="in-app-link" class="login-label">{m('login.inAppLinkLabel')}</label>
+								<input
+									id="in-app-link"
+									class="in-app-link"
+									type="text"
+									readonly
+									value={externalLink}
+									onfocus={(e) => e.currentTarget.select()}
+								/>
+							</div>
 						{/if}
 					</div>
 				{:else}
@@ -512,48 +514,34 @@
 		{/if}
 
 		<form class="email-form" onsubmit={handleEmailSubmit}>
-			<!--
-				audit/accessibility High (May 2026): inputs used
-				placeholder-only — disappears as the user types and
-				screen readers announce just "edit text" without a
-				persistent name. Add a visually-hidden <label> via
-				.visually-hidden (defined in app.css). aria-label
-				alone is also valid per WCAG 3.3.2 but explicit
-				<label for> is the most compatible form.
-			-->
-			<label for="login-email" class="visually-hidden">{m('login.emailPlaceholder')}</label>
-			<input
-				id="login-email"
-				type="email"
-				bind:value={email}
-				placeholder={m('login.emailPlaceholder')}
-				required
-				autocomplete="email"
-			/>
+			<div class="login-field">
+				<label for="login-email" class="login-label">{m('login.emailLabel')}</label>
+				<input id="login-email" type="email" bind:value={email} required autocomplete="email" />
+			</div>
 			{#if !isReset}
-				<label for="login-password" class="visually-hidden">{m('login.passwordPlaceholder')}</label>
-				<PasswordInput
-					id="login-password"
-					bind:value={password}
-					placeholder={m('login.passwordPlaceholder')}
-					required
-					minlength={isSignUp ? PASSWORD_MIN_LENGTH : undefined}
-					autocomplete={isSignUp ? 'new-password' : 'current-password'}
-					toggleDisabled={!hydrated}
-				/>
-				{#if isSignUp}
-					<label for="login-confirm-password" class="visually-hidden">
-						{m('login.confirmPasswordPlaceholder')}
-					</label>
+				<div class="login-field">
+					<label for="login-password" class="login-label">{m('login.passwordLabel')}</label>
 					<PasswordInput
-						id="login-confirm-password"
-						bind:value={confirmPassword}
-						placeholder={m('login.confirmPasswordPlaceholder')}
+						id="login-password"
+						bind:value={password}
 						required
-						minlength={PASSWORD_MIN_LENGTH}
-						autocomplete="new-password"
+						minlength={isSignUp ? PASSWORD_MIN_LENGTH : undefined}
+						autocomplete={isSignUp ? 'new-password' : 'current-password'}
 						toggleDisabled={!hydrated}
 					/>
+				</div>
+				{#if isSignUp}
+					<div class="login-field">
+						<label for="login-confirm-password" class="login-label">{m('login.confirmPasswordLabel')}</label>
+						<PasswordInput
+							id="login-confirm-password"
+							bind:value={confirmPassword}
+							required
+							minlength={PASSWORD_MIN_LENGTH}
+							autocomplete="new-password"
+							toggleDisabled={!hydrated}
+						/>
+					</div>
 				{/if}
 			{/if}
 			{#if isSignUp}
@@ -947,6 +935,20 @@
 		flex-direction: column;
 		gap: var(--space-sm);
 		text-align: start;
+	}
+
+	.login-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		width: 100%;
+		text-align: start;
+	}
+
+	.login-label {
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--color-text);
 	}
 
 	input[type='email'] {

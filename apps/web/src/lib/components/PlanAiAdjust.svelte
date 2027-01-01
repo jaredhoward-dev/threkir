@@ -274,13 +274,13 @@
 <section class="ai-adjust" aria-labelledby="ai-adjust-title" data-testid="ai-adjust">
 	<h3 id="ai-adjust-title" tabindex="-1" bind:this={heading}>{m('planDetail.aiAdjustTitle')}</h3>
 	<p class="hint" id="ai-adjust-hint">{m('planDetail.aiAdjustHint')}</p>
-	<label class="visually-hidden" for="ai-adjust-request">{m('planDetail.aiAdjustTitle')}</label>
 	<textarea
 		id="ai-adjust-request"
 		bind:value={request}
 		rows="2"
 		{@attach charLimit(MAX_PLAN_EDIT_REQUEST_CHARS, () => request)}
 		placeholder={m('planDetail.aiAdjustPlaceholder')}
+		aria-labelledby="ai-adjust-title"
 		aria-describedby="ai-adjust-hint"
 		readonly={busy || saving}
 	></textarea>
@@ -309,26 +309,31 @@
 		</p>
 	{/if}
 
-	{#if dayChanged && result}
-		<p class="note" role="status" data-testid="ai-adjust-day-changed">{m('coachChat.planEditDayChanged')}</p>
-	{/if}
+	<div aria-live="polite" data-testid="ai-adjust-live">
+		{#if dayChanged && result}
+			<p class="note" data-testid="ai-adjust-day-changed">{m('coachChat.planEditDayChanged')}</p>
+		{/if}
 
-	{#if notes.includes('unsupported')}
-		<p class="note" role="status">{m('planDetail.aiAdjustUnsupported')}</p>
-	{:else if noChanges}
-		<p class="note" role="status">{m('planDetail.aiAdjustNoChanges')}</p>
-	{/if}
+		{#if notes.includes('unsupported')}
+			<p class="note">{m('planDetail.aiAdjustUnsupported')}</p>
+		{:else if noChanges}
+			<p class="note">{m('planDetail.aiAdjustNoChanges')}</p>
+		{/if}
 
-	{#if sent && reviewer && !result}
-		<p class="note" role="status" data-testid="ai-adjust-sent">
-			{m('planChange.sent')}
-			<a href="/messages/{reviewer.coachId}">{m('planChange.openConversation')}</a>
-		</p>
-	{/if}
+		{#if sent && reviewer && !result}
+			<p class="note" data-testid="ai-adjust-sent">
+				{m('planChange.sent')}
+				<a href="/messages/{reviewer.coachId}">{m('planChange.openConversation')}</a>
+			</p>
+		{/if}
+
+		{#if result}
+			<p class="preview-title">{m('planDetail.aiAdjustPreviewTitle')}</p>
+		{/if}
+	</div>
 
 	{#if result}
-		<div class="preview" role="status">
-			<p class="preview-title">{m('planDetail.aiAdjustPreviewTitle')}</p>
+		<div class="preview">
 			<ul class="diff">
 				{#each result.application.workouts as c (c.workoutId)}
 					<li>
@@ -476,12 +481,9 @@
 		color: inherit;
 		font-weight: 600;
 	}
-	.preview {
-		margin-top: var(--space-md);
-	}
 	.preview-title {
 		font-weight: 600;
-		margin: 0 0 0.25rem;
+		margin: var(--space-md) 0 0.25rem;
 	}
 	.diff,
 	.warnings {

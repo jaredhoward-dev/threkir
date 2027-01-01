@@ -376,16 +376,11 @@
 		}
 		.nav-item {
 			flex: 0 0 auto;
+			max-width: 100%;
+			overflow-wrap: anywhere;
 		}
 		.finish-setup {
 			margin-inline: var(--page-padding-x);
-		}
-	}
-
-	@media (max-width: 17rem) {
-		.nav-item {
-			max-width: 100%;
-			overflow-wrap: anywhere;
 		}
 	}
 </style>

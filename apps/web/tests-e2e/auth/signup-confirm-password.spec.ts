@@ -26,12 +26,12 @@ import { expect, test } from '../fixtures/test';
 test.describe('Signup password confirmation', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
-	// exact: true — getByPlaceholder is a case-insensitive substring
+	// exact: true — getByLabel is a case-insensitive substring
 	// match, so a bare 'Password' also matches 'Confirm password'.
 	const pw = (page: import('@playwright/test').Page) =>
-		page.getByPlaceholder('Password', { exact: true });
+		page.getByLabel('Password', { exact: true });
 	const confirmPw = (page: import('@playwright/test').Page) =>
-		page.getByPlaceholder('Confirm password');
+		page.getByLabel('Confirm password');
 
 	async function gotoSignUp(page: import('@playwright/test').Page) {
 		await page.goto('/login?signup=1');
@@ -107,7 +107,7 @@ test.describe('Signup password confirmation', () => {
 
 		// A plausible transposition: same characters, two swapped.
 		const email = `e2e-mismatch-${Date.now()}@test.local`;
-		await page.getByPlaceholder('Email address').fill(email);
+		await page.getByLabel('Email address').fill(email);
 		await pw(page).fill('runner123');
 		await confirmPw(page).fill('runenr123');
 		await acceptGates(page);
@@ -138,7 +138,7 @@ test.describe('Signup password confirmation', () => {
 
 	test('a trailing space is treated as a real difference', async ({ page }) => {
 		await gotoSignUp(page);
-		await page.getByPlaceholder('Email address').fill(`e2e-space-${Date.now()}@test.local`);
+		await page.getByLabel('Email address').fill(`e2e-space-${Date.now()}@test.local`);
 		// The nastiest typo class: visually identical, and trimming
 		// would silently store one of the two. Must be rejected.
 		await pw(page).fill('secretpass ');
@@ -154,7 +154,7 @@ test.describe('Signup password confirmation', () => {
 	test('correcting a mismatch clears the error and proceeds', async ({ page }) => {
 		await gotoSignUp(page);
 		const email = `e2e-corrected-${Date.now()}@test.local`;
-		await page.getByPlaceholder('Email address').fill(email);
+		await page.getByLabel('Email address').fill(email);
 		await pw(page).fill('goodpass123');
 		await confirmPw(page).fill('goodpass124');
 		await acceptGates(page);

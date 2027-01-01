@@ -89,11 +89,13 @@
 	hidden
 	data-testid="club-logo-file-input"
 />
-{#if busy}
-	<p class="logo-status" role="status" data-testid="club-logo-status">
-		{m(busy === 'upload' ? 'clubLogo.uploading' : 'clubLogo.removing')}
-	</p>
-{/if}
+<div class="live-region" role="status">
+	{#if busy}
+		<p class="logo-status" data-testid="club-logo-status">
+			{m(busy === 'upload' ? 'clubLogo.uploading' : 'clubLogo.removing')}
+		</p>
+	{/if}
+</div>
 
 <AvatarCropDialog
 	file={cropFile}

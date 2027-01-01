@@ -261,8 +261,13 @@
 		{t('gym.routine.back')}
 	</a>
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="sr-only">{t('shell.loading')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="sr-only" role="status">{t('shell.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="not-found" role="alert" data-testid="session-load-error">
 			<p>{t('gym.routine.loadError')}</p>

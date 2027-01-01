@@ -45,7 +45,10 @@
 		step="0.001"
 		value={fraction}
 		aria-label={m('routePreview.scrubLabel')}
-		aria-valuetext={formatDistance(totalDistanceM * fraction)}
+		aria-valuetext={m('routePreview.scrubValue', {
+			done: formatDistance(totalDistanceM * fraction),
+			total: formatDistance(totalDistanceM),
+		})}
 		data-testid="route-scrubber"
 		oninput={(e) => {
 			const v = parseFloat((e.target as HTMLInputElement).value);

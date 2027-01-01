@@ -4572,8 +4572,6 @@ class IntegrationRow {
   static const String colRefreshTokenSecretId = 'refresh_token_secret_id';
   static const String colDisconnectedAt = 'disconnected_at';
   static const String colDisconnectedReason = 'disconnected_reason';
-  static const String colExternalFirstName = 'external_first_name';
-  static const String colExternalLastName = 'external_last_name';
   static const String colRefreshRefusedAt = 'refresh_refused_at';
   static const String colRevokeUnconfirmedAt = 'revoke_unconfirmed_at';
   static const String colEndDismissedFor = 'end_dismissed_for';
@@ -4592,8 +4590,6 @@ class IntegrationRow {
   final String? refreshTokenSecretId;
   final DateTime? disconnectedAt;
   final String? disconnectedReason;
-  final String? externalFirstName;
-  final String? externalLastName;
   final DateTime? refreshRefusedAt;
   final DateTime? revokeUnconfirmedAt;
   final DateTime? endDismissedFor;
@@ -4613,8 +4609,6 @@ class IntegrationRow {
     this.refreshTokenSecretId,
     this.disconnectedAt,
     this.disconnectedReason,
-    this.externalFirstName,
-    this.externalLastName,
     this.refreshRefusedAt,
     this.revokeUnconfirmedAt,
     this.endDismissedFor,
@@ -4635,8 +4629,6 @@ class IntegrationRow {
     refreshTokenSecretId: json['refresh_token_secret_id'] as String?,
     disconnectedAt: parseIsoStrictValue(json['disconnected_at']),
     disconnectedReason: json['disconnected_reason'] as String?,
-    externalFirstName: json['external_first_name'] as String?,
-    externalLastName: json['external_last_name'] as String?,
     refreshRefusedAt: parseIsoStrictValue(json['refresh_refused_at']),
     revokeUnconfirmedAt: parseIsoStrictValue(json['revoke_unconfirmed_at']),
     endDismissedFor: parseIsoStrictValue(json['end_dismissed_for']),
@@ -4657,8 +4649,6 @@ class IntegrationRow {
     colRefreshTokenSecretId: refreshTokenSecretId,
     colDisconnectedAt: disconnectedAt?.toIso8601String(),
     colDisconnectedReason: disconnectedReason,
-    colExternalFirstName: externalFirstName,
-    colExternalLastName: externalLastName,
     colRefreshRefusedAt: refreshRefusedAt?.toIso8601String(),
     colRevokeUnconfirmedAt: revokeUnconfirmedAt?.toIso8601String(),
     colEndDismissedFor: endDismissedFor?.toIso8601String(),
@@ -4679,8 +4669,6 @@ class IntegrationRow {
     String? refreshTokenSecretId,
     DateTime? disconnectedAt,
     String? disconnectedReason,
-    String? externalFirstName,
-    String? externalLastName,
     DateTime? refreshRefusedAt,
     DateTime? revokeUnconfirmedAt,
     DateTime? endDismissedFor,
@@ -4699,8 +4687,6 @@ class IntegrationRow {
     refreshTokenSecretId: refreshTokenSecretId ?? this.refreshTokenSecretId,
     disconnectedAt: disconnectedAt ?? this.disconnectedAt,
     disconnectedReason: disconnectedReason ?? this.disconnectedReason,
-    externalFirstName: externalFirstName ?? this.externalFirstName,
-    externalLastName: externalLastName ?? this.externalLastName,
     refreshRefusedAt: refreshRefusedAt ?? this.refreshRefusedAt,
     revokeUnconfirmedAt: revokeUnconfirmedAt ?? this.revokeUnconfirmedAt,
     endDismissedFor: endDismissedFor ?? this.endDismissedFor,

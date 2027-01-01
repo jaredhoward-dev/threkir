@@ -321,22 +321,55 @@ Deno.test('the window takes exactly the cap, and the default is a week ending to
   assertEquals([dflt.window.from, dflt.window.to, dflt.window.readTo], ['2026-12-12', '2026-12-18', '2026-12-19']);
 });
 
+/// The live definition of `mcp_list_food_log`.
+async function foodLogFunction(): Promise<string> {
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280810100200_mcp_list_food_log_definer.sql', import.meta.url));
+  const start = sql.indexOf('create or replace function public.mcp_list_food_log(');
+  assert(start >= 0, 'mcp_list_food_log is no longer defined there');
+  return sql.slice(start, sql.indexOf('\n$$;', start));
+}
+
+Deno.test('the migration the food log tests read is the last to define the function', async () => {
+  const dir = new URL('../../migrations/', import.meta.url);
+  const defining: string[] = [];
+  for await (const entry of Deno.readDir(dir)) {
+    const sql = await Deno.readTextFile(new URL(entry.name, dir));
+    if (/create (or replace )?function public\.mcp_list_food_log\(/.test(sql)) defining.push(entry.name);
+  }
+  assertEquals(defining.sort().at(-1), '20280810100200_mcp_list_food_log_definer.sql');
+});
+
 Deno.test('the food log is read newest first, so a cap drops the oldest days, not the newest', async () => {
   const src = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   const read = src.slice(src.indexOf('listFoodLog: async'));
   assertStringIncludes(read.slice(0, read.indexOf('\n    },')), ".rpc('mcp_list_food_log', { p_from: fromIso, p_to: toExclusiveIso, p_limit: limit })");
-  const sql = await Deno.readTextFile(new URL('../../migrations/20280613100000_mcp_food_retry_undo_names.sql', import.meta.url));
-  const fn = sql.slice(sql.indexOf('create function public.mcp_list_food_log('));
-  assertStringIncludes(fn, 'order by f.started_at desc, f.id desc');
+  assertStringIncludes(
+    await foodLogFunction(),
+    'order by f.started_at desc, f.id desc\n   limit least(greatest(coalesce(p_limit, 0), 0), 1000)',
+  );
 });
 
 Deno.test('the food log is read through the function that holds back a name, never from the table', async () => {
   const src = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   assert(!/from\('food_log'\)/.test(src), 'food_log read directly: a name that mentions heart rate would reach the app');
-  const sql = await Deno.readTextFile(new URL('../../migrations/20280613100000_mcp_food_retry_undo_names.sql', import.meta.url));
-  const fn = sql.slice(sql.indexOf('create function public.mcp_list_food_log('));
+  const fn = await foodLogFunction();
   assertStringIncludes(fn, "'item_name', case when not private.mcp_mentions_heart_rate(f.item_name) then f.item_name end");
-  assert(!fn.slice(0, fn.indexOf('$$;')).includes('security definer'), 'it must run as the caller, behind the food_log policies');
+  assertEquals(fn.match(/f\.item_name/g)?.length, 2, 'the name leaves only through the screen');
+});
+
+Deno.test('the food log function runs as its owner, so it states every condition the table policies applied', async () => {
+  const fn = await foodLogFunction();
+  const [head, body] = fn.split('as $$');
+  assertStringIncludes(head, 'security definer');
+  assertStringIncludes(head, "set search_path = ''");
+  for (const condition of [
+    'where f.user_id = (select auth.uid())',
+    'and (select private.mcp_session_live())',
+    'and (select private.mcp_food_log_enabled())',
+    "and (select private.mcp_page_lists('food'))",
+    'and (select private.health_data_consented((select auth.uid())))',
+  ]) assertStringIncludes(body, condition);
+  assert(!/\bor\b/.test(body), 'the conditions are all required');
 });
 
 Deno.test('list_food_log shows a held-back food name as null, says why, and still counts the entry', async () => {

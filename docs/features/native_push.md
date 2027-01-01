@@ -424,6 +424,12 @@ The device-led leg — token registration + foreground/background display:
     tapped notification opens nothing, because both would be the last
     account's. A sign-out the app was closed in is noted at the next start
     (`finishSignOut`).
+  - Every sign-out writes its own note (`push_token_deletion_owed.<id>` in the
+    preferences), and a deletion clears only the notes that were there when it
+    began. A sign-out made while the app or the background task is still
+    deleting for an earlier one therefore stays owed and gets a deletion of
+    its own. A note from before this, under the bare key, is still honoured
+    (decisions § 3622).
   - The background task and the app share the note, not a lock, so the task can
     delete the token the app has just registered for the next account. It tells
     the app when a deletion has ended (`PushTokenDebt.settleInBackground`, a

@@ -1,5 +1,8 @@
 package com.runapp.watchwear
 
+import com.runapp.watchwear.generated.RunRow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -174,3 +177,41 @@ internal fun buildRunAttestRequest(baseUrl: String, anonKey: String, token: Stri
 /// PostgREST answers a scalar function with its JSON value; only `true` opens
 /// the gate.
 internal fun parseRunAttestationEnabled(body: String): Boolean = body.trim() == "true"
+
+// ───────────────────────── runs deleted elsewhere ─────────────────────────
+
+/// What the server says about one of this account's runs. [Unknown] is every
+/// answer that is not an answer: nothing may be removed on it.
+internal enum class RunOnServer { Deleted, Present, Unknown }
+
+/// The account's `run_deletions` record for [runId], if it has one (decisions
+/// § 3160). Owner-filtered as well as RLS-scoped, like every read here.
+internal fun buildRunDeletionUrl(baseUrl: String, userId: String, runId: String): String =
+    "$baseUrl/rest/v1/run_deletions?select=run_id" +
+        "&user_id=eq.${encodeQueryValue(userId)}&run_id=eq.${encodeQueryValue(runId)}&limit=1"
+
+/// The run itself: the record says it was deleted, not that it is still gone.
+internal fun buildRunPresenceUrl(baseUrl: String, userId: String, runId: String): String =
+    "$baseUrl/rest/v1/${RunRow.TABLE}?select=${RunRow.COL_ID}" +
+        "&${RunRow.COL_USER_ID}=eq.${encodeQueryValue(userId)}" +
+        "&${RunRow.COL_ID}=eq.${encodeQueryValue(runId)}&limit=1"
+
+/// Whether a PostgREST list answer holds a row. Null when [body] is not a
+/// JSON array, which is not the same as an empty one.
+internal fun hasRows(body: String): Boolean? =
+    (runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonArray)?.isNotEmpty()
+
+/// Deleted only when the record is there and the run is not. [runStillThere]
+/// is asked only once the record is found, so the usual answer costs one read.
+internal suspend fun runOnServerFrom(
+    deletionRecorded: Boolean?,
+    runStillThere: suspend () -> Boolean?,
+): RunOnServer = when (deletionRecorded) {
+    null -> RunOnServer.Unknown
+    false -> RunOnServer.Present
+    true -> when (runStillThere()) {
+        null -> RunOnServer.Unknown
+        true -> RunOnServer.Present
+        false -> RunOnServer.Deleted
+    }
+}

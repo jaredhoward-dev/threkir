@@ -968,6 +968,13 @@ img {
 }
 
 /* Utility classes */
+/* A live region mounted before it has anything to say (decisions § 736):
+   the wrapper generates no box, so its message lays out where it always did
+   and an empty one adds no gap. */
+.live-region {
+	display: contents;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;

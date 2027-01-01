@@ -602,7 +602,7 @@
 				</p>
 				<ParkPartOf parkId={park.id} />
 				{#if course.status === 'closed'}
-					<p class="closed-banner" role="status" data-testid="park-course-closed">
+					<p class="closed-banner" data-testid="park-course-closed">
 						<span class="material-symbols" aria-hidden="true">block</span>
 						{m('parks.closedBanner')}
 					</p>
@@ -712,9 +712,11 @@
 							<div class="map-wrap">
 								<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} whereIAm bind:locateNote bind:distanceBadgesShown={badgesShown} />
 							</div>
-							{#if locateNote}
-								<p class="locate-note" role="status" data-testid="park-course-locate-note">{locateNote}</p>
-							{/if}
+							<div class="live-region" role="status">
+								{#if locateNote}
+									<p class="locate-note" data-testid="park-course-locate-note">{locateNote}</p>
+								{/if}
+							</div>
 							<ParkMapLegend items={legendItems} testid="park-course-legend" />
 							{#if boxInstruction}
 								<p class="box-instruction" data-testid="park-course-ends-instruction">{boxInstruction}</p>

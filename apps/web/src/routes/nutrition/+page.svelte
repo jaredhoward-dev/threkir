@@ -1017,8 +1017,13 @@
 		{/snippet}
 	</PageHeader>
 
+	<div class="live-region" role="status">
+		{#if foodConsentAbsent}
+			<HealthConsentNotice testid="food-consent-notice" message={m('healthConsent.foodNeedsConsent')} />
+		{/if}
+	</div>
 	{#if foodConsentAbsent}
-		<HealthConsentNotice testid="food-consent-notice" message={m('healthConsent.foodNeedsConsent')} />
+		<!-- Said in the live region above. -->
 	{/if}
 
 	<div class="day-bar">

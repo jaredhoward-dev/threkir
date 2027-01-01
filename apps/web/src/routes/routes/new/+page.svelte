@@ -1112,17 +1112,18 @@
 					{m('routeNew.drawShape')}
 				</button>
 				<p class="builder-hint" id="route-draw-hint">{m('routeNew.drawShapeHint')}</p>
-				{#if artFidelity}
-					<div
-						class={['art-match', { 'art-match-poor': artFidelity.verdict === 'poor' }]}
-						role="status"
-						data-testid="art-match"
-					>
-						<span class="art-match-label">{m('routeNew.drawMatchLabel')}</span>
-						<span class="art-match-score">{m('routeNew.drawMatchScore', { score: artFidelity.score })}</span>
-						<span class="art-match-verdict">{m(ART_VERDICT_KEYS[artFidelity.verdict])}</span>
-					</div>
-				{/if}
+				<div class="live-region" role="status">
+					{#if artFidelity}
+						<div
+							class={['art-match', { 'art-match-poor': artFidelity.verdict === 'poor' }]}
+							data-testid="art-match"
+						>
+							<span class="art-match-label">{m('routeNew.drawMatchLabel')}</span>
+							<span class="art-match-score">{m('routeNew.drawMatchScore', { score: artFidelity.score })}</span>
+							<span class="art-match-verdict">{m(ART_VERDICT_KEYS[artFidelity.verdict])}</span>
+						</div>
+					{/if}
+				</div>
 			</div>
 
 			<fieldset class="control-group">
@@ -1311,31 +1312,33 @@
 								{#if nlError.consent}<a href={AI_CONSENT_HREF}>{m('planEditor.aiErrorConsentLink')}</a>{/if}
 							</p>
 						{/if}
-						{#if nlApplied}
-							<div class="ai-request-applied" role="status">
-								<p class="ai-request-applied-title">{m('routeNew.aiRequestApplied')}</p>
-								<ul class="ai-request-applied-list">
-									{#if nlApplied.shape !== 'loop'}
-										<li>
-											{nlApplied.shape === 'out_and_back'
-												? m('routeNew.aiRequestShapeOutBack')
-												: m('routeNew.aiRequestShapePointToPoint')}
-										</li>
-									{/if}
-									{#if nlApplied.preference}
-										<li>
-											{m('routeNew.aiRequestPreference', {
-												preference: m(PREFERENCE_LABEL_KEYS[nlApplied.preference]),
-											})}
-											<span class="ai-request-applied-hint">{m(PREFERENCE_HINT_KEYS[nlApplied.preference])}</span>
-										</li>
-									{/if}
-									{#if nlApplied.assumptions.length > 0}
-										<li>{m('routeNew.aiRequestAssumed')}</li>
-									{/if}
-								</ul>
-							</div>
-						{/if}
+						<div class="live-region" role="status">
+							{#if nlApplied}
+								<div class="ai-request-applied">
+									<p class="ai-request-applied-title">{m('routeNew.aiRequestApplied')}</p>
+									<ul class="ai-request-applied-list">
+										{#if nlApplied.shape !== 'loop'}
+											<li>
+												{nlApplied.shape === 'out_and_back'
+													? m('routeNew.aiRequestShapeOutBack')
+													: m('routeNew.aiRequestShapePointToPoint')}
+											</li>
+										{/if}
+										{#if nlApplied.preference}
+											<li>
+												{m('routeNew.aiRequestPreference', {
+													preference: m(PREFERENCE_LABEL_KEYS[nlApplied.preference]),
+												})}
+												<span class="ai-request-applied-hint">{m(PREFERENCE_HINT_KEYS[nlApplied.preference])}</span>
+											</li>
+										{/if}
+										{#if nlApplied.assumptions.length > 0}
+											<li>{m('routeNew.aiRequestAssumed')}</li>
+										{/if}
+									</ul>
+								</div>
+							{/if}
+						</div>
 					</div>
 
 					<span class="section-label">{m('routeNew.start')}</span>
@@ -1712,11 +1715,13 @@
 			</p>
 			</div>
 
-			{#if pickingPoint}
-				<div class="pick-hint" role="status">
-					{pickingPoint === 'start' ? m('routeNew.pickHintStart') : m('routeNew.pickHintEnd')}
-				</div>
-			{/if}
+			<div class="live-region" role="status">
+				{#if pickingPoint}
+					<div class="pick-hint">
+						{pickingPoint === 'start' ? m('routeNew.pickHintStart') : m('routeNew.pickHintEnd')}
+					</div>
+				{/if}
+			</div>
 
 			<div class="primary-actions">
 				<button

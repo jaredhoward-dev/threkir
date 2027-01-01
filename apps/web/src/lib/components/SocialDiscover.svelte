@@ -313,7 +313,7 @@
 </script>
 
 {#snippet nearError(testid?: string)}
-	<p class="near-error" role="status" data-testid={testid}>
+	<p class="near-error" data-testid={testid}>
 		<span>{geoError}</span>
 		{#if nearLookupFailed}
 			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retryNearPlace, ['[data-testid="discover-near-retry"]', '[data-testid="discover-near"]', '[data-testid="discover-near-clear"]'])} data-testid="discover-near-retry">
@@ -342,9 +342,11 @@
 				{m('discover.useMyLocation')}
 			</button>
 		</div>
-		{#if geoError}
-			{@render nearError('discover-near-error')}
-		{/if}
+		<div class="live-region" role="status">
+			{#if geoError}
+				{@render nearError('discover-near-error')}
+			{/if}
+		</div>
 	</section>
 
 	<div class="select-row">
@@ -420,9 +422,11 @@
 			activeFilterCount={activeFilters.length}
 			bind:filtersOpen
 		/>
-		{#if geoError && !filtersOpen}
-			{@render nearError()}
-		{/if}
+		<div class="live-region" role="status">
+			{#if geoError && !filtersOpen}
+				{@render nearError()}
+			{/if}
+		</div>
 	</div>
 
 	{#if loading}

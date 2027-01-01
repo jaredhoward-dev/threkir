@@ -3424,82 +3424,77 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
     return AlertDialog(
       scrollable: true,
       title: Text(l10n.routeBuilderSaveDialogTitle),
-      // SingleChildScrollView so the Make public toggle isn't clipped
-      // behind the Save / Cancel actions on short screens (or when
-      // the keyboard opens). Without it, AlertDialog overflows its
-      // content area under the actions strip.
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FieldColumn(children: [
-              TextField(
-                controller: _name,
-                autofocus: true,
-                buildCounter: charLimitCounter(
-                    _name, columnLength('routes.name'),
-                    onlyOver: true),
-                decoration: InputDecoration(
-                  labelText: l10n.routeBuilderNameLabel,
-                  hintText: l10n.routeBuilderNameHint,
-                ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FieldColumn(children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              buildCounter: charLimitCounter(
+                  _name, columnLength('routes.name'),
+                  onlyOver: true),
+              decoration: InputDecoration(
+                labelText: l10n.routeBuilderNameLabel,
+                hintText: l10n.routeBuilderNameHint,
               ),
-              TextField(
-                controller: _description,
-                buildCounter: charLimitCounter(
-                    _description, columnLength('routes.description'),
-                    onlyOver: true),
-                decoration: InputDecoration(
-                  labelText: l10n.routeBuilderDescriptionLabel,
-                  hintText: l10n.routeBuilderDescriptionHint,
-                ),
-                maxLines: 3,
-              ),
-              if (hasClubs) ...[
-                DropdownButtonFormField<String?>(
-                  key: const Key('save-route-dialog-club-picker'),
-                  initialValue: _clubId,
-                  decoration: InputDecoration(
-                    labelText: l10n.routeBuilderSaveToLabel,
-                  ),
-                  items: <DropdownMenuItem<String?>>[
-                    DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text(l10n.routeBuilderSaveToPersonal),
-                    ),
-                    for (final c in _clubs)
-                      DropdownMenuItem<String?>(
-                        value: c.id,
-                        child: Text(c.name),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _clubId = v),
-                ),
-              ] else if (_clubsLoading)
-                InputDecorator(
-                  key: const Key('save-route-dialog-clubs-loading'),
-                  decoration: InputDecoration(
-                    labelText: l10n.routeBuilderSaveToLabel,
-                  ),
-                  child: Text(l10n.commonLoading),
-                )
-              else if (_clubsFailed)
-                AppErrorState.inline(
-                  key: const Key('save-route-dialog-clubs-error'),
-                  message: l10n.routeDetailClubsLoadFailed,
-                  onRetry: _loadClubs,
-                ),
-            ]),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.routeBuilderMakePublic),
-              subtitle: Text(l10n.routeBuilderMakePublicSubtitle),
-              value: _isPublic,
-              onChanged: (v) => setState(() => _isPublic = v),
             ),
-          ],
-        ),
+            TextField(
+              controller: _description,
+              buildCounter: charLimitCounter(
+                  _description, columnLength('routes.description'),
+                  onlyOver: true),
+              decoration: InputDecoration(
+                labelText: l10n.routeBuilderDescriptionLabel,
+                hintText: l10n.routeBuilderDescriptionHint,
+              ),
+              maxLines: 3,
+            ),
+            if (hasClubs) ...[
+              DropdownButtonFormField<String?>(
+                key: const Key('save-route-dialog-club-picker'),
+                initialValue: _clubId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: l10n.routeBuilderSaveToLabel,
+                ),
+                items: <DropdownMenuItem<String?>>[
+                  DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(l10n.routeBuilderSaveToPersonal),
+                  ),
+                  for (final c in _clubs)
+                    DropdownMenuItem<String?>(
+                      value: c.id,
+                      child: Text(c.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _clubId = v),
+              ),
+            ] else if (_clubsLoading)
+              InputDecorator(
+                key: const Key('save-route-dialog-clubs-loading'),
+                decoration: InputDecoration(
+                  labelText: l10n.routeBuilderSaveToLabel,
+                ),
+                child: Text(l10n.commonLoading),
+              )
+            else if (_clubsFailed)
+              AppErrorState.inline(
+                key: const Key('save-route-dialog-clubs-error'),
+                message: l10n.routeDetailClubsLoadFailed,
+                onRetry: _loadClubs,
+              ),
+          ]),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.routeBuilderMakePublic),
+            subtitle: Text(l10n.routeBuilderMakePublicSubtitle),
+            value: _isPublic,
+            onChanged: (v) => setState(() => _isPublic = v),
+          ),
+        ],
       ),
       actions: [
         TextButton(

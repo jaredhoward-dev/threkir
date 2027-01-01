@@ -13,6 +13,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/nearby_flag.dart';
 import '../lib/follow_state.dart';
 import '../lib/screens/people_screen.dart';
+import '../lib/screens/profile_screen.dart';
 import '../lib/settings_destination.dart';
 import '../lib/widgets/error_state.dart';
 import '../lib/widgets/sign_in_required_state.dart';
@@ -360,6 +361,87 @@ void main() {
       FollowState.instance.put('someone-else', p.id, following: false);
       await tester.pump();
       expect(find.text('Following'), findsOneWidget);
+    });
+
+    testWidgets('a person blocked on their profile is gone on return, from '
+        'Suggested and from search, with no skeleton', (tester) async {
+      final casey = _person(id: 'a', name: 'Casey Marathon');
+      final dana = _person(id: 'b', name: 'Dana Trail');
+      final api = _FakeApi(suggestions: [casey, dana], results: [casey, dana]);
+      await tester.pumpWidget(_wrap(PeopleScreen(api: api)));
+      await _settle(tester);
+
+      Future<void> blockCaseyOnProfile() async {
+        await tester.tap(find.text('Casey Marathon'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ProfileScreen), findsOneWidget);
+        // What the server answers once the block has landed.
+        api.suggestions = [dana];
+        api.results = [dana];
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await tester.pump();
+        expect(find.byType(LoadingState), findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ProfileScreen), findsNothing);
+      }
+
+      await blockCaseyOnProfile();
+      expect(api.suggestionCalls, 2);
+      expect(find.text('Casey Marathon'), findsNothing);
+      expect(find.text('Dana Trail'), findsOneWidget);
+
+      api.suggestions = [casey, dana];
+      api.results = [casey, dana];
+      await tester.enterText(find.byType(TextField), 'a');
+      await tester.pump(const Duration(milliseconds: 350));
+      await _settle(tester);
+      expect(find.text('Casey Marathon'), findsOneWidget);
+      expect(api.searchCalls, 1);
+
+      await blockCaseyOnProfile();
+      expect(api.searchCalls, 2);
+      expect(find.text('Casey Marathon'), findsNothing);
+      expect(find.text('Dana Trail'), findsOneWidget);
+    });
+
+    testWidgets('a reread that fails on return from a profile leaves no one '
+        'on show, and typing on does not bring them back', (tester) async {
+      final casey = _person(id: 'a', name: 'Casey Marathon');
+      final api = _FakeApi(suggestions: [casey], results: [casey]);
+      await tester.pumpWidget(_wrap(PeopleScreen(api: api)));
+      await _settle(tester);
+
+      Future<void> openAndReturnToAFailedRead() async {
+        await tester.tap(find.text('Casey Marathon'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ProfileScreen), findsOneWidget);
+        api.suggestionsError = Exception('blocks unreadable');
+        api.searchError = Exception('blocks unreadable');
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(ProfileScreen), findsNothing);
+      }
+
+      await openAndReturnToAFailedRead();
+      expect(find.text('Casey Marathon'), findsNothing);
+
+      api.suggestionsError = null;
+      api.searchError = null;
+      await tester.enterText(find.byType(TextField), 'a');
+      await tester.pump(const Duration(milliseconds: 350));
+      await _settle(tester);
+      expect(find.text('Casey Marathon'), findsOneWidget);
+
+      await openAndReturnToAFailedRead();
+      expect(find.text('Casey Marathon'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'ab');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Casey Marathon'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      await _settle(tester);
     });
 
     testWidgets('tapping Follow optimistically flips the label + calls follow',

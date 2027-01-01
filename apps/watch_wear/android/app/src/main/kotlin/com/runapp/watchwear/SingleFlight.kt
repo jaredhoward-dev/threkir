@@ -1,8 +1,11 @@
 package com.runapp.watchwear
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /// Coalesces concurrent calls into one execution: the first caller runs the
 /// block, every caller that arrives while it is in flight awaits the same
@@ -30,10 +33,16 @@ class SingleFlight<T> {
                 existing
             }
         }
-        if (joined != null) return joined.await().getOrThrow()
+        if (joined != null) {
+            val result = joined.await()
+            // The caller that led was cancelled, which says nothing about the
+            // block and nothing about this caller (decisions § 3649).
+            if (result.exceptionOrNull() is CancellationException) return run(block)
+            return result.getOrThrow()
+        }
 
         val result = runCatching { block() }
-        mutex.withLock { inFlight = null }
+        withContext(NonCancellable) { mutex.withLock { inFlight = null } }
         slot.complete(result)
         return result.getOrThrow()
     }

@@ -43,6 +43,31 @@ String sessionAmount(
       : amount;
 }
 
+/// A movement's repeats in words under its name on the plan page, web's
+/// `sessionRepeatWords`: "3 times, 10 s rest · left then right each time".
+/// Empty for a movement done once, whose amount already says everything, and
+/// for a rest, which is never repeated.
+String sessionRepeatWords(
+  AppLocalizations l10n, {
+  required SessionItemKind kind,
+  required bool perSide,
+  required int repeats,
+  required int? restS,
+  required SessionSideOrder sideOrder,
+}) {
+  if (kind == SessionItemKind.rest || repeats <= 1) return '';
+  final rest = restS ?? 0;
+  return [
+    rest > 0
+        ? l10n.sessionRepeatTimesRest(repeats, rest)
+        : l10n.sessionRepeatTimes(repeats),
+    if (perSide)
+      sideOrder == SessionSideOrder.halfway
+          ? l10n.sessionRepeatHalfway
+          : l10n.sessionRepeatAlternate,
+  ].join(' · ');
+}
+
 /// A block's line under its name, web's `sessionBlockMeta`: its rounds and
 /// whichever rests it has.
 String sessionBlockMeta(AppLocalizations l10n, SessionOutlineBlock block) => [

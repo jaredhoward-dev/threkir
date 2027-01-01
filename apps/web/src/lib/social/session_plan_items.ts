@@ -1,4 +1,3 @@
-import type { Translate } from './session_step_label';
 import { MAX_SESSION_REPEATS, type SessionItemKind, type SessionSideOrder } from './session_steps';
 
 /// The editor rows a save keeps: a named move, or a rest whatever its name.
@@ -31,32 +30,4 @@ export function sessionRepeatFields(it: {
 			? Math.min(rest, MAX_SESSION_REPEAT_REST_S)
 			: null;
 	return { repeats, rest_s, side_order: it.side_order };
-}
-
-/// A movement's repeats in words, for the plan page and the share page:
-/// "3 times, 10 s rest · left then right each time". Empty for a movement
-/// done once, whose amount already says everything.
-export function sessionRepeatLine(
-	t: Translate,
-	item: {
-		kind: SessionItemKind;
-		per_side: boolean;
-		repeats: number;
-		rest_s: number | null;
-		side_order: SessionSideOrder;
-	}
-): string {
-	const { repeats, rest_s } = sessionRepeatFields(item);
-	if (repeats <= 1) return '';
-	const parts = [
-		rest_s === null
-			? t('session.repeatTimes', { n: repeats })
-			: t('session.repeatTimesRest', { n: repeats, seconds: rest_s })
-	];
-	if (item.per_side) {
-		parts.push(
-			t(item.side_order === 'halfway' ? 'session.repeatHalfway' : 'session.repeatAlternate')
-		);
-	}
-	return parts.join(' · ');
 }

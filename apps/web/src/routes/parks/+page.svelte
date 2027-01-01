@@ -184,14 +184,16 @@
 				{m('parks.showMap')}
 			</a>
 		</div>
-		{#if coursesState === 'failed'}
-			<p class="courses-failed" role="status" data-testid="parks-courses-failed">
-				<span>{m('parks.coursesFailed')}</span>
-				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadCourses, ['[data-testid="parks-courses-retry"]', '[data-testid="parks-list"]'])} data-testid="parks-courses-retry">
-					{m('parks.retry')}
-				</button>
-			</p>
-		{/if}
+		<div class="live-region" role="status">
+			{#if coursesState === 'failed'}
+				<p class="courses-failed" data-testid="parks-courses-failed">
+					<span>{m('parks.coursesFailed')}</span>
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadCourses, ['[data-testid="parks-courses-retry"]', '[data-testid="parks-list"]'])} data-testid="parks-courses-retry">
+						{m('parks.retry')}
+					</button>
+				</p>
+			{/if}
+		</div>
 
 		<section class="list-pane" aria-labelledby="parks-list-title" data-testid="parks-list">
 			<h2 id="parks-list-title" class="visually-hidden">{m('parks.title')}</h2>

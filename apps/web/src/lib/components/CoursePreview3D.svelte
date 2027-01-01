@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { announcedPercent } from '#lib/util/announced_percent.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { untrack } from 'svelte';
 	import Modal from './Modal.svelte';
@@ -818,15 +819,17 @@
 						wholeShown={offWholeCourse}
 					/>
 				{/if}
-				{#if mapFailed}
-					<p class="preview-note preview-note-error" role="status">{m('coursePreview.mapFailed')}</p>
-				{:else if terrainFailed}
-					<p class="preview-note" role="status">{m('coursePreview.terrainFailed')}</p>
-				{:else if mode === 'static3d'}
-					<p class="preview-note" role="status">{m('coursePreview.reducedMotion')}</p>
-				{:else if mode === 'flat2d'}
-					<p class="preview-note" role="status">{m('coursePreview.flatFallback')}</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if mapFailed}
+						<p class="preview-note preview-note-error">{m('coursePreview.mapFailed')}</p>
+					{:else if terrainFailed}
+						<p class="preview-note">{m('coursePreview.terrainFailed')}</p>
+					{:else if mode === 'static3d'}
+						<p class="preview-note">{m('coursePreview.reducedMotion')}</p>
+					{:else if mode === 'flat2d'}
+						<p class="preview-note">{m('coursePreview.flatFallback')}</p>
+					{/if}
+				</div>
 			</div>
 
 			<div class="preview-panel">
@@ -910,6 +913,21 @@
 						<span>{formatDistance(playback.dM * courseScale)}</span>
 						{#if here?.ele != null}<span>{formatElevation(here.ele)}</span>{/if}
 					</p>
+					<div class="live-region" role="status">
+						{#if canExportVideo && video.step === 'rendering'}
+							<p class="visually-hidden">
+								{m('coursePreview.videoRendering', { percent: announcedPercent(video.progress) })}
+							</p>
+						{:else if canExportVideo && video.step !== 'idle'}
+							<p class="preview-video-status">{m('coursePreview.videoReady')}</p>
+						{/if}
+					</div>
+					{#if canExportVideo && video.step === 'rendering'}
+						<!-- Hidden from assistive tech, which hears the coarse steps above. -->
+						<p class="preview-video-status" aria-hidden="true" data-testid="course-preview-video-progress">
+							{m('coursePreview.videoRendering', { percent: Math.floor(video.progress * 100) })}
+						</p>
+					{/if}
 					{#if canExportVideo}
 						{#if video.step === 'idle'}
 							<button
@@ -922,14 +940,10 @@
 								{m('coursePreview.exportVideo')}
 							</button>
 						{:else if video.step === 'rendering'}
-							<p class="preview-video-status" role="status" data-testid="course-preview-video-progress">
-								{m('coursePreview.videoRendering', { percent: Math.floor(video.progress * 100) })}
-							</p>
 							<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(cancelVideo, '.preview-video')}>
 								{m('coursePreview.videoCancel')}
 							</button>
 						{:else}
-							<p class="preview-video-status" role="status">{m('coursePreview.videoReady')}</p>
 							<button
 								type="button"
 								class="btn btn-secondary btn-sm preview-video"

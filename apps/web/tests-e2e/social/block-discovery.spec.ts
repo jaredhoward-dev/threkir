@@ -4,16 +4,13 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
 
 /**
- * /social?tab=people — a blocked account must not leak into discovery.
+ * /social?tab=people — a blocked pair must not find each other in discovery.
  *
- * Every other social surface (kudos, comments, follows, leaderboards,
- * profile) gates on the block predicate, but People search + "Suggested for
- * you" hydrated their rows straight off user_profiles with no block filter —
- * so a runner who blocked a harasser still saw them by name + avatar in
- * search. hydratePeopleSuggestions now drops any candidate the viewer has
- * blocked (the client-readable viewer→target direction, via user_blocks
- * owner-read RLS). This pins that: the same search that surfaces a runner
- * stops surfacing them the moment a block row exists.
+ * `search_user_profiles` leaves out every profile with a block between it and
+ * the caller, and the hydrate step asks `visible_people` for the suggestion
+ * and pasted-id paths (migration 20280810100000, decisions § 3643). Both
+ * directions are pinned: the viewer's own block, and a block made by the
+ * other runner, which the viewer's session cannot read from `user_blocks`.
  */
 test.describe('people search — block filter', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -37,16 +34,13 @@ test.describe('people search — block filter', () => {
 			await search().fill('Alex');
 			await expect(alexRow).toBeVisible({ timeout: 5_000 });
 
-			// The viewer blocks Alex (direct insert = the viewer→target row the
-			// client can read; block_user's follow-drain is irrelevant here).
+			// The viewer blocks Alex (block_user's follow-drain is irrelevant here).
 			const { error } = await admin
 				.from('user_blocks')
 				.insert({ blocker_id: USER_A.id, blocked_id: USER_B.id });
 			expect(error).toBeNull();
 
-			// Reload and repeat the exact same search — Alex must no longer
-			// appear even though search_user_profiles still returns the match
-			// (the block filter is applied client-side during hydration).
+			// Reload and repeat the exact same search: Alex must no longer appear.
 			await page.reload();
 			await expect(search()).toBeVisible({ timeout: 10_000 });
 			await search().fill('Alex');
@@ -62,6 +56,43 @@ test.describe('people search — block filter', () => {
 				.delete()
 				.eq('blocker_id', USER_A.id)
 				.eq('blocked_id', USER_B.id);
+		}
+	});
+
+	test('a runner who blocked the viewer disappears from name search and a pasted id', async ({ page }) => {
+		const admin = getAdminClient();
+		const clear = () =>
+			admin.from('user_blocks').delete().eq('blocker_id', USER_B.id).eq('blocked_id', USER_A.id);
+		await clear();
+
+		const search = () => page.getByPlaceholder('Search runners by name');
+		const alexRow = page.locator('.person-row', { hasText: 'Alex Chen' });
+		const none = page.getByRole('heading', { name: /No runners match/ });
+
+		try {
+			await page.goto('/social?tab=people');
+			await expect(search()).toBeVisible({ timeout: 10_000 });
+			await search().fill(USER_B.id);
+			await expect(alexRow).toBeVisible({ timeout: 5_000 });
+
+			const { error } = await admin
+				.from('user_blocks')
+				.insert({ blocker_id: USER_B.id, blocked_id: USER_A.id });
+			expect(error).toBeNull();
+
+			// By name: the same empty state a name nobody has gets.
+			await page.reload();
+			await expect(search()).toBeVisible({ timeout: 10_000 });
+			await search().fill('Alex');
+			await expect(none).toBeVisible({ timeout: 5_000 });
+			await expect(alexRow).toHaveCount(0);
+
+			// By pasted id, which does not go through the search function.
+			await search().fill(USER_B.id);
+			await expect(none).toBeVisible({ timeout: 5_000 });
+			await expect(alexRow).toHaveCount(0);
+		} finally {
+			await clear();
 		}
 	});
 });

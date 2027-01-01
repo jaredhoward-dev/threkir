@@ -297,3 +297,128 @@ test('a reply whose list cannot be read again puts focus on Retry', async () => 
 	await settle();
 	holds('[data-testid="run-social-error"] button');
 });
+
+const morgan = { id: 'm1', display_name: 'Morgan', avatar_url: null, handle: 'morgan' };
+const loaded = async () => ({ comments: [comment], error: null });
+
+test('a mention search that fails says so in a live region that was already there, and Retry searches again', async () => {
+	const searches: (() => Promise<unknown>)[] = [
+		async () => { throw new Error('block list unread'); },
+		async () => [morgan],
+	];
+	let asked = 0;
+	const logged = console.error;
+	console.error = () => {};
+	try {
+		await open({ show: 'social' }, { ...social(loaded), searchPeople: () => (asked++, searches.shift()?.()) });
+		const region = find('.composer [data-testid="mention-failed"] [role="status"]');
+		assert.equal(region.getAttribute('aria-live'), 'polite');
+		assert.equal(region.textContent, '');
+		assert.equal(document.querySelector('.composer .mention-retry'), null);
+
+		await type('.composer textarea', 'see you @mo');
+		assert.ok(region.isConnected, 'the region that announces is the one mounted before the failure');
+		assert.equal(region.textContent, 'runSocial.mentionSearchFailed');
+		assert.equal(document.querySelector('[data-testid="mention-suggestions"]'), null);
+		const retry = find('.composer .mention-retry');
+		assert.equal(retry.tagName, 'BUTTON');
+		assert.equal(retry.textContent, 'runSocial.mentionRetry');
+		assert.ok(!region.contains(retry), 'Retry is not read out as part of the announcement');
+
+		await press('.composer .mention-retry');
+		assert.equal(asked, 2);
+		assert.equal(region.textContent, '');
+		assert.equal(document.querySelector('.composer .mention-retry'), null);
+		find('[data-testid="mention-suggestions"] button');
+		holds('.composer textarea');
+	} finally {
+		console.error = logged;
+	}
+});
+
+test('a failed mention search shows under the field it was typed in, and leaves with the mention', async () => {
+	const logged = console.error;
+	console.error = () => {};
+	try {
+		await open({ show: 'social' }, { ...social(loaded), searchPeople: async () => { throw new Error('down'); } });
+		await press('[data-reply="c1"]');
+		await type('.reply-form input', '@mo');
+		assert.equal(find('.reply-form [role="status"]').textContent, 'runSocial.mentionSearchFailed');
+		assert.equal(find('.composer [role="status"]').textContent, '');
+		await type('.reply-form input', 'no mention now');
+		assert.equal(find('.reply-form [role="status"]').textContent, '');
+		assert.equal(document.querySelector('.mention-retry'), null);
+	} finally {
+		console.error = logged;
+	}
+});
+
+test('closing a reply box takes its failed mention search with it, so the next reply opens clean', async () => {
+	let asked = 0;
+	const logged = console.error;
+	console.error = () => {};
+	try {
+		await open({ show: 'social' }, { ...social(loaded), searchPeople: async () => { asked++; throw new Error('down'); } });
+		await press('[data-reply="c1"]');
+		await type('.reply-form input', '@mo');
+		find('.reply-form .mention-retry');
+		await press('[data-reply="c1"]');
+		assert.equal(document.querySelector('.reply-form'), null);
+		await press('[data-reply="c1"]');
+		assert.equal(find('.reply-form [role="status"]').textContent, '');
+		assert.equal(document.querySelector('.mention-retry'), null);
+		assert.equal(asked, 1);
+	} finally {
+		console.error = logged;
+	}
+});
+
+test('a Retry that fails again takes the sentence out of the live region and puts it back, so it is announced again', async () => {
+	const second = held<unknown>();
+	const searches: (() => Promise<unknown>)[] = [async () => { throw new Error('down'); }, () => second.promise];
+	const logged = console.error;
+	console.error = () => {};
+	try {
+		await open({ show: 'social' }, { ...social(loaded), searchPeople: () => searches.shift()?.() });
+		await type('.composer textarea', '@mo');
+		const region = find('.composer [data-testid="mention-failed"] [role="status"]');
+		assert.equal(region.textContent, 'runSocial.mentionSearchFailed');
+		find('.composer .mention-retry').click();
+		await settle();
+		assert.equal(region.textContent, '');
+		find('.composer .mention-retry');
+		second.answer(Promise.reject(new Error('still down')));
+		await settle();
+		await settle();
+		assert.ok(region.isConnected);
+		assert.equal(region.textContent, 'runSocial.mentionSearchFailed');
+		find('.composer .mention-retry');
+	} finally {
+		console.error = logged;
+	}
+});
+
+test('the mention failure line is laid out in the flow, never over the Post or Reply button', () => {
+	const source = readFileSync(new URL('./RunSocial.svelte', import.meta.url), 'utf8');
+	const rules = [...source.matchAll(/\.mention-failed[^{]*\{([^}]*)\}/g)].map((rule) => rule[1] ?? '');
+	assert.ok(rules.length > 0);
+	for (const rule of rules) assert.doesNotMatch(rule, /position:\s*(?:absolute|fixed)/);
+	assert.match(rules.join('\n'), /flex-wrap:\s*wrap/);
+});
+
+test('a mention search that fails after the picker closed shows nothing', async () => {
+	const slow = held<unknown>();
+	const logged = console.error;
+	console.error = () => {};
+	try {
+		await open({ show: 'social' }, { ...social(loaded), searchPeople: () => slow.promise });
+		await type('.composer textarea', '@mo');
+		await type('.composer textarea', 'changed my mind');
+		slow.answer(Promise.reject(new Error('down')));
+		await settle();
+		assert.equal(find('.composer [role="status"]').textContent, '');
+		assert.equal(document.querySelector('.mention-retry'), null);
+	} finally {
+		console.error = logged;
+	}
+});

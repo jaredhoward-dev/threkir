@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -309,6 +310,52 @@ void main() {
           findsNothing);
       expect(find.widgetWithText(OutlinedButton, 'Cancel the whole series'),
           findsNothing);
+    });
+
+    realtimeWidgetTest(
+        'the cancel question scrolls as one piece on a short phone at 2x '
+        '(decisions § 3371)', (tester) async {
+      await pump(tester, _CancelSocial(startsAt: aheadBy(7)));
+      await pick(tester, 'cancel-occurrence');
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const phone = Size(320, 568);
+      await tester.binding.setSurfaceSize(phone);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final dialog = find.byType(AlertDialog);
+      // The page behind has rows of its own that do not fit this size; only
+      // the dialog is measured here.
+      while (tester.takeException() != null) {}
+      final overflowing = <String>[];
+      void visit(RenderObject r) {
+        if (r is RenderFlex && r.toStringShort().contains('OVERFLOWING')) {
+          overflowing.add(r.toStringShort());
+        }
+        r.visitChildren(visit);
+      }
+
+      visit(tester.renderObject(dialog));
+      expect(overflowing, isEmpty);
+      final screen = Offset.zero & phone;
+      for (final action in tester.widget<AlertDialog>(dialog).actions!) {
+        final rect = tester.getRect(find.byWidget(action));
+        expect(
+            screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
+            isTrue,
+            reason: 'a button is off the screen at $rect');
+      }
+      final views = find.descendant(
+          of: dialog, matching: find.byType(SingleChildScrollView));
+      expect(views, findsOneWidget);
+      expect(tester.getSize(views).height, greaterThan(40));
+      final reason =
+          find.descendant(of: dialog, matching: find.byType(TextField));
+      await tester.ensureVisible(reason);
+      await tester.pump();
+      expect(tester.getRect(reason).bottom,
+          lessThanOrEqualTo(tester.getRect(views).bottom + 0.5));
     });
 
     realtimeWidgetTest(

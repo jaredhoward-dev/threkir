@@ -4,6 +4,7 @@ import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
 import { MIN_MAIN_NODES, STATIC_ROUTES } from '../fixtures/reflow';
+import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
@@ -159,4 +160,46 @@ test.describe('the Coach page on a narrow screen', () => {
 			}
 		});
 	}
+});
+
+// 390 px at 150 % is 16.25rem wide, between the 15rem and 26rem breakpoints the
+// 320 px sweep never lands on.
+test.describe('nothing is wider than a 390 px screen at 150 % text', () => {
+	test.use({ viewport: { width: 390, height: 844 }, storageState: USER_A.storageStatePath });
+
+	test.beforeEach(async ({ context }) => {
+		await acceptCookieConsent(context);
+	});
+
+	for (const route of [
+		'/settings/account/data',
+		'/clubs/richmond-run-club',
+		`/share/run/${RUNNER_PUBLIC_RUN_ID}`
+	]) {
+		test(route, async ({ page }) => {
+			await expectFits(page, route, 24);
+		});
+	}
+
+	test('/settings/account/data keeps its buttons and choices inside their cards', async ({ page }) => {
+		await openAtTextSize(page, '/settings/account/data', 24);
+		await expect(page.getByTestId('download-my-data-button')).toBeVisible({ timeout: 10_000 });
+		const out = await page.locator('#main-content section.card').evaluateAll((cards) =>
+			cards.flatMap((card) => {
+				const edge = card.getBoundingClientRect().right;
+				return [...card.querySelectorAll('.btn, .choices > *')]
+					.filter((el) => el.getBoundingClientRect().right > edge - 1)
+					.map((el) => (el.textContent ?? '').trim());
+			})
+		);
+		expect(out).toEqual([]);
+	});
+
+	test('/clubs/richmond-run-club, Events tab', async ({ page }) => {
+		await openAtTextSize(page, '/clubs/richmond-run-club', 24);
+		await page.getByRole('tab', { name: /^Events/ }).click();
+		await expect(page.locator('.event-row').first()).toBeVisible({ timeout: 10_000 });
+		const { wide } = await itemsWiderThanScreen(page);
+		expect(wide, wide.join('\n')).toEqual([]);
+	});
 });

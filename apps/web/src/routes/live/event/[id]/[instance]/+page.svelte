@@ -1293,6 +1293,14 @@
 			{/if}
 		</div>
 
+		<div class="live-region" role="status">
+			{#if resultsPollEnded && !resultsFailed}
+				<div class="results-ended" data-testid="live-event-results-ended">
+					<span>{m('clubEvent.resultsCheckEnded')}</span>
+					<button class="btn btn-outline btn-sm" onclick={handsFocus(checkResultsAgain, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+				</div>
+			{/if}
+		</div>
 		{#if resultsFailed}
 			<div class="error-banner" role="alert" data-testid="live-event-results-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
@@ -1305,11 +1313,6 @@
 						: m('clubEvent.resultsLoadFailed')}
 				</div>
 				<button class="btn btn-outline" onclick={handsFocus(() => (resultsPollEnded ? checkResultsAgain() : resultsRefetcher?.runNow()), ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
-			</div>
-		{:else if resultsPollEnded}
-			<div class="results-ended" role="status" data-testid="live-event-results-ended">
-				<span>{m('clubEvent.resultsCheckEnded')}</span>
-				<button class="btn btn-outline btn-sm" onclick={handsFocus(checkResultsAgain, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 			</div>
 		{/if}
 		{#if finishedResults.length > 0 || dnfResults.length > 0}

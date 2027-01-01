@@ -41,6 +41,7 @@ const _likeSummaryPath = '/rest/v1/rpc/run_comment_like_summary';
 const _reactionsPath = '/rest/v1/run_reactions';
 const _likesPath = '/rest/v1/run_comment_likes';
 const _profilesPath = '/rest/v1/user_profiles';
+const _visiblePath = '/rest/v1/rpc/visible_people';
 
 Future<void> _signIn(SupabaseClient client) =>
     client.auth.setInitialSession(jsonEncode({
@@ -189,6 +190,10 @@ void main() {
         {'id': 'ana-id', 'handle': 'ana_k'},
         {'id': 'bo-id', 'handle': 'bo_runs'},
       ];
+      fake.bodyByPath[_visiblePath] = [
+        {'user_id': 'ana-id'},
+        {'user_id': 'bo-id'},
+      ];
 
       final ids = await api.resolveMentionHandles(['Ana_K', 'bo_runs', 'ana_k']);
 
@@ -204,6 +209,10 @@ void main() {
       fake.bodyByPath[_profilesPath] = [
         {'id': 'first-id', 'handle': 'runner_0'},
         {'id': 'last-id', 'handle': 'runner_149'},
+      ];
+      fake.bodyByPath[_visiblePath] = [
+        {'user_id': 'first-id'},
+        {'user_id': 'last-id'},
       ];
 
       final ids = await api.resolveMentionHandles(handles);
@@ -221,6 +230,7 @@ void main() {
     test('no handles makes no request', () async {
       expect(await api.resolveMentionHandles(const []), isEmpty);
       expect(fake.to(_profilesPath), isEmpty);
+      expect(fake.to(_visiblePath), isEmpty);
     });
   });
 }

@@ -58,8 +58,13 @@ class SharedPrefsSettingsCache implements SettingsCache {
   @override
   Future<void> appendPending(String userId, String deviceId,
       PendingSettingsChange change) async {
-    final queue = List<PendingSettingsChange>.from(readPending(userId, deviceId));
-    queue.add(change);
+    await replacePending(
+        userId, deviceId, [...readPending(userId, deviceId), change]);
+  }
+
+  @override
+  Future<void> replacePending(String userId, String deviceId,
+      List<PendingSettingsChange> queue) async {
     await _prefs.setString(
       '$_kPending${userId}_$deviceId',
       jsonEncode(queue.map((c) => c.toJson()).toList()),

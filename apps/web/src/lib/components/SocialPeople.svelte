@@ -184,8 +184,15 @@
 
 	{#if hasQuery}
 		<SectionHeader label={m('socialPeople.searchResults')} flush />
+	{/if}
+	<div class="live-region" role="status">
+		{#if hasQuery && searching}
+			<p class="muted">{m('socialPeople.searching')}</p>
+		{/if}
+	</div>
+	{#if hasQuery}
 		{#if searching}
-			<p class="muted" role="status">{m('socialPeople.searching')}</p>
+			<!-- Said in the live region above. -->
 		{:else if searchError !== null}
 			<EmptyState
 				icon="cloud_off"
@@ -296,8 +303,13 @@
 		<section class="nearby" aria-labelledby="nearby-heading">
 			<SectionHeader label={m('socialNearby.heading')} id="nearby-heading" flush />
 			<p class="muted nearby-subtitle">{m('socialNearby.subtitle')}</p>
+			<div class="live-region" role="status">
+				{#if loadingNearby}
+					<p class="muted">{m('socialNearby.loading')}</p>
+				{/if}
+			</div>
 			{#if loadingNearby}
-				<p class="muted" role="status">{m('socialNearby.loading')}</p>
+				<!-- Said in the live region above. -->
 			{:else if nearbyFailed}
 				{@render listFailed(loadNearby, 'people-nearby-error')}
 			{:else if nearby.length === 0}

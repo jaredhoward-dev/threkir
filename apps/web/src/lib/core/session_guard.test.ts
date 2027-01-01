@@ -48,6 +48,7 @@ test('the scan sees both calls', () => {
 const GOES_ON: Record<string, string> = {
 	'lib/core/session.ts': 'defines it',
 	'lib/core/data.ts': 'every use reads the failure, pinned below',
+	'lib/settings/settings.ts': 'a failure, no session or another user stops the send, and the change stays queued',
 	'lib/stores/auth.svelte.ts': 'a failure leaves whoever was signed in as they were',
 	'routes/auth/callback/+page.svelte': 'the sign-in error itself is already on screen',
 	'routes/live/[id]/+page.svelte': 'public page: a visitor sees the run under an anonymous handle',

@@ -38,6 +38,9 @@ class _MemCache implements SettingsCache {
   @override
   Future<void> clearPending(String userId, String deviceId) async {}
   @override
+  Future<void> replacePending(String userId, String deviceId,
+      List<PendingSettingsChange> queue) async {}
+  @override
   Future<void> dropUser(String userId) async {
     universal.remove(userId);
     device.removeWhere((k, _) => k.startsWith('$userId/'));

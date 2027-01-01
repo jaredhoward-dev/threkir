@@ -18,13 +18,16 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  *      runner with `comment_like`;
  *   3. typing `@` + morgan's handle offers morgan in the picker, the posted
  *      comment draws the handle as a link to morgan's profile, and morgan gets
- *      a `mention` row.
+ *      a `mention` row;
+ *   4. with a block between alex and morgan, either way, the handle is plain
+ *      text (decisions § 3643).
  *
  * The gates (blocks, audience, self-reaction) are pinned in pgtap
  * (run_reactions_likes_mentions_test.sql), against real JWTs.
  */
 
 const MORGAN_HANDLE = 'morgan_e2e_mention';
+const ALEX_HANDLE = 'alex_e2e_mention';
 
 async function cleanup() {
 	const admin = getAdminClient();
@@ -192,6 +195,101 @@ test.describe('run reactions, comment likes and mentions', () => {
 				.eq('kind', 'mention')
 				.eq('run_id', RUNNER_PUBLIC_RUN_ID));
 			expect(count).toBe(1);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	for (const [side, blocker, blocked] of [
+		['the mentioned runner blocked the viewer', USER_C_PRO.id, USER_B.id],
+		['the viewer blocked the mentioned runner', USER_B.id, USER_C_PRO.id],
+	] as const) {
+		test(`a mention is plain text, like a handle nobody has, when ${side}`, async ({ browser, mockRoute }) => {
+			const admin = getAdminClient();
+			const clear = () =>
+				admin.from('user_blocks').delete().eq('blocker_id', blocker).eq('blocked_id', blocked);
+			await clear();
+			// Alex's own handle is linked either way: the sign that the links are
+			// drawn, so morgan's missing one is not merely early.
+			const { data: alex } = await admin
+				.from('user_profiles')
+				.select('handle')
+				.eq('id', USER_B.id)
+				.single();
+			await admin.from('user_profiles').update({ handle: ALEX_HANDLE }).eq('id', USER_B.id);
+			await insertComment({
+				run_id: RUNNER_PUBLIC_RUN_ID,
+				author_id: USER_A.id,
+				body: `ask @${ALEX_HANDLE}, @${MORGAN_HANDLE} or @nobody_e2e_mention [e2e-rlm]`,
+			});
+			const ctx = await browser.newContext({ storageState: USER_B.storageStatePath });
+			await acceptCookieConsent(ctx);
+			const page = await ctx.newPage();
+			try {
+				await mockRoute(page, '**/functions/v1/clip-public-track', (route) =>
+					route.fulfill({ status: 200, contentType: 'application/json', body: '{"points":[]}' }),
+				);
+				await page.goto(`/share/run/${RUNNER_PUBLIC_RUN_ID}`);
+				const comment = page.locator('.comment').filter({ hasText: `ask @${ALEX_HANDLE}` });
+				await expect(comment.locator('a.mention')).toHaveText([`@${ALEX_HANDLE}`, `@${MORGAN_HANDLE}`], {
+					timeout: 10_000,
+				});
+
+				const { error } = await admin
+					.from('user_blocks')
+					.insert({ blocker_id: blocker, blocked_id: blocked });
+				expect(error).toBeNull();
+				await page.reload();
+				await expect(comment.locator('a.mention')).toHaveText([`@${ALEX_HANDLE}`], { timeout: 10_000 });
+				await expect(comment).toContainText(`@${MORGAN_HANDLE} or @nobody_e2e_mention`);
+			} finally {
+				await clear();
+				await admin.from('user_profiles').update({ handle: alex?.handle ?? null }).eq('id', USER_B.id);
+				await ctx.close();
+			}
+		});
+	}
+
+	test('a mention search that fails says so under the field, and Retry offers the runner', async ({
+		browser,
+		mockRoute,
+	}) => {
+		const ctx = await browser.newContext({ storageState: USER_B.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		try {
+			await mockRoute(page, '**/functions/v1/clip-public-track', (route) =>
+				route.fulfill({ status: 200, contentType: 'application/json', body: '{"points":[]}' }),
+			);
+			let fail = true;
+			await mockRoute(page, '**/rest/v1/rpc/search_user_profiles*', (route) =>
+				fail
+					? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+					: route.continue(),
+			);
+			await page.goto(`/share/run/${RUNNER_PUBLIC_RUN_ID}`);
+			const composer = page.locator('.composer textarea');
+			await expect(composer).toBeVisible({ timeout: 10_000 });
+			const failed = page.locator('.composer [data-testid="mention-failed"]');
+			await expect(failed.getByRole('status')).toHaveText('');
+			await composer.click();
+			await composer.pressSequentially('@morgan_e2e');
+			await expect(failed.getByRole('status')).toHaveText("Couldn't search for people to mention.", {
+				timeout: 10_000,
+			});
+			await expect(page.getByTestId('mention-suggestions')).toHaveCount(0);
+
+			fail = false;
+			await page.keyboard.press('Tab');
+			const retry = failed.getByRole('button', { name: 'Retry' });
+			await expect(retry).toBeFocused();
+			await page.keyboard.press('Enter');
+			await expect(
+				page.locator('[data-testid="mention-suggestions"] button').filter({ hasText: `@${MORGAN_HANDLE}` }),
+			).toBeVisible({ timeout: 10_000 });
+			await expect(retry).toHaveCount(0);
+			await expect(composer).toBeFocused();
+			await expect(composer).toHaveValue('@morgan_e2e');
 		} finally {
 			await ctx.close();
 		}

@@ -3138,7 +3138,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.';
+      'A clear view of the sky gets a fix faster. You can start now: the GPS track and distance begin at the first fix.';
 
   @override
   String get runPreRunSearchingCanStart =>
@@ -7078,6 +7078,16 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get clubDetailShowRepliesUnknown => 'Show replies';
+
+  @override
+  String get clubDetailGoingUnread => 'Couldn\'t check who\'s going.';
+
+  @override
+  String get clubDetailCancellationsUnread =>
+      'Couldn\'t check whether any date was called off.';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {
@@ -11957,6 +11967,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'Your latest change was not saved: $error';
+  }
+
+  @override
+  String get privacyZonesSavedOnPhone =>
+      'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.';
+
+  @override
+  String get privacyZonesUnsaved => 'You have unsaved changes.';
+
+  @override
+  String get privacyZonesSaving => 'Saving privacy zones…';
+
+  @override
   String get privacyZonesSave => 'Save';
 
   @override
@@ -13067,6 +13092,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'People to mention';
+
+  @override
+  String get runSocialMentionSearchFailed => 'Couldn\'t search for people.';
 
   @override
   String get runPhotosLoading => 'Loading photos…';
@@ -29200,32 +29228,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats times',
-      one: '$repeats time',
+      other: '$n times',
+      one: '$n time',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats times',
-      one: '$repeats time',
+      other: '$n times',
+      one: '$n time',
     );
-    return '$_temp0, resting $seconds s in between';
+    return '$_temp0, $seconds s rest';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Switch sides each time';
+  String get sessionRepeatAlternate => 'left then right each time';
 
   @override
-  String get sessionItemSidesHalfway => 'One side first, then the other';
+  String get sessionRepeatHalfway => 'all left, then all right';
 
   @override
   String sessionBlockMinutes(int minutes) {

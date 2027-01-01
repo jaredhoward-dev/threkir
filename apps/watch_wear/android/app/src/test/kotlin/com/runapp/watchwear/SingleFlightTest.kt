@@ -2,6 +2,8 @@ package com.runapp.watchwear
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
@@ -72,6 +74,25 @@ class SingleFlightTest {
         var calls = 0
         assertEquals(1, flight.run { ++calls })
         assertEquals(2, flight.run { ++calls })
+    }
+
+    @Test fun `a caller that joined a cancelled one runs its own block`() = runBlocking {
+        val flight = SingleFlight<String>()
+        val entered = CompletableDeferred<Unit>()
+        val leader = launch {
+            flight.run {
+                entered.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        entered.await()
+        val joined = async { flight.run { "token-2" } }
+        // Let it park on the leader's slot first.
+        yield()
+        leader.cancel()
+
+        assertEquals("token-2", joined.await())
+        assertEquals("token-3", flight.run { "token-3" })
     }
 
     @Test fun `a failed flight still releases the slot`() = runBlocking {

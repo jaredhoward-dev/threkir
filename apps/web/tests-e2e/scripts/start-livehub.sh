@@ -15,7 +15,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
-BACKEND_DIR="$REPO_ROOT/apps/backend"
+BACKEND_DIR="${SUPABASE_STATUS_WORKDIR:-$REPO_ROOT/apps/backend}"
 WORKER_DIR="$REPO_ROOT/apps/job_worker"
 
 HEALTH_PORT="${LIVEHUB_E2E_PORT:-8099}"

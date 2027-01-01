@@ -130,7 +130,7 @@ Five keys, and no other: `default_activity_type`, `preferred_unit`, `units_pace_
 | `dm_read_receipts` (**column** `user_settings.dm_read_receipts`, not a bag key) | `boolean` | U | `true` | Direct-message read receipts ([decisions § 2371](../architecture/decisions.md), [direct_messages.md § Read receipts](../features/direct_messages.md#read-receipts)). Off: the runner's reads are not shared and they see no one else's. A real column because SQL reads it (§ Placement rule): `mark_direct_messages_read()` writes `direct_messages.seen_at` only while both participants have it on, and the `user_settings_dm_read_receipts_off` trigger clears `seen_at` on everything they sent or received when it turns off (migration `20271113000001`). No row reads as on. Owner-read like the rest of `user_settings`, so nobody else learns the choice; exported in `user_settings.json` (`select *`). Written by web Settings → Privacy → Messages (`read-receipts-toggle`, `setDmReadReceipts`) and mobile You → Privacy & sharing → Messages (`prefsReadReceipts`, `ApiClient.setDmReadReceipts`); both roll the switch back on a refused write. |
 | `dm_requests` (**column** `user_settings.dm_requests`, not a bag key) | `boolean` | U | `true` | Direct-message requests ([decisions § 2451](../architecture/decisions.md), [direct_messages.md § Turning requests off](../features/direct_messages.md#turning-requests-off)). Off: nobody without a follow edge (or an active coaching link) can message the runner first through a shared club or event, and a pending request takes no more messages. A real column because SQL reads it (§ Placement rule): `private.dm_send_admitted()` gates the shared-context branch on it (migration `20271213121601`). No row reads as on. Owner-read like the rest of `user_settings`, so a sender never learns it; a refused send is the same 42501 as any other. Exported in `user_settings.json` (`select *`). Written by web Settings → Privacy → Messages (`message-requests-toggle`, `setDmRequests`) and mobile You → Privacy & sharing → Messages (`ApiClient.setDmRequests`); both roll the switch back on a refused write. |
 | `week_start_day` | `'monday' \| 'sunday'` | U | `monday` | First day of the week for mileage + plan rollups. The stored/bag default stays `monday`, but the **preferences screens on web and mobile show a locale-derived default when the key is unset** (`defaultWeekStartForLocale` in `format/locale_defaults.ts` ↔ `locale_defaults.dart` — Sunday-first regions like US/CA, Monday elsewhere); a value is only written when the user picks. Other readers (dashboard, plan rollups) still fall back to `monday` until a value is stored. **Every "this week" window derives from one helper per platform, `weekStartLocal`** (web `training/goals.ts` ↔ mobile `goals.dart`): the Home/dashboard tile, the distance chart's weekly buckets, the This Week strip, the week lead, trend deltas, consistency, the weekly goal, the period/week summary and the mobile heatmap. Pass the preference to it; never re-derive the offset — `week_start_guard.test.ts` (web) and `architecture_guards_test.dart` (mobile) fail the PR otherwise. **One server-side reader, one documented exception:** the Claude connector's `get_weekly_totals` (`functions/mcp/training.ts`, decisions § 3034) reads this key and buckets weeks with `weekStartDate`, which applies `weekStartLocal`'s offset rule to a calendar day in the runner's `time_zone`. It cannot be a byte copy the way `mcp/plan_current.ts` is, because `weekStartLocal` reads the process's local clock (UTC in an Edge Function, not the runner's zone) and `goals.ts` imports browser storage; instead `mcp/training.test.ts` reads `goals.ts` and fails when `weekStartLocal`'s `const offset =` rule and `weekStartDate`'s stop matching. Unset or anything but the literal `'sunday'` reads as Monday, as the other readers do. |
-| `privacy_zones` | `{ lat: number, lng: number, radius_m: number }[]` | U | `[]` | Geofences clipped from the start and end of any track rendered on a public surface (`/share/run/[id]`, `/share/route/[id]`). The list itself is private to the owner via `user_settings` RLS; the clipped output is what the public sees. See `decisions.md § 33` for the algorithm and known v1 gaps. A server-side zone test reads a radius under 100 m as 100 m (migration `20271226001374`); a change to the list also re-clips the runner's stored pings and frozen race courses (`20271226021374`); and a write whose value is not null or a list of objects with numeric `lat` / `lng` (and numeric `radius_m` when present) is refused with 22023 (`20271226031374`). |
+| `privacy_zones` | `{ lat: number, lng: number, radius_m: number }[]` | U | `[]` | Geofences clipped from the start and end of any track rendered on a public surface (`/share/run/[id]`, `/share/route/[id]`). The phone's zones page reads `SettingsService.isUniversalQueued('privacy_zones')` to say a save is on the phone only while it waits in the offline queue, and a later write of a key that lands removes that key's older queued values so they cannot replay over it (decisions § 3637). The list itself is private to the owner via `user_settings` RLS; the clipped output is what the public sees. See `decisions.md § 33` for the algorithm and known v1 gaps. A server-side zone test reads a radius under 100 m as 100 m (migration `20271226001374`); a change to the list also re-clips the runner's stored pings and frozen race courses (`20271226021374`); and a write whose value is not null or a list of objects with numeric `lat` / `lng` (and numeric `radius_m` when present) is refused with 22023 (`20271226031374`). |
 | `safety_overdue_minutes` | `int` (minutes) or absent | U | — (absent = escalation off) | The overdue-escalation silence window ([safety.md](../features/safety.md)). When set (UI presets 15/30/60/120; the SQL scan also requires ≥ 10), a live-broadcast run whose latest ping — or start, if none landed — is older than this many minutes triggers ONE `safety_email` `overdue` job per confirmed safety contact (migration `20270401_001`, pg_cron every 5 min). **Fail-closed:** absent/malformed → the scan never matches, whatever contacts exist. Read **server-side only** (`enqueue_safety_overdue_emails()` reads the bag in SQL — the documented exception to the never-queried placement rule, same class as the worker-read email prefs). Editable on web `/settings/safety` + mobile Settings → Safety contacts. |
 | `safety_off_route_alerts` | `bool` | U | `false` | Opt-in for the off-route → auto-notify-contact escalation ([safety.md](../features/safety.md) § feature D). When true AND the runner is on a live-shared run AND has ≥ 1 confirmed safety contact, a sustained departure from the planned route (debounced by `OffRouteAlertDetector`: > 75 m for ≥ 90 s) calls `escalate_run_off_route`, which alerts confirmed contacts via the same `safety_email` (+ additive `safety_sms`) path as the overdue scan, with an `off_route` template. Read **server-side** by the RPC (same never-queried-placement exception as `safety_overdue_minutes`). **Fail-closed:** absent/false → the RPC never enqueues; also gated behind the `OFF_ROUTE_ESCALATION_ENABLED` deploy flag on the client. Editable on web `/settings/safety` + mobile Settings → Safety contacts (both hidden until the flag flips). |
 | `auto_live_share` | `bool` | D | `false` | Start a live broadcast automatically when a run recording starts on THIS device ([safety.md](../features/safety.md)). Device-scoped like the other recording prefs (`voice_feedback_interval_km`): it's a property of the phone that records. **Default off and deliberately opt-in while the `safety_audience` server gate is closed** — a live share then makes the in-progress run publicly viewable by link (`beginLiveBroadcast` stub, `is_public=true`). **With the gate open (decisions § 1964 / § 1965)** the automatic share runs on the safety-contacts audience (private, never flipped public, readable only through the link an escalation sends each confirmed contact), and an **unset** value is effectively ON when `safety_overdue_minutes` (≥ 10) or `safety_off_route_alerts` is armed — derived by `effectiveAutoLiveShare` in `safety_live_audience.dart`, never written; an explicit value always wins. The mobile run screen reads it at `_begin()`; failure to start the share is L4 (never blocks the recording). No web control (web doesn't record). |
@@ -331,16 +331,52 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   and after every optimistic local write. On the next cold start the
   cache hydrates `SettingsService` before the network fetch, so the
   Preferences pages render every bag-backed tile with the correct
-  value instantly. A signed-in offline user editing a bag pref applies
-  the change to the cache + in-memory state, then if the server push
-  fails the change is queued in `PendingSettingsChange` form and
-  replayed on the next successful `SettingsService.load()` — the queue
-  drain runs the same `applyPrefsChanges` merge on top of the live
-  server bag so a concurrent write from another device isn't clobbered.
-  Only a transient failure is queued: offline, a timeout, a 5xx, or a
+  value instantly.
+
+  **The pending queue** (decisions § 3637; the same rules on web, below):
+
+  - **Written ahead.** A change is applied to the in-memory bag and the
+    cache, and appended to the queue as a `PendingSettingsChange`
+    (`{id, isDevice, changes}`), before it is sent. It is removed, by its
+    `id`, when the server stores it. So a change that is being sent, or is
+    waiting behind another, when the app is killed is still on disk as a
+    queued change and the next load sends it; before this the next load
+    replaced the bag with the server's and the change was gone.
+  - **One at a time, in the order made.** Every push, a write's or the
+    drain's, runs after the one before it has settled, across both bags. A
+    change waits for the ones ahead of it, including an offline timeout
+    each; it shows on screen at once.
+  - **Drained on load.** A successful `SettingsService.load()` replays what
+    the queue holds, oldest first, through the same merge RPCs, so a
+    concurrent write from another device is not clobbered. The drain skips
+    entries this running app is about to send itself, stops at the first
+    transient failure and keeps that entry and the rest. A replay can repeat
+    a change the server already stored (the app died after the server
+    answered); the merge is a per-key set, so the repeat changes nothing.
+  - **A queue stored before entries had ids** is given ids, and stored
+    again, at the start of the first drain.
+  - **Supersede rule.** When a write lands, the entries ahead of it in the
+    queue (all older) lose the keys it stored, since replaying them would
+    put the older value back; an entry left with no key is dropped. Entries
+    behind it are newer and are left alone.
+  - **Goals.** `run_goals` is superseded goal by goal: a stored goal
+    replaces the same goal id in an older entry and leaves the other ids. An
+    older entry that clears the whole key (`run_goals: null`) cannot be
+    trimmed to spare newer goals, so it stays and the goals stored after it
+    are queued again behind it: the replay clears, then puts them back.
+    `new_weekly_goal` is never dropped, because the server decides what a
+    claim becomes.
+  - **"Saved on this phone"** (`isUniversalQueued`, read by the privacy
+    zones page) means the queue holds the key and this running app is not
+    sending it: its push failed, or the app was closed before an answer. A
+    healthy save in flight is in the queue but is not reported; the page
+    shows its saving state for that time.
+
+  Only a transient failure stays queued: offline, a timeout, a 5xx, or a
   PostgREST / SQLSTATE code a retry can clear (`settingsWriteRejected`). A
-  change the server refuses (RLS, a CHECK, the consent gate) is undone
-  locally and rethrown, and the Preferences screen says so
+  change the server refuses (RLS, a CHECK, the consent gate) leaves the
+  queue, is undone locally (to the server's last answer with the changes
+  still unsent on top) and rethrown, and the Preferences screen says so
   (`prefsSettingSaveFailed`), as web's `pushOrQueue` does; queueing it showed
   "Saved" over a change that was later dropped. A replayed change the server
   refuses is dropped rather than left to block the queue, except that one
@@ -354,6 +390,36 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   HR, pace, privacy, coach, map style, auto-pause, weekly goal, coach
   personality, Strava auto-share).
 - **Web**: [`apps/web/src/lib/settings/settings.ts`](../../apps/web/src/lib/settings/settings.ts).
+  **Two tabs, one queue** (decisions § 3647): every tab of one browser reads
+  and writes the same `settings_cache_pending_*` entry, so the drain inside
+  `loadSettings` and each change's own send run under a Web Locks lock named
+  per user (`threkir-settings-queue-<user id>`,
+  [`settings_lock.ts`](../../apps/web/src/lib/settings/settings_lock.ts)),
+  inside the tab's own one-at-a-time order. One tab sends at a time, and each
+  reads the queue again once it holds the lock: a tab that loads while another
+  tab's change is in flight waits and then finds it gone, and a change still
+  waiting sends its queue entry as it then stands, without the keys a later
+  change from another tab has landed since. **Sent is a record, not an
+  absence:** ids that need no send any more go into
+  `settings_cache_sent_<userId>_<deviceId>` (the newest 200) under the lock,
+  before their entries leave the queue. A tab whose change is in the record
+  does not send it; one whose entry is missing without a record sends it from
+  memory, because tabs append outside the lock and one write of the list can
+  cross another, and because storage can refuse an entry. A replay the server
+  refused is not recorded, so the tab that made the change sends it and can say
+  it was refused. The queue is rewritten in one `setItem`, computed again when
+  another tab wrote it meanwhile. **The lock is never held for long:** one send
+  ends within `PUSH_LIMIT_MS` (10 s), counts as not sent, and leaves the change
+  queued; `loadSettings` asks for the lock only when there is something to
+  drain and waits `DRAIN_WAIT_MS` (3 s) at most, returning bags that already
+  show what is queued. **Only as its own account:** a send reads the sign-in
+  first and carries that token, so a change made under one account is never
+  merged into another; it stays in its own account's queue. A sign-out in the
+  tab drops what was waiting along with the queue. Where
+  `navigator.locks` is missing, or refuses the request before the task ran,
+  the in-tab order is all there is, as before. Pinned by
+  `settings_tabs.test.ts` (two instances of the module over one cache and a
+  fake lock manager).
   Device ID is minted once in `localStorage` (key `run_app.device_id`) by
   [`device_identity.ts`](../../apps/web/src/lib/settings/device_identity.ts),
   the one place the settings module reaches that key. The
@@ -387,14 +453,21 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   background refresh that drains any queued offline writes; the cold
   path (no cache) blocks on the server fetch as before, with a soft
   fall-through to empty bags on network failure so a brand-new offline
-  visit still loads. Writes apply to the cache first; on push failure
-  the change is queued under
-  `settings_cache_pending_<userId>_<deviceId>` and replayed through the
-  same merge RPC on the next successful refresh. **Only a transport
-  failure queues** ([`settings_write.ts`](../../apps/web/src/lib/settings/settings_write.ts),
+  visit still loads. Writes apply to the cache first and follow the
+  pending-queue rules listed for mobile above (decisions § 3637): the
+  change is appended, with an id, to
+  `settings_cache_pending_<userId>_<deviceId>` before it is sent and
+  removed when it lands; pushes go out one at a time in the order made;
+  the next successful `loadSettings` replays what a closed tab left; a
+  landed write supersedes only the entries ahead of it, goal by goal for
+  `run_goals`, with goals stored after an older queued clear queued again
+  behind it. `loadSettings` does not stamp the cache with rows it read
+  before a write settled, here or in another tab, or while one is still out:
+  that write's own answer is the newer bag. **Only a transport
+  failure stays queued** ([`settings_write.ts`](../../apps/web/src/lib/settings/settings_write.ts),
   decisions §559): a write PostgREST *refused* — an RLS denial, a CHECK
   violation, an expired JWT — rolls the optimistic cache entry back,
-  rejects out of `updateUniversal` / `updateDevice`, and never enters the
+  rejects out of `updateUniversal` / `updateDevice`, and leaves the
   queue, so the page shows the failure instead of "Saved" and the drain
   can't retry a doomed write forever. Cache keys are
   user- + device-scoped, and the auth store's `onAuthStateChange`

@@ -3,7 +3,7 @@
 --
 --   1. Off: a tester and a non-tester both see it off.
 --   2. On for testers: the tester's tools/list flags, all seven gates, a write
---      and the food_log policy open; the non-tester's do not, though the
+--      and mcp_list_food_log open; the non-tester's do not, though the
 --      non-tester calls the database directly with a live session and consent.
 --   3. An account taken off the tester list loses it at once, on the same
 --      token.
@@ -54,7 +54,7 @@ create function pg_temp.act_as(p_who text) returns void language sql as $$
   end, true);
 $$;
 
--- What each gate the write functions and the food_log policy call answers for
+-- What each gate the write functions and mcp_list_food_log call answers for
 -- the account in the claims, in the order mcp_tool_flags() keys them.
 create function pg_temp.gates() returns boolean[] language sql as $$
   select array[
@@ -95,7 +95,8 @@ select is(mcp_tool_flags(),
 select lives_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0002", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
   'testers: a tester''s write goes through');
-select is((select count(*)::int from food_log), 1, 'testers: a tester reads their own food log');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 1,
+  'testers: a tester reads their own food log');
 
 reset role;
 select is((select count(*)::int from gym_routines where author_id = '3a580000-0000-4000-8000-0000000000a1'), 1,
@@ -110,7 +111,8 @@ select throws_ok(
   $$ select mcp_create_gym_routine('{"request_id": "pgtap-tst-0003", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
   'MCPF1', 'Creating gym routines from a connected app is not switched on.',
   'testers: a non-tester calling the function directly is refused');
-select is((select count(*)::int from food_log), 0, 'testers: a non-tester reads no food log, with consent and a live session');
+select is((select count(*)::int from mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)), 0,
+  'testers: a non-tester reads no food log, with consent and a live session');
 
 -- One switch on for testers opens only itself.
 reset role;

@@ -195,6 +195,7 @@ A run deleted on web, on another phone or by the server leaves this phone too ([
 - **Limits.** The record goes back a year and starts with migration `20280329100000`: a run deleted before that, or while a phone was away longer, stays on the phone until it is deleted there. The WorkManager task does not do this: it keeps its own copy of the store beside the open app's.
 - **Failures** are logged and change nothing; the next refresh asks again from the same cursor. A run whose file cannot be removed is put down as `done` in the delete log and forgotten; the file is tried again at each sync and start, and is never read back as a run (`deleteMany`, for every caller).
 - **An open run page.** A page left open on a run that is then dropped cannot save an edit to it, and says the changes were not saved.
+- **The Wear OS watch** keeps no run history, only the summary of the last run it recorded, for its face and tile. After the drain at a session restore and at the Sync chip it reads its own `run_deletions` row for that one run, checks `runs` no longer has it, and clears the summary; a failed read or a run still in its upload queue leaves it ([decisions.md § 3621](../architecture/decisions.md)). The Apple Watch keeps no last run.
 
 ### Deleting a run on the phone: the delete log
 

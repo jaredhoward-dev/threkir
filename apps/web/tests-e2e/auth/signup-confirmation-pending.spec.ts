@@ -31,11 +31,11 @@ async function submitSignUp(page: import('@playwright/test').Page, email: string
 	});
 
 	const submit = page.getByRole('button', { name: 'Sign Up' });
-	await page.getByPlaceholder('Email address').fill(email);
+	await page.getByLabel('Email address').fill(email);
 	// exact: true — a bare 'Password' also substring-matches the
 	// sign-up-only 'Confirm password' field.
-	await page.getByPlaceholder('Password', { exact: true }).fill(PASSWORD);
-	await page.getByPlaceholder('Confirm password').fill(PASSWORD);
+	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+	await page.getByLabel('Confirm password').fill(PASSWORD);
 	await page.getByLabel(/I confirm I am 16 years of age or older/).check();
 	await page.getByLabel(/I have read and agree to the/).check();
 	await expect(submit).toBeEnabled();
@@ -54,14 +54,14 @@ async function expectConfirmationPendingState(
 	// Back on the sign-in form: the sign-up-only fields and consent
 	// boxes are gone, so the page no longer reads as "nothing happened".
 	await expect(page.getByRole('heading', { name: 'Create an account' })).toBeHidden();
-	await expect(page.getByPlaceholder('Confirm password')).toHaveCount(0);
+	await expect(page.getByLabel('Confirm password')).toHaveCount(0);
 	await expect(page.getByLabel(/I confirm I am 16 years of age or older/)).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
 
 	// The password is cleared but the address is kept — this user's next
 	// act, after the mail, is signing in with it.
-	await expect(page.getByPlaceholder('Password', { exact: true })).toHaveValue('');
-	await expect(page.getByPlaceholder('Email address')).toHaveValue(email);
+	await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+	await expect(page.getByLabel('Email address')).toHaveValue(email);
 
 	// ?signup=1 is dropped, so a refresh doesn't restore the form.
 	await expect(page).toHaveURL(/\/login(?!.*signup=1)/);

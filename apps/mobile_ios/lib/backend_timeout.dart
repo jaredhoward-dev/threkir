@@ -9,6 +9,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 /// error state the user can retry.
 const kBackendLoadTimeout = Duration(seconds: 15);
 
+/// How long a page's list waits for a count or a viewer's answer that only
+/// decorates its rows. It has to be shorter than [kBackendLoadTimeout], or
+/// the page's own timer fires first and the rows that did arrive are lost
+/// with the one that stalled (decisions § 3625).
+const kBackendSideReadTimeout = Duration(seconds: 8);
+
 /// Whether a write that failed with [error] may still have reached the server:
 /// no answer in time, or a connection lost part-way. One that was never made
 /// (no network, no such host) sent nothing. An answer from the database, a

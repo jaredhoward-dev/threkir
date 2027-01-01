@@ -20,6 +20,7 @@ class _Api extends ApiClient {
   final List<String> removed = [];
   final List<String> liked = [];
   final List<String> searched = [];
+  Object? searchError;
 
   @override
   String? get userId => 'viewer-1';
@@ -84,6 +85,8 @@ class _Api extends ApiClient {
   @override
   Future<List<PeopleSuggestion>> searchPeople(String query, {int limit = 20}) async {
     searched.add(query);
+    final err = searchError;
+    if (err != null) throw err;
     return const [
       PeopleSuggestion(
         id: 'dana-id',
@@ -240,5 +243,25 @@ void main() {
     await tester.pump();
     expect(tester.widget<TextField>(field).controller!.text, 'run with @dana_runs ');
     expect(find.byKey(const ValueKey('mention-pick-dana_runs')), findsNothing);
+  });
+
+  testWidgets('a search that fails after one that worked closes the picker', (
+    tester,
+  ) async {
+    final api = _Api();
+    await _pump(tester, api);
+    final field = find.byType(TextField).last;
+    await tester.enterText(field, 'run with @da');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('mention-pick-dana_runs')), findsOneWidget);
+
+    api.searchError = Exception('block list unreadable');
+    await tester.enterText(field, 'run with @dax');
+    await tester.pump();
+    await tester.pump();
+    expect(api.searched, ['@da', '@dax']);
+    expect(find.byKey(const ValueKey('mention-pick-dana_runs')), findsNothing);
+    expect(tester.widget<TextField>(field).controller!.text, 'run with @dax');
   });
 }

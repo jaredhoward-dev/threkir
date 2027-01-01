@@ -213,9 +213,11 @@
 			</div>
 		</form>
 	{/if}
-	{#if placeError}
-		<p class="near-you-place-error" role="status" data-testid="near-you-place-error">{placeError}</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if placeError}
+			<p class="near-you-place-error" data-testid="near-you-place-error">{placeError}</p>
+		{/if}
+	</div>
 
 	{#if center && loading}
 		<div class="near-you-loading" data-testid="near-you-loading">

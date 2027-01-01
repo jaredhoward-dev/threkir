@@ -528,6 +528,11 @@ void main() {
       await _pump(tester, probe);
       expect(find.byKey(const ValueKey('pre-run-searching')), findsOneWidget);
       expect(find.text(_l10n.runPreRunSearchingHint), findsOneWidget);
+      expect(_l10n.runPreRunSearchingHint, contains('GPS track'));
+      expect(_l10n.runPreRunSearchingHint.toLowerCase(),
+          isNot(contains('route')),
+          reason: 'a route is a saved route; the line a run records is its '
+              'GPS track');
       expect(find.byType(LiveRunMap), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(probe.listening, isTrue);

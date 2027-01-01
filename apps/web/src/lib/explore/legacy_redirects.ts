@@ -8,7 +8,7 @@
 // built by map_browse.ts's browseHref; legacy_redirects.test.ts pins that
 // they are the URLs browseHref writes.
 
-/** Routes' Explore view, for links that used to name `/routes?tab=explore`. */
+/** Explore with Routes on, opened as itself (the sidebar, a Learn page). */
 export const EXPLORE_ROUTES = '/explore?show=routes';
 
 /**
@@ -19,6 +19,80 @@ export const EXPLORE_ROUTES = '/explore?show=routes';
 export const UNDER_ROUTES = 'under=routes';
 export const ROUTES_TAB_EXPLORE_ROUTES = `/explore?show=routes&${UNDER_ROUTES}`;
 export const ROUTES_TAB_EXPLORE_SEGMENTS = `/explore?show=segments&${UNDER_ROUTES}`;
+
+/**
+ * A route page opened from Explore. `from=explore` says where the reader came
+ * from; `under=routes` is added only when that Explore was the Routes tab's
+ * view, so the route page can name the same page browser Back returns to.
+ */
+export function routeHrefFromExplore(routeId: string, exploreParams: { get(name: string): string | null }): string {
+	const href = `/routes/${routeId}?from=explore`;
+	return exploreParams.get('under') === 'routes' ? `${href}&${UNDER_ROUTES}` : href;
+}
+
+export type RouteBackTarget = 'mine' | 'explore';
+/** The page the back link lands on, which is what it says after the arrow. */
+export type RouteBackPlace = 'routes' | 'explore';
+export interface RouteBack {
+	href: string;
+	target: RouteBackTarget;
+	place: RouteBackPlace;
+}
+
+function sameOriginReferrer(referrer: string, origin: string): URL | null {
+	if (!referrer) return null;
+	try {
+		const url = new URL(referrer);
+		return url.origin === origin ? url : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Where a route page's back link goes. `from` and `under` are read as an
+ * allow-list and never copied into the link: every result is one of three
+ * fixed paths. The referrer covers a route opened from Explore by a link
+ * that carries no `from`, and counts only from this origin. Explore under the
+ * Routes tab is the Routes page, so that is its `place`.
+ */
+export function routeBackLink(
+	params: { get(name: string): string | null },
+	referrer: string,
+	origin: string,
+): RouteBack {
+	let under: string | null = null;
+	if (params.get('from') === 'explore') {
+		under = params.get('under');
+	} else {
+		const ref = sameOriginReferrer(referrer, origin);
+		if (ref === null || ref.pathname !== '/explore') return { href: '/routes', target: 'mine', place: 'routes' };
+		under = ref.searchParams.get('under');
+	}
+	return under === 'routes'
+		? { href: ROUTES_TAB_EXPLORE_ROUTES, target: 'explore', place: 'routes' }
+		: { href: EXPLORE_ROUTES, target: 'explore', place: 'explore' };
+}
+
+/**
+ * Whether a click on the back link can go back in history instead of
+ * navigating, which keeps the search, filters and open card a fresh visit to
+ * `back.href` drops. True only when the history entry behind the route page
+ * is the Explore view the link names: `departure` is the in-app address the
+ * reader left to open the route (`nav_departure.ts`), path plus search. The
+ * referrer is never asked, and the link's own href is unchanged.
+ */
+export function routeBackPops(back: RouteBack, departure: string | null | undefined): boolean {
+	if (back.target !== 'explore' || !departure || !departure.startsWith('/') || departure.startsWith('//')) return false;
+	let left: URL;
+	try {
+		left = new URL(departure, 'https://app.invalid');
+	} catch {
+		return false;
+	}
+	if (left.origin !== 'https://app.invalid' || left.pathname !== '/explore') return false;
+	return (left.searchParams.get('under') === 'routes') === (back.href === ROUTES_TAB_EXPLORE_ROUTES);
+}
 
 /** The popular-routes heatmap: route pins, races, the heat and club pins. */
 export const POPULAR_ROUTES = '/explore?show=routes%2Craces%2Cheat&clubs=1';
@@ -39,7 +113,7 @@ export function legacyMapRedirect(pathname: string, params: URLSearchParams): st
 	switch (pathname) {
 		case '/routes': {
 			const tab = params.get('tab');
-			if (tab === 'explore') return carry(EXPLORE_ROUTES, params);
+			if (tab === 'explore') return carry(ROUTES_TAB_EXPLORE_ROUTES, params);
 			if (tab === 'heatmap') return POPULAR_ROUTES;
 			return null;
 		}

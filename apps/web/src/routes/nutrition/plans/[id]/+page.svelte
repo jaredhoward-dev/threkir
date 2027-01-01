@@ -157,8 +157,13 @@
 		{m('nutrition.plan.back')}
 	</a>
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="sr-only">{m('nutrition.loading')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="sr-only" role="status">{m('nutrition.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="load-error" role="alert" data-testid="plan-load-error">
 			<p>{m('nutrition.plan.loadFailed')}</p>

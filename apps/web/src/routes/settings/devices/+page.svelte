@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
-	import { deviceIdentity } from '#lib/settings/device_identity.ts';
+	import { DEVICE_ID_KEY, deviceIdentity } from '#lib/settings/device_identity.ts';
 	import {
 		isPushSupported,
 		pushPermission,
@@ -167,7 +167,7 @@
 		// device id, so the next write re-created the empty row.
 		if (isSelf) {
 			try {
-				localStore()?.removeItem('run_app.device_id');
+				localStore()?.removeItem(DEVICE_ID_KEY);
 			} catch (_) {
 				/* quota / access denied — noop */
 			}
@@ -422,9 +422,11 @@
 <div class="page">
 	<PageHeader kicker={m('shell.settings')} title={m('settingsDevices.title')} subtitle={m('settingsDevices.tagline')} />
 
-	{#if storageOff && !loading}
-		<p class="storage-off" role="status" data-testid="device-storage-off">{m('settingsDevices.storageOffNotice')}</p>
-	{/if}
+	<div aria-live="polite">
+		{#if storageOff && !loading}
+			<p class="storage-off" data-testid="device-storage-off">{m('settingsDevices.storageOffNotice')}</p>
+		{/if}
+	</div>
 
 	{#if loading}
 		<div class="skeleton-stack" aria-hidden="true">

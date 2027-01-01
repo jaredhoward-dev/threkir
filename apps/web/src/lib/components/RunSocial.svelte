@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { charLimit } from '#lib/util/char_limit.svelte.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { formatRelativeTime } from '#lib/format/time.ts';
 	import { currentLocale, m as t } from '#lib/i18n/store.svelte.ts';
@@ -74,6 +74,9 @@
 	let mentionStart = $state(0);
 	let mentionCaret = $state(0);
 	let mentionPeople = $state<PeopleSuggestion[]>([]);
+	let mentionFailed = $state(false);
+	let mentionRetrying = $state(false);
+	let mentionInput: HTMLInputElement | HTMLTextAreaElement | null = null;
 	let mentionSeq = 0;
 
 	let isOwn = $derived(auth.user?.id === runOwnerId);
@@ -183,8 +186,12 @@
 	}
 
 	function closeMentions() {
+		mentionSeq++;
 		mentionField = null;
 		mentionPeople = [];
+		mentionFailed = false;
+		mentionRetrying = false;
+		mentionInput = null;
 	}
 
 	async function onMentionInput(field: 'comment' | 'reply', el: HTMLInputElement | HTMLTextAreaElement) {
@@ -198,11 +205,40 @@
 		mentionField = field;
 		mentionStart = q.start;
 		mentionCaret = caret;
+		mentionInput = el;
 		// § 269's search: the opt-out, minor and block filters all apply, so the
-		// picker never offers someone People search would not.
-		const found = await searchPeople(`@${q.query}`, 8).catch(() => []);
-		if (seq !== mentionSeq) return;
-		mentionPeople = found.filter((p) => p.handle);
+		// picker never offers someone People search would not. A search that
+		// fails (the block list unread included) offers nobody and says so.
+		try {
+			const found = await searchPeople(`@${q.query}`, 8);
+			if (seq !== mentionSeq) return;
+			mentionPeople = found.filter((p) => p.handle);
+			mentionFailed = false;
+		} catch (e) {
+			if (seq !== mentionSeq) return;
+			console.error('mention search failed', e);
+			mentionPeople = [];
+			mentionFailed = true;
+		}
+	}
+
+	// The sentence leaves the live region while the search runs again, so a
+	// second failure puts it back and is announced; text that never changed
+	// would be silent.
+	async function retryMentions() {
+		if (!mentionInput || mentionField === null || mentionRetrying) return;
+		mentionRetrying = true;
+		await tick();
+		try {
+			if (mentionInput && mentionField !== null) await onMentionInput(mentionField, mentionInput);
+		} finally {
+			mentionRetrying = false;
+		}
+	}
+
+	function toggleReply(commentId: string) {
+		replyTo = replyTo === commentId ? null : commentId;
+		closeMentions();
 	}
 
 	function pickMention(person: PeopleSuggestion) {
@@ -432,7 +468,7 @@
 						<p>{@render body(comment.body)}</p>
 						{@render likeButton(comment)}
 						{#if auth.loggedIn}
-							<button class="link-btn" type="button" data-reply={comment.id} onclick={() => (replyTo = replyTo === comment.id ? null : comment.id)}>
+							<button class="link-btn" type="button" data-reply={comment.id} onclick={() => toggleReply(comment.id)}>
 								{t('runSocial.reply')}
 							</button>
 						{/if}
@@ -502,7 +538,7 @@
 										oninput={(e) => onMentionInput('reply', e.currentTarget)}
 										onkeydown={onMentionKeydown}
 									/>
-									{#if mentionField === 'reply'}{@render mentionList()}{/if}
+									{@render mentionList('reply')}
 								</div>
 								<button class="btn btn-primary btn-sm" type="submit" aria-disabled={!replyBody.trim() || posting}>
 									{posting ? t('runSocial.posting') : t('runSocial.reply')}
@@ -526,7 +562,7 @@
 						oninput={(e) => onMentionInput('comment', e.currentTarget)}
 						onkeydown={onMentionKeydown}
 					></textarea>
-					{#if mentionField === 'comment'}{@render mentionList()}{/if}
+					{@render mentionList('comment')}
 				</div>
 				<button class="btn btn-primary" type="submit" aria-disabled={!draftBody.trim() || posting}>
 					{posting ? t('runSocial.posting') : t('runSocial.post')}
@@ -561,8 +597,9 @@
 	</button>
 {/snippet}
 
-{#snippet mentionList()}
-	{#if mentionPeople.length > 0}
+{#snippet mentionList(field: 'comment' | 'reply')}
+	{const failed = $derived(mentionField === field && mentionFailed)}
+	{#if mentionField === field && mentionPeople.length > 0}
 		<div class="mention-list" role="group" aria-label={t('runSocial.mentionSuggestions')} data-testid="mention-suggestions">
 			{#each mentionPeople as person (person.id)}
 				<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => pickMention(person)}>
@@ -573,6 +610,15 @@
 			{/each}
 		</div>
 	{/if}
+	<!-- Mounted with the field, before any failure: a live region announces
+	     what changes inside it, not its own arrival (decisions § 736). Retry
+	     sits outside it so the announcement is the sentence alone. -->
+	<div class={['mention-failed', { shown: failed }]} data-testid="mention-failed">
+		<span role="status" aria-live="polite">{#if failed && !mentionRetrying}{t('runSocial.mentionSearchFailed')}{/if}</span>
+		{#if failed}
+			<button type="button" class="mention-retry" onclick={handsFocus(retryMentions, () => mentionInput)}>{t('runSocial.mentionRetry')}</button>
+		{/if}
+	</div>
 {/snippet}
 
 <ReportDialog
@@ -591,6 +637,7 @@
 
 	.kudos-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding-bottom: var(--space-sm);
@@ -755,6 +802,39 @@
 		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 	}
 
+	.mention-failed.shown {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.5rem;
+		margin-top: 0.25rem;
+		color: var(--color-text);
+		font-size: 0.85rem;
+	}
+
+	.mention-failed.shown [role='status'] {
+		flex: 1 1 10rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.mention-retry {
+		min-height: var(--tap-target-min);
+		padding: 0.25rem 0.5rem;
+		border: none;
+		background: none;
+		color: var(--color-primary);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+		border-radius: var(--radius-sm);
+	}
+
+	.mention-retry:hover,
+	.mention-retry:focus-visible {
+		background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+	}
+
 	.mention-name {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -893,6 +973,10 @@
 		display: flex;
 		gap: var(--space-sm);
 		margin-top: var(--space-sm);
+	}
+
+	.reply-form > button {
+		align-self: flex-start;
 	}
 
 	.reply-form input {

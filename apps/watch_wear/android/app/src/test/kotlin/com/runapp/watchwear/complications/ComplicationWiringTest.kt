@@ -112,6 +112,76 @@ class ComplicationWiringTest {
     }
 
     @Test
+    fun `a run deleted elsewhere is asked about after the drain, and a failure is caught`() {
+        val ask = Regex("""private suspend fun forgetLastRunIfDeletedElsewhere\(\)\s*\{[\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no forgetLastRunIfDeletedElsewhere in RunViewModel")
+        assertTrue("the read is auxiliary: it must catch", ask.contains("catch (e: Throwable)"))
+        assertTrue("and must report what it caught", ask.contains("Log.w("))
+        assertTrue("a queued run must be left to the drain", ask.contains("store.queue.first()"))
+        assertTrue("it re-reads the face only through the guarded push", ask.contains("ActiveRunComplicationService.requestUpdate("))
+        assertTrue("and the tile", ask.contains("ActiveRunTileService.requestUpdate("))
+
+        assertTrue(
+            "a sign-out ending the check is not a failed read",
+            ask.indexOf("catch (e: CancellationException)") in 0 until ask.indexOf("catch (e: Throwable)"),
+        )
+        assertTrue("the summary screen forgets the run too", ask.contains(".withoutDeletedRun("))
+
+        val calls = Regex("""\n\s+checkLastRunDeletedElsewhere\(""").findAll(viewModel).toList()
+        // The cached session, the phone's current one, a pushed one, and the Sync chip.
+        assertEquals(4, calls.size)
+        for (call in calls) {
+            val before = viewModel.substring(0, call.range.first).trimEnd().lines().takeLast(2).joinToString("\n")
+            assertTrue(
+                "the question follows a drain, so an upload still owed is settled first: $before",
+                before.contains("drainQueue("),
+            )
+        }
+    }
+
+    @Test
+    fun `the deleted-run check is its own job, one at a time, ended by a sign-out`() {
+        val launcher = Regex("""private fun checkLastRunDeletedElsewhere\([\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no checkLastRunDeletedElsewhere in RunViewModel")
+        assertTrue("it runs through the one-at-a-time launcher", launcher.contains("lastRunCheck.launch {"))
+        assertTrue("which is where the read is made", launcher.contains("forgetLastRunIfDeletedElsewhere()"))
+        assertEquals(
+            "no caller waits on the read itself",
+            1,
+            Regex("""\n\s+forgetLastRunIfDeletedElsewhere\(\)""").findAll(viewModel).count(),
+        )
+        assertTrue(
+            "the launcher's jobs are guarded like every other launch",
+            viewModel.contains("private val lastRunCheck = OneAtATime { block -> launchGuarded(block) }"),
+        )
+        val teardown = Regex("""private suspend fun tearDownSession\(\)\s*\{[\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no tearDownSession in RunViewModel")
+        assertTrue(
+            "a sign-out ends the check before anything that can wait",
+            teardown.indexOf("lastRunCheck.cancel()") in 0 until teardown.indexOf("supabase.clearCredentials()"),
+        )
+    }
+
+    @Test
+    fun `the Sync chip renews an expired token before asking about a deleted run`() {
+        val launcher = Regex("""private fun checkLastRunDeletedElsewhere\([\s\S]*?\n    \}""")
+            .find(viewModel)?.value
+            ?: error("no checkLastRunDeletedElsewhere in RunViewModel")
+        val refresh = launcher.indexOf("refreshIfExpired(")
+        assertTrue("the token is renewed first", refresh in 0 until launcher.indexOf("forgetLastRunIfDeletedElsewhere()"))
+        assertTrue(
+            "a cancelled check's request runs on, and the next account's sign-in waits for that lock",
+            !launcher.contains("drainMutex.withLock"),
+        )
+        val sync = Regex("""fun sync\(\)\s*\{[\s\S]*?\n    \}""").find(viewModel)?.value
+            ?: error("no sync() in RunViewModel")
+        assertTrue(sync.contains("checkLastRunDeletedElsewhere(refreshFirst = true)"))
+    }
+
+    @Test
     fun `the request path makes no network call`() {
         for (banned in listOf("SupabaseClient", "OkHttp", "okhttp3", "fetch")) {
             assertTrue("the complication answers from local state only: found $banned", !service.contains(banned))

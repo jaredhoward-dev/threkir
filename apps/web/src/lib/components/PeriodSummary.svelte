@@ -298,8 +298,13 @@
 		<ThisWeekStrip activities={sourceRuns ?? []} weekStart={weekStartDay} />
 	{/if}
 
+	<div class="live-region" role="status">
+		{#if pending}
+			<p class="muted">{m('periodSummary.loadingHistory')}</p>
+		{/if}
+	</div>
 	{#if pending}
-		<p class="muted" role="status">{m('periodSummary.loadingHistory')}</p>
+		<!-- Said in the live region above. -->
 	{:else if fullHistoryFailed}
 		<p class="load-error" role="alert" data-testid="period-summary-load-error">
 			{m('periodSummary.historyFailed')}

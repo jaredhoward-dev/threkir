@@ -35,7 +35,7 @@
 </script>
 
 <section class="import-result" data-testid="strava-import-result">
-	<h3 role="status">{m('settingsIntegrations.stravaResultTitle')}</h3>
+	<h3>{m('settingsIntegrations.stravaResultTitle')}</h3>
 	<ul class="counts">
 		<li>{m('settingsIntegrations.stravaResultAdded', { count: result.imported })}</li>
 		{#if result.skipped > 0}

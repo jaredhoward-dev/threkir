@@ -4,6 +4,10 @@
 	// given (decisions § 2514). Heart rate and the food log are kept only with
 	// health-data consent; the consent itself is the checkbox on the Account
 	// page, so this links there rather than asking again in place.
+	// It carries no live role of its own: a region that arrives with its text
+	// announces nothing (decisions § 736). The caller mounts one around it, or,
+	// when the notice is part of a card that arrives whole (StravaImportResult),
+	// says the message in a standing region of its own.
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	interface Props {
@@ -13,7 +17,7 @@
 	let { message, testid = 'health-consent-notice' }: Props = $props();
 </script>
 
-<p class="health-consent-notice" role="status" data-testid={testid}>
+<p class="health-consent-notice" data-testid={testid}>
 	<span class="material-symbols" aria-hidden="true">favorite</span>
 	<span>
 		{message}

@@ -89,7 +89,7 @@
 	<main class="invite-main" id="main-content" aria-live="polite">
 		{#if status === 'loading'}
 			<section class="invite-card">
-				<p class="muted" role="status">{m('challengeJoin.loading')}</p>
+				<p class="muted">{m('challengeJoin.loading')}</p>
 			</section>
 		{:else if status === 'loadFailed'}
 			<section class="invite-card" data-testid="challenge-join-load-failed">
@@ -158,7 +158,7 @@
 					</div>
 				{/if}
 				{#if joinError}
-					<p class="error" role="alert">{joinError}</p>
+					<p class="error">{joinError}</p>
 				{/if}
 			</section>
 		{/if}

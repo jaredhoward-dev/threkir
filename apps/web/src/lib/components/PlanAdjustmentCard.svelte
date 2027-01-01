@@ -287,6 +287,16 @@
 	}
 </script>
 
+<div class="live-region" role="status">
+	{#if active && checkFailed && !view && !wouldLine}
+		<p class="plan-adjust-pro" data-testid="plan-adjust-failed">
+			<span>{m('planAdjust.checkFailed')}</span>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => check())}>
+				{m('planAdjust.retry')}
+			</button>
+		</p>
+	{/if}
+</div>
 {#if active && view}
 	<section class="plan-adjust" aria-labelledby="plan-adjust-title" data-testid="plan-adjust-card">
 		<span class="material-symbols plan-adjust-icon" aria-hidden="true">event_repeat</span>
@@ -323,13 +333,6 @@
 {:else if active && wouldLine}
 	<p class="plan-adjust-pro">
 		<ProUpsellLink message={wouldLine} testid="plan-adjust-pro-line" />
-	</p>
-{:else if active && checkFailed}
-	<p class="plan-adjust-pro" role="status" data-testid="plan-adjust-failed">
-		<span>{m('planAdjust.checkFailed')}</span>
-		<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => check())}>
-			{m('planAdjust.retry')}
-		</button>
 	</p>
 {/if}
 

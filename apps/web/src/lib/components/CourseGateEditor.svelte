@@ -309,12 +309,14 @@
 						</button>
 					{/if}
 				</div>
-				{#each warnings[which] as w (w)}
-					<p class="warn" role="status" data-testid="course-gate-warning-{w}">
-						<span class="material-symbols" aria-hidden="true">warning</span>
-						{WARNING_COPY[w]()}
-					</p>
-				{/each}
+				<div class="live-region" role="status">
+					{#each warnings[which] as w (w)}
+						<p class="warn" data-testid="course-gate-warning-{w}">
+							<span class="material-symbols" aria-hidden="true">warning</span>
+							{WARNING_COPY[w]()}
+						</p>
+					{/each}
+				</div>
 			</div>
 		{/each}
 	</div>

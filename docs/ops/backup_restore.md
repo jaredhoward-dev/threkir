@@ -22,8 +22,22 @@ date it goes, what is inside, the Strava steps), failed (the reason in words
 and Try again) and expired (Make a new one). A request the service refuses
 before a job exists (the hourly limit, an expired session) is a failure that
 stays on the screen, except that it never hides a download that is building
-or ready; beside one of those the refusal is a toast on web and a banner on the
-phone. `downloadPrimary` names the one filled button each state has. The phone
+or ready; beside one of those the refusal is a lasting line, with its own Try
+again on web (decisions § 3638) and until the next request on the phone
+(decisions § 3636). A failed "A list of my runs" stays too, on web (decisions
+§ 3626) and on the phone (§ 3636): in the failed state with Try again, which
+repeats the list, or as a line under a download that is building or ready,
+with its own Try again on web. On web a full backup or a JSON file that
+fails under Other formats stays as a line with Try again beside those buttons,
+and never turns the main card into a failed one. Where each web failure shows and
+what its Try again repeats is `failurePlace`, `retryRequest` and
+`cardRetryRequest` in the web-only `backup/download_failures.ts`: a line's Try
+again repeats the request that failed, and the card's repeats only a failure the
+card shows, so with a failed job on the card and a JSON file or full backup
+failed under Other formats it asks for a new server export. Try again does
+nothing while any download is running. The web card and its lines sit inside a live region that is on the page
+before it has anything to say, and Other formats has one of its own, so each
+failure is announced (decisions § 736). `downloadPrimary` names the one filled button each state has. The phone
 says Save to my phone, and a stalled build there offers Try again like any
 other failure. When
 `PUBLIC_EXPORT_HUB_URL` is unset the screen has no job to watch: Everything

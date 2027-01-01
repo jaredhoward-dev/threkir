@@ -213,21 +213,23 @@
 		ongrip={() => onlist(!listOpen)}
 		bind:cover={sheetHeight}
 	>
-		{#if note}
-			<div class="note" role="status" data-testid="{idPrefix}-note">
-				<p>{note}</p>
-				{#if noteAction}
-					<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(noteAction.run, [`[data-testid="${idPrefix}-note-action"]`, ...sheetTargets])} data-testid="{idPrefix}-note-action">
-						{noteAction.label}
-					</button>
-				{/if}
-				{#if ondismissnote}
-					<button type="button" class="close" aria-label={m('modal.close')} onclick={handsFocus(ondismissnote, sheetTargets)}>
-						<span class="material-symbols" aria-hidden="true">close</span>
-					</button>
-				{/if}
-			</div>
-		{/if}
+		<div class="live-region" role="status">
+			{#if note}
+				<div class="note" data-testid="{idPrefix}-note">
+					<p>{note}</p>
+					{#if noteAction}
+						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(noteAction.run, [`[data-testid="${idPrefix}-note-action"]`, ...sheetTargets])} data-testid="{idPrefix}-note-action">
+							{noteAction.label}
+						</button>
+					{/if}
+					{#if ondismissnote}
+						<button type="button" class="close" aria-label={m('modal.close')} onclick={handsFocus(ondismissnote, sheetTargets)}>
+							<span class="material-symbols" aria-hidden="true">close</span>
+						</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
 		{#if results && sheet !== 'selected'}
 			<div class="results" data-testid="{idPrefix}-results">{@render results()}</div>
 		{/if}

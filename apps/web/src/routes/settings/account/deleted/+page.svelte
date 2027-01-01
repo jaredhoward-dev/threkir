@@ -189,8 +189,12 @@
 
 	<!-- Takes focus when the control that had it is gone (the last row, Retry). -->
 	<div class="content" bind:this={content} tabindex="-1" role="group" aria-label={m('recentlyDeleted.title')}>
+		<div class="live-region" role="status">
+			{#if view === 'loading'}
+				<p class="visually-hidden">{m('shell.loading')}</p>
+			{/if}
+		</div>
 		{#if view === 'loading'}
-			<p class="visually-hidden" role="status">{m('shell.loading')}</p>
 			<div class="items" aria-hidden="true">
 				{#each [0, 1, 2] as i (i)}<SkeletonBlock height="9rem" radius="var(--radius-lg)" />{/each}
 			</div>

@@ -139,7 +139,7 @@ test('a finished race still reads its results, for a time, and says when it has 
 	const ask = LIVE_EVENT.slice(LIVE_EVENT.indexOf('async function askFinished()'));
 	assert.match(ask.slice(0, 500), /readRace\(\),[\s\S]*resultsRefetcher\?\.runNow\(\)/);
 	assert.match(LIVE_EVENT, /onEnd: \(\) => \(resultsPollEnded = true\)/);
-	assert.match(LIVE_EVENT, /\{:else if resultsPollEnded\}/);
+	assert.match(LIVE_EVENT, /\{#if resultsPollEnded && !resultsFailed\}/);
 	assert.match(eventPage, /raceStatusNow === 'running' \|\| raceStatusNow === 'finished'/);
 	assert.match(eventPage, /lastMs: finished \? RACE_RESULTS_POLL_FOR_MS : undefined,/);
 	assert.match(eventPage, /lastTries: RACE_RESULTS_LAST_TRIES,/);

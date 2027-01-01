@@ -897,56 +897,54 @@ class _RaceListingFormState extends State<_RaceListingForm> {
     return AlertDialog(
       scrollable: true,
       title: Text(l.racesEditorTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FieldColumn(children: [
-              TextField(
-                controller: _name,
-                buildCounter: charLimitCounter(_name, 120, onlyOver: true),
-                decoration: InputDecoration(labelText: l.racesFieldName),
-                onChanged: (_) => setState(() {}),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FieldColumn(children: [
+            TextField(
+              controller: _name,
+              buildCounter: charLimitCounter(_name, 120, onlyOver: true),
+              decoration: InputDecoration(labelText: l.racesFieldName),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _date,
+              readOnly: true,
+              onTap: _pickDate,
+              decoration: InputDecoration(
+                labelText: l.racesFieldDate,
+                suffixIcon: const Icon(Icons.calendar_today),
               ),
-              TextField(
-                controller: _date,
-                readOnly: true,
-                onTap: _pickDate,
-                decoration: InputDecoration(
-                  labelText: l.racesFieldDate,
-                  suffixIcon: const Icon(Icons.calendar_today),
-                ),
+            ),
+            TextField(
+              controller: _distance,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: typedDecimalInputFormatters,
+              decoration: InputDecoration(
+                labelText: l.racesFieldDistance,
+                suffixText: UnitFormat.distanceLabel(activeDistanceUnit),
               ),
-              TextField(
-                controller: _distance,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: typedDecimalInputFormatters,
-                decoration: InputDecoration(
-                  labelText: l.racesFieldDistance,
-                  suffixText: UnitFormat.distanceLabel(activeDistanceUnit),
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
-              TextField(
-                controller: _location,
-                buildCounter:
-                    charLimitCounter(_location, 80, onlyOver: true),
-                decoration: InputDecoration(labelText: l.racesFieldLocation),
-              ),
-              TextField(
-                controller: _entryUrl,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(labelText: l.racesFieldEntryUrl, hintText: 'https://'),
-              ),
-              TextField(
-                controller: _resultsUrl,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(labelText: l.racesFieldResultsUrl, hintText: 'https://'),
-              ),
-            ]),
-          ],
-        ),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _location,
+              buildCounter:
+                  charLimitCounter(_location, 80, onlyOver: true),
+              decoration: InputDecoration(labelText: l.racesFieldLocation),
+            ),
+            TextField(
+              controller: _entryUrl,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(labelText: l.racesFieldEntryUrl, hintText: 'https://'),
+            ),
+            TextField(
+              controller: _resultsUrl,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(labelText: l.racesFieldResultsUrl, hintText: 'https://'),
+            ),
+          ]),
+        ],
       ),
       actions: [
         TextButton(
@@ -1134,52 +1132,50 @@ class _RaceImportFormState extends State<_RaceImportForm> {
     return AlertDialog(
       scrollable: true,
       title: Text(widget.race.name),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_provider case final spec?) ...[
-              if (_available == true) ...[
-                Text(l.racesRunSignUpBibHint,
-                    style: Theme.of(context).textTheme.bodySmall),
-                FilledButton(
-                  onPressed: _canProviderImport ? _providerImport : null,
-                  child: Text(l.racesImportResult),
-                ),
-              ] else if (_available == false)
-                Text(
-                  raceProviderLabels(l)[spec.provider]?.unavailable ??
-                      l.racesImportFailed,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-            ],
-            const SizedBox(height: 8),
-            Text(l.racesPasteResultHint, style: Theme.of(context).textTheme.bodySmall),
-            FieldColumn(children: [
-              TextField(
-                controller: _bib,
-                decoration: InputDecoration(labelText: l.racesBib),
-                onChanged: (_) => setState(() {}),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_provider case final spec?) ...[
+            if (_available == true) ...[
+              Text(l.racesRunSignUpBibHint,
+                  style: Theme.of(context).textTheme.bodySmall),
+              FilledButton(
+                onPressed: _canProviderImport ? _providerImport : null,
+                child: Text(l.racesImportResult),
               ),
-              TextField(
-                controller: _chip,
-                decoration: InputDecoration(labelText: l.racesChipTime, hintText: '1:47:23'),
-                onChanged: (_) => setState(() {}),
+            ] else if (_available == false)
+              Text(
+                raceProviderLabels(l)[spec.provider]?.unavailable ??
+                    l.racesImportFailed,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-              TextField(
-                controller: _gun,
-                decoration: InputDecoration(labelText: l.racesGunTime, hintText: '1:48:01'),
-                onChanged: (_) => setState(() {}),
-              ),
-              TextField(
-                controller: _place,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l.racesOverallPlace),
-              ),
-            ]),
           ],
-        ),
+          const SizedBox(height: 8),
+          Text(l.racesPasteResultHint, style: Theme.of(context).textTheme.bodySmall),
+          FieldColumn(children: [
+            TextField(
+              controller: _bib,
+              decoration: InputDecoration(labelText: l.racesBib),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _chip,
+              decoration: InputDecoration(labelText: l.racesChipTime, hintText: '1:47:23'),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _gun,
+              decoration: InputDecoration(labelText: l.racesGunTime, hintText: '1:48:01'),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _place,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: l.racesOverallPlace),
+            ),
+          ]),
+        ],
       ),
       actions: [
         TextButton(

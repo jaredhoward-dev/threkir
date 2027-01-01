@@ -134,7 +134,7 @@ test('a saved RSVP keeps its page when the re-read fails', () => {
 	assert.match(read(EVENT_PAGE), /if \(inPlace && event && activeInstance\) \{\s*await reloadInstance\(\);\s*detailsError \?\?= copy;/);
 	const run = read('routes/events/[id]/GroupRunView.svelte');
 	assert.match(run, /event = \{ \.\.\.answered, viewer_rsvp_known: false \};/);
-	assert.match(run, /\{#if myId && !event\.viewer_rsvp_known\}/);
+	assert.match(run, /\{#if unread\.answer\}/);
 });
 
 test('a failed public results read is not "no such event"', () => {
@@ -310,6 +310,28 @@ test('a run whose gear could not be read has no editor, since saving replaces th
 
 test("the Coach's plan edit is not graded on runs that could not be read", () => {
 	assert.match(read('lib/components/CoachPlanEditCard.svelte'), /fetchRuns\(\{ limit: 50, throwOnError: true \}\)/);
+});
+
+test('people search and suggestions show no one when the block list cannot be read', () => {
+	const start = source.indexOf('async function keepVisiblePeople(');
+	assert.ok(start >= 0, 'Could not locate keepVisiblePeople — rename?');
+	const filter = source.slice(start, source.indexOf('\n}\n', start));
+	assert.match(filter, /supabase\.rpc\('visible_people', \{/);
+	assert.doesNotMatch(filter, /user_blocks\)/, 'the table shows only the viewer\'s own blocks');
+	assert.match(filter, /if \(error\) throw dbError\(error\);/);
+	assert.doesNotMatch(filter, /if \(error\) return/);
+
+	const hydrateStart = source.indexOf('async function hydratePeopleSuggestions(');
+	const hydrate = source.slice(hydrateStart, source.indexOf('\n}\n', hydrateStart));
+	before(hydrate, 'await keepVisiblePeople(ids)', ".from('user_profiles')");
+	for (const name of ['searchPeople', 'fetchSuggestedPeople']) {
+		assert.match(body(name), /hydratePeopleSuggestions\(/, name);
+		assert.doesNotMatch(body(name), /hydratePeopleSuggestions\([^)]*\)\.catch/, name);
+	}
+
+	const people = read('lib/components/SocialPeople.svelte');
+	before(people, '{:else if searchError !== null}', '{:else if results.length === 0}');
+	assert.match(people, /catch \(e\) \{\s*if \(gen === searchGen\) \{\s*results = \[\];\s*searchError = /);
 });
 
 test('people lists and the run race card say a read failed', () => {
@@ -784,6 +806,18 @@ test('a second read that failed is not an answer of none', () => {
 	assert.match(body('fetchEffortsForRunWithError'), /if \(segmentsError\) return \{ efforts: \[\], error: dbError\(segmentsError\) \};/);
 	assert.match(body('fetchPendingEventResultClaims'), /if \(profilesError\) throw dbError\(profilesError\);/);
 	assert.match(body('fetchSessionPlans'), /if \(membershipsError\) throw dbError\(membershipsError\);/);
+});
+
+test('a club page says when it could not read which dates were called off, on both tabs that name a next date', () => {
+	assert.match(source, /cancellations_known: exceptionsError == null/);
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	assert.match(page, /const cancellationsUnread = \$derived\(eventsError === null && upcoming\.some\(\(e\) => !e\.cancellations_known\)\);/);
+	assert.match(
+		page,
+		/\{#snippet cancellationsNote\(\)\}\s*\{#if cancellationsUnread\}[\s\S]{0,200}tr\('clubHome\.cancellationsUnread'\)[\s\S]{0,300}readEvents\(club!\.id\)[\s\S]{0,200}tr\('clubHome\.retry'\)/,
+	);
+	before(page, "{#if tab === 'feed'}\n\t\t\t{@render cancellationsNote()}", '<div class="next-event-card">');
+	before(page, "{:else if tab === 'events'}", "{@render cancellationsNote()}\n\t\t\t{#if upcoming.length > 0}\n\t\t\t\t<SectionHeader label={tr('clubHome.upcoming')}");
 });
 
 test('a club page says what it could not read about its events, replies and invite link', () => {

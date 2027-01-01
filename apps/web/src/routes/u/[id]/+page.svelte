@@ -797,8 +797,9 @@
 			</div>
 		</header>
 
+		<!-- An alert: it arrives with the profile (decisions § 736). -->
 		{#if blockCheckFailed}
-			<p class="check-failed" role="status" data-testid="profile-block-unknown">
+			<p class="check-failed" role="alert" data-testid="profile-block-unknown">
 				{m('profile.blockCheckFailed')}
 				<button
 					type="button"

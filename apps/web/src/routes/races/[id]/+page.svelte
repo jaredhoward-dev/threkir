@@ -607,6 +607,11 @@
 
 		<section class="section" aria-labelledby="race-runs-heading">
 			<h2 id="race-runs-heading">{m('races.detailYourRuns')}</h2>
+			<div class="live-region" role="status">
+				{#if runs === null && !runsFailed}
+					<p class="hint" data-testid="race-detail-runs-loading">{m('runs.loadingRuns')}</p>
+				{/if}
+			</div>
 			{#if runsFailed}
 				<div class="state load-error" role="alert" data-testid="race-detail-runs-error">
 					<span>{m('races.detailRunsFailed')}</span>
@@ -619,7 +624,7 @@
 					</button>
 				</div>
 			{:else if runs === null}
-				<p class="hint" role="status" data-testid="race-detail-runs-loading">{m('runs.loadingRuns')}</p>
+				<!-- Said in the live region above. -->
 			{:else if runs.length === 0}
 				<p class="hint" data-testid="race-detail-no-runs">{m('races.detailNoRuns')}</p>
 			{:else}

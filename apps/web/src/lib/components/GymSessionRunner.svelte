@@ -558,19 +558,21 @@
 </script>
 
 <div class="runner" data-testid="gym-session-runner">
-	{#if finishedElsewhere}
-		<p class="leave-message" role="status" data-testid="gym-finished-elsewhere">
-			{t('gym.session.finishedElsewhere')}
-		</p>
-	{:else if missing}
-		<p class="leave-message" role="status" data-testid="gym-session-missing">
-			{t('gym.session.missing')}
-		</p>
-	{:else if broughtBack}
-		<p class="leave-message" role="status" data-testid="gym-session-brought-back">
-			{t('gym.broughtBack')}
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if finishedElsewhere}
+			<p class="leave-message" data-testid="gym-finished-elsewhere">
+				{t('gym.session.finishedElsewhere')}
+			</p>
+		{:else if missing}
+			<p class="leave-message" data-testid="gym-session-missing">
+				{t('gym.session.missing')}
+			</p>
+		{:else if broughtBack}
+			<p class="leave-message" data-testid="gym-session-brought-back">
+				{t('gym.broughtBack')}
+			</p>
+		{/if}
+	</div>
 	{#if resting}
 		<RestTimer seconds={restSeconds} ondone={onRestDone} onskip={onRestSkip} />
 	{:else if !finished && currentStep}

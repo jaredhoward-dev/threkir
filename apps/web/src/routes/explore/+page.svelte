@@ -93,6 +93,7 @@
 		type MapFacets,
 		type MapLayerId,
 	} from '#lib/explore/map_browse.ts';
+	import { routeHrefFromExplore } from '#lib/explore/legacy_redirects.ts';
 	import { closestForView, listColumnView, type ListColumnView } from '#lib/explore/explore_list.ts';
 	import { ExploreOverlays, pinColour, type OverlayHit, type PinLayer } from '#lib/explore/explore_overlays.ts';
 	import { loadPersonalHeat, type PersonalHeat } from '#lib/explore/personal_heat.ts';
@@ -493,7 +494,7 @@
 				id: r.id,
 				name: r.name,
 				meta: routeMeta(r.distance_m, r.elevation_m, r.surface),
-				href: `/routes/${r.id}?from=explore`,
+				href: routeHrefFromExplore(r.id, page.url.searchParams),
 				lat: r.lat,
 				lng: r.lng,
 				runCount: r.run_count,
@@ -825,7 +826,7 @@
 				id: r.id,
 				name: r.name ?? '',
 				meta: routeMeta(r.distance_m ?? 0, r.elevation_m ?? null, r.surface ?? null),
-				href: `/routes/${r.id}?from=explore`,
+				href: routeHrefFromExplore(r.id, page.url.searchParams),
 				lat: pts[0].lat,
 				lng: pts[0].lng,
 				line,
@@ -1288,9 +1289,11 @@
 {/snippet}
 
 {#snippet searchResults()}
-	{#if searching}
-		<p class="search-note" role="status">{m('routeExplorer.searchingStatus')}</p>
-	{/if}
+	<div aria-live="polite">
+		{#if searching}
+			<p class="search-note">{m('routeExplorer.searchingStatus')}</p>
+		{/if}
+	</div>
 	{#if on.includes('routes')}
 		<h3 class="sub">{m('explore.searchRoutesHeading')}</h3>
 		{#if routesSearchFailed}

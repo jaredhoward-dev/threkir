@@ -32,6 +32,7 @@
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
 	import { ReadOrder } from '#lib/runs/change_reads.ts';
 	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { unreadEventReads } from '#lib/social/event_unread.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -109,6 +110,9 @@
 			: []),
 	]);
 	const going = $derived(event?.viewer_rsvp === 'going');
+	const unread = $derived(
+		event ? unreadEventReads(event, { signedIn: !!myId }) : { count: false, answer: false, calledOff: false },
+	);
 	const recurrence = $derived(
 		event ? describeRecurrence(event.recurrence_freq, event.recurrence_byday, m, currentLocale()) : '',
 	);
@@ -340,6 +344,17 @@
 					<span data-testid="group-run-ended">{m('groupRun.ended')}</span>
 				{/if}
 			</p>
+			{#if unread.calledOff}
+				<div class="unread-row" role="alert" data-testid="group-run-cancellations-unread">
+					<span>{m('clubHome.cancellationsUnread')}</span>
+					<button
+						type="button"
+						class="btn btn-outline"
+						onclick={handsFocus(load, ['[data-testid="group-run-cancellations-unread"] button', '[data-testid="group-run-heading"]'])}
+						>{m('clubEvent.retry')}</button
+					>
+				</div>
+			{/if}
 			{#if event.distance_m != null || event.pace_target_sec}
 				<div class="metrics">
 					{#if event.distance_m != null}
@@ -389,10 +404,22 @@
 			<h2 id="group-run-rsvp-heading" class="visually-hidden">{m('groupRun.rsvpHeading')}</h2>
 			{#if event.attendee_count !== null}
 				<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
+			{:else if !unread.answer || !event.next_instance_start}
+				<div class="unread-row" role="alert" data-testid="group-run-going-unread">
+					<span>{m('clubHome.goingUnread')}</span>
+					<button
+						type="button"
+						class="btn btn-outline"
+						onclick={handsFocus(load, ['[data-testid="group-run-going-unread"] button', '[data-testid="group-run-going"]', '[data-testid="group-run-heading"]'])}
+						>{m('clubEvent.retry')}</button
+					>
+				</div>
 			{/if}
 			{#if event.next_instance_start}
-				{#if myId && !event.viewer_rsvp_known}
-					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">{m('clubEvent.instanceLoadError')}</p>
+				{#if unread.answer}
+					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">
+						{m(unread.count ? 'clubHome.goingUnread' : 'groupRun.answerUnread')}
+					</p>
 					<button
 						type="button"
 						class="btn btn-outline"
@@ -558,6 +585,13 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
+	}
+	.unread-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		color: var(--color-danger-text);
 	}
 	.count {
 		margin: 0;

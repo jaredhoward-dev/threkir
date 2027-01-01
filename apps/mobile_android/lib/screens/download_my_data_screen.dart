@@ -105,6 +105,19 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
   /// request.
   ({String format, String reason})? _refused;
 
+  /// Why the last "A list of my runs" was not made. It stays on the screen,
+  /// with Try again repeating the list, until the next request.
+  String? _listFailed;
+
+  /// Why the last Save to my phone or Share of a ready download failed, and
+  /// which of the two it was. It stays under the download, with Try again
+  /// repeating it, until the next request.
+  ({bool share, String reason})? _handOverFailed;
+
+  /// Why the finished full backup could not be handed to the share sheet. It
+  /// stays under the backup, with Try again, until the next try.
+  String? _backupShareFailed;
+
   FullBackupJob get _backupJob => widget.backupJob ?? FullBackupJob.instance;
 
   @override
@@ -144,6 +157,9 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       _size = null;
       _sizeFor = null;
       _refused = null;
+      _listFailed = null;
+      _handOverFailed = null;
+      _backupShareFailed = null;
     });
     _backupJob.clear();
     unawaited(_resumeExportJob());
@@ -244,6 +260,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     setState(() {
       _exportBusy = true;
       _refused = null;
+      _listFailed = null;
+      _handOverFailed = null;
     });
     try {
       final job = await client.enqueueExport(
@@ -295,14 +313,19 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     }
   }
 
-  /// A refused request stays on the screen with Try again. Beside a download
-  /// that is building or ready the screen keeps showing that one, so the
-  /// refusal is a banner there.
+  /// A refused request stays on the screen until the next one: with Try again
+  /// when nothing else is there, and as a line under a download that is
+  /// building or ready, which the screen keeps showing.
   void _showRefusal(String format, String reason) {
-    if (refusalShownOnScreen(_exportJob)) {
-      setState(() => _refused = (format: format, reason: reason));
+    setState(() => _refused = (format: format, reason: reason));
+  }
+
+  void _tryAgain() {
+    if (_busy || _exportBusy) return;
+    if (_listFailed != null) {
+      unawaited(_exportRunsCsv());
     } else {
-      showTopBanner(context, reason);
+      _askAgain();
     }
   }
 
@@ -385,7 +408,12 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     final client = _resolveExportClient();
     final token = _exportToken;
     if (client == null || token == null || _exportBusy) return;
-    setState(() => _exportBusy = true);
+    setState(() {
+      _exportBusy = true;
+      _refused = null;
+      _listFailed = null;
+      _handOverFailed = null;
+    });
     try {
       final job = await client.fetchLatestExportJob(accessToken: token);
       if (!mounted) return;
@@ -428,10 +456,11 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     } catch (e) {
       if (mounted) {
         debugPrint('export download failed: $e');
-        showTopBanner(
-          context,
-          l10n.settingsAccountExportDownloadFailed(friendlyError(l10n, e)),
-        );
+        setState(() => _handOverFailed = (
+              share: share,
+              reason: l10n
+                  .settingsAccountExportDownloadFailed(friendlyError(l10n, e)),
+            ));
       }
     } finally {
       if (mounted) setState(() => _exportBusy = false);
@@ -463,7 +492,12 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     final l10n = AppLocalizations.of(context);
     final store = widget.runStore;
     if (store == null || _busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _refused = null;
+      _listFailed = null;
+      _handOverFailed = null;
+    });
     try {
       final api = widget.apiClient;
       final rows = await runRowsForCsv(api: api, store: store);
@@ -490,14 +524,14 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       );
     } on AccountRunsUnread catch (e) {
       debugPrint('[DownloadMyDataScreen] CSV export: ${loggableMessage('$e')}');
-      if (mounted) showTopBanner(context, l10n.settingsAccountCsvReadFailed);
+      if (mounted) {
+        setState(() => _listFailed = l10n.settingsAccountCsvReadFailed);
+      }
     } catch (e) {
       debugPrint('[DownloadMyDataScreen] CSV export failed: $e');
       if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)),
-        );
+        setState(() => _listFailed =
+            l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -511,6 +545,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       showTopBanner(context, l10n.settingsAccountBackupSignInFirst);
       return;
     }
+    if (_backupShareFailed != null) setState(() => _backupShareFailed = null);
     final outcome = await _backupJob.start((onProgress) async {
       final tmp = await getTemporaryDirectory();
       return widget.createBackup?.call(onProgress) ??
@@ -530,6 +565,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
 
   Future<void> _shareBackup(BackupOutcome outcome) async {
     final l10n = AppLocalizations.of(context);
+    if (_backupShareFailed != null) setState(() => _backupShareFailed = null);
     try {
       await shareFilesFrom(
         context,
@@ -551,10 +587,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     } catch (e) {
       debugPrint('[DownloadMyDataScreen] backup share failed: $e');
       if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountBackupFailed(friendlyError(l10n, e)),
-        );
+        setState(() => _backupShareFailed =
+            l10n.settingsAccountBackupFailed(friendlyError(l10n, e)));
       }
     }
   }
@@ -608,7 +642,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     required bool filled,
     required VoidCallback onTap,
   }) {
-    final onPressed = _exportBusy ? null : onTap;
+    final onPressed = _exportBusy || _busy ? null : onTap;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: SizedBox(
@@ -665,6 +699,29 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     );
   }
 
+  /// A failure that stays on the page beside what it was about, announced
+  /// once, with its own outlined Try again.
+  List<Widget> _failureWithRetry(
+    AppLocalizations l10n, {
+    required Key key,
+    required Key retryKey,
+    required String text,
+    required VoidCallback onRetry,
+  }) =>
+      [
+        Semantics(
+          liveRegion: true,
+          child: _accountNotice(key: key, text: text),
+        ),
+        _stateButton(
+          key: retryKey,
+          icon: Icons.refresh,
+          label: l10n.dataDownloadTryAgain,
+          filled: false,
+          onTap: onRetry,
+        ),
+      ];
+
   /// How far the full backup is, or where its finished file is.
   List<Widget> _fullBackupState(AppLocalizations l10n) {
     final job = _backupJob;
@@ -682,16 +739,18 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     }
     final error = job.error;
     if (error != null) {
-      return [
-        _accountNotice(
-          key: const Key('backup-failed'),
-          text: l10n.settingsAccountBackupFailed(friendlyError(l10n, error)),
-        ),
-      ];
+      return _failureWithRetry(
+        l10n,
+        key: const Key('backup-failed'),
+        retryKey: const Key('backup-retry'),
+        text: l10n.settingsAccountBackupFailed(friendlyError(l10n, error)),
+        onRetry: _exportBackup,
+      );
     }
     final ready = job.ready;
     if (ready == null) return const [];
     final short = ready.localShortfall;
+    final shareFailed = _backupShareFailed;
     return [
       ListRow.action(
         key: const Key('backup-share'),
@@ -699,6 +758,14 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
         title: l10n.settingsAccountBackupSave,
         onTap: () => _shareBackup(ready),
       ),
+      if (shareFailed != null)
+        ..._failureWithRetry(
+          l10n,
+          key: const Key('backup-share-failed'),
+          retryKey: const Key('backup-share-retry'),
+          text: shareFailed,
+          onRetry: () => _shareBackup(ready),
+        ),
       _accountNotice(
         key: const Key('backup-on-device'),
         text: l10n.settingsAccountBackupOnDeviceNotice,
@@ -761,7 +828,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
       );
     }
     final job = _exportJob;
-    final screen = downloadScreen(job, _refused != null);
+    final unmade = _listFailed ?? _refused?.reason;
+    final screen = downloadScreen(job, unmade != null);
     final primary = downloadPrimary(screen);
     switch (screen.kind) {
       case DownloadScreenKind.idle:
@@ -819,6 +887,16 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
             onTap: () => _handOver(share: true),
           ),
         );
+        final handOver = _handOverFailed;
+        if (handOver != null) {
+          widgets.addAll(_failureWithRetry(
+            l10n,
+            key: const Key('account-export-save-failed'),
+            retryKey: const Key('account-export-save-retry'),
+            text: handOver.reason,
+            onRetry: () => _handOver(share: handOver.share),
+          ));
+        }
         if (screen.everything) widgets.add(_inside(l10n));
         widgets.add(
           ListRow.action(
@@ -859,7 +937,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
               }),
               text: switch (why) {
                 DownloadFailure.notStarted =>
-                  _refused?.reason ?? l10n.dataDownloadFailed,
+                  unmade ?? l10n.dataDownloadFailed,
                 DownloadFailure.tooLarge =>
                   l10n.settingsAccountExportTooLargeNotice,
                 DownloadFailure.stalled =>
@@ -875,9 +953,22 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
             icon: Icons.refresh,
             label: l10n.dataDownloadTryAgain,
             filled: primary == DownloadPrimary.retry,
-            onTap: _askAgain,
+            onTap: _tryAgain,
           ),
         );
+    }
+    if (unmade != null && !refusalShownOnScreen(job)) {
+      widgets.add(
+        Semantics(
+          liveRegion: true,
+          child: _accountNotice(
+            key: Key(_listFailed != null
+                ? 'list-export-failed'
+                : 'account-export-refused-line'),
+            text: unmade,
+          ),
+        ),
+      );
     }
     if (_exportStatusUnreadable) {
       widgets.add(
@@ -909,7 +1000,8 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final downloadIsPrimary =
-        downloadPrimary(downloadScreen(_exportJob, _refused != null)) ==
+        downloadPrimary(downloadScreen(
+                _exportJob, _refused != null || _listFailed != null)) ==
             DownloadPrimary.download;
     final onDownload = _busy ||
             _exportBusy ||

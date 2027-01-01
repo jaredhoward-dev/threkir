@@ -234,7 +234,7 @@
 </script>
 
 {#snippet linkNote()}
-	<p class="muted" role="status" data-testid="run-segment-efforts-link-check">
+	<p class="muted" data-testid="run-segment-efforts-link-check">
 		{linkCheck === 'slow' ? m('segmentEfforts.checkSlow') : m('segmentEfforts.checking')}
 	</p>
 {/snippet}
@@ -273,7 +273,9 @@
 			{/each}
 		</ul>
 	{/if}
-	{#if linkCheck !== 'settled'}{@render linkNote()}{/if}
+	<div class="live-region" role="status">
+		{#if linkCheck !== 'settled'}{@render linkNote()}{/if}
+	</div>
 	{#if catalogueFailed || (checkFailed && efforts.length === 0)}
 		<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
@@ -323,8 +325,11 @@
 	{/if}
 {:else}
 	<div data-testid="run-segment-efforts-note">
+		<div class="live-region" role="status">
+			{#if linkCheck !== 'settled'}{@render linkNote()}{/if}
+		</div>
 		{#if linkCheck !== 'settled'}
-			{@render linkNote()}
+			<!-- Said in the live region above. -->
 		{:else if untimed}
 			<p class="muted" data-testid="run-segment-efforts-untimed">{m('segmentEfforts.untimed')}</p>
 		{:else}
