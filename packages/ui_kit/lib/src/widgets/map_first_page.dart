@@ -459,12 +459,14 @@ class _MapFirstPageState extends State<MapFirstPage> {
   /// covers its top and the sheet), the controls show as many as fit, from
   /// the bottom up, so the one nearest the thumb (Near me) stays and none is
   /// drawn half under what covers the map; the rest return as the sheet is
-  /// lowered. The footer and the credit always show. Beside the sheet
-  /// ([columns]) nothing can be lowered, so the ones that do not fit stand in
-  /// further columns instead.
+  /// lowered. The footer and the credit always show. With no sheet over the
+  /// foot ([columns]) nothing can be lowered, so the ones that do not fit
+  /// stand in further columns instead; and with no sheet at all ([keepAll])
+  /// one taller than the map is still drawn.
   Widget _floating({
     required bool showControls,
     bool columns = false,
+    bool keepAll = false,
     double creditStart = 0,
   }) {
     final controls = widget.controls;
@@ -490,6 +492,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
       key: const ValueKey('map-first-controls'),
       pinned: pinned.length,
       columns: columns,
+      keepAll: keepAll,
       textDirection: Directionality.of(context),
       children: [
         for (final c in controls)
@@ -569,11 +572,10 @@ class _MapFirstPageState extends State<MapFirstPage> {
               Positioned(
                 left: 0,
                 right: 0,
-                top: beside ? covered + _topBarHeight : null,
+                top: covered + _topBarHeight,
                 bottom: 0,
                 child: Align(
                   alignment: Alignment.bottomCenter,
-                  heightFactor: beside ? null : 1,
                   child: Padding(
                     padding: span == null
                         ? chrome
@@ -585,7 +587,8 @@ class _MapFirstPageState extends State<MapFirstPage> {
                       removeBottom: standsOnSystemBar,
                       child: _floating(
                           showControls: true,
-                          columns: beside,
+                          columns: true,
+                          keepAll: !beside,
                           creditStart: creditStart),
                     ),
                   ),
@@ -813,24 +816,30 @@ class _MapFirstPageState extends State<MapFirstPage> {
 /// A control that does not fit is neither painted, hit nor read, rather than
 /// drawn half under what covers the map. Unbounded, every child shows. With
 /// [columns] the others that do not fit go on in a further column toward the
-/// start edge, while the width lasts.
+/// start edge, while the width lasts; with [keepAll] one too tall for any
+/// column is drawn all the same.
 class _FitFromBottom extends MultiChildRenderObjectWidget {
   const _FitFromBottom({
     super.key,
     required this.pinned,
     required this.columns,
+    required this.keepAll,
     required this.textDirection,
     required super.children,
   });
 
   final int pinned;
   final bool columns;
+  final bool keepAll;
   final TextDirection textDirection;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
       _RenderFitFromBottom(
-          pinned: pinned, columns: columns, textDirection: textDirection);
+          pinned: pinned,
+          columns: columns,
+          keepAll: keepAll,
+          textDirection: textDirection);
 
   @override
   void updateRenderObject(
@@ -838,6 +847,7 @@ class _FitFromBottom extends MultiChildRenderObjectWidget {
       renderObject
         ..pinned = pinned
         ..columns = columns
+        ..keepAll = keepAll
         ..textDirection = textDirection;
 }
 
@@ -852,9 +862,11 @@ class _RenderFitFromBottom extends RenderBox
   _RenderFitFromBottom({
     required int pinned,
     required bool columns,
+    required bool keepAll,
     required TextDirection textDirection,
   })  : _pinned = pinned,
         _columns = columns,
+        _keepAll = keepAll,
         _textDirection = textDirection;
 
   int _pinned;
@@ -868,6 +880,13 @@ class _RenderFitFromBottom extends RenderBox
   set columns(bool value) {
     if (value == _columns) return;
     _columns = value;
+    markNeedsLayout();
+  }
+
+  bool _keepAll;
+  set keepAll(bool value) {
+    if (value == _keepAll) return;
+    _keepAll = value;
     markNeedsLayout();
   }
 
@@ -913,7 +932,8 @@ class _RenderFitFromBottom extends RenderBox
       c.layout(_columns ? BoxConstraints(maxWidth: width) : each,
           parentUsesSize: true);
       if (full) continue;
-      if (used + c.size.height > constraints.maxHeight) {
+      if (used + c.size.height > constraints.maxHeight &&
+          !(_keepAll && used == foot)) {
         full = !_columns || used == foot;
         if (full) continue;
         inFromEnd += columnWidth - _gutters + MapControlSeat.gap;

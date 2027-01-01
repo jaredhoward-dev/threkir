@@ -407,6 +407,33 @@ void main() {
     });
   }
 
+  for (final panel in const [null, SizedBox(height: 150)]) {
+    testWidgets('on a map too low for one column of controls every one is '
+        'whole and takes a tap, '
+        '${panel == null ? 'nothing below' : 'above a panel'}', (tester) async {
+      await _pump(
+        tester,
+        size: Size(320, panel == null ? 250 : 360),
+        MapFirstPage(
+          appBar: AppBar(toolbarHeight: 56),
+          map: _map,
+          controls: [
+            for (final label in const ['a', 'b', 'c'])
+              MapRoundButton(icon: Icons.add, label: label, onPressed: () {}),
+          ],
+          attribution: const SizedBox(height: 20),
+          panel: panel,
+        ),
+      );
+      final map = tester.getRect(find.byKey(const ValueKey('map')));
+      for (final label in const ['a', 'b', 'c']) {
+        final control = tester.getRect(find.byTooltip(label));
+        expect(control.top, greaterThanOrEqualTo(map.top), reason: label);
+        expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+      }
+    });
+  }
+
   for (final direction in TextDirection.values) {
     testWidgets('beside a sheet only the credit keeps clear of a docked button, '
         'at its side, ${direction.name}', (tester) async {
