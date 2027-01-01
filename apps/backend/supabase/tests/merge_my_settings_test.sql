@@ -445,7 +445,7 @@ select is(pg_temp.pref('privacy_default')::text || coalesce(pg_temp.pref('body_w
 select is((pg_temp.numbered('{"privacy_default": "public"}', 200, 'uD', 1)) -> 'not_applied', '["privacy_default"]'::jsonb,
   'a wider one is');
 select pg_temp.numbered('{"privacy_default": "followers"}', 0, 'uB', 3);
-select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb, 'until the runner widens it at a known time');
+select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb, 'and a widening at a known time follows it');
 select pg_temp.numbered('{"strava_auto_share": true}', 100, 'uB', 4);
 select pg_temp.numbered('{"strava_auto_share": true}', 0, 'uB', 5, false);
 select is((pg_temp.numbered('{"strava_auto_share": false}', 300, 'uC', 2)) -> 'not_applied', '["strava_auto_share"]'::jsonb,

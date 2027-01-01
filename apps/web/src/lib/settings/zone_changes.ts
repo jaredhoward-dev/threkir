@@ -1,8 +1,8 @@
 /// Privacy zones travel as the new list and the list it was edited from, so
 /// the server applies what the person did and a list edited from an old copy
 /// erases no zone added elsewhere (decisions § 3695). Pure copy of
-/// `private.privacy_zones_changed`; mirrors `zone_changes.dart` in
-/// `packages/api_client`.
+/// `private.privacy_zones_changed`; mirrors
+/// `packages/api_client/lib/src/zone_changes.dart`.
 
 export const ZONES_KEY = 'privacy_zones';
 
