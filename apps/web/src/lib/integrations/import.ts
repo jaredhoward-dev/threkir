@@ -171,14 +171,16 @@ export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
 
 /**
  * Read the one activity a file stands for, as a row of a Strava export names
- * it: the first with a position in it, else the first. Where `parseRouteFile`
+ * it: the first recording with a line, else with a position, else the first. Its tracks are
+ * joined as `parseActivities` joins them; one that is a recording of its own is
+ * left out, because the row's figures do not cover it. Where `parseRouteFile`
  * refuses a file with no positions, because a route needs a line, a treadmill
  * run has none and is still a run. A file that is not readable XML still
  * throws, so a damaged member is never taken for an indoor one.
  */
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
-	const activities = await readActivities(file);
-	return activities.find((a) => a.route !== null || a.loneFix) ?? activities[0];
+	const activities = await parseActivities(file);
+	return activities.find((a) => a.route !== null) ?? activities.find((a) => a.loneFix) ?? activities[0];
 }
 
 /**
