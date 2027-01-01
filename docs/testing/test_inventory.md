@@ -397,7 +397,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 114 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 116 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -3516,7 +3516,7 @@ The Dart half of the `walk_in` parity pair (issue #1584, decisions § 2931), the
 
 The walk to a course's start on the phone's course widgets (issue #1584, decisions § 2931). The course page map: a stored walk is a two-line layer under the course line, the top one dashed, the key gains "Walk to the start", and the map opens centred on course and walk together; Whole course returns to that frame after a jump to the start; a course with no walk draws no layer, has no key entry and opens on the course alone. The full-screen map: the same dashed layer and frame, and neither without a walk. Getting there (`CourseEndsCard`): from a car park the sentence reads "Park in the car park, then walk 270 m along the trail from where it begins to the start." and the button "Get directions to the car park" opens the car park's coordinates; with no car park "From where the trail begins, walk 1.70 km along it to the start." and "Get directions to the trail" opens the walk's first point; with no walk there is no sentence and "Get directions to the start" opens the start.
 
-### `apps/mobile_android/test/live_run_map_walk_in_test.dart` — 9 tests
+### `apps/mobile_android/test/live_run_map_walk_in_test.dart` — 12 tests
 
 The stored walk to a course's start on the recorder's map widget (issue #1584, decisions § 2936). With a place to keep in view, `LiveRunMap.courseWalkIn` draws the course page's dashed walk layer under the planned route, draws no straight pointer, and the camera holds the runner, the start and every point of a walk that bends outside the frame the two alone would get; with no walk the pointer and that narrower frame are as before; a one-point walk is no walk; with nothing to keep in view (a recording) the walk is drawn and the camera stays on the runner at its follow zoom.
 
@@ -3880,7 +3880,7 @@ The handler's `allowedStreets` rules (validation, `quiet_strict` only, the retry
 
 The phone's request body and its reading of the reply: the preference sent, a 422 that says something about a strict ask against one that does not, unknown reasons, unreadable crossings, padding, and the shorter loop.
 
-### `apps/mobile_android/test/route_builder_generate_test.dart` — 52 tests
+### `apps/mobile_android/test/route_builder_generate_test.dart` — 53 tests
 
 Generate loop on the builder screen with the server call faked: the crossings card, crossings not known, a soft preference not followed, a strict ask served another loop or none (the phone's own loop stays beside the reason and the shorter loop), the padded lines, the fallback banner, and silence when no preference was chosen. Edits: pins placed while the server call is out, or while the phone builds its own loop, are kept; a map tap, Undo and a drawing each withdraw the card. The camera (decisions § 3258): with the app's font on a 360 x 780 phone, every point of the loop and its pin stand between the search field and the card and clear of the buttons, at 1x and 1.5x text, for the crossings card, the reason card, the shorter loop, the phone's own loop and a side bar; a new text size frames it again until a zoom or a drag, an undo moves nothing, and a long crossings list scrolls inside the card.
 

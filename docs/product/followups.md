@@ -40,7 +40,7 @@ Every item below is one of: (a) blocked on an external credential / account, (b)
 - [ ] **The Social hub keeps its title row on a phone on its side (#1631, decisions § 3700).** It can take `RootPage.tabbed(titleInStrip:)` as the Fitness hub does.
 - [ ] **At 844 x 390 with a cutout the map sheet's text is inset 47 dp from the rail (#1631).** The rail has already cleared the cutout.
 - [x] **The phone route builder's loop notice meets the shut search field at 568 x 320 and 2x text (decisions § 3701).** Over a gesture bar the notice's top is under the round search button, it scrolls a line at a time, and the bar cuts the mode selector's top. The round buttons stay clear. Closed 2027-01-01 (decisions § 3715).
-- [ ] **At 320 x 640 and 2x text the recording page's cards get about one row of height (decisions § 3702).** They scroll. More room means a smaller stats panel mid-run, a product choice.
+- [ ] **On the smallest phones at 1.5x or 2x text the cutoff card covers part of the next-turn pill (decisions § 3702).** Seen at 320 x 568, 320 x 640, 360 x 640 and 568 x 320 dp. Off the route that pill is the map's only warning, and there is not room for both and the panel. On those screens pace and average pace also need a scroll in the stats panel.
 - [ ] **No browser test covers a paid Register beside a race control on the web event page.** `event_primary.test.ts` holds the choice.
 - [ ] **Owner look, web: Edit and Share on a run are menu rows now, one press further away (#1631 rule 5, decisions § 3708).**
 - [ ] **"Prov" for the Portuguese race-day abbreviation wants a native reader's look (2026-12-31, decisions § 3678).** It was "Prova", which did not fit a day cell.
