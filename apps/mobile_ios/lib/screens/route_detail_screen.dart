@@ -235,6 +235,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   bool _followersOnly = false;
   int _shareCount = 0;
   bool _audienceFailed = false;
+  late bool _audienceUnread = _audienceReadable;
   late bool _isStarred = _route.isStarred;
   late bool _isOfflinePinned =
       widget.routeStore.isOfflinePinned(_route.id);
@@ -370,33 +371,41 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
+  bool get _audienceReadable =>
+      widget.isOwner && widget.apiClient?.userId != null && !_neverPushed;
+
   /// Who the owner's route is shared with, for the visibility row (decisions
   /// § 1874). Skipped while the route is only on this device: nobody else can
   /// open it.
   Future<void> _loadAudience() async {
     final api = widget.apiClient;
-    if (!widget.isOwner || api == null || api.userId == null || _neverPushed) {
-      return;
-    }
-    final on = await api.audienceSharingEnabled();
+    if (api == null || !_audienceReadable) return;
     var followersOnly = false;
     var shareCount = 0;
-    var failed = on == null;
-    if (on == true) {
-      try {
-        final cols = await api.fetchAudienceColumns(ShareableKind.route, _route.id);
+    var failed = false;
+    try {
+      final on = await api.audienceSharingEnabled().timeout(kBackendLoadTimeout);
+      failed = on == null;
+      if (on == true) {
+        final cols = await api
+            .fetchAudienceColumns(ShareableKind.route, _route.id)
+            .timeout(kBackendLoadTimeout);
         followersOnly = cols?.followersOnly ?? false;
-        shareCount = (await api.fetchShares(ShareableKind.route, _route.id)).length;
-      } catch (e) {
-        failed = true;
-        debugPrint('route audience fetch failed: $e');
+        shareCount = (await api
+                .fetchShares(ShareableKind.route, _route.id)
+                .timeout(kBackendLoadTimeout))
+            .length;
       }
+    } catch (e) {
+      failed = true;
+      debugPrint('route audience fetch failed: $e');
     }
     if (!mounted) return;
     setState(() {
       _followersOnly = followersOnly;
       _shareCount = shareCount;
       _audienceFailed = failed;
+      _audienceUnread = false;
     });
   }
 
@@ -404,6 +413,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// owner.
   String? _narrowerAudience(AppLocalizations l10n) => _isPublic
       ? null
+      : _audienceUnread
+      ? l10n.commonLoading
       : switch (audienceOf(
           isPublic: false,
           followersOnly: _followersOnly,
