@@ -19648,6 +19648,10 @@
   "@gymOlderLoadFailed": {
     "description": "Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows."
   },
+  "gymExerciseLoadError": "Couldn't load this exercise's history.",
+  "@gymExerciseLoadError": {
+    "description": "One exercise's history page with nothing to show because the sets could not be read (web's gym.exercise.loadError); a Retry button follows"
+  },
   "gymWorkoutOpenFailed": "Couldn't open this workout. Check your connection and try again.",
   "@gymWorkoutOpenFailed": {
     "description": "One exercise's history: the tapped session is not on this phone and could not be read"
@@ -23131,6 +23135,10 @@
   "challengesLoadFailed": "Couldn't load challenges.",
   "@challengesLoadFailed": {
     "description": "Load failure banner"
+  },
+  "challengesDetailLoadFailed": "Couldn't load this challenge. It hasn't gone anywhere — check your connection and try again.",
+  "@challengesDetailLoadFailed": {
+    "description": "One challenge's page could not be read (web's challenges.detailLoadFailed); a Retry button follows"
   },
   "challengesProgressUnavailable": "Progress unavailable — open for your result",
   "@challengesProgressUnavailable": {

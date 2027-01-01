@@ -14132,6 +14132,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymOlderLoadFailed => '以前のトレーニングを読み込めなかったため、記録は表示していません。';
 
   @override
+  String get gymExerciseLoadError => 'この種目の履歴を読み込めませんでした。';
+
+  @override
   String get gymWorkoutOpenFailed => 'このトレーニングを開けませんでした。接続を確認して、もう一度お試しください。';
 
   @override
@@ -16888,6 +16891,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get challengesLoadFailed => 'チャレンジを読み込めませんでした。';
+
+  @override
+  String get challengesDetailLoadFailed =>
+      'このチャレンジを読み込めませんでした。なくなったわけではありません。接続を確認してもう一度お試しください。';
 
   @override
   String get challengesProgressUnavailable => '進捗を表示できません。開いて結果を確認してください';

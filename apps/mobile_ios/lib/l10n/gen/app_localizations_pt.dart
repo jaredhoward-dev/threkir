@@ -15353,6 +15353,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar os seus treinos mais antigos, por isso os recordes não aparecem.';
 
   @override
+  String get gymExerciseLoadError =>
+      'Não foi possível carregar o histórico deste exercício.';
+
+  @override
   String get gymWorkoutOpenFailed =>
       'Não foi possível abrir este treino. Verifique a sua ligação e tente novamente.';
 
@@ -18279,6 +18283,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get challengesLoadFailed => 'Não foi possível carregar os desafios.';
+
+  @override
+  String get challengesDetailLoadFailed =>
+      'Não foi possível carregar este desafio. Não desapareceu — verifique a sua ligação e tente novamente.';
 
   @override
   String get challengesProgressUnavailable =>
@@ -45479,6 +45487,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível carregar seus treinos mais antigos, então os recordes não aparecem.';
 
   @override
+  String get gymExerciseLoadError =>
+      'Não foi possível carregar o histórico deste exercício.';
+
+  @override
   String get gymWorkoutOpenFailed =>
       'Não foi possível abrir este treino. Verifique sua conexão e tente novamente.';
 
@@ -48402,6 +48414,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get challengesLoadFailed => 'Não foi possível carregar os desafios.';
+
+  @override
+  String get challengesDetailLoadFailed =>
+      'Não foi possível carregar este desafio. Ele não sumiu — verifique sua conexão e tente de novo.';
 
   @override
   String get challengesProgressUnavailable =>

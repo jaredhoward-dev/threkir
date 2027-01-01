@@ -144,7 +144,7 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
               title: title,
               child: widget.store.olderSetsFailed
                   ? AppErrorState(
-                      message: l10n.gymOlderLoadFailed, onRetry: _retryOlder)
+                      message: l10n.gymExerciseLoadError, onRetry: _retryOlder)
                   : EmptyState(
                       icon: Icons.fitness_center,
                       title: l10n.gymExerciseEmpty,

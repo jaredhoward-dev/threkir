@@ -15393,6 +15393,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger vos séances plus anciennes : les records ne sont donc pas affichés.';
 
   @override
+  String get gymExerciseLoadError =>
+      'Impossible de charger l\'historique de cet exercice.';
+
+  @override
   String get gymWorkoutOpenFailed =>
       'Impossible d\'ouvrir cette séance. Vérifiez votre connexion et réessayez.';
 
@@ -18315,6 +18319,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get challengesLoadFailed => 'Impossible de charger les défis.';
+
+  @override
+  String get challengesDetailLoadFailed =>
+      'Impossible de charger ce défi. Il n\'a pas disparu — vérifiez votre connexion et réessayez.';
 
   @override
   String get challengesProgressUnavailable =>

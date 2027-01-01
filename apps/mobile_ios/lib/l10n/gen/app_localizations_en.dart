@@ -15173,6 +15173,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t load your older workouts, so records are left out.';
 
   @override
+  String get gymExerciseLoadError => 'Couldn\'t load this exercise\'s history.';
+
+  @override
   String get gymWorkoutOpenFailed =>
       'Couldn\'t open this workout. Check your connection and try again.';
 
@@ -18069,6 +18072,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get challengesLoadFailed => 'Couldn\'t load challenges.';
+
+  @override
+  String get challengesDetailLoadFailed =>
+      'Couldn\'t load this challenge. It hasn\'t gone anywhere — check your connection and try again.';
 
   @override
   String get challengesProgressUnavailable =>

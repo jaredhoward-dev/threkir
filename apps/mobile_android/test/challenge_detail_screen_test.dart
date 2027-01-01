@@ -267,7 +267,10 @@ void main() {
 
     // Distinct from the genuine missing-row path.
     expect(find.text("This challenge isn't available."), findsNothing);
-    expect(find.text("Couldn't load challenges."), findsOneWidget);
+    expect(
+        find.text("Couldn't load this challenge. It hasn't gone anywhere — "
+            'check your connection and try again.'),
+        findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
 

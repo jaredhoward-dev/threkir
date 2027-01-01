@@ -23060,6 +23060,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load your older workouts, so records are left out.'**
   String get gymOlderLoadFailed;
 
+  /// One exercise's history page with nothing to show because the sets could not be read (web's gym.exercise.loadError); a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this exercise\'s history.'**
+  String get gymExerciseLoadError;
+
   /// One exercise's history: the tapped session is not on this phone and could not be read
   ///
   /// In en, this message translates to:
@@ -27773,6 +27779,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load challenges.'**
   String get challengesLoadFailed;
+
+  /// One challenge's page could not be read (web's challenges.detailLoadFailed); a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this challenge. It hasn\'t gone anywhere — check your connection and try again.'**
+  String get challengesDetailLoadFailed;
 
   /// Shown on a joined-challenge row whose per-caller value is not in the my_active_challenges window — never a zero bar
   ///
