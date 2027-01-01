@@ -22,6 +22,7 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat, MapRoundButton;
 
 import '../lib/backend_timeout.dart';
+import '../lib/course_walk_left.dart' show CourseWalkLeft;
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/nearby_courses.dart';
@@ -236,6 +237,7 @@ Widget _host(_FakeProbe probe,
             unit: DistanceUnit.km,
             courseBoxes: courseBoxes,
             courseWalkIn: courseWalkIn,
+            courseWalkLeft: CourseWalkLeft.of(courseWalkIn),
             plannedRoute: plannedRoute,
             nearbyCourses: nearbyCourses,
             groupRunCourse: groupRunCourse,

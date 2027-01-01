@@ -24,9 +24,15 @@ const double kWalkReachM = kOnRouteM;
 /// straight line.
 const double kWalkLeaveM = 60;
 
-/// Two stretches of the walk whose distances from the runner differ by less
-/// than GPS error are equally near: the earlier is believed on joining.
-const double _tieM = 15;
+/// Joining the walk, two stretches this close to equally near cannot be told
+/// apart: 5 m of GPS error moves the difference between them by 10 m. On legs
+/// 24 m apart, the nearest stored ones, a wrong leg then takes 17 m of error.
+const double _tieM = 10;
+
+/// Following the walk, the runner's own stretch is kept until another is
+/// nearer by more than this. Wider than [_tieM]: here there is a place to
+/// lose.
+const double _keepM = 15;
 
 /// How far along the walk, beyond the ground just covered, the next fix is
 /// looked for. Stored walks pass themselves no nearer than 24 m.
@@ -38,6 +44,10 @@ const double _awayPerM = 0.2;
 /// The search stops this far inside each end: a [RouteLine] whose ends are
 /// near each other runs on from one to the other, and a walk does not.
 const double _insideM = 0.01;
+
+/// The most fixes [CourseWalkLeft.retrace] reads: an hour of them, longer than
+/// any stored walk takes.
+const int _retraceFixes = 3600;
 
 /// Another stretch has been plainly nearer for this much ground: the runner
 /// is on it.
@@ -84,6 +94,18 @@ class CourseWalkLeft {
     _wrongFrom = null;
   }
 
+  /// Starts over and walks [line], the ground a recording already covers, so
+  /// the next fix is read from where it leads.
+  void retrace(List<LinePoint> line) {
+    reset();
+    for (final p in line.skip(math.max(0, line.length - _retraceFixes))) {
+      if (!p.lat.isFinite || !p.lng.isFinite) continue;
+      final last = _last;
+      _last = p;
+      if (last != p) _follow(p, last);
+    }
+  }
+
   void _follow(LinePoint p, LinePoint? last) {
     final was = _at;
     if (was == null || last == null) {
@@ -106,7 +128,7 @@ class CourseWalkLeft {
       return;
     }
     _at = near;
-    if (near.offM <= _line.nearest(p).offM + _tieM) {
+    if (near.offM <= _line.nearest(p).offM + _keepM) {
       _wrongFrom = null;
       return;
     }
@@ -118,13 +140,20 @@ class CourseWalkLeft {
     _at = joined;
   }
 
-  /// The earliest stretch about as near as the nearest, so a walk that comes
-  /// back past itself never puts a runner further along than they may be.
-  /// Null out of reach.
+  /// The nearest stretch. Null out of reach, and null where stretches far
+  /// apart along the walk are equally near: either could be wrong by the whole
+  /// walk, and the straight line never says more than is left.
   LineMatch? _join(LinePoint p) {
     final passes = _line.passes(p);
     if (passes.isEmpty) return null;
     final nearest = passes.map((m) => m.offM).reduce(math.min);
-    return passes.firstWhere((m) => m.offM <= nearest + _tieM);
+    final near = [
+      for (final m in passes)
+        if (m.offM <= nearest + _tieM) m,
+    ];
+    final apart = near.last.alongM - near.first.alongM;
+    return apart > _windowM
+        ? null
+        : near.firstWhere((m) => m.offM == nearest);
   }
 }

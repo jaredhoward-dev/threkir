@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart'
         ValueListenable,
         defaultTargetPlatform,
         kDebugMode,
+        listEquals,
         visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -1727,9 +1728,11 @@ class _RunScreenState extends State<RunScreen>
   /// The chosen course's name, for the to-go chip and "Timing started".
   String? _liveCourseName;
 
-  /// What is left of the walk to [_liveCourse]'s start line, and its latest
-  /// reading; null reads the straight line.
+  /// What is left of the followed course's walk to its start line, one
+  /// follower for the page before Start and the recording, and the recording's
+  /// latest reading; null reads the straight line.
   CourseWalkLeft? _courseWalkLeft;
+  List<({double lat, double lng})>? _courseWalkLeftOf;
   double? _courseWalkToStartM;
 
   /// The followed route's course lookup has settled, so a run without one
@@ -2152,15 +2155,36 @@ class _RunScreenState extends State<RunScreen>
     _followCourseWalk();
   }
 
-  /// L4, as [_followCourseWalk]: a walk that cannot be measured leaves the
-  /// chip the straight line and the course timed.
-  void _armCourseWalk(List<({double lat, double lng})>? walk) {
+  /// The follower of [walk], kept while the walk is the same. L4, as
+  /// [_followCourseWalk]: a walk that cannot be measured leaves the chip the
+  /// straight line and the course timed.
+  CourseWalkLeft? _courseWalkLeftFor(List<({double lat, double lng})>? walk) {
+    if (listEquals(walk, _courseWalkLeftOf)) return _courseWalkLeft;
+    _courseWalkLeftOf = walk;
     _courseWalkLeft = null;
-    _courseWalkToStartM = null;
     try {
       _courseWalkLeft = CourseWalkLeft.of(walk);
     } catch (e) {
       debugPrint('course walk measure failed: $e');
+    }
+    return _courseWalkLeft;
+  }
+
+  /// Follows [walk] for the recording: on from where the page before Start
+  /// had the runner, or along the line already recorded.
+  void _armCourseWalk(List<({double lat, double lng})>? walk) {
+    _courseWalkToStartM = null;
+    final left = _courseWalkLeftFor(walk);
+    try {
+      if (_track.isNotEmpty && _liveCourse?.phase == LiveCoursePhase.waiting) {
+        left?.retrace([
+          for (final p in _track)
+            if (!p.offTrack) (lat: p.lineLat, lng: p.lineLng),
+        ]);
+      }
+    } catch (e) {
+      left?.reset();
+      debugPrint('course walk retrace failed: $e');
     }
     _followCourseWalk();
   }
@@ -2176,7 +2200,7 @@ class _RunScreenState extends State<RunScreen>
         _courseWalkToStartM = walk.toStartM(at);
       } else {
         _courseWalkToStartM = null;
-        if (at is! CourseInStartBox) walk.reset();
+        if (at is CourseToFinish) walk.reset();
       }
     } catch (e) {
       _courseWalkToStartM = null;
@@ -2557,6 +2581,7 @@ class _RunScreenState extends State<RunScreen>
     _liveCourse = null;
     _liveCourseName = null;
     _courseWalkLeft = null;
+    _courseWalkLeftOf = null;
     _courseWalkToStartM = null;
     _liveCourseSettled = false;
     _courseDetector = null;
@@ -7274,6 +7299,7 @@ class _RunScreenState extends State<RunScreen>
                       offlinePackRouteId: _selectedRoute?.id,
                       courseBoxes: _courseBoxes,
                       courseWalkIn: _courseWalkIn,
+                      courseWalkLeft: _courseWalkLeftFor(_courseWalkIn),
                       glanceCourses: _glanceCourses,
                       nearbyCourses: _preRunCourseRead,
                       groupRunCourse: _preRunGroupRunRead,

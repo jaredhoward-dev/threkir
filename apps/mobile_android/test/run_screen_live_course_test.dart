@@ -1255,6 +1255,94 @@ void main() {
     expect(withWalk.spoken, [hint, 'Timing started']);
   });
 
+  group('a walk that comes back beside itself', () {
+    // Up one leg and back down the other, 24 m apart, to the start line.
+    final walk = [
+      for (final (e, n) in const [
+        (-24.0, 20.0),
+        (-24.0, 120.0),
+        (0.0, 120.0),
+        (0.0, 0.0),
+      ])
+        (lat: _lat + n / 111320, lng: _lng + e / _metrePerDegLng),
+    ];
+
+    int toStart(String text) =>
+        int.parse(RegExp(r'^(\d+) m to the start$').firstMatch(text)!.group(1)!);
+
+    testWidgets('pressing Start keeps the place the page before it had',
+        (tester) async {
+      await pumpRunScreen(tester,
+          course: _course, route: _routeWithWalkIn, walkIn: walk);
+      await tester.pump();
+      final chip = find.descendant(
+          of: find.byKey(const ValueKey('pre-run-course-chip')),
+          matching: find.textContaining('to the start'));
+      int shown() => toStart(tester.widget<Text>(chip).data!);
+
+      await runThrough(
+          tester, const [(-24, 20), (-24, 120), (0, 120), (0, 40)]);
+      expect(shown(), closeTo(40, 2));
+      await runThrough(tester, const [(0, 40), (-12, 40)]);
+      expect(shown(), closeTo(52, 2), reason: '12 m off and 40 m to go');
+
+      await startRecording(tester);
+      geolocator.emit(_posAt(-12, 40, clock++));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(toStart(chipText(tester)), closeTo(52, 2),
+          reason: 'midway between the legs, only the way in tells them apart');
+
+      await holdFinish(tester);
+      await unmount(tester);
+    });
+
+    for (final (leg, way, left) in const [
+      ('way back', [(-24.0, 20.0), (-24.0, 120.0), (0.0, 120.0), (-5.0, 40.0)], 45),
+      ('way out', [(-24.0, 20.0), (-24.0, 60.0), (-12.0, 62.0)], 214),
+    ]) {
+      testWidgets('a run killed on the $leg resumes on it', (tester) async {
+        final points = <cm.Waypoint>[];
+        for (var k = 0; k + 1 < way.length; k++) {
+          final (e0, n0) = way[k];
+          final (e1, n1) = way[k + 1];
+          final steps = (Offset(e1 - e0, n1 - n0).distance / 4).ceil();
+          for (var j = k == 0 ? 0 : 1; j <= steps; j++) {
+            final f = j / steps;
+            points.add(cm.Waypoint(
+              lat: _lat + (n0 + (n1 - n0) * f) / 111320,
+              lng: _lng + (e0 + (e1 - e0) * f) / _metrePerDegLng,
+              timestamp: DateTime(2026, 4, 10, 10, 0, points.length),
+            ));
+          }
+        }
+        final killed = killedMidCourse(routeId: _routeId);
+        await pumpRunScreen(tester,
+            course: _course,
+            route: _routeWithWalkIn,
+            walkIn: walk,
+            resumable: cm.Run(
+              id: killed.id,
+              startedAt: killed.startedAt,
+              duration: Duration(seconds: points.length - 1),
+              distanceMetres: 4.0 * (points.length - 1),
+              track: points,
+              routeId: killed.routeId,
+              source: killed.source,
+              metadata: killed.metadata,
+            ));
+        await resume(tester);
+        clock = points.length + 60;
+        final (e, n) = way.last;
+        geolocator.emit(_posAt(e, n, clock++));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(toStart(chipText(tester)), closeTo(left, 2));
+
+        await holdFinish(tester);
+        await unmount(tester);
+      });
+    }
+  });
+
   testWidgets('a followed course with no stored walk draws none',
       (tester) async {
     await pumpRunScreen(tester, course: _course, route: _routeWithWalkIn);
