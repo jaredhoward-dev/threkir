@@ -232,6 +232,6 @@
 		margin-top: var(--space-sm);
 		font-size: 0.85rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 </style>

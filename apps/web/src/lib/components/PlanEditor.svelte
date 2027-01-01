@@ -1717,7 +1717,7 @@
 	}
 	.ai-applied-title {
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		margin: 0 0 0.25rem;
 	}
 	.ai-applied ul {
@@ -1728,7 +1728,7 @@
 	.imported-note {
 		font-size: 0.82rem;
 		font-weight: 500;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		margin: 0;
 	}
 	.preview h2 {
@@ -1828,7 +1828,7 @@
 	.week-num {
 		min-width: 2rem;
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-phase {
 		color: var(--color-text-secondary);

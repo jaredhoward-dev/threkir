@@ -432,7 +432,7 @@
 		white-space: nowrap;
 	}
 	.cta {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		flex: 0 0 auto;
 	}

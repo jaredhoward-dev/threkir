@@ -130,7 +130,7 @@
 		display: none;
 	}
 	.disclosure-summary:hover :global(.section-header-heading) {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.disclosure-summary:focus-visible {
 		outline: 2px solid var(--color-primary);

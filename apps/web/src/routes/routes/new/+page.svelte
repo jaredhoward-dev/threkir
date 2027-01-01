@@ -1958,7 +1958,7 @@
 		padding: var(--space-xs) 0;
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back-link .material-symbols {
 		font-size: 1.05rem;
@@ -2054,12 +2054,12 @@
 	}
 	.mode-btn:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.mode-btn.active {
 		background: var(--color-primary-light);
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.draw-group {
@@ -2151,7 +2151,7 @@
 		gap: var(--space-xs);
 		font-weight: 700;
 		font-size: 0.85rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.lap-detail {
 		font-size: 0.8rem;
@@ -2360,7 +2360,7 @@
 	}
 	.point-btn:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.point-btn.active {
 		background: var(--color-primary);
@@ -2431,7 +2431,7 @@
 	}
 	.target-presets button:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.pref-group {
@@ -2554,7 +2554,7 @@
 		background: var(--color-primary-light);
 		cursor: pointer;
 		transition: all var(--transition-fast);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.target-btn:hover {
 		border-style: solid;

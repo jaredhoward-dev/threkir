@@ -271,7 +271,7 @@
 		margin: 0;
 	}
 	.card a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.lic-list {
 		list-style: none;
@@ -312,7 +312,7 @@
 	.lic-toggle {
 		background: transparent;
 		border: 1px solid var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-radius: var(--radius-sm);
 		padding: 0.2rem 0.6rem;
 		font-size: 0.75rem;

@@ -581,7 +581,7 @@
 		color: inherit;
 	}
 	.seg-row:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.seg-name {
 		display: flex;
@@ -650,7 +650,7 @@
 		color: var(--color-text-secondary);
 	}
 	.clear-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-color: var(--color-primary);
 	}
 	.leaderboard ol {

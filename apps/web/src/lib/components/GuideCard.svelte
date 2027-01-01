@@ -59,7 +59,7 @@
 		letter-spacing: 0.08em;
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);
@@ -85,7 +85,7 @@
 	.read-more {
 		font-size: 0.85rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	/* The one guide the hub points a newcomer at first. Same card, given the

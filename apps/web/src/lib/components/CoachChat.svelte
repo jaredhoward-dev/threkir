@@ -2009,7 +2009,7 @@
 		color: var(--color-text-secondary);
 		font: inherit;
 	}
-	.sidebar-toggle:hover { color: var(--color-primary); border-color: var(--color-primary); }
+	.sidebar-toggle:hover { color: var(--color-primary-text); border-color: var(--color-primary); }
 	.sidebar-toggle .material-symbols { font-size: 1.1rem; line-height: 1; }
 	.sidebar-toggle-count {
 		min-width: 1.2rem;
@@ -2078,7 +2078,7 @@
 		transition: all var(--transition-fast);
 	}
 	.header-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-color: var(--color-primary);
 	}
 	.header-btn:disabled,
@@ -2095,7 +2095,7 @@
 	.context-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 	.chip {
 		display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem;
-		background: var(--color-primary-light); color: var(--color-primary); border-radius: 999px;
+		background: var(--color-primary-light); color: var(--color-primary-text); border-radius: 999px;
 		font-size: 0.72rem; font-weight: 500; line-height: 1.3;
 	}
 	.chip-muted { background: var(--color-bg-tertiary); color: var(--color-text-tertiary); }
@@ -2112,7 +2112,7 @@
 	.chip-link:hover { filter: brightness(1.05); }
 	.chip-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 	.season-hint { margin: 0; font-size: 0.72rem; line-height: 1.4; color: var(--color-text-secondary); }
-	.season-hint a { color: var(--color-primary); font-weight: 500; }
+	.season-hint a { color: var(--color-primary-text); font-weight: 500; }
 
 	.scroll-wrap {
 		position: relative; flex: 1; min-height: 0;
@@ -2126,7 +2126,7 @@
 		position: absolute; bottom: var(--space-sm); left: 50%; transform: translateX(-50%);
 		display: inline-flex; align-items: center; gap: 0.3rem;
 		min-height: 2.75rem; padding: 0 0.9rem;
-		background: var(--color-surface); color: var(--color-primary);
+		background: var(--color-surface); color: var(--color-primary-text);
 		border: 1px solid var(--color-border); border-radius: 999px;
 		box-shadow: var(--shadow-md);
 		font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
@@ -2146,7 +2146,7 @@
 		align-self: flex-start; position: relative;
 	}
 	.bubble.user {
-		background: var(--color-primary-light); color: var(--color-primary);
+		background: var(--color-primary-light); color: var(--color-primary-text);
 		align-self: flex-end; white-space: pre-wrap;
 	}
 	.bubble-actions {
@@ -2160,9 +2160,9 @@
 		padding: 0.15rem 0.3rem; cursor: pointer; color: var(--color-text-tertiary);
 		display: inline-flex; align-items: center; line-height: 1;
 	}
-	.bubble-action:hover { color: var(--color-primary); border-color: var(--color-border); }
-	.bubble-action.active { color: var(--color-primary); }
-	.bubble.user .bubble-action.active { color: var(--color-primary); opacity: 1; }
+	.bubble-action:hover { color: var(--color-primary-text); border-color: var(--color-border); }
+	.bubble-action.active { color: var(--color-primary-text); }
+	.bubble.user .bubble-action.active { color: var(--color-primary-text); opacity: 1; }
 	.bubble-action .material-symbols { font-size: 0.95rem; line-height: 1; }
 
 	.typing-dots {
@@ -2206,7 +2206,7 @@
 		margin: 0.4rem 0;
 	}
 	.md :global(pre) :global(code) { background: transparent; padding: 0; font-size: 0.85em; }
-	.md :global(a) { color: var(--color-primary); text-decoration: underline; }
+	.md :global(a) { color: var(--color-primary-text); text-decoration: underline; }
 	.md :global(blockquote) {
 		border-inline-start: 3px solid var(--color-border); padding-inline-start: 0.8rem;
 		margin: 0.4rem 0; color: var(--color-text-secondary);
@@ -2227,7 +2227,7 @@
 		border: 1px solid var(--color-border); padding: 0.45rem 0.7rem;
 		border-radius: var(--radius-md); color: inherit; font: inherit; cursor: pointer;
 	}
-	.suggest:hover { border-color: var(--color-primary); color: var(--color-primary); }
+	.suggest:hover { border-color: var(--color-primary); color: var(--color-primary-text); }
 
 	.composer {
 		display: flex; gap: 0.5rem; padding: var(--space-sm);
@@ -2256,7 +2256,7 @@
 		padding: 0.1rem 0.4rem; border-radius: 9999px;
 		display: inline-block; margin-inline-end: 0.2rem;
 	}
-	.tier-pro { background: rgba(79, 70, 229, 0.12); color: var(--color-primary); }
+	.tier-pro { background: rgba(79, 70, 229, 0.12); color: var(--color-primary-text); }
 	.tier-free { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
 	.cache-note { font-size: 0.72rem; color: var(--color-text-tertiary); }
 	.save-icon { font-size: 0.85rem; line-height: 1; vertical-align: -2px; margin-inline-end: 0.15rem; }

@@ -461,7 +461,7 @@
 	}
 	.follow-btn.following {
 		background: transparent;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.follow-btn:disabled,
 	.follow-btn[aria-disabled='true'] {

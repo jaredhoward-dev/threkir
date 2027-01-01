@@ -188,7 +188,7 @@
 	}
 	.tab:hover { color: var(--color-text); }
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 	.tab .material-symbols { font-size: 1.1rem; }

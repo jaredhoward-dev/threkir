@@ -613,7 +613,7 @@
 	}
 	.badge .material-symbols { font-size: 0.95rem; }
 	.badge.confirmed {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 	.badge.pending {
@@ -621,7 +621,7 @@
 		background: color-mix(in srgb, var(--color-warning) 15%, transparent);
 	}
 	.badge.sms {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 	.who .badge + .badge { margin-top: var(--space-2xs); }

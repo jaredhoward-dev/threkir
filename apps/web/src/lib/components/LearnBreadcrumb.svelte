@@ -32,7 +32,7 @@
 	}
 
 	.breadcrumb a:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.breadcrumb .sep {

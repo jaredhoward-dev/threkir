@@ -3778,7 +3778,7 @@
 		transition: color var(--transition-fast);
 	}
 	.panel-back:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.panel-back .material-symbols {
 		font-family: 'Material Symbols Outlined';
@@ -3912,7 +3912,7 @@
 		font-size: 0.65rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.segment-close {
@@ -4133,7 +4133,7 @@
 		border-radius: 9999px;
 		background: var(--color-bg-tertiary);
 		border: 1px solid var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font: inherit;
 		font-weight: 600;
 		font-size: 0.72rem;
@@ -4146,16 +4146,16 @@
 	}
 
 	.pr-chip .material-symbols {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	a.guided-chip:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	a.guided-chip:hover .material-symbols {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.back-link {
@@ -4168,7 +4168,7 @@
 	}
 
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	h2 {
@@ -4766,7 +4766,7 @@
 	}
 
 	.hr-disclaimer a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.share-card-host {

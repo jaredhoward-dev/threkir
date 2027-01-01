@@ -146,7 +146,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.skel-card {

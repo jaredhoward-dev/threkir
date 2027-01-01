@@ -711,14 +711,14 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
 		padding: 0.2rem 0.3rem;
 	}
 	.link-btn:hover {
-		color: var(--color-primary-hover);
+		text-decoration: underline;
 	}
 
 	/* Skeleton (SkeletonBlock). Mirrors

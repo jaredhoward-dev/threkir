@@ -695,7 +695,7 @@
 		margin-bottom: var(--space-md);
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back-link .material-symbols {
 		font-size: 1.1rem;

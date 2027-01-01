@@ -739,7 +739,7 @@
 	.current-badge {
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: rgba(79, 70, 229, 0.12);
 		padding: 0.1rem 0.4rem;
 		border-radius: 9999px;
@@ -768,7 +768,7 @@
 	.override-link {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		padding: 0;
 		font: inherit;
@@ -821,7 +821,7 @@
 	.override-add-btn {
 		background: transparent;
 		border: 1px dashed var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-radius: var(--radius-sm);
 		padding: 0.35rem 0.8rem;
 		font-size: 0.8rem;

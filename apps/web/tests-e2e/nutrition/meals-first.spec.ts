@@ -426,11 +426,15 @@ test.describe('/nutrition — meals first', () => {
 			await expect(page.getByTestId(id)).toHaveCSS('width', '48px');
 		}
 		const add = page.getByTestId('add-to-lunch');
-		const primary = await page
-			.getByTestId('log-food')
-			.evaluate((el) => getComputedStyle(el).backgroundColor);
-		await expect(add).toHaveCSS('color', primary);
+		const coral = await page.evaluate(() => {
+			const probe = document.body.appendChild(document.createElement('i'));
+			probe.style.color = 'var(--color-primary-text)';
+			const { color } = getComputedStyle(probe);
+			probe.remove();
+			return color;
+		});
+		await expect(add).toHaveCSS('color', coral);
 		await add.hover();
-		await expect(add).toHaveCSS('color', primary);
+		await expect(add).toHaveCSS('color', coral);
 	});
 });

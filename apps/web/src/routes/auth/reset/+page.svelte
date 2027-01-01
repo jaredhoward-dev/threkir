@@ -165,7 +165,7 @@
 		letter-spacing: 0.12em;
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		border-radius: var(--radius-pill);
 		padding: 0.3rem 0.75rem;
@@ -274,7 +274,7 @@
 		transition: color var(--transition-fast), gap var(--transition-fast);
 	}
 	.back-link a:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		gap: var(--space-xs);
 	}
 	.back-link .material-symbols {

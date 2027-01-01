@@ -452,7 +452,7 @@ test('app.css pairs a --color-primary fill with --color-on-primary, not a litera
 	assert.deepEqual(
 		offenders,
 		[],
-		'--color-primary is a dark teal in light and a light coral in dark, so an ink ' +
+		'--color-primary is a deep coral in light and a light coral in dark, so an ink ' +
 			'declared on it must be --color-on-primary rather than a frozen value ' +
 			`(white reads 2.081:1 on the coral). Offending rules:\n  ${offenders.join('\n  ')}`,
 	);

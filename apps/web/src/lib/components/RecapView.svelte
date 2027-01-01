@@ -479,7 +479,7 @@
 		align-items: center;
 		gap: 0.4rem;
 		background: var(--color-bg);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		border-color: transparent;
 		box-shadow: var(--shadow-md);

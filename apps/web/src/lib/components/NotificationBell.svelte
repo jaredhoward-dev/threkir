@@ -496,7 +496,7 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.82rem;
 		font-weight: 600;
 		cursor: pointer;
@@ -574,7 +574,7 @@
 		gap: 0.2rem;
 		padding: 0.55rem 0.85rem;
 		border-top: 1px solid var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		text-decoration: none;

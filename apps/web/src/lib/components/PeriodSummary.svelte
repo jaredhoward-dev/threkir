@@ -396,7 +396,7 @@
 		color: var(--color-text-secondary);
 		cursor: pointer;
 	}
-	.nav-btn:hover { color: var(--color-primary); border-color: var(--color-primary); }
+	.nav-btn:hover { color: var(--color-primary-text); border-color: var(--color-primary); }
 	.type-toggle {
 		display: inline-flex;
 		gap: 0.25rem;
@@ -415,7 +415,7 @@
 	}
 	.toggle-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	h2 {

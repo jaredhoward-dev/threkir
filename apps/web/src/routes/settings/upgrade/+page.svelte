@@ -365,7 +365,7 @@
 	.price-amount {
 		font-size: 1.5rem;
 		font-weight: 800;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 	}
 	.tier-free .price-amount { color: var(--color-text); }

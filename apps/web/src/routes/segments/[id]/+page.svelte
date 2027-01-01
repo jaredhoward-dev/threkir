@@ -524,7 +524,7 @@
 	.clear-btn {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		font-size: 0.8rem;
 		padding: 0.4rem 0;

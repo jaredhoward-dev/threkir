@@ -306,7 +306,7 @@
 	.drop-zone.dragging {
 		border-color: var(--color-primary);
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.drop-zone .material-symbols {

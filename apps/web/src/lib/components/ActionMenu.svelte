@@ -258,7 +258,7 @@
 		height: 2.4rem;
 		border-radius: 0.75rem;
 		background: color-mix(in srgb, var(--color-primary) 16%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.action-menu-tile .material-symbols {
 		font-size: 1.2rem;

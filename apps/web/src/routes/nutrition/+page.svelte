@@ -1826,7 +1826,7 @@
 	   step is navigation, so it follows .btn-outline:hover onto primary. */
 	.day-step:hover:not(:disabled) {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.day-step:disabled {
 		opacity: 0.4;
@@ -2191,7 +2191,7 @@
 		cursor: pointer;
 	}
 	.meal-head-link:hover h3 {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.meal-kcal {
 		color: var(--color-text-secondary);
@@ -2207,11 +2207,11 @@
 	}
 	.meal-add {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.meal-add:hover {
 		background: color-mix(in srgb, var(--color-primary) 24%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.usual-foods {
 		display: flex;
@@ -2373,7 +2373,7 @@
 	.trend-toggle-btn:hover { color: var(--color-text); }
 	.trend-toggle-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 	.trend-toggle-btn:focus-visible {
@@ -2473,7 +2473,7 @@
 		transition: height 0.4s ease;
 	}
 	.trend-viewed .trend-bar { background: var(--color-primary); }
-	.trend-viewed .trend-val { color: var(--color-primary); font-weight: 700; }
+	.trend-viewed .trend-val { color: var(--color-primary-text); font-weight: 700; }
 	.trend-days { display: flex; gap: var(--space-sm); }
 	.trend-day {
 		flex: 1;

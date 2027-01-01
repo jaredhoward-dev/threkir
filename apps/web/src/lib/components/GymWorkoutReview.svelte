@@ -206,7 +206,7 @@
 		font-size: 0.78rem;
 		padding: var(--space-2xs) var(--space-sm);
 		border-radius: var(--radius-sm);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 	.next-chip .material-symbols {

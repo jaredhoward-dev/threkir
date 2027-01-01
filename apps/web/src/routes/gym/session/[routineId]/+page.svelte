@@ -326,7 +326,7 @@
 		text-decoration: none;
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.not-found {
 		color: var(--color-text-secondary);

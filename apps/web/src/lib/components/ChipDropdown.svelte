@@ -260,7 +260,7 @@
 	}
 	.opt.selected {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.opt-label {

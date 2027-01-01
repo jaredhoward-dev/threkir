@@ -552,7 +552,7 @@
 	}
 	.seg-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 	.seg-btn:focus-visible {
@@ -564,7 +564,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2xs);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		text-decoration: none;
@@ -572,7 +572,7 @@
 		margin-inline-start: auto;
 	}
 	.view-all-link:hover {
-		color: var(--color-primary-hover);
+		text-decoration: underline;
 	}
 	.view-all-link .material-symbols {
 		font-size: 1.05rem;

@@ -1430,7 +1430,7 @@
 		margin: var(--space-2xs) 0 0;
 		font-size: 0.85rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.actions {
 		display: flex;

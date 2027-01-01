@@ -1531,7 +1531,7 @@
 		line-height: 1.45;
 	}
 	.charge-explainer a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.editor-form .visibility-toggle {

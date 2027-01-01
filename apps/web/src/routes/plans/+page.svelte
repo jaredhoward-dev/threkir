@@ -764,7 +764,7 @@
 	}
 	.status-active {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.status-upcoming {
 		background: var(--color-bg-tertiary);
@@ -802,7 +802,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.hero-metric:first-child .hero-value {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.meta {
@@ -938,7 +938,7 @@
 		padding-top: var(--space-xs);
 		font-size: 0.875rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.starter-cta .material-symbols {
 		font-size: 1.1rem;

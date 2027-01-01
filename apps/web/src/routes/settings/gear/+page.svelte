@@ -1161,7 +1161,7 @@
 	}
 	.tab:hover { color: var(--color-text); }
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 		font-weight: 600;
 	}
@@ -1301,7 +1301,7 @@
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		border-radius: 999px;
 		margin-inline-start: 0.5rem;
@@ -1321,11 +1321,11 @@
 		transition: color var(--transition-fast), background var(--transition-fast);
 	}
 	.star-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-bg-tertiary);
 	}
 	.star-btn.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.star-btn .material-symbols {
 		font-family: 'Material Symbols Outlined';

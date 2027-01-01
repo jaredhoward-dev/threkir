@@ -761,7 +761,7 @@
 	.link-btn {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		padding: 0 0 0 8px;
 		font: inherit;

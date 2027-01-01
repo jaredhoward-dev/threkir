@@ -388,7 +388,7 @@
 		color: var(--color-text-secondary);
 	}
 	.post-run a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.membership-unknown {
@@ -423,7 +423,7 @@
 	}
 	.tab:hover { color: var(--color-text); }
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 	.grid {
@@ -498,7 +498,7 @@
 	.members .material-symbols { font-size: 1rem; }
 	.chip-mine {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.15rem 0.55rem;
 		border-radius: var(--radius-sm);
 		font-size: 0.75rem;
