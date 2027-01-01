@@ -145,6 +145,7 @@ test.describe('/settings/devices', () => {
 			platform: 'android',
 			label: 'Pixel 8 (e2e)',
 			prefs: {
+				map_style: 'satellite',
 				push_subscription: {
 					endpoint: 'https://fcm.example/test-endpoint',
 					keys: { p256dh: 'x'.repeat(20), auth: 'y'.repeat(20) },
@@ -162,6 +163,12 @@ test.describe('/settings/devices', () => {
 		const plantedRow = rowByLabel(page, 'Pixel 8 (e2e)');
 		await expect(plantedRow).toBeVisible({ timeout: 10_000 });
 		await expect(plantedRow.locator('.push-state', { hasText: 'Push on' })).toBeVisible();
+
+		// The subscription is a sending credential, not a setting: neither counted nor listed.
+		await expect(plantedRow.locator('.override-link')).toContainText('1 pref override');
+		await plantedRow.locator('.override-link').click();
+		await expect(plantedRow.locator('.override-clear')).toHaveCount(1);
+		await expect(plantedRow.locator('.overrides')).not.toContainText('push');
 	});
 
 	test('per-device override planted server-side shows up on the row', async ({ page }) => {

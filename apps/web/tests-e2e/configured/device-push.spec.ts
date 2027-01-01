@@ -3,13 +3,13 @@ import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
 /**
- * Push on this device: the row shows what was just stored, without asking
- * the server for it again, so a failed read cannot leave the old row up.
+ * Push on this device: the switch follows what was just stored, without asking
+ * the server for it again, and the subscription never joins the overrides.
  */
 test.describe('/settings/devices, push on this device', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('the row follows the toggle while the devices cannot be read', async ({ page, mockRoute }) => {
+	test('the switch follows while the devices cannot be read, and adds no override', async ({ page, mockRoute }) => {
 		await page.addInitScript(() => {
 			let current: unknown = null;
 			const subscription = {
@@ -35,9 +35,15 @@ test.describe('/settings/devices, push on this device', () => {
 		await page.goto('/settings/devices');
 		const row = page.locator('.device.current');
 		await expect(row).toBeVisible({ timeout: 15_000 });
-		await row.locator('.override-link').click();
-		const stored = row.locator('.overrides code', { hasText: 'push_subscription' });
-		await expect(stored).toHaveCount(0);
+		const button = row.locator('.override-link');
+		await button.click();
+		const list = row.locator('.overrides');
+		await expect(list).toBeVisible();
+		const before = { count: await button.innerText(), list: await list.innerText() };
+		const unchanged = async () => {
+			await expect(button).toHaveText(before.count, { useInnerText: true });
+			await expect(list).toHaveText(before.list, { useInnerText: true });
+		};
 
 		await page.route('**/rest/v1/user_device_settings*', (route) =>
 			route.request().method() === 'GET'
@@ -48,10 +54,10 @@ test.describe('/settings/devices, push on this device', () => {
 
 		await row.getByRole('button', { name: 'Enable push' }).click();
 		await expect(row.getByRole('button', { name: 'Disable push' })).toBeVisible();
-		await expect(stored).toHaveCount(1);
+		await unchanged();
 
 		await row.getByRole('button', { name: 'Disable push' }).click();
 		await expect(row.getByRole('button', { name: 'Enable push' })).toBeVisible();
-		await expect(stored).toHaveCount(0);
+		await unchanged();
 	});
 });

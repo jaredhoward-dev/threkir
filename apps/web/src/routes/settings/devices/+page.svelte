@@ -86,8 +86,7 @@
 		if (pushBusy) return;
 		pushBusy = true;
 		try {
-			const subscription = await subscribeToPush();
-			showPushOnThisDevice({ ...subscription });
+			await subscribeToPush();
 			await refreshPushState();
 			showToast(m('settingsDevices.pushEnabledToast'), 'success');
 		} catch (e) {
@@ -102,7 +101,6 @@
 		pushBusy = true;
 		try {
 			await unsubscribeFromPush();
-			showPushOnThisDevice(null);
 			await refreshPushState();
 			showToast(m('settingsDevices.pushDisabledToast'), 'success');
 		} catch (e) {
@@ -110,15 +108,6 @@
 		} finally {
 			pushBusy = false;
 		}
-	}
-
-	/// What `set_push_subscription` just stored: that one key, set or removed.
-	function showPushOnThisDevice(subscription: Json) {
-		devices = devices.map((d) => {
-			if (d.device_id !== currentDeviceId) return d;
-			const { push_subscription: _, ...prefs } = d.prefs;
-			return { ...d, prefs: subscription ? { ...prefs, push_subscription: subscription } : prefs };
-		});
 	}
 
 	function hasPushSubscription(prefs: PrefsBag): boolean {
@@ -219,8 +208,11 @@
 		});
 	}
 
-	function overrideCount(prefs: PrefsBag): number {
-		return Object.keys(prefs).length;
+	/// The push subscription is this browser's sending credential, kept in the
+	/// same bag. Clearing it here would stop another device's notifications
+	/// while its own switch still said on.
+	function overridesOf(prefs: PrefsBag): [string, unknown][] {
+		return Object.entries(prefs).filter(([key]) => key !== 'push_subscription');
 	}
 
 	let expanded = $state<string | null>(null);
@@ -500,7 +492,7 @@
 								class="override-link"
 								onclick={() => toggleExpand(d.device_id)}
 							>
-								{m('settingsDevices.overrideCount', { count: overrideCount(d.prefs) })}
+								{m('settingsDevices.overrideCount', { count: overridesOf(d.prefs).length })}
 								<span class="material-symbols chev" aria-hidden="true">
 									{expanded === d.device_id ? 'expand_less' : 'expand_more'}
 								</span>
@@ -537,7 +529,7 @@
 						{/if}
 						{#if expanded === d.device_id}
 							<ul class="overrides">
-								{#each Object.entries(d.prefs) as [k, v]}
+								{#each overridesOf(d.prefs) as [k, v]}
 									{const editor = $derived(overridableKeys.find((o) => o.key === k))}
 									<li>
 										{#if editor}
