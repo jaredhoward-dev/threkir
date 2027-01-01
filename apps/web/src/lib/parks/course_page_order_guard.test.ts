@@ -18,9 +18,9 @@ const markup = page.slice(page.indexOf('</script>'), page.lastIndexOf('<style>')
 const style = page.slice(page.lastIndexOf('<style>'));
 
 const PHONE = [
+	'mapBlock',
 	'summaryBlock',
 	'boardCard',
-	'mapBlock',
 	'endsBlock',
 	'actionsBlock',
 	'groupRunsBlock',
