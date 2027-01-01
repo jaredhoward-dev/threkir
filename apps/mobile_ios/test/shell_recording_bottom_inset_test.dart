@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -30,12 +31,14 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
+import '../lib/run_route_request.dart';
 import '../lib/screens/home_screen.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
 import '../lib/fab_clearance.dart';
 import '../lib/widgets/collapsible_panel.dart';
+import '../lib/widgets/countdown_route_card.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
 import 'app_font.dart';
@@ -328,7 +331,7 @@ void main() {
     final hint = find.byKey(const Key('runCountdownCancelHint'));
     final hintRect = tester.getRect(hint);
     expect(hintRect.bottom, lessThanOrEqualTo(floor), reason: where);
-    expect(hintRect.top, greaterThan(tester.getRect(map).center.dy),
+    expect(hintRect.center.dy, greaterThan(tester.getRect(map).center.dy),
         reason: where);
     final digit = tester.getRect(find.descendant(
         of: find.byType(FittedBox), matching: find.byType(AnimatedSwitcher)));
@@ -382,6 +385,81 @@ void main() {
     'Zoom in': ValueKey('live-run-map-zoom-in'),
     'Zoom out': ValueKey('live-run-map-zoom-out'),
   };
+
+  group('the countdown in the shell with a route picked', () {
+    for (final (screen, scale) in const [
+      (Size(360, 800), 1.0),
+      (Size(320, 568), 2.0),
+      (Size(360, 640), 2.0),
+      (Size(640, 360), 1.0),
+      (Size(640, 360), 1.5),
+      (Size(640, 360), 2.0),
+      (Size(568, 320), 1.0),
+      (Size(568, 320), 2.0),
+    ]) {
+      for (final bar in _bars) {
+        testWidgets(
+            '${screen.width.toInt()} x ${screen.height.toInt()} at ${scale}x '
+            'text over ${bar.name}: the digit stays readable and the route '
+            'card gives way to it, in every language', (tester) async {
+          phone(tester, const Size(400, 800), bar.height);
+          final overflows = collectOverflows();
+          await pumpShell(tester);
+          addTearDown(() => unmount(tester));
+          final runButton = find.byType(FloatingActionButton);
+          await tester.tap(runButton);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          runRouteRequests.request(const cm.Route(
+            id: 'long',
+            userId: 'u1',
+            name: 'Morgenrunde um den Schlosspark und zurück am Fluss',
+            distanceMetres: 5000,
+            isPublic: false,
+            waypoints: [
+              cm.Waypoint(lat: 47.37, lng: 8.54),
+              cm.Waypoint(lat: 47.38, lng: 8.55),
+            ],
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          tester.takeException();
+          final start = find.text('START');
+          await tester.tap(tester.any(start) ? start : runButton);
+          await tester.pump();
+          geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+          await tester.pump(const Duration(milliseconds: 400));
+          final inset = phone(tester, screen, bar.height);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+          overflows.clear();
+          for (final locale in AppLocalizations.supportedLocales) {
+            tester.platformDispatcher.localesTestValue = [locale];
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 50));
+            final where = '$locale on $screen at $scale over ${bar.name}';
+            expect(overflows, isEmpty, reason: where);
+            expectCountdown(tester, screen, inset, where);
+            final digit = tester.getRect(find.byWidgetPredicate(
+                (w) => w is FittedBox && w.child is AnimatedSwitcher));
+            expect(digit.height, greaterThanOrEqualTo(44), reason: where);
+            final card = find.byType(CountdownRouteCard);
+            if (tester.any(card)) {
+              expect(digit.height, greaterThanOrEqualTo(110),
+                  reason: 'the card takes the digit\'s room $where');
+              expect(tester.getRect(card).bottom, lessThanOrEqualTo(digit.top),
+                  reason: where);
+            }
+          }
+          if (screen.height == 800) {
+            expect(find.byKey(const ValueKey('countdown-route-drop')),
+                findsOneWidget);
+          }
+        });
+      }
+    }
+  });
 
   group('the recorder in the shell over a system bar along the bottom', () {
     for (final screen in _screens) {

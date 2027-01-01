@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'first_that_fits.dart';
 import 'map_first_page.dart' show MapControlSeat;
 import 'report_size.dart';
 
@@ -58,6 +59,8 @@ class MapUnderPanel extends StatefulWidget {
     this.panel,
     this.panelWidth,
     this.cards,
+    this.leadCard,
+    this.otherCards,
     this.topBand,
     this.overlay,
     this.bottomClearance = 0,
@@ -87,6 +90,13 @@ class MapUnderPanel extends StatefulWidget {
   /// scroll when they are taller than the page leaves under the status bar.
   final Widget? cards;
 
+  /// What of [cards] must be seen without scrolling, in its shortest form.
+  /// It stands in for [cards], with [otherCards] to scroll to under it, where
+  /// they and a row of the map's controls do not fit. A panel along the foot
+  /// gives it room, down to [_panelShare] of the page.
+  final Widget? leadCard;
+  final Widget? otherCards;
+
   /// Over the map's top. It must return a [Positioned], and report its lower
   /// edge from the page's top through the callback (0 when it draws nothing).
   final Widget Function(BuildContext context, MapPanelLayout layout,
@@ -106,7 +116,13 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
   // Only until the panel's first layout reports in.
   double _panelHeight = 300;
   double _cardsHeight = 0;
+  double _leadHeight = 0;
   double _bandBottom = 0;
+
+  static const double _panelShare = 0.55;
+
+  /// A row of the map's controls with the seat's gap under and over it.
+  static const double _controlRow = 48 + 2 * MapControlSeat.gap;
 
   /// The parts' heights land a frame after the layout they come from; a
   /// change of a pixel or less would only trade one frame for another.
@@ -120,6 +136,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
     // A part that comes back must not place the others by its old height for
     // the frame before it reports a new one.
     if (widget.cards == null) _cardsHeight = 0;
+    if (widget.leadCard == null) _leadHeight = 0;
     if (widget.topBand == null) _bandBottom = 0;
     final system = MediaQuery.paddingOf(context);
     return LayoutBuilder(builder: (context, page) {
@@ -165,10 +182,31 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
                 child: ReportSize(
                   onSize: (size) => _adopt(
                       size.height, _cardsHeight, (v) => _cardsHeight = v),
-                  child: SingleChildScrollView(
-                    // The map takes the touches beside a narrow card.
-                    hitTestBehavior: HitTestBehavior.deferToChild,
-                    child: cards,
+                  child: FirstThatFits(
+                    spare: _controlRow,
+                    children: [
+                      if (widget.leadCard != null) cards,
+                      SingleChildScrollView(
+                        primary: false,
+                        // The map takes the touches beside a narrow card.
+                        hitTestBehavior: HitTestBehavior.deferToChild,
+                        child: switch (widget.leadCard) {
+                          null => cards,
+                          final lead => Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ReportSize(
+                                  onSize: (size) => _adopt(size.height,
+                                      _leadHeight, (v) => _leadHeight = v),
+                                  child: lead,
+                                ),
+                                ?widget.otherCards,
+                              ],
+                            ),
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -187,7 +225,17 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
               bottom: 0,
               top: end > 0
                   ? system.top
-                  : widget.seatRoom(context, mapWidth, system.top),
+                  : math.max(
+                      widget.seatRoom(context, mapWidth, system.top),
+                      _leadHeight == 0
+                          ? 0
+                          : math.min(
+                              system.top +
+                                  _controlRow +
+                                  _leadHeight +
+                                  layout.base,
+                              page.maxHeight * (1 - _panelShare)),
+                    ),
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: ReportSize(

@@ -34,7 +34,20 @@ import '../preferences.dart';
 class CutoffCard extends StatelessWidget {
   final LiveCutoffEta eta;
   final bool stale;
-  const CutoffCard({super.key, required this.eta, required this.stale});
+
+  /// The checkpoint and the verdict alone, for a screen with no room for the
+  /// whole card.
+  final bool short;
+
+  /// Ceiling on [short]'s text scale: at 2.0x the longest verdict alone is
+  /// taller than what a small phone leaves over the stats panel.
+  static const double shortMaxTextScale = 1.6;
+  const CutoffCard({
+    super.key,
+    required this.eta,
+    required this.stale,
+    this.short = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -63,14 +76,68 @@ class CutoffCard extends StatelessWidget {
       LiveCutoffStatus.unknown => (theme.colorScheme.onSurfaceVariant, ''),
     };
 
+    final expired = StatusPill(
+      label: l10n.liveCutoffExpired,
+      foreground: semantic.danger,
+      fill: semantic.danger.withValues(alpha: 0.15),
+    );
+    final verdict = unknown
+        ? Text(
+            stale
+                ? l10n.liveCutoffSignalLost
+                : eta.offRoute
+                    ? l10n.liveCutoffOffRoute
+                    : l10n.liveCutoffWaitingSignal,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: stale
+                  ? semantic.warning
+                  : theme.colorScheme.onSurfaceVariant,
+              fontWeight: stale ? FontWeight.w700 : null,
+              fontStyle: stale ? null : FontStyle.italic,
+            ),
+          )
+        : StatusPill(
+            label: chipLabel,
+            foreground: chipColor,
+            fill: chipColor.withValues(alpha: 0.15),
+          );
+
+    final decoration = BoxDecoration(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: theme.colorScheme.outlineVariant),
+    );
+    if (short) {
+      return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: shortMaxTextScale,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: decoration,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (eta.limitPassed) expired,
+              verdict,
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
+      decoration: decoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -93,11 +160,7 @@ class CutoffCard extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           if (eta.limitPassed)
-            StatusPill(
-              label: l10n.liveCutoffExpired,
-              foreground: semantic.danger,
-              fill: semantic.danger.withValues(alpha: 0.15),
-            )
+            expired
           else if (showRequiredPace)
             Text(
               stale
@@ -112,30 +175,11 @@ class CutoffCard extends StatelessWidget {
             ),
           if (eta.limitPassed || showRequiredPace) const SizedBox(height: 8),
           if (unknown)
-            Text(
-              stale
-                  ? l10n.liveCutoffSignalLost
-                  : eta.offRoute
-                      ? l10n.liveCutoffOffRoute
-                      : l10n.liveCutoffWaitingSignal,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: stale
-                    ? semantic.warning
-                    : theme.colorScheme.onSurfaceVariant,
-                fontWeight: stale ? FontWeight.w700 : null,
-                fontStyle: stale ? null : FontStyle.italic,
-              ),
-            )
+            verdict
           else
             Row(
               children: [
-                Flexible(
-                  child: StatusPill(
-                    label: chipLabel,
-                    foreground: chipColor,
-                    fill: chipColor.withValues(alpha: 0.15),
-                  ),
-                ),
+                Flexible(child: verdict),
                 if (eta.projectedArrivalElapsedS != null) ...[
                   const SizedBox(width: 10),
                   Expanded(
