@@ -95,15 +95,9 @@ class _Server extends ApiClient {
   Future<void> deleteGymWorkout(String id) => _delete(id, workouts);
 
   @override
-  Future<List<FoodLogRow>> fetchFoodLog({
-    required DateTime from,
-    required DateTime to,
-  }) async {
+  Future<List<FoodLogRow>> fetchFoodLogByIds(List<String> ids) async {
     _read();
-    return [
-      for (final f in food.values)
-        if (!f.startedAt.isBefore(from) && f.startedAt.isBefore(to)) f,
-    ];
+    return [for (final id in ids) ?food[id]];
   }
 
   @override
@@ -231,14 +225,14 @@ GymWorkoutRow _workout(String id, {DateTime? at}) => GymWorkoutRow(
       metadata: const <String, dynamic>{},
     );
 
-FoodLogRow _meal(String id) => FoodLogRow(
+FoodLogRow _meal(String id, {DateTime? at}) => FoodLogRow(
       id: id,
       userId: 'u1',
       itemName: 'Porridge',
       isPublic: false,
       isEstimate: false,
       loggedByConnector: false,
-      startedAt: _at,
+      startedAt: at ?? _at,
       createdAt: _at,
       lastModifiedAt: _at,
     );
@@ -493,6 +487,15 @@ void main() {
     final e = routines.byId('a')!.exercises.single;
     expect(e.exerciseName, 'Row');
     expect(e.sets.single.targetRepsMin, 8);
+  });
+
+  test('a restored food entry on another day than the one listed shows',
+      () async {
+    final moved = _at.subtract(const Duration(days: 3));
+    server.food['a'] = _meal('a', at: moved);
+    final item = _deleted(DeletedItemKind.food, 'a');
+    expect(await restored.show(item), isTrue);
+    expect(DateTime.parse(food.rows.single['started_at'] as String), moved);
   });
 
   test('an edit waiting here is kept over the restored copy', () async {
