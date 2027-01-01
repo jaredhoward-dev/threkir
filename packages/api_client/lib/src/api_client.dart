@@ -8246,38 +8246,28 @@ class ApiClient {
         .eq(UserDeviceSettingRow.colDeviceId, deviceId);
   }
 
-  /// Patch a single key in a non-current device's `prefs` bag. Use the
-  /// `SettingsService` for the *current* device; this method is the
-  /// override-editor write-path on the Settings → Devices screen.
+  /// Set one key in another device's `prefs` bag, or remove it when [value] is
+  /// null. The server merges the key into the bag it holds now: writing the
+  /// whole bag back from a copy read here would undo what the device itself
+  /// changed in between. Use [SettingsService.updateDevice] for the *current*
+  /// device, whose own copy has to change too.
+  ///
+  /// [platform] and [label] are the row's own: the merge creates the row again
+  /// when it was removed meanwhile.
   Future<void> setDeviceOverride({
     required String deviceId,
+    required String platform,
+    String? label,
     required String key,
-    required dynamic value,
+    required Object? value,
   }) async {
-    final viewerId = _client.auth.currentUser?.id;
-    if (viewerId == null) throw Exception('Not authenticated');
-    final row = await _client
-        .from(UserDeviceSettingRow.table)
-        .select(UserDeviceSettingRow.colPrefs)
-        .eq(UserDeviceSettingRow.colUserId, viewerId)
-        .eq(UserDeviceSettingRow.colDeviceId, deviceId)
-        .maybeSingle();
-    final prefs = Map<String, dynamic>.from(
-        (row?[UserDeviceSettingRow.colPrefs] as Map?) ?? const <String, dynamic>{});
-    if (value == null) {
-      prefs.remove(key);
-    } else {
-      prefs[key] = value;
-    }
-    await _client
-        .from(UserDeviceSettingRow.table)
-        .update({
-          UserDeviceSettingRow.colPrefs: prefs,
-          UserDeviceSettingRow.colUpdatedAt:
-              DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq(UserDeviceSettingRow.colUserId, viewerId)
-        .eq(UserDeviceSettingRow.colDeviceId, deviceId);
+    if (_client.auth.currentUser == null) throw Exception('Not authenticated');
+    await _client.rpc<Object?>('merge_my_device_settings', params: {
+      'p_device_id': deviceId,
+      'p_changes': {key: value},
+      'p_platform': platform,
+      'p_label': label,
+    });
   }
 
   // ──────────────────── Push device tokens (device_tokens) ─────────
