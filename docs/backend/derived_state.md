@@ -111,7 +111,8 @@ retention cron referenced in a comment that was never created.
   `private.record_personal_record_improvements` after its INSERT, which logs
   each bracket now strictly faster (or newly filled) in
   `personal_record_improvements` and raises one `personal_record` notification
-  per run started in the last 7 days ([decisions § 2266](../architecture/decisions.md)).
+  per run started in the last 7 days ([decisions § 2266](../architecture/decisions.md)),
+  unless the run is an import filling a history (`private.run_is_news`, `20280817100300`).
   The comparison is against the cache as it stood, so the manual rebuild below,
   an unrelated edit and a repeated backfill record and raise nothing; a deleted
   PR run makes the cache slower, which is not an improvement. The log is
