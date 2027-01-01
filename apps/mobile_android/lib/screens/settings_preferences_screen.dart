@@ -1340,6 +1340,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   List<Widget> _hrMedicationTiles(AppLocalizations l10n) {
     final on = _bagValue<bool>(SettingsKeys.hrMedicationAffected) ?? false;
     final consented = _healthConsentAt != null;
+    final consentUnread = widget.apiClient != null && !_healthProfileRead;
     return [
       if (_bagReady && _healthProfileFailed && !on)
         AsyncSwitchTile(
@@ -1356,7 +1357,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
           key: const Key('prefsHrMedicationAffected'),
           title: l10n.prefsHrMedicationAffected,
           anchor: PreferencesRow.hrMedicationAffected.name,
-          subtitle: consented
+          subtitle: consented || consentUnread
               ? l10n.prefsHrMedicationAffectedHint
               : l10n.prefsHrMedicationNeedsConsent,
           value: on,
