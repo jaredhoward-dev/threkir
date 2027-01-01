@@ -270,7 +270,7 @@
 		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="not-found" role="alert" data-testid="session-load-error">
-			<p>{t('gym.routine.loadError')}</p>
+			<p>{t('gym.routine.detailLoadError')}</p>
 			<button class="btn btn-outline" onclick={handsFocus(load, AFTER_LOAD)}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if !routine}

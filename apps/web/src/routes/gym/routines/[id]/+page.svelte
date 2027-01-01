@@ -176,7 +176,7 @@
 		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="load-error" role="alert" data-testid="routine-load-error">
-			<p>{t('gym.routine.loadError')}</p>
+			<p>{t('gym.routine.detailLoadError')}</p>
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="routine-load-error"] button', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if !detail}

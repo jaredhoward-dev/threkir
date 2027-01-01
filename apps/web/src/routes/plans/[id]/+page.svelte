@@ -1856,7 +1856,7 @@
 		<div class="error-banner" role="alert">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('plansPage.loadError')}</strong>
+				<strong>{m('planLibrary.planLoadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline" onclick={handsFocus(() => load(), ['.page > .error-banner button', '#main-content h1'])}>{m('plansPage.retry')}</button>

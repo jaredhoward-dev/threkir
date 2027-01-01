@@ -144,6 +144,9 @@
 </div>
 
 <style>
+	.page {
+		padding: var(--page-padding-y) var(--page-padding-x);
+	}
 	.description {
 		color: var(--color-text-secondary);
 	}

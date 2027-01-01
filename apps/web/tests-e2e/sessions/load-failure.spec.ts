@@ -75,6 +75,7 @@ test.describe('/sessions — load failure', () => {
 		await expect(page.getByTestId('session-load-error')).toBeVisible({
 			timeout: 15_000
 		});
+		await expect(page.getByTestId('session-load-error')).toContainText("Couldn't load this session plan.");
 		await expect(page.getByTestId('session-not-found')).toHaveCount(0);
 	});
 });
