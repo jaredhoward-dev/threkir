@@ -81,12 +81,12 @@ void main() {
 
   test('the red-button scan reads buttons, not error text', () {
     expect(
-        _hasRedButton('(actions: [TextButton(style: TextButton.styleFrom('
-            'foregroundColor: Theme.of(c).colorScheme.error))])'),
+        _hasRedButton(
+            '(actions: [TextButton(style: AppButtonStyles.danger(c))])'),
         isTrue);
     expect(
-        _hasRedButton('(content: OutlinedButton(style: OutlinedButton.styleFrom('
-            'minimumSize: size, foregroundColor: Theme.of(c).colorScheme.error)))'),
+        _hasRedButton('(content: OutlinedButton('
+            'style: AppButtonStyles.danger(c).copyWith(minimumSize: size)))'),
         isTrue);
     expect(
         _hasRedButton('(content: Text(e, style: TextStyle('
@@ -126,8 +126,7 @@ void main() {
     const no = 'TextButton(onPressed: () => Navigator.pop(c, false), '
         'child: Text(l10n.cancel))';
     const red = 'TextButton(onPressed: () => Navigator.pop(c, true), '
-        'style: TextButton.styleFrom(foregroundColor: '
-        'Theme.of(c).colorScheme.error), child: Text(l10n.go))';
+        'style: AppButtonStyles.danger(c), child: Text(l10n.go))';
     const verb = 'FilledButton(onPressed: () => Navigator.pop(c, true), '
         'child: Text(l10n.gearDelete))';
     const calm = 'FilledButton(onPressed: () => Navigator.pop(c, true), '
@@ -176,7 +175,7 @@ void main() {
 }
 
 final _danger =
-    RegExp(r'colorScheme\.error\b|\)\.danger\b|\)\.onDanger\b');
+    RegExp(r'\bAppButtonStyles\.danger|colorScheme\.error\b|\)\.danger\b');
 final _verb = RegExp(
     r'\bText\(\s*_?l10n\.\w*(?:Delete|Remove|Discard|Erase|Unsend|Forget|Revoke|ClearConfirm|ClearAll)\w*');
 
@@ -188,8 +187,7 @@ String _actions(String dialog) {
 /// A button in `actions:`, or one stacked in the content, drawn as dangerous.
 bool _hasRedButton(String dialog) =>
     _danger.hasMatch(_actions(dialog)) ||
-    RegExp(r'foregroundColor:[^,;]*(?:colorScheme\.error|\.danger)\b')
-        .hasMatch(dialog);
+    dialog.contains('AppButtonStyles.danger');
 
 bool _isDelete(String dialog) {
   final actions = _actions(dialog);

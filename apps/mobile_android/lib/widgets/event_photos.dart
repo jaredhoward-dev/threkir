@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, SheetScaffold;
 
 import '../auth_error.dart' show friendlyError;
 import '../event_photo_window.dart';
@@ -697,7 +697,7 @@ class EventPhotoTile extends StatelessWidget {
                 if (onDelete != null)
                   TextButton(
                     onPressed: onDelete,
-                    style: TextButton.styleFrom(foregroundColor: cs.error),
+                    style: AppButtonStyles.danger(context),
                     child: Text(l10n.eventPhotoDelete),
                   ),
               ],

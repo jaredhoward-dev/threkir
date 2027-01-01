@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, SheetScaffold;
 
 import '../l10n/gen/app_localizations.dart';
 import '../screens/help_screen.dart';
@@ -64,9 +64,7 @@ class RaceStopSheet extends StatelessWidget {
               key: const Key('race-stop-finish'),
               style: coverageMet
                   ? null
-                  : OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
+                  : AppButtonStyles.danger(context),
               onPressed: () => Navigator.pop(context, RaceStopChoice.finish),
               icon: const Icon(Icons.sports_score),
               label: Text(

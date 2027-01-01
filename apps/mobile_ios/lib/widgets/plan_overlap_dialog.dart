@@ -1,5 +1,6 @@
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../backend_timeout.dart';
 import '../l10n/date_format.dart';
@@ -107,9 +108,7 @@ Future<PlanOverlapAction?> confirmPlanOverlap(
           if (trimmable)
             TextButton(
               key: const Key('planOverlapTrim'),
-              style: TextButton.styleFrom(
-                foregroundColor: theme.colorScheme.error,
-              ),
+              style: AppButtonStyles.danger(ctx),
               onPressed: () => Navigator.pop(ctx, PlanOverlapAction.trim),
               child: Text(single != null
                   ? l10n.planOverlapTrim(single, trimEnd)

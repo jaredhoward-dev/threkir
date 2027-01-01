@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
+import 'package:ui_kit/ui_kit.dart' show AppButtonStyles, AppSemanticColors;
 
 import '../l10n/gen/app_localizations.dart';
 import 'destructive_alert_dialog.dart';
@@ -108,10 +108,8 @@ Future<ExpectedReturnChoice?> showExpectedReturnDialog(
             TextButton(
               onPressed: () =>
                   Navigator.of(ctx).pop(ExpectedReturnChoice.clear),
-              child: Text(
-                l10n.runExpectedReturnClear,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
+              style: AppButtonStyles.danger(ctx),
+              child: Text(l10n.runExpectedReturnClear),
             ),
         ],
       );

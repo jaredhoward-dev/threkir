@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppButtonStyles,
         AppSemanticColors,
         ListRow,
         PageHeader,
@@ -621,10 +622,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                 child: Text(l10n.settingsAccountCancel),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppSemanticColors.of(ctx).danger,
-                  foregroundColor: AppSemanticColors.of(ctx).onDanger,
-                ),
+                style: AppButtonStyles.dangerFill(ctx),
                 onPressed: met ? () => Navigator.pop(ctx, true) : null,
                 child: Text(l10n.settingsAccountDelete),
               ),

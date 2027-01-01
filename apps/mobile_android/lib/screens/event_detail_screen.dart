@@ -3706,8 +3706,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             ),
             TextButton(
               key: const Key('cancel-confirm'),
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(ctx).colorScheme.error),
+              style: AppButtonStyles.danger(ctx),
               onPressed: () {
                 if (refuseTooLong(ctx, [reason])) return;
                 Navigator.of(ctx).pop(true);

@@ -83,16 +83,12 @@ Future<DeleteChoice?> askWhichDelete(
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, DeleteChoice.forGood),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(ctx).colorScheme.error,
-            ),
+            style: AppButtonStyles.danger(ctx),
             child: Text(l10n.recentlyDeletedForGood),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, DeleteChoice.restorable),
-            style: TextButton.styleFrom(
-              foregroundColor: AppSemanticColors.of(ctx).primaryText,
-            ),
+            style: AppButtonStyles.label(AppSemanticColors.of(ctx).primaryText),
             child: Text(confirmLabel),
           ),
         ],
