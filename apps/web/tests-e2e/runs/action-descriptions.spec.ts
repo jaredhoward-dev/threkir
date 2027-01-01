@@ -40,7 +40,7 @@ test.describe('/runs/[id] action descriptions', () => {
 		await page.goto(`/runs/${runId}`);
 		const menu = await openRunActions(page);
 		await expect(menu.getByTestId('run-audience-btn')).toBeVisible({ timeout: 15_000 });
-		await expect(menu.getByTestId('run-share-btn')).toHaveAccessibleDescription('Nobody else can open it.');
+		await expect(menu.getByTestId('run-share-btn')).toHaveAccessibleDescription('Nobody else can open it. Your coach, if you have one, can still open your runs.');
 	});
 
 	test('with audience sharing off, making a run public or private is described as what it will do', async ({
@@ -74,7 +74,7 @@ test.describe('/runs/[id] action descriptions', () => {
 			release();
 		}
 		await expect(await runAction(page, 'run-make-private')).toHaveAccessibleDescription(
-			'Only you will be able to see this run',
+			'Only you, and your coach if you have one, will be able to see this run',
 		);
 		await expect(await runAction(page, 'run-share-btn')).toHaveAccessibleDescription('A link anyone can open');
 	});
@@ -94,7 +94,7 @@ test.describe('/runs/[id] action descriptions', () => {
 		await page.goto(`/runs/${runId}`);
 		try {
 			await expect(await runAction(page, 'run-share-image')).toHaveAccessibleDescription(
-				'A picture of the map and its stats',
+				'A picture of your run\'s stats, with the map if it has one',
 			);
 			await pickRunAction(page, 'run-share-image');
 			const image = await runAction(page, 'run-share-image');

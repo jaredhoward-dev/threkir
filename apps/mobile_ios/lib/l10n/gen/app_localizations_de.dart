@@ -7451,7 +7451,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieses Event konnte nicht geladen werden. Tippe auf „Erneut versuchen“.';
 
   @override
-  String get eventDateLoadError => 'Dieses Datum konnte nicht geladen werden.';
+  String get eventDateLoadError => 'Dieser Termin konnte nicht geladen werden.';
 
   @override
   String get eventTimeoutError =>
@@ -11968,7 +11968,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Diese Einstellungen gelten nur auf diesem Gerät.';
+      'Diese Einstellungen gelten nur auf dem ausgewählten Gerät.';
 
   @override
   String get devicesNoOverrides => 'Keine Overrides auf diesem Gerät.';
@@ -12025,14 +12025,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get devicesKeyPaceFormatHint => 'Anzeigeformat für das Tempo.';
 
   @override
-  String get devicesKeyVoiceFeedbackLabel => 'Sprachfeedback';
+  String get devicesKeyVoiceFeedbackLabel => 'Sprachausgabe';
 
   @override
   String get devicesKeyVoiceFeedbackHint =>
       'Tempo-/Distanzansagen während eines Laufs sprechen.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Sprachfeedback-Intervall';
+  String get devicesKeyVoiceIntervalLabel => 'Intervall der Sprachausgabe';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -22165,7 +22165,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audienceLevelPrivate => 'Nur ich';
 
   @override
-  String get audienceLevelPrivateHint => 'Niemand sonst kann es öffnen.';
+  String get audienceLevelPrivateHint =>
+      'Niemand sonst kann es öffnen. Dein Coach, falls du einen hast, kann deine Läufe weiterhin öffnen.';
 
   @override
   String get audienceLevelFollowers => 'Follower';
@@ -28090,7 +28091,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Nur du kannst diesen Lauf dann sehen';
+      'Nur du und, falls du einen hast, dein Coach könnt diesen Lauf dann sehen';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28990,7 +28991,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Route, Distanz, Zieltempo und Starteinstellungen werden gelöscht. Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Fortfahren?';
+      'Route, Distanz, Zieltempo und Starteinstellungen werden aus dem Event entfernt. Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Fortfahren?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Typ ändern';
@@ -30170,15 +30171,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderLoopKeep => 'Diese Runde behalten';
 
   @override
-  String get routeBuilderCancelGenerating => 'Generierung abbrechen…';
+  String get routeBuilderCancelGenerating => 'Erzeugen abbrechen…';
 
   @override
   String get routeBuilderGenerateStopped =>
-      'Generierung abgebrochen, weil du deine Auswahl geändert hast. Generiere erneut für eine neue Route.';
+      'Abgebrochen, weil du deine Auswahl geändert hast. Tippe auf „Runde erzeugen“, um eine neue Route zu erhalten.';
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'Hier konnte keine $target-Runde erzeugt werden — probiere eine größere Distanz, oder verlege den Start in ein dichteres Straßengebiet.';
+    return 'Hier konnte keine Runde von $target erzeugt werden. Prüfe deine Verbindung. Wenn sie in Ordnung ist, probiere eine größere Distanz, oder verlege den Start in ein dichteres Straßengebiet.';
   }
 
   @override

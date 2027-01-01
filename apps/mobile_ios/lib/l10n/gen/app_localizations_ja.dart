@@ -1852,7 +1852,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String safetyAnswerUnread(String error) {
-    return '保存されたかどうか確認できませんでした。必ずここでもう一度確認してください。$error';
+    return '保存されたかどうかわかりませんでした。保存されたものと思わず、この画面をもう一度開いて現在の状態を見てください。$error';
   }
 
   @override
@@ -11009,7 +11009,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesOverridesSheetTitle => 'デバイスごとのオーバーライド';
 
   @override
-  String get devicesOverridesSheetDesc => 'これらの設定は、このデバイスだけに適用されます。';
+  String get devicesOverridesSheetDesc => 'これらの設定は、選んだデバイスだけに適用されます。';
 
   @override
   String get devicesNoOverrides => 'このデバイスにオーバーライドはありません。';
@@ -20508,7 +20508,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audienceLevelPrivate => '自分のみ';
 
   @override
-  String get audienceLevelPrivateHint => '他の人は開けません。';
+  String get audienceLevelPrivateHint =>
+      '他の人は開けません。コーチがいる場合、コーチはあなたのランを引き続き開けます。';
 
   @override
   String get audienceLevelFollowers => 'フォロワー';
@@ -26040,7 +26041,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailMakePublicDescription => '他の人がこのランを見られるようにする';
 
   @override
-  String get runDetailMakePrivateDescription => 'このランを自分だけが見られるようにする';
+  String get runDetailMakePrivateDescription => 'このランを自分とコーチ（いる場合）だけが見られるようにする';
 
   @override
   String get runDetailRecalculateDistanceDescription => 'GPSの軌跡から測り直す';
@@ -27985,7 +27986,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'ここでは $target のループを生成できませんでした — もっと長い距離を試すか、開始地点を道路の多いエリアに移動してください。';
+    return 'ここでは $target のループを生成できませんでした。接続を確認してください。接続に問題がなければ、もっと長い距離を試すか、開始地点を道路の多いエリアに移動してください。';
   }
 
   @override

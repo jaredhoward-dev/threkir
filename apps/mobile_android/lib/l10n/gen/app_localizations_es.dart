@@ -11940,7 +11940,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get devicesOverridesSheetDesc =>
-      'Estos ajustes solo valen en este dispositivo.';
+      'Estos ajustes solo valen en el dispositivo elegido.';
 
   @override
   String get devicesNoOverrides =>
@@ -12006,14 +12006,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get devicesKeyPaceFormatHint => 'Formato de visualización del ritmo.';
 
   @override
-  String get devicesKeyVoiceFeedbackLabel => 'Comentarios de voz';
+  String get devicesKeyVoiceFeedbackLabel => 'Indicaciones de voz';
 
   @override
   String get devicesKeyVoiceFeedbackHint =>
       'Anuncia avisos de ritmo / distancia durante una carrera.';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => 'Intervalo de comentarios de voz';
+  String get devicesKeyVoiceIntervalLabel => 'Intervalo de indicaciones de voz';
 
   @override
   String get devicesKeyVoiceIntervalHint =>
@@ -21680,7 +21680,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventCancelOccurrenceBody =>
-      'Solo se anula esta fecha: el resto de la serie no se ve afectado. Se notifica a todos los que confirmaron (asistirán, quizás o en lista de espera).';
+      'Solo se anula esta fecha: el resto de la serie no se ve afectado. Se notifica a todos los que confirmaron (asisten, quizás o en lista de espera).';
 
   @override
   String get eventCancelEventBody =>
@@ -22157,7 +22157,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get audienceLevelPrivate => 'Solo yo';
 
   @override
-  String get audienceLevelPrivateHint => 'Nadie más puede abrirlo.';
+  String get audienceLevelPrivateHint =>
+      'Nadie más puede abrirlo. Tu entrenador, si tienes uno, puede seguir abriendo tus carreras.';
 
   @override
   String get audienceLevelFollowers => 'Seguidores';
@@ -28081,7 +28082,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Solo tú podrás ver esta carrera';
+      'Solo tú, y tu entrenador si tienes uno, podréis ver esta carrera';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -30160,7 +30161,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String routeBuilderLoopFailed(String target) {
-    return 'No se pudo generar un circuito de $target aquí — prueba con una distancia mayor o mueve el inicio a una zona con más calles.';
+    return 'No se pudo generar un circuito de $target aquí. Comprueba tu conexión. Si funciona bien, prueba con una distancia mayor o mueve el inicio a una zona con más calles.';
   }
 
   @override

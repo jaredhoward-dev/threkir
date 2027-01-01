@@ -17685,7 +17685,7 @@ abstract class AppLocalizations {
   /// Banner shown when no more override keys are available to add
   ///
   /// In en, this message translates to:
-  /// **'Every setting is already on this device\'s list. Remove one before adding another.'**
+  /// **'Every setting is already on the list. Remove one before adding another.'**
   String get devicesEveryKeySet;
 
   /// Title of the overrides bottom sheet
@@ -17697,7 +17697,7 @@ abstract class AppLocalizations {
   /// Description on the overrides bottom sheet
   ///
   /// In en, this message translates to:
-  /// **'These settings apply on this device only.'**
+  /// **'These settings apply only on the device you picked.'**
   String get devicesOverridesSheetDesc;
 
   /// Empty-state text in the overrides sheet
@@ -33853,7 +33853,7 @@ abstract class AppLocalizations {
   /// Hint under the Only me level
   ///
   /// In en, this message translates to:
-  /// **'Nobody else can open it.'**
+  /// **'Nobody else can open it. Your coach, if you have one, can still open your runs.'**
   String get audienceLevelPrivateHint;
 
   /// Audience level: the owner's followers
@@ -42678,7 +42678,7 @@ abstract class AppLocalizations {
   /// Run menu row description under Make private
   ///
   /// In en, this message translates to:
-  /// **'Only you will be able to see this run'**
+  /// **'Only you, and your coach if you have one, will be able to see this run'**
   String get runDetailMakePrivateDescription;
 
   /// Run menu row description under Recalculate distance
@@ -45749,7 +45749,7 @@ abstract class AppLocalizations {
   /// Banner when no loop could be generated; the earlier route stays on the map
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t generate a {target} loop here — try a larger distance, or move the start to a denser road area.'**
+  /// **'Couldn\'t make a {target} loop here. Check your connection. If it\'s fine, try a longer distance or start somewhere with more roads.'**
   String routeBuilderLoopFailed(String target);
 
   /// Route builder notice after Try a different start; a Generate loop button follows it

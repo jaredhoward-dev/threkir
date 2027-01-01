@@ -15318,7 +15318,7 @@
   "@devicesEditOverrides": {
     "description": "Popup-menu item to edit a device's overrides"
   },
-  "devicesEveryKeySet": "Every setting is already on this device's list. Remove one before adding another.",
+  "devicesEveryKeySet": "Every setting is already on the list. Remove one before adding another.",
   "@devicesEveryKeySet": {
     "description": "Banner shown when no more override keys are available to add"
   },
@@ -15326,7 +15326,7 @@
   "@devicesOverridesSheetTitle": {
     "description": "Title of the overrides bottom sheet"
   },
-  "devicesOverridesSheetDesc": "These settings apply on this device only.",
+  "devicesOverridesSheetDesc": "These settings apply only on the device you picked.",
   "@devicesOverridesSheetDesc": {
     "description": "Description on the overrides bottom sheet"
   },
@@ -27840,7 +27840,7 @@
   "@audienceLevelPrivate": {
     "description": "Audience level: only the owner"
   },
-  "audienceLevelPrivateHint": "Nobody else can open it.",
+  "audienceLevelPrivateHint": "Nobody else can open it. Your coach, if you have one, can still open your runs.",
   "@audienceLevelPrivateHint": {
     "description": "Hint under the Only me level"
   },
@@ -35822,7 +35822,7 @@
   "@runDetailMakePublicDescription": {
     "description": "Run menu row description under Make public"
   },
-  "runDetailMakePrivateDescription": "Only you will be able to see this run",
+  "runDetailMakePrivateDescription": "Only you, and your coach if you have one, will be able to see this run",
   "@runDetailMakePrivateDescription": {
     "description": "Run menu row description under Make private"
   },
@@ -38590,7 +38590,7 @@
   "@routeBuilderGenerateStopped": {
     "description": "Banner when the mode was changed while a loop was being generated"
   },
-  "routeBuilderLoopFailed": "Couldn't generate a {target} loop here — try a larger distance, or move the start to a denser road area.",
+  "routeBuilderLoopFailed": "Couldn't make a {target} loop here. Check your connection. If it's fine, try a longer distance or start somewhere with more roads.",
   "@routeBuilderLoopFailed": {
     "description": "Banner when no loop could be generated; the earlier route stays on the map",
     "placeholders": {
