@@ -130,6 +130,7 @@ void main() {
     WidgetTester tester,
     _Answer generate, {
     Future<String> Function(Uri url) osrm = _stubOsrm,
+    Future<String> Function(Uri url) elevation = _stubElev,
     ThemeData? theme,
     Locale? locale,
     Future<bool> Function()? routeGenAvailable,
@@ -155,7 +156,7 @@ void main() {
             routeStore: store,
             initialCenter: const LatLng(51.5, -0.1),
             osrmFetcher: osrm,
-            elevationFetcher: _stubElev,
+            elevationFetcher: elevation,
             snapAvailableOverride: snapAvailable,
             routeGenAvailableFn: routeGenAvailable ?? () async => false,
             routeGenerateFn: ({
@@ -503,6 +504,48 @@ void main() {
     await tester.pump();
     expect(draftPoints(tester), _shorter.length);
     expect(find.text('This loop crosses no busy roads.'), findsOneWidget);
+  });
+
+  testWidgets('a line never shows the climb of the line before it',
+      (tester) async {
+    final answers = <Completer<String>>[];
+    String climbing(List<num> metres) => jsonEncode({'elevation': metres});
+    await pumpBuilder(
+      tester,
+      ({required start, required targetDistanceM, preference}) async =>
+          const RouteGenerateReply(
+        loop: ServedLoop(coordinates: _served, distanceM: 4200),
+      ),
+      elevation: (_) {
+        answers.add(Completer<String>());
+        return answers.last.future;
+      },
+    );
+    final climb = find.descendant(
+      of: find.byKey(const Key('route-builder-status')),
+      matching: find.textContaining('↑'),
+    );
+
+    await generate(tester);
+    await pumpUntil(tester, () => answers.length == 1, describe: 'first line');
+    answers[0].complete(climbing([0, 100, 200, 300, 400]));
+    await pumpUntil(tester, () => climb.evaluate().isNotEmpty,
+        describe: 'the climb of the first line');
+
+    await generate(tester);
+    await pumpUntil(tester, () => answers.length == 2, describe: 'second line');
+    await tester.pump();
+    expect(climb, findsNothing);
+
+    await generate(tester);
+    await pumpUntil(tester, () => answers.length == 3, describe: 'third line');
+    answers[2].complete(climbing([5, 5, 5, 5, 5]));
+    await tester.pump();
+    answers[1].complete(climbing([0, 100, 200, 300, 400]));
+    await tester.pump();
+    await tester.pump();
+    expect(climb, findsNothing);
+    await tester.pump(const Duration(seconds: 20));
   });
 
   testWidgets('a map tap withdraws the crossings notice', (tester) async {

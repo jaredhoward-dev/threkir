@@ -551,12 +551,17 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// sees the line + distance immediately and elevation fills in on
   /// the network round-trip (~300 ms). L4 best-effort: a failure just
   /// leaves the gain reading at 0.
+  ///
+  /// The climb belongs to one line: the last line's goes as soon as another is
+  /// drawn, and an answer for a line no longer on the map is dropped. Compared
+  /// by the line itself, because a routing pass that fails moves
+  /// [_routeGeneration] on and leaves the line it was for.
   Future<void> _refreshElevation() async {
-    if (_polyline.length < 2) {
-      if (mounted) setState(() => _elevationGainM = 0);
-      return;
-    }
-    final sample = sampleCoordinates(_polyline);
+    if (!mounted) return;
+    setState(() => _elevationGainM = 0);
+    final line = _polyline;
+    if (line.length < 2) return;
+    final sample = sampleCoordinates(line);
     try {
       final elevations = await fetchElevations(
         sample,
@@ -567,7 +572,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         fetcher: widget.elevationFetcher,
       );
       final gain = calculateElevationGain(elevations);
-      if (!mounted) return;
+      if (!mounted || !identical(line, _polyline)) return;
       setState(() => _elevationGainM = gain);
     } catch (e) {
       debugPrint('elevation fetch failed: $e');
