@@ -44,7 +44,7 @@
 		<button
 			type="button"
 			class="btn btn-secondary btn-sm"
-			onclick={handsFocus(photo.clear, '.composer .attach')}
+			onclick={handsFocus(photo.clear, ['.composer .attach:enabled', '.composer textarea'])}
 			aria-label={tr('messages.photoRemove')}
 			data-testid="dm-photo-remove"
 		>
