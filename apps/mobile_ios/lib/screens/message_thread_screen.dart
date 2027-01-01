@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../coach_share.dart';
 import '../dm_attachment.dart';
 import '../dm_drafts.dart';
@@ -194,6 +195,10 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   String? _conversationId;
   bool _muted = false;
   bool _archived = false;
+
+  /// Mute and archive are only offered once it is known which way they go.
+  bool _stateRead = false;
+  bool _stateFailed = false;
   bool _conversationBusy = false;
 
   /// The viewer deleted the conversation for themselves; the undo bar is up.
@@ -238,6 +243,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     _conversationId = widget.conversationId;
     _muted = widget.initialMuted ?? false;
     _archived = widget.initialArchived ?? false;
+    _stateRead = widget.initialMuted != null;
     _request = widget.initialRequest ?? false;
     WidgetsBinding.instance.addObserver(this);
     _composer.text = DmDrafts.read(_draftKey);
@@ -620,25 +626,35 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   }
 
   /// A thread opened from outside the inbox reads the viewer's mute and
-  /// archive state. A failure leaves both off; the menu still works.
+  /// archive state. A failure leaves both unknown, and the menu offers the
+  /// read again in their place.
   Future<void> _loadConversationState() async {
     final id = _conversationId;
     if (id == null) return;
+    if (_stateFailed) setState(() => _stateFailed = false);
     try {
-      final state = await widget.api.fetchDmConversationState(id);
-      if (!mounted || state == null || _conversationBusy) return;
+      final state = await widget.api
+          .fetchDmConversationState(id)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      if (state == null) {
+        setState(() => _stateRead = true);
+        return;
+      }
       final newest = _messages.isEmpty ? null : _messages.last.createdAt;
       final archivedAt = state.archivedAt;
       setState(() {
+        _stateRead = true;
         _muted = state.muted;
         _request = state.request;
         _archived = archivedAt != null &&
             (newest == null || !archivedAt.isBefore(newest));
       });
-      if (state.markedUnread) _clearUnreadMark();
+      if (state.markedUnread && !_conversationBusy) _clearUnreadMark();
     } catch (e) {
       debugPrint(
           'message thread conversation state read failed: ${safeErrorLabel(e)}');
+      if (mounted) setState(() => _stateFailed = true);
     }
   }
 
@@ -1075,7 +1091,17 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
             key: const ValueKey('message-thread-more'),
             tooltip: l10n.commonMore,
             actions: [
-              if (_conversationId != null && widget.partnerId != null)
+              if (_conversationId != null && _stateFailed)
+                AppBarAction(
+                  key: const ValueKey('message-thread-state-retry'),
+                  icon: const Icon(Icons.refresh),
+                  label: l10n.errorStateRetry,
+                  description: l10n.asyncSwitchLoadFailed,
+                  onPressed: _loadConversationState,
+                ),
+              if (_conversationId != null &&
+                  widget.partnerId != null &&
+                  _stateRead)
                 AppBarAction(
                   key: const ValueKey('message-thread-mute'),
                   icon: Icon(_muted
@@ -1087,7 +1113,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
                       : l10n.messagesMuteDescription,
                   onPressed: _conversationBusy ? null : () => _onMenu('mute'),
                 ),
-              if (_conversationId != null)
+              if (_conversationId != null && _stateRead)
                 AppBarAction(
                   key: const ValueKey('message-thread-archive'),
                   icon: Icon(_archived
