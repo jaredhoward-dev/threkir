@@ -4,7 +4,8 @@ import 'dart:math' as math;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart' show DistanceUnit;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -397,6 +398,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     _searchCtl.dispose();
     _searchFocus.dispose();
     _map.dispose();
+    _pins.dispose();
     super.dispose();
   }
 
@@ -444,6 +446,19 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     );
   }
 
+  /// The route's points as the open points list follows them: a loop or a
+  /// routing pass can land while it is up, and a row edited over the older
+  /// points would put those back.
+  final ValueNotifier<List<cm.Waypoint>> _pins = ValueNotifier(const []);
+
+  void _setPins(List<cm.Waypoint> pins) {
+    final next = List.of(pins);
+    _waypoints
+      ..clear()
+      ..addAll(next);
+    _pins.value = next;
+  }
+
   /// helper called from every mutator (_onMapTap, _undo, drag commit,
   /// snap-to-start close).
   Future<void> _rerouteThrough(List<cm.Waypoint> waypoints) async {
@@ -460,9 +475,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final myGen = ++_routeGeneration;
     if (_effectiveStraight) {
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(waypoints);
+        _setPins(waypoints);
         _polyline = List<cm.Waypoint>.from(waypoints);
         _distanceM = straightLineDistance(waypoints);
         _overlapSpans = const [];
@@ -476,9 +489,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     }
     if (waypoints.length < 2) {
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(waypoints);
+        _setPins(waypoints);
         _polyline = const [];
         _distanceM = 0;
         _elevationGainM = 0;
@@ -510,9 +521,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         return;
       }
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(waypoints);
+        _setPins(waypoints);
         _polyline = routed.coordinates;
         _distanceM = routed.distanceMetres;
         _overlapSpans = detectOverlapSpans(routed.coordinates);
@@ -713,6 +722,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       context: context,
       builder: (ctx) => WaypointListSheet(
         waypoints: List.of(_waypoints),
+        landed: _pins,
         onApply: (next) {
           if (_saving) return;
           // A list edit shifts indices — a lifted pin's _dragIndex
@@ -915,9 +925,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _artFidelity = null;
       _stroke.clear();
       _dragIndex = null;
-      _waypoints
-        ..clear()
-        ..addAll(pins);
+      _setPins(pins);
       _polyline = line;
       _distanceM = distanceM;
       _overlapSpans = onRoads ? detectOverlapSpans(line) : const [];
@@ -1607,9 +1615,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         for (final p in matched) cm.Waypoint(lat: p[1], lng: p[0]),
       ];
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(pins);
+        _setPins(pins);
         _polyline = line;
         _distanceM = polylineLengthM(matched);
         _overlapSpans = detectOverlapSpans(line);
@@ -2520,9 +2526,13 @@ class WaypointListSheet extends StatefulWidget {
     required this.waypoints,
     required this.onApply,
     required this.announce,
+    this.landed,
   });
 
   final List<cm.Waypoint> waypoints;
+
+  /// The route's points each time they change, whoever changed them.
+  final ValueListenable<List<cm.Waypoint>>? landed;
   final ValueChanged<List<cm.Waypoint>> onApply;
   final ValueChanged<String> announce;
 
@@ -2534,8 +2544,34 @@ class _WaypointListSheetState extends State<WaypointListSheet> {
   late final List<cm.Waypoint> _items = List.of(widget.waypoints);
   // Row identity for ReorderableListView keys. Coordinates can't key
   // the rows — a closed loop carries the same lat/lng at both ends.
+  int _nextId = 0;
   late final List<int> _ids =
-      List.generate(widget.waypoints.length, (i) => i);
+      List.generate(widget.waypoints.length, (_) => _nextId++);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.landed?.addListener(_onLanded);
+  }
+
+  @override
+  void dispose() {
+    widget.landed?.removeListener(_onLanded);
+    super.dispose();
+  }
+
+  void _onLanded() {
+    final pins = widget.landed!.value;
+    if (listEquals(pins, _items)) return;
+    setState(() {
+      _items
+        ..clear()
+        ..addAll(pins);
+      _ids
+        ..clear()
+        ..addAll([for (final _ in pins) _nextId++]);
+    });
+  }
 
   void _onReorder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;

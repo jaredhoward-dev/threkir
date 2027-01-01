@@ -939,6 +939,40 @@ void main() {
       });
 
       testWidgets(
+          'an open points list follows the loop built $where, so an edit there '
+          'changes the loop and not the route before it', (tester) async {
+        final land = await open(tester, withRoute: true);
+        await generate(tester);
+        await tester.pump();
+        await tester.tap(find.byTooltip('More'));
+        await run(tester, 1);
+        await tester.tap(find.text('Route points'));
+        await run(tester, 1);
+        final sheet = find.byType(WaypointListSheet);
+        final old = find.descendant(
+            of: sheet, matching: find.text('51.51000, -0.09000'));
+        expect(old, findsOneWidget);
+
+        await land();
+        expect(cancel, findsNothing);
+        expect(sheet, findsOneWidget);
+        expect(old, findsNothing);
+        final loop = tester
+            .widget<PolylineLayer>(draft)
+            .polylines
+            .last
+            .points
+            .toList();
+
+        await tester.tap(find.byTooltip('Delete point 2'));
+        await run(tester, 1);
+        final edited =
+            tester.widget<PolylineLayer>(draft).polylines.last.points;
+        expect(edited, isNot(contains(const LatLng(51.51, -0.09))));
+        expect(edited.every(loop.contains), isTrue);
+      });
+
+      testWidgets(
           'another mode stops the loop built $where and says why; the same '
           'mode does not', (tester) async {
         final land = await open(tester);
