@@ -739,7 +739,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
         ? pbActivityByLabel(_serverPbs)
         : {
             for (final e in bestEffortRuns.entries)
-              e.key: e.value.metadata?[MetadataKeys.activityType] as String?,
+              e.key:
+                  e.value.metadata?[MetadataKeys.activityType] as String? ??
+                      'run',
           };
     final hasAnyPb = longest != null || displayEfforts.isNotEmpty;
     final api = widget.apiClient;

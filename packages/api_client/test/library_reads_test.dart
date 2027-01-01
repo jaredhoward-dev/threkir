@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
@@ -18,7 +19,7 @@ class _FakePostgrest extends http.BaseClient {
   int? refused;
 
   /// Runs after request [n], from 1, has its answer.
-  void Function(int n)? afterAnswer;
+  FutureOr<void> Function(int n)? afterAnswer;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -35,7 +36,7 @@ class _FakePostgrest extends http.BaseClient {
     final body = jsonEncode(failed
         ? {'message': 'refused'}
         : page.take(int.parse(q['limit']!)).toList());
-    afterAnswer?.call(n);
+    await afterAnswer?.call(n);
     return http.StreamedResponse(
       Stream.value(utf8.encode(body)),
       failed ? 400 : 200,
@@ -127,6 +128,20 @@ void main() {
   late SupabaseClient client;
   late ApiClient api;
 
+  Future<void> signInAs(String userId) => client.auth.setInitialSession(
+        jsonEncode({
+          'access_token': 'fake-token',
+          'token_type': 'bearer',
+          'user': {
+            'id': userId,
+            'aud': 'authenticated',
+            'app_metadata': <String, dynamic>{},
+            'user_metadata': <String, dynamic>{},
+            'created_at': '2026-01-01T00:00:00Z',
+          },
+        }),
+      );
+
   setUp(() async {
     fake = _FakePostgrest();
     client = SupabaseClient(
@@ -134,19 +149,7 @@ void main() {
       'test-anon-key',
       httpClient: fake,
     );
-    await client.auth.setInitialSession(
-      jsonEncode({
-        'access_token': 'fake-token',
-        'token_type': 'bearer',
-        'user': {
-          'id': 'user-1',
-          'aud': 'authenticated',
-          'app_metadata': <String, dynamic>{},
-          'user_metadata': <String, dynamic>{},
-          'created_at': '2026-01-01T00:00:00Z',
-        },
-      }),
-    );
+    await signInAs('user-1');
     api = ApiClient.withClient(client);
   });
 
@@ -276,6 +279,16 @@ void main() {
         expect([for (final r in read) r.id], isNot(contains(_id(120))));
         expect([for (final r in read) if (r.children.isEmpty) r.id],
             [_id(130)]);
+      });
+
+      test('with another account signed in between two pages it throws rather '
+          'than answer with the first one\'s', () async {
+        hold(150);
+        fake.afterAnswer = (n) async {
+          if (n == 1) await signInAs('user-2');
+        };
+        await expectLater(kind.read(api), throwsStateError);
+        expect(fake.requests, hasLength(2));
       });
 
       test('with nobody signed in it throws rather than answer "none"',
