@@ -133,11 +133,13 @@
 
 	const shownRunId = $derived(runId);
 	const shownRouteId = $derived(routeId);
+	const trackStored = $derived(hasTrack);
 	let linkCheck = $state<CourseLinkCheck>('settled');
 
 	$effect(() => {
 		const forRunId = shownRunId;
 		const forRouteId = shownRouteId;
+		const stored = trackStored;
 		const afterLink = linked?.runId === forRunId;
 		checkFailed = false;
 		untimed = false;
@@ -145,7 +147,7 @@
 			linkCheck = 'settled';
 			return;
 		}
-		return untrack(() => checkTimed(forRunId, forRouteId, afterLink));
+		return untrack(() => checkTimed(forRunId, forRouteId, afterLink, stored));
 	});
 
 	/// Until the server says it scored the run on its route, the list is not
@@ -154,8 +156,8 @@
 	/// none is: a run it could not judge on the route is never scored
 	/// (decisions § 3541). Where it cannot say, a run opened with no times waits
 	/// only while the pass over its track is still to come (decisions § 3520).
-	function checkTimed(forRunId: string, forRouteId: string, afterLink: boolean): () => void {
-		if (!hasTrack) {
+	function checkTimed(forRunId: string, forRouteId: string, afterLink: boolean, stored: boolean): () => void {
+		if (!stored) {
 			untimed = true;
 			linkCheck = 'settled';
 			return () => {};

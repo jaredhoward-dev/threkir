@@ -66,6 +66,7 @@
 	import { paceDeltaLabel as unitPaceDelta } from '#lib/format/pace_delta.ts';
 	import {
 		fetchRunById,
+		fetchRunTrackFigures,
 		fetchRunPersonalRecords,
 		fetchRunAllTimeStats,
 		fetchRunEarnedBadge,
@@ -115,8 +116,10 @@
 	import { boardPromptTime, dismissBoardPrompt, readDismissedRuns } from '#lib/parks/board_prompt.ts';
 	import type { AchievementTier, ParkCourseAttempt } from '#lib/types.ts';
 	import { lineLat, lineLng, trackLine } from '#lib/runs/track_line.ts';
+	import { recheckTrack, TRACK_RECHECK_WAIT_MS, type TrackCheck } from '#lib/runs/track_recheck.ts';
 	import { computeElevationGain } from '#lib/routes/route_simplify.ts';
 	import { runAltitude } from '#lib/runs/run_altitude.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import {
 		cadenceSpm,
 		elevationSeries,
@@ -976,8 +979,37 @@
 		}
 	}
 
-	function handleSaveAsRoute() {
+	/// Ask the account before the track on this page is shared, exported or
+	/// made a route. One that has moved is replaced here by what the page would
+	/// open with now, and when that is no track the page says so.
+	async function recheckRunTrack(): Promise<TrackCheck> {
+		const shown = run;
+		if (!shown?.track || shown.track.length < 2) return 'unchanged';
+		const found = await recheckTrack(shown, {
+			figures: () => readWithin(fetchRunTrackFigures(shown.id), TRACK_RECHECK_WAIT_MS),
+			run: () => fetchRunById(shown.id),
+		});
+		if (run?.id !== shown.id) return 'held_back';
+		if (found.check === 'unchanged') return 'unchanged';
+		run = found.run;
+		selectedSegment = null;
+		suggestedRoute = null;
+		routeChoices = [];
+		matchInfo = null;
+		fetchRunMatchedTrack(shown.id)
+			.then((info) => { if (run?.id === shown.id) matchInfo = info; })
+			.catch((e) => { console.warn('matched-track fetch failed', e); });
+		if (found.check === 'held_back') {
+			showNameRoute = false;
+			showShareImage = false;
+			showToast(m('runDetail.noGpsTrack'), 'error');
+		}
+		return found.check;
+	}
+
+	async function handleSaveAsRoute() {
 		if (!run?.track || run.track.length < 2) return;
+		if ((await recheckRunTrack()) === 'held_back') return;
 		// The chosen name is persisted to the DB (routes.name), so the
 		// fallback is the run's ISO date rather than an English-prefixed,
 		// locale-formatted string — a non-English user shouldn't end up
@@ -996,6 +1028,7 @@
 		if (!name) return;
 		savingRoute = true;
 		try {
+			if ((await recheckRunTrack()) === 'held_back') return;
 			const alt = runAltitude(run.track, run.source);
 			const { id } = await saveRunAsRoute(
 				run.id,
@@ -1390,6 +1423,7 @@
 		if (!run || generatingImage) return;
 		generatingImage = true;
 		try {
+			if ((await recheckRunTrack()) === 'held_back') return;
 			if ((await loadOwnerZones()) === null) {
 				showToast(m('runDetail.shareZonesUnknown'), 'error');
 				return;
@@ -1484,8 +1518,9 @@
 		}
 	}
 
-	function handleDownloadGpx() {
+	async function handleDownloadGpx() {
 		if (!run?.track || run.track.length < 2) return;
+		if ((await recheckRunTrack()) === 'held_back') return;
 		const title =
 			((run.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.title] as string) ||
 			`Run ${new Date(run.started_at).toISOString().slice(0, 10)}`;
@@ -3419,6 +3454,7 @@
 		title={shareImageTitle}
 		line={shareCardLine}
 		captureCard={captureShareCard}
+		unchanged={async () => (await recheckRunTrack()) === 'unchanged'}
 		fileBase={shareImageFileBase}
 		headToHead={run.route_id ? { kind: 'route', targetId: run.route_id } : null}
 		records={runRecords}

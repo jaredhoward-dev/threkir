@@ -280,6 +280,7 @@ import {
 	RACE_TRAIL_ROWS,
 } from '../runs/race_leaderboard';
 import { crossingKey } from '../runs/checkpoint_board';
+import type { RunTrackFigures } from '../runs/track_recheck';
 import { readRankRows } from '../segments/effort_rank';
 import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
 import {
@@ -1119,6 +1120,21 @@ export async function fetchRunById(
 		}
 	}
 	return { run: asRun(data, track), error: null };
+}
+
+/// What says whether the track a page holds of this run is still the run's
+/// (`runs/track_recheck.ts`). Null when the account has no such run.
+export async function fetchRunTrackFigures(id: string): Promise<RunTrackFigures | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const { data, error } = await supabase
+		.from(TABLES.runs)
+		.select('started_at, duration_s, distance_m, track_url')
+		.eq('id', id)
+		.eq('user_id', userId)
+		.maybeSingle();
+	if (error) throw dbError(error);
+	return data;
 }
 
 /// The owner's run-detail track: the stored waypoints plus, for a track that

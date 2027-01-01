@@ -41,6 +41,11 @@ bool writeMayHaveLanded(Object error) {
   ].any(text.contains);
 }
 
+/// How long sharing, exporting or saving a run's line waits to hear whether
+/// the account's copy of the run has changed. No answer is not a change, so
+/// past it the runner's own line goes ahead, as it does offline.
+const kRunRecheckWait = Duration(seconds: 3);
+
 /// How long a save that has already landed on the phone waits for its sync
 /// before confirming. Past it the confirmation says the save is on the phone
 /// and will sync, and the drain carries on behind it.
