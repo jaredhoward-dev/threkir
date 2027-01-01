@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { openAtTextSize } from '../fixtures/large-text';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
 import { deleteEvent, deleteRun, insertEvent, insertRun } from '../fixtures/simulate';
@@ -142,6 +143,30 @@ test.describe('a route and a run at large text on a phone', () => {
 			expect((await date.boundingBox())!.width).toBeGreaterThanOrEqual(140);
 		} finally {
 			await deleteEvent(eventId);
+		}
+	});
+
+	test('a pair of shoes keeps its name clear of its buttons', async ({ page }) => {
+		const admin = getAdminClient();
+		const gear = await admin
+			.from('gear')
+			.insert({ owner_id: USER_A.id, kind: 'shoe', name: 'Pegasus 40', brand: 'Nike', model: 'Pegasus 40' })
+			.select('id')
+			.single();
+		if (gear.error) throw gear.error;
+		try {
+			await openAtTextSize(page, '/settings/gear', 32);
+			const row = page.locator('.gear-row', { hasText: 'Pegasus 40' }).first();
+			await expect(row).toBeVisible({ timeout: 15_000 });
+			const [main, actions, card] = await Promise.all(
+				[row.locator('.gear-main'), row.locator('.gear-actions'), row].map((l) => l.boundingBox())
+			);
+			const apart = actions!.y >= main!.y + main!.height || actions!.x >= main!.x + main!.width;
+			expect(apart).toBe(true);
+			expect(main!.width).toBeGreaterThanOrEqual(0.7 * card!.width);
+			expect(actions!.x + actions!.width).toBeLessThanOrEqual(card!.x + card!.width);
+		} finally {
+			await admin.from('gear').delete().eq('id', gear.data.id);
 		}
 	});
 });

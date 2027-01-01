@@ -1204,6 +1204,7 @@
 	}
 	.gear-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding: var(--space-md) var(--space-lg);
@@ -1213,7 +1214,7 @@
 	}
 	.gear-row.retired { opacity: 0.65; }
 	.gear-main {
-		flex: 1;
+		flex: 1 1 min(12rem, 100%);
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
@@ -1232,6 +1233,7 @@
 	}
 	.gear-meta {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
@@ -1285,9 +1287,10 @@
 	}
 	.gear-actions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
-		flex-shrink: 0;
+		margin-inline-start: auto;
 	}
 	.gear-row.is-default {
 		border-color: var(--color-primary);
