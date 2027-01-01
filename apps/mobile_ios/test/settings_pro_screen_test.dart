@@ -610,6 +610,30 @@ void main() {
       expectNoStorefront();
     });
 
+    testWidgets('a server tier that could not be read sells nothing: Pro bought '
+        'on web shows only there', (tester) async {
+      var reads = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsProScreen(
+            loadPerks: () async => livePerks,
+            store: _FakeProStore(() async => bothPlans),
+            loadServerPro: () async =>
+                reads++ == 0 ? throw Exception('offline') : true,
+          ),
+        ),
+      );
+      await waitForText(tester, "Couldn't check whether you have Pro.");
+      expect(find.byKey(const Key('pro-subscribe')), findsNothing);
+      expectNoStorefront();
+
+      await tester.tap(find.text('Retry'));
+      await waitForText(tester, "You're on Pro");
+      expect(find.byKey(const Key('pro-tier-unread')), findsNothing);
+    });
+
     testWidgets('a free user still gets the storefront', (tester) async {
       await pumpSubscriber(tester, serverPro: false);
       await waitForText(tester, r'Subscribe to Pro — $79.99/year');

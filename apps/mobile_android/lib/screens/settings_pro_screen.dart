@@ -23,6 +23,7 @@ import '../pro_sellable.dart';
 import '../revenuecat.dart';
 import '../share_sheet.dart';
 import '../store_links.dart';
+import '../widgets/error_state.dart';
 import '../widgets/top_banner.dart';
 
 class SettingsProScreen extends StatefulWidget {
@@ -94,6 +95,12 @@ class _SettingsProScreenState extends State<SettingsProScreen>
   ProEntitlement? _entitlement;
   bool? _serverPro;
 
+  // The server tier could not be read and the store knows of no purchase. Pro
+  // bought on web shows only on the server, so nothing is sold until it says.
+  bool _tierFailed = false;
+
+  bool get _tierUnread => !_isPro && _serverPro == null && _tierFailed;
+
   // While the store says Pro and the server does not yet, re-ask the server
   // a bounded number of times so the "unlocking" note clears on its own.
   static const _serverRecheckDelay = Duration(seconds: 5);
@@ -154,10 +161,18 @@ class _SettingsProScreenState extends State<SettingsProScreen>
       pro = await check();
     } catch (e) {
       debugPrint('Pro server tier load failed: $e');
+      // Signed out there is no tier to read, so nothing failed.
+      if (mounted &&
+          (widget.loadServerPro != null || widget.apiClient?.userId != null)) {
+        setState(() => _tierFailed = true);
+      }
       return;
     }
     if (!mounted) return;
-    setState(() => _serverPro = pro);
+    setState(() {
+      _serverPro = pro;
+      _tierFailed = false;
+    });
   }
 
   void _scheduleServerRecheck() {
@@ -222,7 +237,7 @@ class _SettingsProScreenState extends State<SettingsProScreen>
   }
 
   Future<void> _startProCheckout(BuildContext context) async {
-    if (_proBusy) return;
+    if (_proBusy || _tierUnread) return;
     // Second gate behind the hidden CTA: no caller may reach checkout
     // while the deploy has no live perk to sell or nowhere to pay.
     if (!proPurchasable(_perks,
@@ -497,7 +512,17 @@ class _SettingsProScreenState extends State<SettingsProScreen>
             if (isPro) ...[
               _proStatusTile(context),
               if (_awaitingServer) _footnote(context, l10n.proActivePending),
-            ] else ...[
+            ] else if (_tierUnread)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+                child: AppErrorState.inline(
+                  key: const Key('pro-tier-unread'),
+                  message: l10n.coachTierLoadFailed,
+                  onRetry: _loadStatus,
+                ),
+              )
+            else ...[
               if (sellable) ..._benefits(context, _perks!),
               if (sellable && choices.length > 1)
                 for (final choice in choices)
