@@ -3,14 +3,10 @@
     {
       "url": "https://www.memorialparkconservancy.org/trail-status",
       "reader": "closure_page/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
       "notices": [
-        {
-          "sha": "f772a9a0c3264118",
-          "quote": "61°F"
-        },
         {
           "sha": "68a36568b561ca79",
           "quote": "The latest updates on closures and conditions throughout Memorial Park’s 1,500 acre network of natural surface and concrete paths."

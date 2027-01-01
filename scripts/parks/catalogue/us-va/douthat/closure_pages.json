@@ -3,13 +3,13 @@
     {
       "url": "https://www.dcr.virginia.gov/state-parks/douthat",
       "reader": "dcr_alert/1",
-      "read_at": "2026-12-30",
+      "read_at": "2026-12-31",
       "etag": null,
       "last_modified": null,
       "notices": [
         {
-          "sha": "13fd117c0b8c4f93",
-          "quote": "The park is closed Wednesday, Dec. 30, due to power outage and downed trees.Douthat Lake will be slowly drawn down on Dec. 16 and raised back to normal depth i…"
+          "sha": "86bd68b3ecc24b0c",
+          "quote": "Douthat Lake will be slowly drawn down on Dec. 16 and raised back to normal depth in early March."
         },
         {
           "sha": "cf813f546888395d",

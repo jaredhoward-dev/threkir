@@ -240,7 +240,7 @@ To let the job read a closure, start its `trails` text with the trail's own name
 
 `watch_closure_pages.mjs` re-reads the pages a park's spec cites and flags the park when a closure notice on one changed (issue #1647, decisions § 3205). The **Park closure pages** workflow runs it daily; `docs/features/park_courses.md` (Closure pages of parks with no feed) has the rules, what to do with its pull request, and the command to try one park. It never touches a course: it writes only `closure_pages.json`, and only through a pull request a person merges. Do not edit that file by hand.
 
-It reads whatever `trail_review.source_urls` names, so when a manager has a closures or alerts page, cite it there: a page like that is read whole, and other pages only for their closure lines. A page reported as moved or gone is fixed the same way, by its new address in the spec. A site whose alerts sit in one stable element, as Virginia's do, can get its own reader in `lib/closure_pages.mjs`; raise the reader's number when its output changes, so the next read is a first read and not a false change.
+It reads whatever `trail_review.source_urls` names, so when a manager has a closures or alerts page, cite it there: a page like that is read whole, and other pages only for their closure lines. Cite an event or programme page in the access note that uses it, not there: it says nothing of closures, and its address changes with each season. A page reported as moved or gone is fixed the same way, by its new address in the spec. A site whose alerts sit in one stable element, as Virginia's do, can get its own reader in `lib/closure_pages.mjs`; raise the reader's number when its output changes, so the next read is a first read and not a false change.
 
 ## Route guides
 
