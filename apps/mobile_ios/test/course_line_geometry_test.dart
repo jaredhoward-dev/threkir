@@ -125,6 +125,23 @@ void main() {
     });
   });
 
+  test('a long trace seats its pills as the same line of few points does', () {
+    CoursePillSize pill(int label) => (width: 40.0, height: 32.0);
+    List<CourseDistanceMark> place(int steps) => placeCourseDistanceMarks(
+        _straight(20000, steps: steps),
+        zoom: 12,
+        unitMetres: 1000,
+        pillSize: pill);
+    final few = place(40);
+    final many = place(40000);
+    expect(few, isNotEmpty);
+    expect(many.map((m) => m.label), few.map((m) => m.label));
+    for (var i = 0; i < few.length; i++) {
+      expect(many[i].dx, closeTo(few[i].dx, 1));
+      expect(many[i].dy, closeTo(few[i].dy, 1));
+    }
+  });
+
   group('placeCourseDistanceMarks', () {
     test('one mark per kilometre along the drawn line, numbered from 1', () {
       final line = _straight(3500, steps: 35);

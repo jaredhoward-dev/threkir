@@ -311,7 +311,7 @@ List<CourseDistanceMark> seatDistanceMarks(
     });
   final placed = <({({double x, double y}) at, double width})>[];
   final keep = List<CourseDistanceMark?>.filled(marks.length, null);
-  late final px = [for (final p in line) projectCoursePoint(p, zoom)];
+  late final px = _drawnPoints(line, zoom);
   late final bounds = _boundsOf(px);
   late final stretches = [
     for (var k = 1; k < px.length; k += _stretchSegments)
@@ -354,6 +354,20 @@ List<CourseDistanceMark> seatDistanceMarks(
     );
   }
   return keep.nonNulls.toList();
+}
+
+/// The [line] at [zoom] without the points that fall within half a pixel of the
+/// one before: zoomed far out, a long trace is thousands of points on a few
+/// pixels, and every pin would be tried against all of them.
+List<({double x, double y})> _drawnPoints(List<CoursePoint> line, double zoom) {
+  final out = <({double x, double y})>[];
+  for (var i = 0; i < line.length; i++) {
+    final q = projectCoursePoint(line[i], zoom);
+    if (i == 0 || i == line.length - 1 || _distance(out.last, q) >= 0.5) {
+      out.add(q);
+    }
+  }
+  return out;
 }
 
 bool _boxesMeet(_Box a, _Box b, double gap) =>
