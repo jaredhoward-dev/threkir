@@ -16,6 +16,7 @@ import 'package:ui_kit/ui_kit.dart'
         SettingsSection;
 
 import '../adaptive_width.dart';
+import '../backend_timeout.dart';
 import '../dashboard_layout.dart';
 import '../disclosure.dart';
 import '../hr_prescription_gate.dart';
@@ -136,6 +137,12 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   String? _profileDob;
   DateTime? _healthConsentAt;
 
+  /// Until the profile is read neither "not set" nor "no consent" can be said
+  /// from it, and nothing may be saved on the strength of either.
+  bool _healthProfileRead = false;
+  bool _healthProfileFailed = false;
+  bool _rereadingForDob = false;
+
   @override
   void initState() {
     super.initState();
@@ -166,16 +173,21 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     final api = widget.apiClient;
     if (api == null) return;
     try {
-      final profile = await api.fetchMyProfile();
+      final profile = await api.fetchMyProfile().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() {
         _profileDob = profile?.dateOfBirth == null
             ? null
             : ApiClient.dateOnly(profile!.dateOfBirth!);
         _healthConsentAt = profile?.healthDataConsentAt;
+        _healthProfileRead = true;
+        _healthProfileFailed = false;
       });
     } catch (e) {
       debugPrint('preferences health profile read failed: $e');
+      if (mounted && !_healthProfileRead) {
+        setState(() => _healthProfileFailed = true);
+      }
     }
   }
 
@@ -1301,18 +1313,29 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     final on = _bagValue<bool>(SettingsKeys.hrMedicationAffected) ?? false;
     final consented = _healthConsentAt != null;
     return [
-      ListRow.toggle(
-        key: const Key('prefsHrMedicationAffected'),
-        title: l10n.prefsHrMedicationAffected,
-        anchor: PreferencesRow.hrMedicationAffected.name,
-        subtitle: consented
-            ? l10n.prefsHrMedicationAffectedHint
-            : l10n.prefsHrMedicationNeedsConsent,
-        value: on,
-        onChanged: _bagReady && (consented || on)
-            ? (_) => _toggleHrMedicationAffected()
-            : null,
-      ),
+      if (_bagReady && _healthProfileFailed && !on)
+        AsyncSwitchTile(
+          title: l10n.prefsHrMedicationAffected,
+          anchor: PreferencesRow.hrMedicationAffected.name,
+          value: null,
+          failed: true,
+          saving: false,
+          onChanged: (_) {},
+          onRetry: _loadHealthProfile,
+        )
+      else
+        ListRow.toggle(
+          key: const Key('prefsHrMedicationAffected'),
+          title: l10n.prefsHrMedicationAffected,
+          anchor: PreferencesRow.hrMedicationAffected.name,
+          subtitle: consented
+              ? l10n.prefsHrMedicationAffectedHint
+              : l10n.prefsHrMedicationNeedsConsent,
+          value: on,
+          onChanged: _bagReady && (consented || on)
+              ? (_) => _toggleHrMedicationAffected()
+              : null,
+        ),
       if (on && _bagValue<num>(SettingsKeys.maxHrBpm) == null)
         ListRow.nav(
           key: const Key('prefsHrMedicationMaxPrompt'),
@@ -1332,6 +1355,20 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   }
 
   Future<void> _editDateOfBirth() async {
+    // Saving without the consent read would clear the health-use copy of a
+    // runner who has consented (decisions § 718).
+    if (widget.apiClient != null && !_healthProfileRead) {
+      if (_rereadingForDob) return;
+      _rereadingForDob = true;
+      await _loadHealthProfile();
+      _rereadingForDob = false;
+      if (!mounted) return;
+      if (!_healthProfileRead) {
+        showTopBanner(
+            context, AppLocalizations.of(context).asyncSwitchLoadFailed);
+        return;
+      }
+    }
     final raw = _dateOfBirthDisplay;
     final current = raw != null ? DateTime.tryParse(raw) : null;
     final now = DateTime.now();
@@ -1360,9 +1397,8 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       }
     }
     // The bag mirror is the Art 9 health-use copy the coach + HR-max reads
-    // consume. Fail closed: no consent on record — including a profile read
-    // that never landed — writes nothing, and clears anything a previous
-    // consent left behind.
+    // consume. Fail closed: no consent on record writes nothing, and clears
+    // anything a previous consent left behind.
     await _putUniversal(
       SettingsKeys.dateOfBirth,
       _healthConsentAt == null ? null : iso,
@@ -2016,7 +2052,10 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
           ListRow.value(
             title: l10n.prefsDateOfBirth,
             anchor: PreferencesRow.dateOfBirth.name,
-            value: _dateOfBirthDisplay ?? l10n.prefsNotSet,
+            value: _dateOfBirthDisplay ??
+                (_bagReady && _healthProfileFailed
+                    ? l10n.asyncSwitchLoadFailed
+                    : l10n.prefsNotSet),
             enabled: _bagReady,
             onTap: _editDateOfBirth,
           ),

@@ -30,8 +30,12 @@ class _FakeApi extends ApiClient {
   @override
   String? get userId => 'u1';
 
+  bool offline = false;
+
   @override
-  Future<UserProfileRow?> fetchMyProfile() async => UserProfileRow(profilePrivate: false, 
+  Future<UserProfileRow?> fetchMyProfile() async => offline
+      ? throw Exception('offline')
+      : UserProfileRow(profilePrivate: false, 
         shadowHidden: false,
         id: 'u1',
         healthDataConsentAt: consentAt,
@@ -158,6 +162,30 @@ void main() {
     await _pickDate(tester, year: _birthYear);
 
     expect(api.ageRecordWritten?.year, _birthYear);
+    expect(sync.bag[SettingsKeys.dateOfBirth], startsWith('$_birthYear-'));
+  });
+
+  testWidgets('an unread profile is not "Not set", and no date can be picked '
+      'that would clear a consented runner\'s health-use copy', (tester) async {
+    final api = _FakeApi(consentAt: DateTime.utc(2026, 1, 1))..offline = true;
+    final sync = _RecordingSync(await _prefs());
+    await _pump(tester, api, await _prefs(), sync);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    await _openDobRow(tester, l10n);
+    final row = find.ancestor(
+        of: find.text(l10n.prefsDateOfBirth), matching: find.byType(ListTile));
+    expect(
+        find.descendant(
+            of: row, matching: find.text(l10n.asyncSwitchLoadFailed)),
+        findsOneWidget);
+    expect(find.byType(DatePickerDialog), findsNothing);
+    expect(sync.writes, isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+
+    api.offline = false;
+    await _openDobRow(tester, l10n);
+    await _pickDate(tester, year: _birthYear);
     expect(sync.bag[SettingsKeys.dateOfBirth], startsWith('$_birthYear-'));
   });
 
