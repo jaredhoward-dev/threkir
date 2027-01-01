@@ -344,11 +344,11 @@ class _GymScreenState extends State<GymScreen>
       return;
     }
     try {
-      await widget.store.carryOutDiscards(api);
       await widget.store.refreshFromServer(
         () => api
             .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
             .timeout(kBackendLoadTimeout),
+        api: api,
         fetchLimit: kGymFetchLimit,
         ask: api.fetchGymWorkoutsWithSetsByIds,
       );

@@ -515,6 +515,7 @@ class _TodayScreenState extends State<TodayScreen>
     try {
       final fresh = await widget.gymStore.refreshFromServer(
         () => api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit),
+        api: api,
         fetchLimit: kGymFetchLimit,
         ask: api.fetchGymWorkoutsWithSetsByIds,
       );

@@ -106,7 +106,8 @@ class GymDiscardsOwed {
   /// workout names. From the files, because they are all there is when the app
   /// was closed before the sign-out was done, and because every open store's
   /// are among them. [writtenBy] leaves out a later one, which is somebody
-  /// else's. [answered] are those the account has taken already.
+  /// else's. [answered] are those the account has taken already, asked as the
+  /// note is written: one can be taken while the files are read.
   static Future<void> rememberDeletes(
     Directory dir, {
     required String? owner,
@@ -133,9 +134,7 @@ class GymDiscardsOwed {
           final row = json['row'] as Map;
           final id = row['id'] as String;
           final account = owner ?? row['user_id'];
-          if (account is! String || account.isEmpty || answered.contains(id)) {
-            continue;
-          }
+          if (account is! String || account.isEmpty) continue;
           (found[account] ??= {})[id] = (
             owed: GymDeleteOwed.delete(
               open: isOpenGymSession(row['metadata']),
@@ -153,11 +152,19 @@ class GymDiscardsOwed {
     for (final MapEntry(key: account, value: deletes) in found.entries) {
       await _change(account, (owed) {
         for (final MapEntry(key: id, value: waiting) in deletes.entries) {
+          if (answered.contains(id)) continue;
           final was = owed[id];
           final asOf = was?.asOf;
           // Queued for a discard already owed, and not a delete the runner has
-          // made since of a later version: still that discard.
-          if (asOf != null && !(waiting.of?.isAfter(asOf) ?? false)) continue;
+          // made since of a later version: still that discard, with what they
+          // were told last.
+          if (asOf != null && !(waiting.of?.isAfter(asOf) ?? false)) {
+            if (waiting.owed.promise != DeletePromise.none) {
+              owed[id] =
+                  GymDeleteOwed.discard(asOf, promise: waiting.owed.promise);
+            }
+            continue;
+          }
           owed[id] = GymDeleteOwed.delete(
             open: waiting.owed.open && (was?.open ?? true),
             promise: waiting.owed.promise,
