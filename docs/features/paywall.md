@@ -566,16 +566,13 @@ thin env-reading shell over the pure `revenuecat_links.ts` URL builder:
   `revenuecat-webhook` Edge Function flips `subscription_tier` server-side and
   the reloaded page picks up the new tier from the auth store.
 - **Management**: "Manage subscription" opens the subscriber's own page.
-  RevenueCat has no shared portal address: each web subscriber has a link of
-  their own, in the emails RevenueCat sends and as `management_url` on their
-  customer record. `managementUrl()` asks the `manage-subscription` Edge
-  Function, which looks up only the signed-in caller with
-  `REVENUECAT_SECRET_API_KEY` (a v1 secret key, the one `delete-account`
-  uses). An App Store or Play subscriber gets that store's page. Someone on
-  Free is answered without asking RevenueCat, whose lookup would create a
-  customer for them. This button is how a web subscriber cancels, so web
-  checkout does not go live before the production key is set (decisions
-  § 3682).
+  RevenueCat has no shared portal address, so `managementUrl()` asks the
+  `manage-subscription` Edge Function, which looks up only the signed-in
+  caller through RevenueCat's v2 API and returns a single-use link that signs
+  them in to the customer portal and lapses after five minutes. An App Store
+  or Play subscriber gets that store's page. This button is how a web
+  subscriber cancels, so web checkout does not go live before the production
+  key is set (decisions § 3682).
 
 Env-gated by `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL`: a build without a usable link has `webCheckoutAvailable()`
 false, so the Pro card renders the `app_only` storefront (or `coming_soon`
@@ -637,7 +634,7 @@ whichever way the race arrived.
 | `REVENUECAT_API_KEY_IOS` | iOS app `.env` / CI secrets | RevenueCat project API key for iOS |
 | `REVENUECAT_API_KEY_ANDROID` | Android app `.env` / CI secrets | RevenueCat project API key for Android |
 | `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` | `apps/web/.env.local` / CI public env | Hosted Web Paywall Link base `https://pay.rev.cat/<token>` (read by `#lib/billing/revenuecat.ts`); unset or malformed → no web buy button, the `app_only` storefront. **Public** — no secret/API key ships in the web bundle anymore |
-| `REVENUECAT_SECRET_API_KEY` | Supabase function env | RevenueCat v1 secret key: `manage-subscription` reads the caller's own management page, `delete-account` erases the customer. Unset → "Manage subscription" says it could not open |
+| `REVENUECAT_SECRET_API_KEY` | Supabase function env | RevenueCat **v2** secret key with `customer_information:subscriptions:read` and `customer_information:customers:read_write`: `manage-subscription` reads the caller's own management page, `delete-account` erases the customer. Unset → "Manage subscription" says it could not open |
 
 ### Regional availability & international payments
 

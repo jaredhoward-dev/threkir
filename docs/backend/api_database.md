@@ -2755,7 +2755,7 @@ Anon-callable — `config.toml` keeps `verify_jwt = true`, so the platform requi
 
 ### `POST /manage-subscription`
 
-The signed-in caller's own subscription management page ([decisions § 3682](../architecture/decisions.md)). JWT-gated, no body, 20 calls an hour per person (fail-closed). Returns `{ url }`; `url` is null for someone on Free, who is never looked up, and for Pro with no store subscription behind it. `503 revenuecat_not_configured` when `REVENUECAT_SECRET_API_KEY` is unset, `502 lookup_failed` when RevenueCat refuses or does not answer.
+The signed-in caller's own subscription management page ([decisions § 3682](../architecture/decisions.md)). JWT-gated, no body, 20 calls an hour per person (fail-closed). Returns `{ url }`; `url` is null when RevenueCat holds no subscription to manage. For a web subscription it is a single-use sign-in link that lapses after five minutes: open it, don't keep it. `503 revenuecat_not_configured` when `REVENUECAT_SECRET_API_KEY` is unset, `502 lookup_failed` when RevenueCat refuses or does not answer.
 
 ---
 

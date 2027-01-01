@@ -9,7 +9,7 @@
 export const STRAVA_DEAUTHORIZE_URL =
 	'https://www.strava.com/oauth/deauthorize';
 
-export { revenueCatSubscriberUrl } from '../_shared/revenuecat.ts';
+export { revenueCatCustomerUrl } from '../_shared/revenuecat.ts';
 
 export function stripeAccountUrl(accountId: string): string {
 	// Stripe REST API: DELETE /v1/accounts/{id} closes an Express

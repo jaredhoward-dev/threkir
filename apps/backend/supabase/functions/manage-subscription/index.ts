@@ -2,8 +2,8 @@
 ///
 /// RevenueCat gives every subscriber a management page of their own and has no
 /// shared address to link to, so the page has to be looked up with the secret
-/// key. The link opens that person's billing, so it is only ever looked up for
-/// the caller and is never logged.
+/// key. The link signs its holder in to that person's billing: it is a
+/// credential, asked for only for the caller and never logged or stored.
 ///
 /// Auth: JWT-gated (config.toml default verify_jwt = true).
 
@@ -45,21 +45,6 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('manage-subscription', asyn
     failClosed: true,
   });
   if (denied) return denied;
-
-  // RevenueCat creates a customer for an id it has never seen, so someone who
-  // has bought nothing is answered here and never named to it.
-  const { data: profile, error: profileErr } = await service
-    .from('user_profiles')
-    .select('subscription_tier')
-    .eq('id', user.id)
-    .maybeSingle();
-  if (profileErr) {
-    console.error('manage-subscription: tier read failed (code):', profileErr.code ?? 'unknown');
-    return Response.json({ error: 'lookup_failed' }, { status: 500 });
-  }
-  if (!profile?.subscription_tier || profile.subscription_tier === 'free') {
-    return Response.json({ url: null });
-  }
 
   const lookup = await lookUpManagementUrl(user.id, apiKey);
   if (lookup.kind === 'failed') {
