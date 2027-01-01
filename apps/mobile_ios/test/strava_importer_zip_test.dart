@@ -906,6 +906,28 @@ void main() {
     });
   });
 
+  test('a file that holds the run in two tracks gives its whole map '
+      '(decisions § 3656)', () async {
+    String trk(String from, String to, double lat) =>
+        '<trk><name>Long run</name><trkseg>'
+        '<trkpt lat="$lat" lon="8.54"><time>2026-04-09T$from:00Z</time></trkpt>'
+        '<trkpt lat="${lat + 0.001}" lon="8.54"><time>2026-04-09T$to:00Z</time></trkpt>'
+        '</trkseg></trk>';
+    final zip = await writeZip(tmpDir,
+        csvContent: csv([
+          _stravaHeader,
+          ['1', 'Apr 9, 2026, 7:30:00 AM', 'Long run', 'Run', '5.0', '1800', 'activities/1.gpx'],
+        ]),
+        gpxFiles: {
+          'activities/1.gpx': '<gpx>${trk('07:30', '07:40', 47.37)}'
+              '${trk('07:45', '08:00', 47.371)}</gpx>',
+        });
+    final run = (await readWholeArchive(zip)).runs.single;
+    expect(run.track, hasLength(4));
+    expect(run.track.last.timestamp, DateTime.utc(2026, 4, 9, 8));
+    expect(run.metadata!['exported_run_id'], 'strava:1');
+  });
+
   group('compressed track files', () {
     test('.gpx.gz is decompressed before parsing', () async {
       final gz = GZipEncoder().encode(utf8.encode(_gpxTwoPoint));

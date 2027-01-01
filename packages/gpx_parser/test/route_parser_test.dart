@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:core_models/core_models.dart' show Route;
 import 'package:gpx_parser/gpx_parser.dart';
 import 'package:test/test.dart';
 
@@ -567,6 +568,129 @@ void main() {
       final r = RouteParser.tcxWithDistances(tcx([null, null]));
       expect(r.distancesMetres, isNull);
       expect(RouteParser.fromTcx(tcx([null, null])).waypoints, hasLength(2));
+    });
+  });
+
+  // Lockstep with `isContinuation` in apps/web/src/lib/integrations/import.ts.
+  group('RouteParser.recordingFromGpx', () {
+    const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+    String mark(String id) => '<extensions><threkir:run '
+        'xmlns:threkir="https://threkir.com/xmlschemas/run/1">$id</threkir:run>'
+        '</extensions>';
+
+    /// Two minutes of running north from [lat], starting [at] seconds in.
+    String trk(int at,
+        {double lat = 51.5,
+        String? name = 'Run',
+        String sport = '',
+        String extra = '',
+        int points = 3}) {
+      String time(int s) => DateTime.utc(2026, 4, 10, 10)
+          .add(Duration(seconds: s))
+          .toIso8601String();
+      return '<trk>${name == null ? '' : '<name>$name</name>'}'
+          '${sport.isEmpty ? '' : '<type>$sport</type>'}$extra<trkseg>'
+          '${[
+        for (var i = 0; i < points; i++)
+          '<trkpt lat="${lat + i * 0.001}" lon="0"><time>${time(at + i * 60)}</time></trkpt>',
+      ].join()}</trkseg></trk>';
+    }
+
+    ({Route route, String? exportedRunId}) read(List<String> tracks) =>
+        RouteParser.recordingFromGpx('<gpx>${tracks.join()}</gpx>');
+
+    test('joins tracks that carry each other on, across several pauses', () {
+      final r = read([
+        trk(0),
+        trk(120, lat: 51.502),
+        trk(240 + 600, lat: 51.5048),
+      ]);
+      expect(r.route.waypoints, hasLength(9));
+      expect(r.route.waypoints.last.timestamp,
+          DateTime.utc(2026, 4, 10, 10, 16));
+      expect(r.route.distanceMetres, closeTo(756, 5));
+    });
+
+    test('keeps apart tracks that anything tells apart', () {
+      for (final (why, next) in [
+        ('a longer pause', trk(120 + 601, lat: 51.502)),
+        ('an earlier start', trk(119, lat: 51.502)),
+        ('a move', trk(180, lat: 51.504)),
+        ('another name', trk(180, lat: 51.502, name: 'Ride home')),
+        ('another sport', trk(180, lat: 51.502, sport: 'cycling')),
+        ('a run id of ours', trk(180, lat: 51.502, extra: mark(id))),
+        ('no times', trk(180, lat: 51.502).replaceAll(RegExp('<time>.*?</time>'), '')),
+      ]) {
+        final r = read([trk(0), next]);
+        expect(r.route.waypoints, hasLength(3), reason: why);
+        expect(r.route.waypoints.first.lat, 51.5, reason: why);
+        expect(r.exportedRunId, isNull, reason: why);
+      }
+    });
+
+    test('takes the first recording with a line in it', () {
+      final r = read([
+        trk(0, points: 0),
+        trk(0, lat: 10, points: 1),
+        trk(5000, extra: mark(id)),
+        trk(9000, lat: 20),
+      ]);
+      expect(r.route.waypoints.map((w) => w.lat).first, 51.5);
+      expect(r.exportedRunId, id);
+      expect(read([trk(0, points: 1), trk(9000, points: 1)]).route.waypoints,
+          hasLength(1));
+    });
+
+    test('a file with one track, or none, reads as fromGpx does', () {
+      final one = read([trk(0, extra: mark(id))]);
+      expect(one.route.waypoints, hasLength(3));
+      expect(one.exportedRunId, id);
+      final planned = RouteParser.recordingFromGpx(
+          '<gpx><rte><rtept lat="1" lon="1"/><rtept lat="2" lon="1"/></rte></gpx>');
+      expect(planned.route.waypoints, hasLength(2));
+      expect(read(const []).route.waypoints, isEmpty);
+    });
+  });
+
+  group('a TCX with several activities', () {
+    String activity({int points = 0, double lat = 51.5, int lap = 0, int? bpm, String extra = ''}) =>
+        '<Activity Sport="Running"><Lap><DistanceMeters>$lap</DistanceMeters><Track>'
+        '${[
+      for (var i = 0; i < points; i++)
+        '<Trackpoint><Position><LatitudeDegrees>${lat + i * 0.001}</LatitudeDegrees>'
+            '<LongitudeDegrees>0</LongitudeDegrees></Position>'
+            '<DistanceMeters>${i * 110}</DistanceMeters></Trackpoint>',
+      if (bpm != null)
+        '<Trackpoint><HeartRateBpm><Value>$bpm</Value></HeartRateBpm></Trackpoint>',
+    ].join()}</Track></Lap>$extra</Activity>';
+    String file(List<String> activities) =>
+        '<TrainingCenterDatabase><Activities>${activities.join()}</Activities></TrainingCenterDatabase>';
+    String mark(String id) => '<Extensions><threkir:run '
+        'xmlns:threkir="https://threkir.com/xmlschemas/run/1">$id</threkir:run></Extensions>';
+
+    test('is read as the first with a line, never joined to the next', () {
+      const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+      const other = '1b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+      final xml = file([
+        activity(lap: 900),
+        activity(points: 1, lat: 10, extra: mark(other)),
+        activity(points: 3, extra: mark(id)),
+        activity(points: 3, lat: 40),
+      ]);
+      final r = RouteParser.tcxWithDistances(xml);
+      expect(r.route.waypoints.map((w) => w.lat), [51.5, 51.501, 51.502]);
+      expect(r.distancesMetres, [0, 110, 220]);
+      expect(RouteParser.exportedRunId(xml), id);
+      expect(RouteParser.routesFromTcx(xml), hasLength(3),
+          reason: 'a route import still offers each');
+    });
+
+    test('with no position in any gives the first one\'s laps and heart rate',
+        () {
+      final xml =
+          file([activity(lap: 900, bpm: 140), activity(lap: 400, bpm: 150)]);
+      expect(RouteParser.tcxLapDistanceMetres(xml), 900);
+      expect(RouteParser.tcxHeartRateSeries(xml).map((s) => s.bpm), [140]);
     });
   });
 

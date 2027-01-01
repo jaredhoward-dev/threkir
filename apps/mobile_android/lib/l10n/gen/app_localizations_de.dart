@@ -680,6 +680,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultUnfitMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe sind ohne Karte da, weil der GPS-Track in der Datei nicht zur Zeit oder Distanz des Laufs passte.',
+      one:
+          '1 Lauf ist ohne Karte da, weil der GPS-Track in der Datei nicht zur Zeit oder Distanz des Laufs passte.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

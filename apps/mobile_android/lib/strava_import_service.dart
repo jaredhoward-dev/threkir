@@ -209,6 +209,11 @@ class StravaImportService extends ChangeNotifier {
   ImportFailureLog _missingMaps = newImportFailureLog();
   ImportFailureLog get missingMaps => _missingMaps;
 
+  /// Runs without a map whose file in the archive has one that is not theirs by
+  /// its time or distance, so they were not given it (decisions § 3657).
+  ImportFailureLog _unfitMaps = newImportFailureLog();
+  ImportFailureLog get unfitMaps => _unfitMaps;
+
   /// Runs on the account whose map it can never hold.
   ImportFailureLog _tooLargeMaps = newImportFailureLog();
 
@@ -323,6 +328,7 @@ class StravaImportService extends ChangeNotifier {
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
+    _unfitMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
     _photosHeld = [];
     _extras = [];
@@ -344,6 +350,7 @@ class StravaImportService extends ChangeNotifier {
     _failures = saved.failures;
     _unreadableMaps = saved.unreadableMaps;
     _missingMaps = saved.missingMaps;
+    _unfitMaps = saved.unfitMaps;
     _tooLargeMaps = saved.tooLargeMaps;
     _photosHeld = saved.photosHeld;
     _extras = saved.extras;
@@ -382,6 +389,7 @@ class StravaImportService extends ChangeNotifier {
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
+    _unfitMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
     _photosHeld = [];
     _extras = [];
@@ -623,6 +631,8 @@ class StravaImportService extends ChangeNotifier {
           case TrackAttach.storedAndShown:
             filled.add(id);
             shown++;
+          case TrackAttach.unfit:
+            _recordMap(_unfitMaps, run, 'the map does not fit the run');
           case TrackAttach.alreadyThere || TrackAttach.noRun:
             break;
         }
@@ -631,13 +641,8 @@ class StravaImportService extends ChangeNotifier {
           debugPrint('Strava import: the map of $id was not looked at: $e');
           continue;
         }
-        recordImportFailure(
-          e is TrackTooLargeException ? _tooLargeMaps : _missingMaps,
-          name: run.metadata?[MetadataKeys.title] as String? ??
-              '${run.metadata?[MetadataKeys.stravaId]}',
-          startedAt: run.startedAt.toIso8601String(),
-          error: e,
-        );
+        _recordMap(
+            e is TrackTooLargeException ? _tooLargeMaps : _missingMaps, run, e);
       }
     }
     if (filled.isNotEmpty) {
@@ -649,6 +654,15 @@ class StravaImportService extends ChangeNotifier {
     }
     return (maps: filled.length, shown: shown);
   }
+
+  static void _recordMap(ImportFailureLog log, Run run, Object error) =>
+      recordImportFailure(
+        log,
+        name: run.metadata?[MetadataKeys.title] as String? ??
+            '${run.metadata?[MetadataKeys.stravaId]}',
+        startedAt: run.startedAt.toIso8601String(),
+        error: error,
+      );
 
   Future<void> _upload(ApiClient? api) async {
     if (api?.userId == null ||
@@ -914,6 +928,8 @@ class StravaImportService extends ChangeNotifier {
         'unreadable_maps_truncated': _unreadableMaps.truncated,
         'missing_maps': _failuresJson(_missingMaps),
         'missing_maps_truncated': _missingMaps.truncated,
+        'unfit_maps': _failuresJson(_unfitMaps),
+        'unfit_maps_truncated': _unfitMaps.truncated,
         'too_large_maps': _failuresJson(_tooLargeMaps),
         'too_large_maps_truncated': _tooLargeMaps.truncated,
         'photos_held': _photosHeld,
@@ -966,6 +982,7 @@ class StravaImportService extends ChangeNotifier {
         ImportFailureLog failures,
         ImportFailureLog unreadableMaps,
         ImportFailureLog missingMaps,
+        ImportFailureLog unfitMaps,
         ImportFailureLog tooLargeMaps,
         List<String> photosHeld,
         List<StravaRunExtras> extras,
@@ -994,6 +1011,8 @@ class StravaImportService extends ChangeNotifier {
             j['unreadable_maps'], j['unreadable_maps_truncated']),
         missingMaps:
             _failuresFromJson(j['missing_maps'], j['missing_maps_truncated']),
+        unfitMaps:
+            _failuresFromJson(j['unfit_maps'], j['unfit_maps_truncated']),
         tooLargeMaps: _failuresFromJson(
             j['too_large_maps'], j['too_large_maps_truncated']),
         photosHeld: [...(j['photos_held'] as List? ?? const []).cast<String>()],

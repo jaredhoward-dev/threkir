@@ -22,6 +22,70 @@ class RouteParser {
         _containerName(doc, const ['trk', 'metadata', 'rte']), const []);
   }
 
+  /// The one recording a GPX file stands for when something else says it holds
+  /// one, as a row of a Strava export does, and the run this app wrote it from
+  /// ([exportedRunId]). Some converters write a pause as a new `<trk>`, so
+  /// consecutive tracks that carry each other on are one recording
+  /// ([_carriesOn]). Of several recordings, it is the first with a line in it.
+  /// Web's `parseActivityFile` has the same rule (decisions § 3656).
+  static ({Route route, String? exportedRunId}) recordingFromGpx(
+      String xmlString) {
+    final doc = parseXml(xmlString);
+    final recordings = <List<_GpxTrack>>[];
+    for (final trk in doc.findAllElements('trk', namespace: '*')) {
+      final points = _waypointsFrom(trk, 'trkpt');
+      if (points.isEmpty) continue;
+      final track = _GpxTrack(
+        name: _elementName(trk),
+        sport: _childText(trk, 'type'),
+        exportedRunId: _exportedRunIdIn(trk),
+        points: points,
+      );
+      if (recordings.isNotEmpty && _carriesOn(recordings.last.last, track)) {
+        recordings.last.add(track);
+      } else {
+        recordings.add([track]);
+      }
+    }
+    if (recordings.length < 2 && (recordings.firstOrNull?.length ?? 0) < 2) {
+      return (
+        route: fromGpx(xmlString),
+        exportedRunId: _exportedRunIdIn(doc),
+      );
+    }
+    final recording = recordings.firstWhere(
+        (tracks) => tracks.first.points.length >= 2,
+        orElse: () => recordings.first);
+    return (
+      route: _buildRoute(
+          recording.first.name ?? _containerName(doc, const ['metadata']),
+          [for (final track in recording) ...track.points]),
+      exportedRunId: recording.first.exportedRunId,
+    );
+  }
+
+  /// The longest pause, and the furthest move, between two tracks of one
+  /// recording.
+  static const _carriesOnWithin = Duration(minutes: 10);
+  static const _carriesOnWithinMetres = 100;
+
+  /// Whether GPX track [next] carries on the recording [prev] ends: it starts
+  /// where and when that one stopped, and nothing in the file tells the two
+  /// apart. Web's `isContinuation`.
+  static bool _carriesOn(_GpxTrack prev, _GpxTrack next) {
+    if (prev.points.length < 2 || next.points.length < 2) return false;
+    if (prev.name != next.name || prev.sport != next.sport) return false;
+    if (prev.exportedRunId != null || next.exportedRunId != null) return false;
+    final (end, start) = (prev.points.last, next.points.first);
+    final (stopped, resumed) = (end.timestamp, start.timestamp);
+    if (stopped == null || resumed == null) return false;
+    final pause = resumed.difference(stopped);
+    return !pause.isNegative &&
+        pause <= _carriesOnWithin &&
+        _haversine(end.lat, end.lng, start.lat, start.lng) <=
+            _carriesOnWithinMetres;
+  }
+
   /// Every route in a GPX file: one per `<trk>`, else one per `<rte>`, else a
   /// single route built from the loose `<wpt>`s.
   ///
@@ -205,7 +269,27 @@ class RouteParser {
     return routes;
   }
 
-  /// A whole TCX file as one track, plus the device's cumulative distance (`<DistanceMeters>` on
+  /// The part of a TCX file that is the one recording it stands for: the first
+  /// `<Activity>` with a line in it, else the first with a position, else the
+  /// first; the whole file when it has none. An `<Activity>` is one recording by
+  /// definition, so two are never joined: that drew a leg between them. Web's
+  /// `parseActivityFile` has the same rule (decisions § 3656).
+  static XmlElement _tcxRecording(XmlDocument doc) {
+    final activities = [
+      for (final el in doc.descendantElements)
+        if (el.name.local == 'Activity') el,
+    ];
+    if (activities.length < 2) return activities.firstOrNull ?? doc.rootElement;
+    XmlElement? positioned;
+    for (final activity in activities) {
+      final points = _tcxTrack(activity).points.length;
+      if (points >= 2) return activity;
+      if (points == 1) positioned ??= activity;
+    }
+    return positioned ?? activities.first;
+  }
+
+  /// A TCX file's recording as one track ([_tcxRecording]), plus the device's cumulative distance (`<DistanceMeters>` on
   /// each `<Trackpoint>`, metres) at each of the route's waypoints,
   /// index-aligned with `route.waypoints`. An entry is null where that point
   /// carried none or an unreadable one; the whole list is null when none
@@ -227,7 +311,7 @@ class RouteParser {
         doc.findAllElements('Notes', namespace: '*').firstOrNull?.innerText.trim() ??
         'Imported route';
 
-    final track = _tcxTrack(doc.rootElement);
+    final track = _tcxTrack(_tcxRecording(doc));
     return (
       route: _buildRoute(name, track.points),
       distancesMetres:
@@ -237,12 +321,21 @@ class RouteParser {
 
   /// The id of the run this app wrote a GPX or TCX from, or null for any other
   /// file: `<threkir:run>` in the track's or the activity's extensions. A file
-  /// that names two is not one run's export. Web's `exportedRunId` applies the
+  /// that names two is not one run's export; of a TCX with several activities,
+  /// only the recording it stands for is asked ([_tcxRecording]). Web's `exportedRunId` applies the
   /// same rule (`exported_run_id.ts`, decisions § 3417).
   static String? exportedRunId(String xmlString) {
     if (!xmlString.contains(_runIdNamespace)) return null;
-    final named = parseXml(xmlString)
-        .findAllElements('run', namespace: _runIdNamespace)
+    final doc = parseXml(xmlString);
+    final activities =
+        doc.findAllElements('Activity', namespace: '*').take(2).length;
+    return _exportedRunIdIn(activities > 1 ? _tcxRecording(doc) : doc);
+  }
+
+  static String? _exportedRunIdIn(XmlNode scope) {
+    final named = scope.descendantElements
+        .where((el) =>
+            el.name.local == 'run' && el.name.namespaceUri == _runIdNamespace)
         .toList();
     if (named.length != 1) return null;
     final id = named.single.innerText.trim().toLowerCase();
@@ -253,17 +346,14 @@ class RouteParser {
   static final _runId =
       RegExp(r'^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
 
-  /// The first TCX `<Activity>`'s distance as its laps total it, for a
-  /// treadmill run with no positions to measure: a lap's own
+  /// The distance of a TCX file's recording ([_tcxRecording]) as its laps total
+  /// it, for a treadmill run with no positions to measure: a lap's own
   /// `<DistanceMeters>`, else the furthest Trackpoint distance in the lap.
   /// Null when the file has no activity. Lockstep with `tcxIndoorSummary` in
   /// apps/web/src/lib/integrations/import.ts.
   static double? tcxLapDistanceMetres(String xmlString) {
-    final activity = parseXml(xmlString)
-        .descendantElements
-        .where((el) => el.name.local == 'Activity')
-        .firstOrNull;
-    if (activity == null) return null;
+    final activity = _tcxRecording(parseXml(xmlString));
+    if (activity.name.local != 'Activity') return null;
     double? metres(XmlElement parent) {
       final text =
           parent.findElements('DistanceMeters', namespace: '*').firstOrNull?.innerText.trim();
@@ -288,12 +378,12 @@ class RouteParser {
     return total;
   }
 
-  /// Every Trackpoint's heart rate, in file order, for a TCX with no usable
+  /// The recording's heart rate ([_tcxRecording]), in file order, for a TCX with no usable
   /// position: a treadmill run, whose points [tcxWithDistances] leaves out.
   /// Empty for a file that has one, whose waypoints carry their own. Lockstep
   /// with `parseActivityFile` in apps/web/src/lib/integrations/import.ts.
   static List<HeartRateSample> tcxHeartRateSeries(String xmlString) {
-    final root = parseXml(xmlString).rootElement;
+    final root = _tcxRecording(parseXml(xmlString));
     if (_tcxTrack(root).points.isNotEmpty) return const [];
     final series = <HeartRateSample>[];
     for (final pt in root.findAllElements('Trackpoint', namespace: '*')) {
@@ -573,6 +663,20 @@ class RouteParser {
             math.sin(dLng / 2);
     return 2 * r * math.asin(math.sqrt(a));
   }
+}
+
+class _GpxTrack {
+  final String? name;
+  final String sport;
+  final String? exportedRunId;
+  final List<Waypoint> points;
+
+  const _GpxTrack({
+    required this.name,
+    required this.sport,
+    required this.exportedRunId,
+    required this.points,
+  });
 }
 
 /// What a GPX `<wpt>` says, as written; empty where it says nothing.
