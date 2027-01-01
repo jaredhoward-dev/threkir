@@ -249,10 +249,11 @@
 	   on state fills with the primary colour, so state never rests on hue
 	   alone: the thumb's side moves too.
 
-	   Every rule here starts at `.list-row` so it outranks app.css's
-	   `.editor-form input[type='checkbox']` (0,2,1), whose `width: auto` drew
-	   the track 2px wide in Explore's filters and the session editor. */
-	.list-row .lr-switch {
+	   Every rule here starts at `.list-row.lr-toggle` so it outranks app.css's
+	   `.editor-form input[type='checkbox']` (0,2,1) and PrefsPage's
+	   `.prefs-page input[type='checkbox']` (0,3,1), whose `width: auto` drew
+	   the track 2px wide. */
+	.list-row.lr-toggle .lr-switch {
 		appearance: none;
 		flex-shrink: 0;
 		position: relative;
@@ -266,7 +267,7 @@
 		cursor: pointer;
 		transition: background var(--transition-fast);
 	}
-	.list-row .lr-switch::before {
+	.list-row.lr-toggle .lr-switch::before {
 		content: '';
 		position: absolute;
 		top: 50%;
@@ -279,20 +280,20 @@
 		transform: translateY(-50%);
 		transition: inset-inline-start var(--transition-fast);
 	}
-	.list-row .lr-switch:checked {
+	.list-row.lr-toggle .lr-switch:checked {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
 	}
-	.list-row .lr-switch:checked::before {
+	.list-row.lr-toggle .lr-switch:checked::before {
 		inset-inline-start: calc(100% - 1.25rem);
 		border-color: var(--color-primary);
 	}
-	.list-row .lr-switch:focus-visible {
+	.list-row.lr-toggle .lr-switch:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
-	.list-row .lr-switch:disabled,
-	.list-row .lr-switch[aria-disabled='true'] {
+	.list-row.lr-toggle .lr-switch:disabled,
+	.list-row.lr-toggle .lr-switch[aria-disabled='true'] {
 		cursor: not-allowed;
 		opacity: 0.55;
 	}
@@ -300,18 +301,18 @@
 		cursor: not-allowed;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.list-row .lr-switch,
-		.list-row .lr-switch::before {
+		.list-row.lr-toggle .lr-switch,
+		.list-row.lr-toggle .lr-switch::before {
 			transition: none;
 		}
 	}
 	@media (forced-colors: active) {
-		.list-row .lr-switch {
+		.list-row.lr-toggle .lr-switch {
 			appearance: auto;
 			width: auto;
 			height: auto;
 		}
-		.list-row .lr-switch::before {
+		.list-row.lr-toggle .lr-switch::before {
 			content: none;
 		}
 	}
