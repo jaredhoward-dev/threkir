@@ -806,8 +806,8 @@ class LiveRunMap extends StatefulWidget {
 
   /// Logical pixels from the map's top edge to the foot of an overlay the
   /// host draws over the map there (the recording screen's top band), 0 for
-  /// none. The stack's seat starts 8 dp under it, and [controlStackLift]
-  /// gives way before the stack's last row would cross it.
+  /// none. The stack's seat starts 8 dp under it; with cards up
+  /// ([controlStackLift]) and no row of room between, the stack is not drawn.
   final double controlStackTop;
 
   /// What a [controlStackLift] raises the stack by: the host's cards and the
@@ -2432,12 +2432,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth),
               math.max(0.0, map.maxHeight - seatTop - 48),
             );
-            // The lift is the part that gives way: one 48 dp row of the stack
-            // has to stay between the seat's top and its base.
-            final lift = math.min(
-              LiveRunMap.controlStackLifted(widget.controlStackLift),
-              math.max(0.0, map.maxHeight - seatTop - seatBase - 48),
-            );
+            final lift =
+                LiveRunMap.controlStackLifted(widget.controlStackLift);
+            // No row of the stack fits over the host's cards, so there is no
+            // map to work either: a button would lie on a card or the credit.
+            if (lift > 0 && map.maxHeight - seatTop - seatBase - lift < 48) {
+              return const SizedBox.shrink();
+            }
             return Align(
               alignment: Alignment.centerRight,
               child: AnimatedPadding(

@@ -32,6 +32,8 @@ Future<void> _pump(
   Widget Function(BuildContext, MapPanelLayout)? map,
   Widget? panel,
   Widget? cards,
+  Widget? leadCard,
+  Widget? otherCards,
   double beside = 0,
   double bottomClearance = 0,
   double? bandHeight,
@@ -49,6 +51,8 @@ Future<void> _pump(
       panel: panel,
       panelWidth: (_) => beside,
       cards: cards,
+      leadCard: leadCard,
+      otherCards: otherCards,
       bottomClearance: bottomClearance,
       topBand: bandHeight == null
           ? null
@@ -132,6 +136,48 @@ void main() {
     await tester.drag(find.text('first'), const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('last')).bottom, lessThanOrEqualTo(credit));
+  });
+
+  testWidgets('where the cards do not fit, the lead card is whole without '
+      'scrolling and the panel gives way to it', (tester) async {
+    Future<void> pump(double panel) async {
+      await _pump(tester,
+          panel: SingleChildScrollView(
+              child: SizedBox(key: const ValueKey('panel'), height: panel)),
+          cards: const SizedBox(height: 300, child: Text('whole')),
+          leadCard: const SizedBox(height: 100, child: Text('lead')),
+          otherCards: const SizedBox(height: 60, child: Text('other')));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await pump(200);
+    expect(find.text('whole'), findsOneWidget);
+    expect(find.text('lead'), findsNothing);
+
+    await pump(600);
+    expect(find.text('whole'), findsNothing);
+    final cards =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    final lead = tester.getRect(find.text('lead'));
+    expect(lead.top, greaterThanOrEqualTo(24));
+    expect(lead.bottom, lessThanOrEqualTo(cards.bottom));
+    final panel =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-panel')));
+    expect(panel.top, 24 + 100 + 48 + 16 + _credit + MapControlSeat.gap);
+
+    await _pump(tester,
+        panel: const SingleChildScrollView(child: SizedBox(height: 600)),
+        cards: const SizedBox(height: 900),
+        leadCard: const SizedBox(height: 900));
+    await tester.pump();
+    await tester.pump();
+    expect(
+        tester
+            .getRect(find.byKey(const ValueKey('map-under-panel-panel')))
+            .height,
+        closeTo(640 * 0.55, 0.5),
+        reason: 'the panel keeps its share of the page');
   });
 
   testWidgets('a tap beside a narrow card reaches the map', (tester) async {

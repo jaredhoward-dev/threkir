@@ -36,6 +36,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppMotion,
         AppRadius,
         AppSemanticColors,
+        FirstThatFits,
         SheetScaffold,
         StatTile,
         StatusPill,
@@ -7589,111 +7590,35 @@ class _RunScreenState extends State<RunScreen>
       // card grew (a11y text scaling, long labels).
       cards: !hasUtilityColumn
           ? null
+          : _raceUndoOpen
+              ? _raceUndoCard(context, l10n)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._cardChips(l10n),
+                    if (_cutoffLegs.isNotEmpty) _cutoffCard(short: false),
+                    if (_treadmillPaired) _buildTreadmillToggle(context, l10n),
+                  ],
+                ),
+      leadCard: !hasUtilityColumn
+          ? null
+          : _raceUndoOpen
+              ? _raceUndoButton(l10n)
+              : _cutoffLegs.isNotEmpty
+                  ? _cutoffCard(short: true)
+                  : _treadmillPaired
+                      ? _buildTreadmillToggle(context, l10n)
+                      : null,
+      otherCards: !hasUtilityColumn || _raceUndoOpen
+          ? null
           : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // A line finish, held open: "Not finished? Resume" (#1307).
-                if (_raceUndoOpen)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ListCard(
-                      key: const ValueKey('race-undo'),
-                      dense: true,
-                      // A Wrap, not a Row: at large text on a narrow phone
-                      // the button is wider than the card, and a Row then
-                      // squeezes the sentence to nothing and overflows.
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          Text(
-                            l10n.runRaceFinishRecorded,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          FilledButton(
-                            key: const ValueKey('race-undo-resume'),
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 8),
-                            ),
-                            onPressed: () => unawaited(_onRaceUndo()),
-                            child: Text(l10n.runRaceUndoResume),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                // How far the start line is, until the start commits.
-                if (widget.raceController != null)
-                  ValueListenableBuilder<double?>(
-                    valueListenable: widget.raceController!.distanceToStartM,
-                    builder: (context, toStart, _) {
-                      if (toStart == null) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Center(
-                          child: MapOverlayChip(
-                            key: const ValueKey('race-to-start'),
-                            label: l10n.runRaceToStartLine(
-                                UnitFormat.distance(toStart, _unit)),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                // Current phase + intent (+ the phase's target pace when a
-                // goal time was set).
-                if (_phasePlan.isNotEmpty)
-                  ValueListenableBuilder<_LiveStats>(
-                    valueListenable: _statsNotifier,
-                    builder: (context, _, _) {
-                      final idx = phaseAt(_phasePlan, _displayDistanceMetres);
-                      if (idx < 0) return const SizedBox.shrink();
-                      final phase = _phasePlan[idx];
-                      final target = phaseTargetPaceSecPerKm(
-                          phase, _strategyGoalPaceSecPerKm);
-                      final prefUnit = widget.preferences.unit;
-                      final intent = switch (phase.intent) {
-                        RacePhaseIntent.holdBack => l10n.phaseIntentHoldBack,
-                        RacePhaseIntent.settle => l10n.phaseIntentSettle,
-                        RacePhaseIntent.race => l10n.phaseIntentRace,
-                        RacePhaseIntent.even => l10n.phaseIntentEven,
-                      };
-                      var text =
-                          l10n.runPhaseChip(idx + 1, _phasePlan.length, intent);
-                      if (target != null) {
-                        text =
-                            '$text · ${UnitFormat.pace(target, prefUnit)} ${UnitFormat.paceLabel(prefUnit)}';
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Center(child: MapOverlayChip(label: text)),
-                      );
-                    },
-                  ),
-                // Only when the followed route carries cutoff markers and
-                // there's a next cutoff ahead; the ETA refreshes at GPS rate.
-                if (_cutoffLegs.isNotEmpty)
-                  ValueListenableBuilder<_LiveStats>(
-                    valueListenable: _statsNotifier,
-                    builder: (context, stats, _) {
-                      final stale = _gpsLost || _weakGpsLatest;
-                      final eta = _cutoffEta(stats, stale);
-                      if (eta == null) return const SizedBox.shrink();
-                      return Padding(
-                        padding: EdgeInsets.only(
-                            bottom: _treadmillPaired ? 8 : 0),
-                        child: CutoffCard(eta: eta, stale: stale),
-                      );
-                    },
-                  ),
-                // Only when a belt is paired (otherwise it would do nothing;
-                // the user is pointed at Settings instead). An L4 opt-in
-                // distance-source override.
-                if (_treadmillPaired) _buildTreadmillToggle(context, l10n),
+                if (_cutoffLegs.isNotEmpty && _treadmillPaired)
+                  _buildTreadmillToggle(context, l10n),
+                ..._cardChips(l10n),
               ],
             ),
       overlay: isCountdown
@@ -7715,59 +7640,61 @@ class _RunScreenState extends State<RunScreen>
                         DockedFabInset.of(context) +
                         LiveRunMap.controlStackBase(context, map.maxWidth),
                   ),
-                  // One column, so the digit shrinks into the room between
-                  // the route card and the hint on a short screen.
+                  // One column, so the digit never runs under the route card
+                  // or the hint.
                   child: Column(
                     children: [
-                      if (_selectedRoute case final route?)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(16,
-                              MediaQuery.paddingOf(context).top + 24, 16, 0),
-                          child: CountdownRouteCard(
-                            name: route.name,
-                            onDrop: () => _setFollowedRoute(null),
-                          ),
-                        ),
                       Expanded(
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            // audit/accessibility (May 2026) High — WCAG
-                            // 2.3.3. AnimatedSwitcher always animates (no
-                            // null-duration accepted), so the reduced pose is
-                            // Duration.zero — it still fires the right build
-                            // callbacks but skips the transition.
-                            child: AnimatedSwitcher(
-                              duration: motionDuration(context, AppMotion.brief),
-                              transitionBuilder: (child, anim) =>
-                                  ScaleTransition(
-                                scale: Tween<double>(begin: 1.4, end: 1.0)
-                                    .animate(
-                                  CurvedAnimation(
-                                      parent: anim,
-                                      curve: AppMotion.curveEmphasised),
-                                ),
-                                child:
-                                    FadeTransition(opacity: anim, child: child),
-                              ),
-                              child: Text(
-                                '$_countdownValue',
-                                key: ValueKey(_countdownValue),
-                                style: TextStyle(
-                                  fontSize: 200,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  shadows: [
-                                    Shadow(
-                                      color:
-                                          Colors.black.withValues(alpha: 0.8),
-                                      offset: const Offset(0, 2),
-                                      blurRadius: 16,
+                        child: LayoutBuilder(
+                          builder: (context, room) => Column(
+                            children: [
+                              if (_selectedRoute case final route?)
+                                _countdownRoute(
+                                    context, route, room.maxHeight),
+                              Expanded(
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    // audit/accessibility (May 2026) High — WCAG
+                                    // 2.3.3. AnimatedSwitcher always animates (no
+                                    // null-duration accepted), so the reduced pose is
+                                    // Duration.zero — it still fires the right build
+                                    // callbacks but skips the transition.
+                                    child: AnimatedSwitcher(
+                                      duration: motionDuration(context, AppMotion.brief),
+                                      transitionBuilder: (child, anim) =>
+                                          ScaleTransition(
+                                        scale: Tween<double>(begin: 1.4, end: 1.0)
+                                            .animate(
+                                          CurvedAnimation(
+                                              parent: anim,
+                                              curve: AppMotion.curveEmphasised),
+                                        ),
+                                        child:
+                                            FadeTransition(opacity: anim, child: child),
+                                      ),
+                                      child: Text(
+                                        '$_countdownValue',
+                                        key: ValueKey(_countdownValue),
+                                        style: TextStyle(
+                                          fontSize: 200,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                          shadows: [
+                                            Shadow(
+                                              color:
+                                                  Colors.black.withValues(alpha: 0.8),
+                                              offset: const Offset(0, 2),
+                                              blurRadius: 16,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       ),
@@ -7876,6 +7803,144 @@ class _RunScreenState extends State<RunScreen>
             ),
     );
   }
+
+  /// The route named over the countdown, in the room the digit can spare: the
+  /// whole card, one line of it, or nothing.
+  Widget _countdownRoute(BuildContext context, cm.Route route, double room) {
+    void drop() => _setFollowedRoute(null);
+    final top = MediaQuery.paddingOf(context).top;
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: math.max(0, room - _countdownDigitRoom)),
+      child: FirstThatFits(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, top + 24, 16, 0),
+            child: Center(
+              heightFactor: 1,
+              child: CountdownRouteCard(name: route.name, onDrop: drop),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 0),
+            child: Center(
+              heightFactor: 1,
+              child: CountdownRouteCard(
+                  name: route.name, onDrop: drop, short: true),
+            ),
+          ),
+          const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+
+  /// What the countdown's digit keeps before the route card takes any.
+  static const double _countdownDigitRoom = 120;
+
+  /// A line finish, held open: "Not finished? Resume" (#1307). The finish is
+  /// said by the banner too, so the sentence goes first on a small screen.
+  Widget _raceUndoCard(BuildContext context, AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ListCard(
+        key: const ValueKey('race-undo'),
+        dense: true,
+        // A Wrap, not a Row: at large text on a narrow phone the button is
+        // wider than the card, and a Row then squeezes the sentence to
+        // nothing and overflows.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Text(
+              l10n.runRaceFinishRecorded,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            _raceUndoButton(l10n),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _raceUndoButton(AppLocalizations l10n) => FilledButton(
+        key: const ValueKey('race-undo-resume'),
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        ),
+        onPressed: () => unawaited(_onRaceUndo()),
+        child: Text(l10n.runRaceUndoResume, textAlign: TextAlign.center),
+      );
+
+  List<Widget> _cardChips(AppLocalizations l10n) => [
+        // How far the start line is, until the start commits.
+        if (widget.raceController != null)
+          ValueListenableBuilder<double?>(
+            valueListenable: widget.raceController!.distanceToStartM,
+            builder: (context, toStart, _) {
+              if (toStart == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Center(
+                  child: MapOverlayChip(
+                    key: const ValueKey('race-to-start'),
+                    label: l10n.runRaceToStartLine(
+                        UnitFormat.distance(toStart, _unit)),
+                  ),
+                ),
+              );
+            },
+          ),
+        // Current phase + intent (+ the phase's target pace when a
+        // goal time was set).
+        if (_phasePlan.isNotEmpty)
+          ValueListenableBuilder<_LiveStats>(
+            valueListenable: _statsNotifier,
+            builder: (context, _, _) {
+              final idx = phaseAt(_phasePlan, _displayDistanceMetres);
+              if (idx < 0) return const SizedBox.shrink();
+              final phase = _phasePlan[idx];
+              final target = phaseTargetPaceSecPerKm(
+                  phase, _strategyGoalPaceSecPerKm);
+              final prefUnit = widget.preferences.unit;
+              final intent = switch (phase.intent) {
+                RacePhaseIntent.holdBack => l10n.phaseIntentHoldBack,
+                RacePhaseIntent.settle => l10n.phaseIntentSettle,
+                RacePhaseIntent.race => l10n.phaseIntentRace,
+                RacePhaseIntent.even => l10n.phaseIntentEven,
+              };
+              var text =
+                  l10n.runPhaseChip(idx + 1, _phasePlan.length, intent);
+              if (target != null) {
+                text =
+                    '$text · ${UnitFormat.pace(target, prefUnit)} ${UnitFormat.paceLabel(prefUnit)}';
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Center(child: MapOverlayChip(label: text)),
+              );
+            },
+          ),
+      ];
+
+  /// Only when the followed route carries cutoff markers and there's a next
+  /// cutoff ahead; the ETA refreshes at GPS rate.
+  Widget _cutoffCard({required bool short}) =>
+      ValueListenableBuilder<_LiveStats>(
+        valueListenable: _statsNotifier,
+        builder: (context, stats, _) {
+          final stale = _gpsLost || _weakGpsLatest;
+          final eta = _cutoffEta(stats, stale);
+          if (eta == null) return const SizedBox.shrink();
+          return Padding(
+            padding: EdgeInsets.only(bottom: _treadmillPaired ? 8 : 0),
+            child: CutoffCard(eta: eta, stale: stale, short: short),
+          );
+        },
+      );
 
   /// The treadmill live-mode toggle card shown over the recording view.
   ///
@@ -8387,56 +8452,110 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // When the panel is bounded the stats scroll and the controls stay.
+          // When the panel is bounded the clock and the distance share a line,
+          // the rest scrolls under it and the controls stay.
           Flexible(
-            child: SingleChildScrollView(
-              key: const Key('liveStatsScroll'),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-          _clock(context, theme, l10n),
-          const SizedBox(height: _gap),
-          // semantics-children: the stat values on the page stay readable under the pager
-          Semantics(
-            container: true,
-            button: true,
-            label: l10n.runStatsPageA11yLabel(page + 1, pages.length),
-            hint: l10n.runStatsNextPageA11yHint,
-            onTap: () => _turn(1, pages.length),
-            child: GestureDetector(
-              key: const Key('liveStatsPager'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _turn(1, pages.length),
-              onHorizontalDragEnd: (d) {
-                final v = d.primaryVelocity ?? 0;
-                if (v < -_swipeVelocity) _turn(1, pages.length);
-                if (v > _swipeVelocity) _turn(-1, pages.length);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Every page stays laid out, so the panel is as tall as its
-                  // tallest page on all of them and the follow-cam offset
-                  // does not jump when the runner pages.
-                  IndexedStack(
-                    index: page,
-                    children: [
-                      for (var i = 0; i < pages.length; i++)
-                        _row(theme, l10n, pages[i], hero: i == 0),
-                    ],
+            child: FirstThatFits(
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _clock(context, theme, l10n),
+                    const SizedBox(height: _gap),
+                    _pager(theme, l10n, pages, page),
+                  ],
+                ),
+                LayoutBuilder(
+                  builder: (context, room) => SingleChildScrollView(
+                    key: const Key('liveStatsScroll'),
+                    primary: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: room.maxHeight),
+                          child: _clockLine(context, theme),
+                        ),
+                        const SizedBox(height: _gap),
+                        _pager(theme, l10n, pages, page),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: _tightGap),
-                  ExcludeSemantics(child: _dots(theme, page, pages.length)),
-                ],
-              ),
-            ),
-          ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: _gap),
           _controls(context, theme, l10n),
+        ],
+      ),
+    );
+  }
+
+  Widget _pager(ThemeData theme, AppLocalizations l10n,
+      List<List<LiveStatField>> pages, int page) {
+    // semantics-children: the stat values on the page stay readable under the pager
+    return Semantics(
+      container: true,
+      button: true,
+      label: l10n.runStatsPageA11yLabel(page + 1, pages.length),
+      hint: l10n.runStatsNextPageA11yHint,
+      onTap: () => _turn(1, pages.length),
+      child: GestureDetector(
+        key: const Key('liveStatsPager'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _turn(1, pages.length),
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v < -_swipeVelocity) _turn(1, pages.length);
+          if (v > _swipeVelocity) _turn(-1, pages.length);
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Every page stays laid out, so the panel is as tall as its
+            // tallest page on all of them and the follow-cam offset
+            // does not jump when the runner pages.
+            IndexedStack(
+              index: page,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  _row(theme, l10n, pages[i], hero: i == 0),
+              ],
+            ),
+            const SizedBox(height: _tightGap),
+            ExcludeSemantics(child: _dots(theme, page, pages.length)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The clock and the distance on one line, for a panel too short for both.
+  Widget _clockLine(BuildContext context, ThemeData theme) {
+    final style = theme.textTheme.titleLarge?.copyWith(
+      fontFeatures: [const FontFeature.tabularFigures()],
+      fontWeight: FontWeight.w700,
+    );
+    final scaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: LiveStatsOverlay.clockMaxTextScale);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        children: [
+          Text(
+            widget.time,
+            key: const Key('liveStatsClock'),
+            textScaler: scaler,
+            style: style,
+          ),
+          const SizedBox(width: 24),
+          Text(
+            '${widget.distanceValue} ${widget.distanceUnit}',
+            key: const Key('liveStatsDistanceLine'),
+            textScaler: scaler,
+            style: style,
+          ),
         ],
       ),
     );

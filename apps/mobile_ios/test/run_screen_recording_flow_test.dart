@@ -624,6 +624,71 @@ class _CutoffApi extends ApiClient {
       ];
 }
 
+/// Small phones and large text, where the recording page's cards, the stats
+/// panel and the map's own chrome do not all fit.
+const _tightPhones = <(Size, double)>[
+  (Size(320, 568), 1.5),
+  (Size(320, 568), 2.0),
+  (Size(320, 640), 2.0),
+  (Size(360, 640), 1.5),
+  (Size(360, 640), 2.0),
+  (Size(568, 320), 2.0),
+  (Size(640, 360), 2.0),
+];
+
+void _tightPhone(WidgetTester tester, Size screen, double scale) {
+  const bar = FakeViewPadding(top: 24, bottom: kThreeButtonNavBar);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = screen;
+  tester.view.viewPadding = bar;
+  tester.view.padding = bar;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+}
+
+/// The clock, the distance and the panel's controls are seen whole, and the
+/// map's controls stand clear of [cards] and the credit, or are not drawn.
+void _expectTightPage(WidgetTester tester, Rect cards, String where) {
+  final panel = tester.getRect(find.byType(CollapsiblePanel));
+  final pause = find.descendant(
+      of: find.byType(LiveStatsOverlay),
+      matching: find.byWidgetPredicate((w) =>
+          w is Icon && (w.icon == Icons.pause || w.icon == Icons.play_arrow)));
+  expect(pause.hitTestable(), findsOneWidget, reason: where);
+  final controls = tester.getRect(pause).top - 16;
+  final line = find.byKey(const Key('liveStatsDistanceLine'));
+  for (final (name, stat) in [
+    ('clock', find.byKey(const Key('liveStatsClock'))),
+    (
+      'distance',
+      tester.any(line) ? line : find.byKey(const Key('liveStatsPager'))
+    ),
+  ]) {
+    final rect = tester.getRect(stat);
+    expect(rect.top, greaterThanOrEqualTo(panel.top), reason: '$name $where');
+    expect(rect.bottom, lessThanOrEqualTo(controls),
+        reason: 'the $name $rect runs under the controls $where');
+    final scroll = find.byKey(const Key('liveStatsScroll'));
+    if (tester.any(scroll)) {
+      expect(rect.bottom, lessThanOrEqualTo(tester.getRect(scroll).bottom + 0.5),
+          reason: 'the $name is cut by the panel $where');
+    }
+  }
+  final stack = find.byKey(const ValueKey('live-run-map-control-stack'));
+  if (!tester.any(stack)) return;
+  final rect = tester.getRect(stack);
+  expect(rect.overlaps(cards), isFalse,
+      reason: 'the map controls $rect lie on the cards $cards $where');
+  final credit = tester.getRect(find
+      .descendant(
+          of: find.byType(MapAttribution), matching: find.byType(DecoratedBox))
+      .first);
+  expect(rect.overlaps(credit), isFalse,
+      reason: 'the map controls $rect lie on the credit $credit $where');
+}
+
 cm.Route _testRoute(String id) => cm.Route(
       id: id,
       userId: 'u1',
@@ -1089,19 +1154,21 @@ void main() {
         expect(credit.top - cardRect.bottom, closeTo(MapControlSeat.gap, 0.5),
             reason: 'the card stands the seat gap above the credit');
         expect(cardRect.right, lessThanOrEqualTo(mapEnd));
+        final verdict = find.descendant(
+            of: card,
+            matching: find.text('Waiting for a fresh signal to project arrival'));
+        expect(tester.getRect(verdict).bottom,
+            lessThanOrEqualTo(cardRect.bottom));
+        if (scale > 1) {
+          // No row of the map's controls fits over the card, so none is drawn
+          // on it or on the credit.
+          expect(find.byKey(const ValueKey('live-run-map-control-stack')),
+              findsNothing);
+          return;
+        }
         final stack = tester
             .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
         expect(mapEnd - stack.right, closeTo(MapControlSeat.end, 0.5));
-        if (scale > 1) {
-          // The panel leaves the card less than its height here: it scrolls.
-          final last = find.descendant(of: card, matching: find.byType(Text));
-          expect(tester.getRect(last.last).bottom, greaterThan(cardRect.bottom));
-          await tester.dragFrom(cardRect.center, const Offset(0, -600));
-          await tester.pump();
-          expect(tester.getRect(last.last).bottom,
-              lessThanOrEqualTo(cardRect.bottom + 0.5));
-          return;
-        }
         expect(cardRect.top - stack.bottom, closeTo(MapControlSeat.gap, 0.5),
             reason: 'the stack stands on the card');
         for (final key in const [
@@ -1111,6 +1178,62 @@ void main() {
           expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget,
               reason: 'a tap on $key lands on something else');
         }
+      });
+    }
+
+    for (final (screen, scale) in _tightPhones) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} at ${scale}x '
+          'text the cutoff verdict shows mid-run without scrolling, in every '
+          'language, with the clock and the distance (issue #1631)',
+          (tester) async {
+        await loadAppFont();
+        await pumpRunScreen(tester,
+            api: _CutoffApi(),
+            initialRoute: _cornerRoute(),
+            theme: AppTheme.light);
+        await tester.pump();
+        await tester.tap(find.text('START'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        for (var i = 0; i < 6; i++) {
+          geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        _tightPhone(tester, screen, scale);
+        Future<void> expectVerdict(
+            String Function(AppLocalizations l10n) verdict) async {
+          for (final locale in AppLocalizations.supportedLocales) {
+            tester.platformDispatcher.localesTestValue = [locale];
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 250));
+            }
+            final where = '$locale on $screen at $scale';
+            expect(tester.takeException(), isNull, reason: where);
+            final l10n =
+                AppLocalizations.of(tester.element(find.byType(LiveRunMap)));
+            final cards = tester
+                .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+            final line = tester.getRect(find.descendant(
+                of: find.byType(CutoffCard),
+                matching: find.text(verdict(l10n))));
+            expect(line.top, greaterThanOrEqualTo(cards.top), reason: where);
+            expect(line.bottom, lessThanOrEqualTo(cards.bottom),
+                reason: 'the verdict $line is cut by its slot $cards $where');
+            _expectTightPage(tester, cards, where);
+          }
+        }
+
+        await expectVerdict((l10n) => l10n.liveCutoffWaitingSignal);
+        for (var i = 6; i < 9; i++) {
+          geolocator.emit(_pos(
+              metresEast: i * 12.0, secondsFromStart: i * 2, accuracy: 2000));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await expectVerdict((l10n) => l10n.liveCutoffSignalLost);
       });
     }
 
@@ -4362,45 +4485,47 @@ void main() {
         expect(find.text('Treadmill mode'), findsOneWidget);
         final band =
             tester.getRect(find.byKey(const ValueKey('run-top-overlay')));
-        final stack = tester
-            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+        final drawn = find.byKey(const ValueKey('live-run-map-control-stack'));
+        // Not drawn where the card leaves it no row.
+        final stack = tester.any(drawn) ? tester.getRect(drawn) : null;
         final panel = tester.getRect(find.byType(CollapsiblePanel));
-        if (band.height > 0) {
+        if (stack != null && band.height > 0) {
           expect(stack.top, greaterThanOrEqualTo(band.bottom),
               reason: 'the stack (top ${stack.top}) crossed the top band '
                   '(bottom ${band.bottom}); stats panel top ${panel.top}');
         }
         final beside = panel.left > 0;
         expect(beside, screen.width > screen.height);
-        if (beside) {
+        if (stack != null && beside) {
           expect(stack.right, lessThanOrEqualTo(panel.left));
         }
         final foot = beside ? screen.height : panel.top;
-        expect(stack.bottom, lessThanOrEqualTo(foot));
+        final cards = tester
+            .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+        if (stack != null) {
+          expect(stack.bottom, lessThanOrEqualTo(cards.top),
+              reason: 'the stack $stack lies on the card $cards');
+        }
         final credits = find.descendant(
             of: find.byType(MapAttribution), matching: find.byType(Text));
         expect(credits, findsWidgets);
         for (final element in credits.evaluate()) {
           final credit = tester.getRect(find.byWidget(element.widget));
           expect(credit.bottom, lessThanOrEqualTo(foot));
-          expect(stack.bottom, lessThanOrEqualTo(credit.top),
-              reason: 'the stack $stack covers the credit $credit');
-          expect(
-              tester
-                  .getRect(find.byKey(const ValueKey('map-under-panel-cards')))
-                  .bottom,
-              lessThanOrEqualTo(credit.top),
+          expect(cards.bottom, lessThanOrEqualTo(credit.top),
               reason: 'the treadmill card covers the credit $credit');
         }
-        // Below this the stats panel has left no room for a row at all.
-        final room = foot - 12 - RunTopOverlay.topInset;
-        if (room >= LiveRunMap.controlStackRow) {
+        if (stack != null) {
           for (final key in ['live-run-map-zoom-in', 'live-run-map-zoom-out']) {
             final size = tester.getSize(find.byKey(ValueKey(key)));
             expect(size.width, greaterThanOrEqualTo(48), reason: key);
             expect(size.height, greaterThanOrEqualTo(48), reason: key);
           }
         }
+        // The weak-signal banner and the card leave the shortest phone no row.
+        expect(stack, scale > 1 || screen.height < 600 && !beside
+            ? anything
+            : isNotNull);
         expect(overflows, isEmpty);
       });
     }
@@ -4449,12 +4574,26 @@ void main() {
           final base = LiveRunMap.controlStackBase(
               tester.element(find.byType(LiveRunMap)), mapEnd);
 
-          final stack = tester.getRect(
-              find.byKey(const ValueKey('live-run-map-control-stack')));
-          expect(stack.right, closeTo(mapEnd - MapControlSeat.end, 0.5),
-              reason: when);
-          expect(stack.bottom, lessThanOrEqualTo(foot - base + 0.5),
-              reason: '$when: never under the credit or the panel');
+          final drawn =
+              find.byKey(const ValueKey('live-run-map-control-stack'));
+          if (!tester.any(drawn)) {
+            expect((screen, when), (const Size(320, 640), 'open'),
+                reason: 'the card leaves the controls no row only here');
+          } else {
+            final stack = tester.getRect(drawn);
+            expect(stack.right, closeTo(mapEnd - MapControlSeat.end, 0.5),
+                reason: when);
+            expect(stack.bottom, lessThanOrEqualTo(foot - base + 0.5),
+                reason: '$when: never under the credit or the panel');
+            for (final key in const [
+              'live-run-map-zoom-in',
+              'live-run-map-zoom-out',
+            ]) {
+              expect(tester.getSize(find.byKey(ValueKey(key))),
+                  const Size(48, 48),
+                  reason: '$when: $key');
+            }
+          }
 
           final card = tester
               .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
@@ -4468,15 +4607,6 @@ void main() {
             expect(tester.getRect(find.byWidget(element.widget)).bottom,
                 lessThanOrEqualTo(foot),
                 reason: '$when: the credit is off the bar and the panel');
-          }
-
-          for (final key in const [
-            'live-run-map-zoom-in',
-            'live-run-map-zoom-out',
-          ]) {
-            expect(tester.getSize(find.byKey(ValueKey(key))),
-                const Size(48, 48),
-                reason: '$when: $key');
           }
 
           // The circle, not the whole button: over a wrapped caption the
@@ -4784,7 +4914,8 @@ void main() {
     late List<String> haptics;
 
     Future<({_CapturingRunStore runStore, RaceController race})> pumpLined(
-        WidgetTester tester, SocialService social, AudioCues cues) async {
+        WidgetTester tester, SocialService social, AudioCues cues,
+        {ThemeData? theme}) async {
       haptics = [];
       mockMethodChannel('run_app/haptics', (call) async {
         haptics.add(call.arguments as String);
@@ -4798,6 +4929,7 @@ void main() {
         ..courseLoader = ((_, _) async => _linedCourse());
       await tester.pumpWidget(
         MaterialApp(
+          theme: theme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: RunScreen(
@@ -4903,7 +5035,7 @@ void main() {
     recordingWidgetTest('the race undo card fits a 320 dp phone at 2x text, its '
         'Resume button inside it', (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 800);
+      tester.view.physicalSize = const Size(320, 960);
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -4929,6 +5061,46 @@ void main() {
           reason: 'the button does not squeeze the sentence out');
       await unmount(tester);
     });
+
+    for (final (screen, scale) in _tightPhones) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} at ${scale}x '
+          'text Not finished? Resume is whole and takes a tap without '
+          'scrolling, in every language', (tester) async {
+        await loadAppFont();
+        final social = _UndoableRaceSocial();
+        await pumpLined(tester, social, _SpokenCues(), theme: AppTheme.light);
+        await runEast(tester, 0, 96);
+        await pumpUntil(tester, () => social.submitted.isNotEmpty,
+            describe: 'the line finish to be filed');
+        _tightPhone(tester, screen, scale);
+        // The finish banner covers the page's top until it goes.
+        await tester.pump(const Duration(seconds: 7));
+        await tester.pump(const Duration(seconds: 1));
+        final resume = find.byKey(const ValueKey('race-undo-resume'));
+        for (final locale in AppLocalizations.supportedLocales) {
+          tester.platformDispatcher.localesTestValue = [locale];
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 250));
+          }
+          final where = '$locale on $screen at $scale';
+          expect(tester.takeException(), isNull, reason: where);
+          final cards = tester
+              .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+          final rect = tester.getRect(resume);
+          expect(rect.top, greaterThanOrEqualTo(cards.top), reason: where);
+          expect(rect.bottom, lessThanOrEqualTo(cards.bottom),
+              reason: 'Resume $rect is cut by its slot $cards $where');
+          expect(rect.height, greaterThanOrEqualTo(40), reason: where);
+          expect(resume.hitTestable(), findsOneWidget, reason: where);
+          _expectTightPage(tester, cards, where);
+        }
+        await tester.tap(resume);
+        await pumpUntil(tester, () => social.deletes == 1,
+            describe: 'the filed finish to be withdrawn');
+        await unmount(tester);
+      });
+    }
 
     // Whether a filled button may ride in a card over the map is the owner's
     // open choice (issue #1631 rule 3); this pins what the card is today.

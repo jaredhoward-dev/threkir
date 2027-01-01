@@ -336,12 +336,13 @@ void main() {
       expect(low - high, 108);
     });
 
-    testWidgets('the stack starts under a host top overlay, and the lift '
-        'gives way before its last row would cross it', (tester) async {
+    testWidgets('the stack starts under a host top overlay, and is '
+        'not drawn where the host\'s cards leave it no row', (tester) async {
       tester.view.devicePixelRatio = 3;
       tester.view.physicalSize = const Size(360, 640) * 3;
       addTearDown(tester.view.reset);
-      Future<Rect> stackRect({required double top, required double lift}) async {
+      final stack = find.byKey(const ValueKey('live-run-map-control-stack'));
+      Future<Rect?> stackRect({required double top, required double lift}) async {
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -362,26 +363,27 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        return tester
-            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+        return tester.any(stack) ? tester.getRect(stack) : null;
       }
 
-      // 640 - 112 - (400 + 36) leaves 92: the 48 dp row and 44 of the 108 the
-      // lift asks for. The 36 is the one-line credit (4 + 24) and its gap.
-      final squeezed = await stackRect(top: 104, lift: 100);
-      expect(squeezed.top, 112);
-      expect(squeezed.height, 48);
-      expect(squeezed.bottom, 640 - 436 - 44);
+      // 640 - (400 + 36) - 108 leaves the foot at 96. The 36 is the one-line
+      // credit (4 + 24) and its gap.
+      final under = await stackRect(top: 40, lift: 100);
+      expect(under!.top, 48);
+      expect(under.bottom, 96);
+
+      // One dp less is no row: a button would lie on the cards or the credit.
+      expect(await stackRect(top: 41, lift: 100), isNull);
+
+      // Without cards the row keeps its seat over the credit.
+      final none = await stackRect(top: 148, lift: 0);
+      expect(none!.top, 156);
+      expect(none.bottom, 640 - 436);
 
       // With no overlay the seat starts 12 dp down and the lift is whole.
       final free = await stackRect(top: 0, lift: 100);
-      expect(free.bottom, 640 - 436 - 108);
+      expect(free!.bottom, 640 - 436 - 108);
       expect(free.top, greaterThanOrEqualTo(12));
-
-      // No room for the lift at all: the row keeps its seat over the credit.
-      final none = await stackRect(top: 148, lift: 100);
-      expect(none.top, 156);
-      expect(none.bottom, 640 - 436);
     });
 
     for (final (screen, scale, foot, end) in const [

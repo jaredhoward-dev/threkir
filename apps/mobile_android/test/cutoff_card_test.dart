@@ -44,6 +44,56 @@ LiveCutoffEta _eta({
 
 void main() {
   group('CutoffCard', () {
+    testWidgets('short, it keeps the checkpoint, a passed limit and every '
+        'verdict', (tester) async {
+      Future<void> short(LiveCutoffEta eta, {bool stale = false}) =>
+          tester.pumpWidget(MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+                body: CutoffCard(eta: eta, stale: stale, short: true)),
+          ));
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      for (final (eta, stale, verdict) in [
+        (
+          _eta(status: LiveCutoffStatus.on, marginS: 720),
+          false,
+          l10n.liveCutoffAhead('12m')
+        ),
+        (
+          _eta(status: LiveCutoffStatus.tight, marginS: 120),
+          false,
+          l10n.liveCutoffAhead('2m')
+        ),
+        (
+          _eta(status: LiveCutoffStatus.behind, marginS: -300),
+          false,
+          l10n.liveCutoffBehind('5m')
+        ),
+        (
+          _eta(status: LiveCutoffStatus.unknown),
+          false,
+          l10n.liveCutoffWaitingSignal
+        ),
+        (
+          _eta(status: LiveCutoffStatus.unknown, limitPassed: true),
+          true,
+          l10n.liveCutoffSignalLost
+        ),
+        (
+          _eta(status: LiveCutoffStatus.unknown, offRoute: true),
+          false,
+          l10n.liveCutoffOffRoute
+        ),
+      ]) {
+        await short(eta, stale: stale);
+        expect(find.text('Aid 1'), findsOneWidget);
+        expect(find.text(verdict), findsOneWidget);
+        expect(find.text(l10n.liveCutoffExpired),
+            eta.limitPassed ? findsOneWidget : findsNothing);
+      }
+    });
+
     // Issue #1631 rules 4 and 6: the card rides over the recording page's
     // stats panel, where it is a note with nothing to press.
     for (final status in LiveCutoffStatus.values) {

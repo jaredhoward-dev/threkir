@@ -10,10 +10,14 @@ class CountdownRouteCard extends StatelessWidget {
     super.key,
     required this.name,
     required this.onDrop,
+    this.short = false,
   });
 
   final String name;
   final VoidCallback onDrop;
+
+  /// One line, for a screen with no room for the whole card.
+  final bool short;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +30,30 @@ class CountdownRouteCard extends StatelessWidget {
       child: Material(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
+        child: short
+            ? Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        l10n.runFollowingRoute(name),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('countdown-route-drop'),
+                      onPressed: onDrop,
+                      tooltip: l10n.runCountdownDropRoute,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              )
+            : Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
