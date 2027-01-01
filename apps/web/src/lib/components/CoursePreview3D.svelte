@@ -46,6 +46,7 @@
 		type TerrainSource,
 	} from '#lib/routes/terrain_source.ts';
 	import { flyoverVideoMaptilerKey } from '#lib/routes/flyover_video_flag.ts';
+	import { sendVideo, type VideoLineCheck } from './course_preview/video_send.ts';
 	import { videoBasemapPermitted } from '#lib/routes/flyover_video_source.ts';
 	import {
 		detectFlyoverCapability,
@@ -109,9 +110,8 @@
 		/// the export refuses; `stopped` means the page has said why there is
 		/// none. Omitted, the dialog offers no export.
 		videoSource?: () => Promise<{ points: PathPoint[]; noiseBandM?: number } | 'stopped' | null>;
-		/// Asked as the finished video is about to go: false when its line is
-		/// no longer the one to send, and the video is dropped.
-		videoUnchanged?: () => Promise<boolean>;
+		/// Asked as the finished video is about to go (`video_send.ts`).
+		videoUnchanged?: () => Promise<VideoLineCheck>;
 		/// The end card's headline (the run's own distance and time, formatted
 		/// as the page formats them); the drawn line's length otherwise.
 		videoSummary?: string;
@@ -133,7 +133,7 @@
 		noiseBandM,
 		climbSource,
 		videoSource,
-		videoUnchanged = async () => true,
+		videoUnchanged = async () => 'unchanged',
 		videoSummary,
 		requireExplicitConsent = false,
 		officialDistanceM = null,
@@ -763,14 +763,16 @@
 		const made = video;
 		const { blob } = made;
 		try {
-			if (!(await videoUnchanged())) {
-				if (video === made) cancelVideo();
-				return;
-			}
-			if (video !== made) return;
-			const { deliverVideo } = await import('#lib/video/encode_video.ts');
-			const how = await deliverVideo(blob, title, title);
-			if (how === 'downloaded') showToast(m('coursePreview.videoSaved'), 'success');
+			await sendVideo(videoUnchanged, {
+				current: () => video === made,
+				send: async () => {
+					const { deliverVideo } = await import('#lib/video/encode_video.ts');
+					const how = await deliverVideo(blob, title, title);
+					if (how === 'downloaded') showToast(m('coursePreview.videoSaved'), 'success');
+				},
+				drop: cancelVideo,
+				remake: () => void exportVideo(),
+			});
 		} catch (e) {
 			if ((e as { name?: string })?.name === 'AbortError') return;
 			console.error('course preview: video share failed', e);
