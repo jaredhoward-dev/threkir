@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { browserDate, pastBrowserInstant, SEEDED_YEAR } from '../fixtures/dates';
 import { withCleanCurrentWeek } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
@@ -271,10 +272,11 @@ test.describe('/runs — filters', () => {
 	});
 
 	test.describe('Date range', () => {
-		// The seeded runs carry fixed 2026 dates, and the last 30 days only
+		// The seeded runs carry fixed dates, and the last 30 days only
 		// sit inside this year from the end of January on.
 		test.beforeEach(async ({ page }) => {
-			await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
+			const days = (Date.parse(`${SEEDED_YEAR}-06-15`) - Date.parse(browserDate())) / 86_400_000;
+			await page.clock.setFixedTime(pastBrowserInstant(days, 12));
 		});
 
 		// Settle the run-card count after a date-range selection. The

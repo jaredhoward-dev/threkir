@@ -107,6 +107,11 @@ export function browserYear(offsetYears = 0): number {
 	return new Date().getUTCFullYear() + offsetYears;
 }
 
+/// The year seed.sql's dated runs fall in. A page that needs the seed user's
+/// running history for a year asks for this one: `browserYear()` holds almost
+/// none of it from the next New Year on.
+export const SEEDED_YEAR = 2026;
+
 /// The naive `YYYY-MM-DDTHH:MM` an `<input type="datetime-local">` carries.
 /// The control holds no zone and the page resolves it in the browser's, so a
 /// string typed from the runner's wall clock is submitted as a different
