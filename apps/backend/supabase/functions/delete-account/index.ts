@@ -17,7 +17,7 @@ import {
   hashUserIdForAudit,
   isDeletedAccountToken,
   refundsDeleteAttempt,
-  revenueCatSubscriberUrl,
+  revenueCatCustomerUrl,
   stravaRevokeLookup,
   stripeAccountUrl,
 } from './lib.ts';
@@ -239,14 +239,16 @@ async function deleteRevenueCatSubscriber(userId: string): Promise<ThirdPartyOut
   const apiKey = Deno.env.get('REVENUECAT_SECRET_API_KEY');
   if (!apiKey) return 'skipped';
   try {
-    const r = await fetch(revenueCatSubscriberUrl(userId), {
+    const r = await fetch(revenueCatCustomerUrl(userId), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${apiKey}` },
     });
-    // RevenueCat returns 200 on delete, 404 if the subscriber never
+    // RevenueCat returns 200 once the delete is queued, 404 if the customer never
     // existed (treated as a successful no-op for Art 17(2) purposes —
     // there's no recipient to notify).
+    await r.body?.cancel();
     if (r.ok || r.status === 404) return 'ok';
+    console.error('delete-account: revenuecat delete refused:', r.status);
     return 'failed';
   } catch (e) {
     console.error(

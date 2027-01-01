@@ -2753,6 +2753,12 @@ Anon-callable — `config.toml` keeps `verify_jwt = true`, so the platform requi
 
 ---
 
+### `POST /manage-subscription`
+
+The signed-in caller's own subscription management page ([decisions § 3682](../architecture/decisions.md)). JWT-gated, no body, 20 calls an hour per person (fail-closed). Returns `{ url }`; `url` is null when RevenueCat holds no subscription to manage. For a web subscription it is a single-use sign-in link that lapses after five minutes: open it, don't keep it. `503 revenuecat_not_configured` when `REVENUECAT_SECRET_API_KEY` is unset, `502 lookup_failed` when RevenueCat refuses or does not answer.
+
+---
+
 ### `POST /events-connect-onboard`
 
 Stripe Connect onboarding for an event host (paid in-person events — see [club_events.md](../features/club_events.md), slice P1). JWT-gated (`verify_jwt = true`). Creates (or reuses) a Stripe Express connected account for the host, persists its id on `instructor_payout_accounts`, and returns a hosted Account Link URL; the host completes KYC / bank / tax on Stripe's pages. The `charges_enabled` flag is never written here — it flips later via the `account.updated` webhook (`stripe-events-webhook`). Onboarding is fully Stripe-hosted (SAQ A); no card or banking data touches us. **Test mode only in P1** — fails closed (503) when `STRIPE_SECRET_KEY` is unset, and the key must be an `sk_test_` key.

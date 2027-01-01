@@ -20,7 +20,9 @@ import { readMaybeRow, readRow } from '../fixtures/db-read';
  *   (c) /settings/payouts entry + the not-configured fallback (no throw);
  *   (d) a priced event renders Register · $X, and the sold-out / sales-closed
  *       states render from the pure registrationOpen helper;
- *   (e) ?paid=1 surfaces a processing state (never a false failure).
+ *   (e) ?paid=1 surfaces a processing state (never a false failure);
+ *   (f) Stripe is asked to send the buyer back to the date they paid for,
+ *       which confirms the payment once and counts them in.
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -297,5 +299,94 @@ test.describe('paid registration — non-charge UI (slice P1)', () => {
 		await expect(
 			page.getByText(/Confirming your payment|your spot will appear shortly/i)
 		).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a buyer comes back from Stripe to the date they paid for, confirmed and counted', async ({
+		page,
+		mockRoute
+	}) => {
+		const title = `e2e-paidreturn ${Date.now()}`;
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			category: 'class',
+			discipline: 'Mobility',
+			capacity: 10,
+			recurrence_freq: 'weekly',
+			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
+		});
+		created.push(id);
+		cleanups.push(await priceEvent(USER_A.id, id, { priceCents: 2200 }));
+
+		const admin = getAdminClient();
+		let asked: { instance_start: string; success_url: string; cancel_url: string } | null = null;
+		let orderId = '';
+		// Stands in for Stripe: takes the money, seats the buyer the way the
+		// webhook does, and sends them where the page asked.
+		await mockRoute(page, '**/functions/v1/events-checkout', async (route, request) => {
+			const body = request.postDataJSON();
+			asked = body;
+			const now = new Date().toISOString();
+			const { data: order, error } = await admin
+				.from('event_orders')
+				.insert({
+					event_id: id,
+					instance_start: body.instance_start,
+					buyer_user_id: USER_A.id,
+					host_user_id: USER_A.id,
+					stripe_payment_intent_id: `pi_e2e_return_${Date.now()}`,
+					amount_cents: 2200,
+					currency: 'usd',
+					platform_fee_cents: 110,
+					status: 'paid',
+					paid_at: now,
+					seated_at: now
+				})
+				.select('id')
+				.single();
+			if (error) throw new Error(`order insert failed: ${error.message}`);
+			orderId = order.id;
+			const { error: seatError } = await admin.from('event_attendees').insert({
+				event_id: id,
+				instance_start: body.instance_start,
+				user_id: USER_A.id,
+				status: 'going',
+				order_id: orderId
+			});
+			if (seatError) throw new Error(`attendee insert failed: ${seatError.message}`);
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ checkout_url: body.success_url, order_id: orderId })
+			});
+		});
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
+		const second = page.locator('.instance-chip').nth(1);
+		await second.click();
+		await expect(second).toHaveClass(/active/);
+		await page.getByTestId('register-cta').click();
+
+		await expect(page.getByText('Payment confirmed', { exact: false }).first()).toBeVisible({
+			timeout: 15_000
+		});
+		const count = page.getByTestId('club-event-going-count');
+		await expect(count).toHaveText('1 / 10');
+		await expect(page.locator('.instance-chip').nth(1)).toHaveClass(/active/);
+		await expect(page).toHaveURL((url) => !url.searchParams.has('paid'));
+
+		const { success_url, cancel_url, instance_start } = asked!;
+		const back = new URL(success_url);
+		expect(back.pathname).toBe(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		expect(back.searchParams.get('paid')).toBe('1');
+		expect(back.searchParams.get('instance')).toBe(instance_start);
+		expect(new URL(cancel_url).searchParams.has('paid')).toBe(false);
+
+		// The refund webhook frees the place while the page is open.
+		await expect(page.locator('.page.realtime-ready')).toHaveCount(1, { timeout: 15_000 });
+		await admin.from('event_attendees').delete().eq('event_id', id).eq('user_id', USER_A.id);
+		await expect(count).toHaveText('0 / 10', { timeout: 15_000 });
 	});
 });

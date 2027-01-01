@@ -5649,7 +5649,7 @@ export const messages = {
 	"upgrade.proFeatPlanAdjustSub": "Se você perder uma sessão-chave, um longão ou vários dias seguidos, o Pro muda suas próximas corridas para você quando você abre seu plano. Na versão gratuita, o plano sugere uma mudança e você toca para aceitar.",
 	"upgrade.proTrialNote": "Se a loja oferecer um teste grátis, o app mostra o preço, a data de renovação e como cancelar antes de você começar.",
 	"upgrade.signInToUpgrade": "Faça login para fazer upgrade para o Pro.",
-	"upgrade.manageWhereStarted": "Gerencie sua assinatura onde você a iniciou — App Store / Play Store / portal de cobrança.",
+	"upgrade.manageFailed": "Não foi possível abrir sua assinatura. Tente novamente em instantes.",
 	"upgrade.noActiveWebSub": "Nenhuma assinatura web ativa encontrada — gerencie na App Store / Play Store.",
 	"upgrade.heroTitle": "Pro e apoio",
 	"upgrade.heroTagline": "O Threkir é grátis no que importa — gravação, rotas, planos, clubes, importações. O Pro ajusta seu plano de prova para você quando você perde uma sessão-chave, um longão ou vários dias seguidos, e aumenta o limite diário do Coach (2 → 10 mensagens).",

@@ -244,7 +244,7 @@ The parkrun import is gone (it scraped parkrun's site). The athlete number stays
 Optional — only needed if you're touching the paywall flow. Without `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` (or with one that is not a `https://pay.rev.cat/<token>` link), `/settings/upgrade` shows no buy button: with the Coach on it says Pro is sold in the iPhone app (the `app_only` storefront, decisions § 1826). The web flow is a hosted-checkout redirect now (no embedded SDK).
 
 **Test path**
-1. Set `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` in `.env.local` to your RevenueCat sandbox Web Paywall Link (`https://pay.rev.cat/sandbox/<token>`, accepted only on the dev server against the local Supabase stack); optionally `PUBLIC_REVENUECAT_WEB_PORTAL_URL` for the manage-subscription link.
+1. Set `PUBLIC_REVENUECAT_WEB_CHECKOUT_URL` in `.env.local` to your RevenueCat sandbox Web Paywall Link (`https://pay.rev.cat/sandbox/<token>`, accepted only on the dev server against the local Supabase stack). For **Manage subscription**, set a RevenueCat v2 secret key as `REVENUECAT_SECRET_API_KEY` in `apps/backend/.env.local`.
 2. `/settings/upgrade` → **Get Pro** → the browser redirects to the hosted RevenueCat checkout (with your user id as the App User ID + a `redirect_url` back to the page).
 3. Use a test card; on completion RevenueCat redirects back, the webhook flips the user's `subscription_tier` to `pro`, and the coach's daily cap is raised.
 

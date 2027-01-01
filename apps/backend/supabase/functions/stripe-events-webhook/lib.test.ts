@@ -677,6 +677,16 @@ Deno.test('readConnectAccount — an absent capability flag reads as off', () =>
   assertStrictEquals(readConnectAccount({}).id, null);
 });
 
+Deno.test('readConnectAccount — the country and currency Stripe settled on, or null', () => {
+  const account = readConnectAccount({ id: 'acct_1', country: 'GB', default_currency: 'gbp' });
+  assertStrictEquals(account.country, 'GB');
+  assertStrictEquals(account.defaultCurrency, 'gbp');
+  for (const object of [{}, { country: '', default_currency: '' }, { country: null, default_currency: 7 }]) {
+    assertStrictEquals(readConnectAccount(object).country, null);
+    assertStrictEquals(readConnectAccount(object).defaultCurrency, null);
+  }
+});
+
 Deno.test('readCheckoutSession — an unrecognised payment_status is not a settlement', () => {
   // The three values are Stripe's own union, pinned against the SDK by
   // `CheckoutSessionSourceIsStripes`. Anything else is a value this build has
