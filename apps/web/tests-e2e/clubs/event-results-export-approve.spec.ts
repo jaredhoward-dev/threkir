@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { openAtTextSize } from '../fixtures/large-text';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
@@ -175,6 +176,43 @@ test.describe('/clubs/[slug]/events/[id] — bib-only approval', () => {
 	// Double-submit guard: the Approve button must disable itself while the
 	// approval write is in flight so a rapid double-tap can't fire the PATCH
 	// twice (it had no inflight gate, unlike the RSVP / attendance buttons).
+	test('an unapproved result shows the whole of a long name on a phone', async ({ page }) => {
+		const name = 'Maximiliane Featherstonehaugh-Schwarzenberger';
+		const { error } = await getAdminClient().from('event_results').update({ finisher_name: name }).eq('id', resultId);
+		expect(error).toBeNull();
+		for (const px of [16, 32]) {
+			for (const width of [320, 360, 390]) {
+				const at = `${width} px at ${px} px text`;
+				await page.setViewportSize({ width, height: 800 });
+				await openAtTextSize(page, `/clubs/richmond-run-club/events/${eventId}`, px);
+				const row = page.locator('li.result', { hasText: name });
+				await expect(row, at).toBeVisible({ timeout: 10_000 });
+				const { cut, over } = await row.evaluate((li) => {
+					const edge = li.getBoundingClientRect();
+					const parts = [...li.querySelectorAll('strong, .pending-tag, .time, .dist, button')].map((el) => {
+						const words = document.createRange();
+						words.selectNodeContents(el);
+						const { left, right, top, bottom } = words.getBoundingClientRect();
+						const box = el.getBoundingClientRect();
+						const fits = left >= edge.left && right <= Math.min(edge.right, box.right) + 1;
+						return { text: el.textContent!.trim(), left, right, top, bottom, fits };
+					});
+					return {
+						cut: parts.filter((p) => !p.fits).map((p) => p.text),
+						over: parts.flatMap((a, i) =>
+							parts
+								.slice(i + 1)
+								.filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+								.map((b) => `${a.text} / ${b.text}`)
+						),
+					};
+				});
+				expect(cut, `${at}: cut`).toEqual([]);
+				expect(over, `${at}: over each other`).toEqual([]);
+			}
+		}
+	});
+
 	test('Approve button disables while the write is in flight', async ({ page }) => {
 		// Hold the bib-only approval PATCH open so we can observe the disabled
 		// state before it resolves.
