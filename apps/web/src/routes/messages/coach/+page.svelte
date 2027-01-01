@@ -647,6 +647,12 @@
 			display: inline;
 		}
 	}
+	/* A laptop's browser window: the cards would leave the conversation a
+	   quarter of it, and the link beside the heading leads to all of them. */
+	@media (min-width: 48.01rem) and (min-height: 38.01rem) and (max-height: 47rem) {
+		.guided-eyebrow, .guided-sub, .guided-list { display: none; }
+		.guided-head { align-items: center; }
+	}
 	@media (max-width: 24rem) {
 		.conv-head {
 			flex-wrap: wrap;

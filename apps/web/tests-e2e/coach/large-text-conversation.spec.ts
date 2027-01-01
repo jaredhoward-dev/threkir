@@ -146,6 +146,28 @@ for (const locale of ['en', 'de'] as const) {
 	});
 }
 
+test('a laptop window gives the conversation the guided cards\' height', async ({ page, context, mockRoute }) => {
+	await acceptCookieConsent(context);
+	await answerInLines(page, mockRoute);
+	for (const locale of ['en', 'de']) {
+		await setStorageOnLoad(page, { local: { locale } });
+		for (const [width, height] of [
+			[1280, 650],
+			[1280, 720],
+		]) {
+			await page.setViewportSize({ width, height });
+			await openAtTextSize(page, '/messages/coach', 16);
+			await ask(page);
+			const at = `${width} × ${height} in ${locale}`;
+			expect((await seen(page)).log, at).toBeGreaterThanOrEqual(height * 0.4);
+			await expect(page.locator('#guided-heading'), at).toBeInViewport({ ratio: 1 });
+			await expect(page.locator('.guided-all'), at).toBeInViewport({ ratio: 1 });
+		}
+	}
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await expect(page.locator('.guided-card').first()).toBeInViewport({ ratio: 1 });
+});
+
 test('a chat chosen on a phone closes a long list and shows the chat', async ({ page, context, mockRoute }) => {
 	await acceptCookieConsent(context);
 	const chats = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 3, i + 1, 12)).toISOString());
