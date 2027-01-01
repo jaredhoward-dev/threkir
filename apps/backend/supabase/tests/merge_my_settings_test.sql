@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(81);
+select plan(94);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -174,7 +174,7 @@ select is(
 
 reset role;
 -- `p_ago` seconds ago on the server's clock, as a client that knows it sends it.
-create function pg_temp.in_order(p_changes jsonb, p_ago numeric, p_id text default 'c', p_sent_ago numeric default 0)
+create function pg_temp.in_order(p_changes jsonb, p_ago numeric, p_id text default gen_random_uuid()::text, p_sent_ago numeric default 0)
 returns jsonb language sql as $$
   select merge_my_settings_in_order(p_changes, p_id,
     settings_clock_us() - (p_ago * 1000000)::bigint, settings_clock_us() - (p_sent_ago * 1000000)::bigint, true);
@@ -288,7 +288,7 @@ select is(pg_temp.pref('weekly_mileage_goal_m')::text || (pg_temp.pref('run_goal
 -- The device bag.
 select merge_my_device_settings_in_order('dev-o', '{"theme": "dark", "run_goals": {"x": null}}', 'web', 'c',
   settings_clock_us() - 10000000, settings_clock_us());
-select merge_my_device_settings_in_order('dev-o', '{"theme": "light", "map_style": "dark"}', 'web', 'c',
+select merge_my_device_settings_in_order('dev-o', '{"theme": "light", "map_style": "dark"}', 'web', 'c2',
   settings_clock_us() - 20000000, settings_clock_us());
 select is((select prefs from user_device_settings where user_id = auth.uid() and device_id = 'dev-o'),
   '{"theme": "dark", "map_style": "dark", "run_goals": {"x": null}}'::jsonb,
@@ -352,10 +352,46 @@ select is(pg_temp.pref('privacy_default')::text || pg_temp.pref('discoverable_in
 select is((pg_temp.numbered('{"privacy_default": "public", "discoverable_in_search": true}', -60, 'fast', 1, false)) -> 'not_applied',
   '["privacy_default", "discoverable_in_search"]'::jsonb, 'a wider one from a clock running fast is refused and named');
 select is(pg_temp.pref('privacy_default'), '"private"'::jsonb, 'and is not stored');
-select is((pg_temp.numbered('{"privacy_default": "public"}', -60, 'fast', 1, true)) ->> 'not_applied',
+select is((pg_temp.numbered('{"privacy_default": "public"}', -60, 'fast', 2, true)) ->> 'not_applied',
   '["privacy_default"]', 'a time well ahead of the clock is not trusted whatever the client says');
-select pg_temp.numbered('{"privacy_default": "followers"}', 0, 'fast', 2);
+select pg_temp.numbered('{"privacy_default": "followers"}', 0, 'fast', 3);
 select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb, 'and the runner can still widen it with a time that is known');
+
+-- A narrowed result still holds what another device chose, whichever change of
+-- this one comes next.
+create function pg_temp.zones() returns text language sql as $$
+  select string_agg(z ->> 'lat', ',' order by z ->> 'lat') from jsonb_array_elements(pg_temp.pref('privacy_zones')) z;
+$$;
+select merge_my_settings('{"privacy_default": "public", "privacy_zones": [{"lat": 1, "lng": 0, "radius_m": 200}]}');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 2, "lng": 0, "radius_m": 200}]}', 10, 'A', 5, false);
+select is((pg_temp.numbered('{"privacy_zones": [{"lat": 2, "lng": 0, "radius_m": 200}]}', 10, 'A', 5, false)) -> 'not_applied',
+  '["privacy_zones"]'::jsonb, 'an uncertain change sent again is answered as the first time');
+select is(pg_temp.zones(), '1,2', 'and the other device''s zone is still there');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 2, "lng": 0, "radius_m": 200}]}', 10, 'A', 5, true);
+select is(pg_temp.zones(), '1,2', 'also when its time is known by then');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 3, "lng": 0, "radius_m": 200}]}', 9, 'A', 6, false);
+select is(pg_temp.zones(), '1,2,3', 'a second uncertain change narrows again');
+select pg_temp.numbered('{"privacy_zones": []}', 3600, 'A', 7);
+select is(pg_temp.zones(), '1,2,3', 'one known to be older than the other device''s does not remove it');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 4, "lng": 0, "radius_m": 200}]}', 0, 'A', 8);
+select is(pg_temp.zones(), '4', 'a later one whose time is known replaces them all');
+select pg_temp.numbered('{"privacy_default": "private"}', 10, 'A', 9, false);
+select is((pg_temp.numbered('{"privacy_default": "public"}', 9, 'A', 10, false)) -> 'not_applied', '["privacy_default"]'::jsonb,
+  'an uncertain "public" after an uncertain "private" is refused');
+select is(pg_temp.pref('privacy_default'), '"private"'::jsonb, 'and stays private');
+select pg_temp.numbered('{"privacy_default": "public"}', 0, 'A', 11);
+select is(pg_temp.pref('privacy_default'), '"public"'::jsonb, 'until the runner widens it at a known time');
+select pg_temp.numbered('{"privacy_default": "private"}', 0, 'A', 12);
+select pg_temp.numbered('{"privacy_default": "followers"}', 20, 'A', 13, false);
+select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb,
+  'over its own change at a known time a device''s next one applies, sure of its time or not');
+select merge_my_settings('{"privacy_zones": []}');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 4, "lng": 0, "radius_m": 200}]}', 0, 'A', 8, false);
+select is(pg_temp.zones(), null, 'a zone another device has removed since does not come back with a late retry');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 5, "lng": 0, "radius_m": 200}]}', 0, 'A', 14, false);
+select merge_my_settings('{"privacy_zones": []}');
+select pg_temp.numbered('{"privacy_zones": [{"lat": 5, "lng": 0, "radius_m": 200}]}', 0, 'A', 14, false);
+select is(pg_temp.zones(), null, 'nor with a retry of an uncertain one');
 
 -- What was not applied is named.
 select pg_temp.in_order('{"said": 1, "same": 1}', 5);
@@ -373,6 +409,8 @@ select is((pg_temp.ask('w9', 50000, (select (settings_clock_us() - us) / 1000000
 select is(coalesce(pg_temp.pref('weekly_mileage_goal_m')::text, '-') || (pg_temp.pref('run_goals') -> 'w9' ->> 'distance_m'),
   '-50000', 'under its own id, with the cleared figure left cleared');
 
+select count(pg_temp.in_order('{"undo_window": 5}', 0)) from generate_series(1, 60);
+
 -- Out of reach, and gone with the account.
 select throws_ok($$ select * from private.settings_change_times $$, '42501', null, 'a runner cannot read the times');
 select throws_ok(
@@ -384,6 +422,9 @@ select is(
      (select array_agg('k' || i) from generate_series(1, 1500) i), 1))),
   1000::bigint, 'the times kept are bounded');
 delete from user_device_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03' and device_id = 'dev-o';
+select is((select count(*) from private.settings_change_times t, jsonb_object_keys(t.times) k
+  where t.user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03' and t.bag = 'universal' and k like 'answered/%'),
+  50::bigint, 'only the newest answered changes are remembered');
 select is(
   (select string_agg(bag, ',') from private.settings_change_times where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03'),
   'universal', 'removing a device removes its times');

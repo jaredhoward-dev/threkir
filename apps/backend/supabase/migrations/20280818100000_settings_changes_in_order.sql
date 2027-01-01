@@ -18,11 +18,15 @@
 --     the answer holds only the clock. A time ahead of the clock counts as now,
 --     so no device can lock a key.
 --   * A device also numbers its changes (`p_line`, `p_n`). Over a key it was the
---     last to change, its own numbers decide and no clock does.
+--     last to change, its own numbers decide and no clock does. A change that
+--     comes again (the answer was lost) changes nothing.
 --   * `p_certain` false says the device's clock was moved, or may have been,
 --     since the change was made, so its time is a guess. A setting that decides
 --     who sees or reaches the runner then takes the narrower of the two values
---     (private.settings_narrower) instead of trusting the guess.
+--     (private.settings_narrower) instead of trusting the guess. The result
+--     still holds what another device chose, so it is recorded with the time of
+--     that choice: the device's next uncertain change is narrowed again, and a
+--     certain one replaces it only when made after that time.
 --   * An answer names the keys that do not hold what was asked (`not_applied`).
 --   * merge_my_settings(jsonb) and merge_my_device_settings(text, jsonb, text,
 --     text) stay for released clients and for mcp_set_goals. They send no time,
@@ -56,7 +60,7 @@ create table private.settings_change_times (
 );
 
 comment on table private.settings_change_times is
-  'When each settings key last changed: [microseconds since 1970 on this database''s clock, the line of the device that changed it, its number there], the last two null when a trigger recorded it. bag is ''universal'' or ''device:<device id>''; a goal''s key is ''run_goals/<goal id>'', an answered new_weekly_goal''s is ''answered/<change id>''.';
+  'When each settings key last changed: [microseconds since 1970 on this database''s clock, the line of the device that changed it, its number there, and, when that change was narrowed because its time was uncertain, the time of the value it was narrowed against], the middle two null when a trigger recorded it. bag is ''universal'' or ''device:<device id>''; a goal''s key is ''run_goals/<goal id>'', an answered change''s is ''answered/<change id>''.';
 
 alter table private.settings_change_times enable row level security;
 revoke all on table private.settings_change_times from public, anon, authenticated;
@@ -106,25 +110,30 @@ as $$
 $$;
 
 -- `p_times` with every key in `p_keys` at `p_at`, never moved back. Keys are the
--- caller's, so only the newest 1000 are kept.
+-- caller's, so only the newest 1000 are kept, and the
+-- newest 50 answered changes beside them. `p_over` has, for each narrowed
+-- key, the time of the value it was narrowed against.
 create or replace function private.settings_times_with(
-  p_times jsonb, p_keys text[], p_at bigint, p_line text default null, p_n bigint default null)
+  p_times jsonb, p_keys text[], p_at bigint, p_line text default null, p_n bigint default null,
+  p_over jsonb default '{}'::jsonb)
 returns jsonb
 language sql
 immutable
 set search_path = ''
 as $$
-  select coalesce(jsonb_object_agg(t.key, jsonb_build_array(t.at, t.line, t.n)), '{}'::jsonb) from (
-    select coalesce(k.key, e.key) as key,
-           case when k.key is null then (e.value ->> 0)::bigint
-                else greatest(p_at, (e.value ->> 0)::bigint) end as at,
-           case when k.key is null then e.value ->> 1 else p_line end as line,
-           case when k.key is null then (e.value ->> 2)::bigint else p_n end as n
-      from jsonb_each(p_times) e
-      full join (select distinct unnest(p_keys) as key) k on k.key = e.key
-     order by 2 desc, 1
-     limit 1000
-  ) t;
+  select coalesce(jsonb_object_agg(t.key, jsonb_build_array(t.at, t.line, t.n, t.over)), '{}'::jsonb) from (
+    select m.*, row_number() over (partition by m.key like 'answered/%' order by m.at desc, m.key) as place from (
+      select coalesce(k.key, e.key) as key,
+             case when k.key is null then (e.value ->> 0)::bigint
+                  else greatest(p_at, (e.value ->> 0)::bigint) end as at,
+             case when k.key is null then e.value ->> 1 else p_line end as line,
+             case when k.key is null then (e.value ->> 2)::bigint else p_n end as n,
+             case when k.key is null then (e.value ->> 3)::bigint
+                  else (p_over ->> k.key)::bigint end as over
+        from jsonb_each(p_times) e
+        full join (select distinct unnest(p_keys) as key) k on k.key = e.key
+    ) m
+  ) t where t.place <= case when t.key like 'answered/%' then 50 else 1000 end;
 $$;
 
 -- Whether a change is newer than the last one recorded for a key.
@@ -137,7 +146,8 @@ as $$
   select case
     when p_last is null then true
     when p_last ->> 1 = p_line and p_last ->> 2 is not null and p_n is not null
-      then p_n >= (p_last ->> 2)::bigint
+      then p_n = (p_last ->> 2)::bigint
+           or (p_n > (p_last ->> 2)::bigint and p_at >= coalesce((p_last ->> 3)::bigint, 0))
     else p_at >= (p_last ->> 0)::bigint
   end;
 $$;
@@ -293,6 +303,9 @@ declare
   v_not text[] := '{}';
   v_claim jsonb;
   v_before jsonb;
+  v_answered boolean;
+  v_own integer;
+  v_over jsonb := '{}';
 begin
   -- The row first, then its lock: every writer of the bag queues on it, and the
   -- times are read only once it is held.
@@ -315,13 +328,33 @@ begin
   v_at := greatest(least(coalesce(p_made_us, v_now), v_now), 0);
   v_certain := coalesce(p_certain, false) and coalesce(p_made_us <= v_now + 30000000, true);
 
+  v_answered := coalesce(v_times ? ('answered/' || p_change_id), false);
+
   for v_key, v_value in select e.key, e.value from jsonb_each(p_changes) e loop
     continue when v_key = 'new_weekly_goal' and p_device_id is null;
     v_last := v_times -> v_key;
     v_held := coalesce(v_new -> v_key, 'null'::jsonb);
 
+    -- 1 when the key's last change was an earlier one of this device, 0 when it
+    -- was this one, -1 a later one, null when it was not this device's.
+    v_own := case when v_last ->> 1 = p_line then sign(p_n - (v_last ->> 2)::bigint) end;
+
+    -- The same change again: whatever the key holds by now stands.
+    if v_answered or (v_own = 0 and v_last ->> 3 is not null) then
+      if v_key = 'run_goals' and p_device_id is null and jsonb_typeof(v_value) = 'object' then
+        v_goals := private.json_object_or_empty(v_held);
+        if exists (select 1 from jsonb_each(v_value) e
+                    where coalesce(v_goals -> e.key, 'null'::jsonb) is distinct from e.value) then
+          v_not := v_not || v_key;
+        end if;
+      elsif v_held is distinct from v_value then
+        v_not := v_not || v_key;
+      end if;
+      continue;
+    end if;
+
     if not v_certain and (v_last is not null or v_new ? v_key)
-       and not coalesce(v_last ->> 1 = p_line and p_n >= (v_last ->> 2)::bigint, false) then
+       and (v_own is null or (v_own > 0 and v_last ->> 3 is not null)) then
       v_narrower := private.settings_narrower(v_key, v_held, v_value);
       if v_narrower is not null then
         if v_narrower is distinct from v_value then
@@ -329,6 +362,7 @@ begin
         end if;
         if v_narrower is distinct from v_held then
           v_keys := v_keys || v_key;
+          v_over := v_over || jsonb_build_object(v_key, coalesce(v_last -> case when v_own is null then 0 else 3 end, '0'::jsonb));
           v_new := case when jsonb_typeof(v_narrower) = 'null' then v_new - v_key
                         else v_new || jsonb_build_object(v_key, v_narrower) end;
         end if;
@@ -385,7 +419,7 @@ begin
 
   v_claim := p_changes -> 'new_weekly_goal';
   if p_device_id is null and private.is_new_weekly_goal(v_claim)
-     and not (p_change_id is not null and v_times ? ('answered/' || p_change_id)) then
+     and not v_answered then
     v_id := v_claim ->> 'id';
     if not private.settings_change_wins(v_times -> 'run_goals', v_at, p_line, p_n)
        or not private.settings_change_wins(v_times -> ('run_goals/' || v_id), v_at, p_line, p_n) then
@@ -402,9 +436,6 @@ begin
       end if;
       v_keys := v_keys || private.settings_changed_keys(v_before, v_new) || ('run_goals/' || v_id);
     end if;
-    if p_change_id is not null then
-      v_keys := v_keys || ('answered/' || p_change_id);
-    end if;
   end if;
 
   if v_new is distinct from v_prefs then
@@ -418,9 +449,13 @@ begin
   end if;
   -- Over what the trigger has just recorded for the same keys: a change made
   -- earlier than it arrived keeps its own time.
-  if cardinality(v_keys) > 0 then
+  v_times := private.settings_times_with(v_times, v_keys, v_at, p_line, p_n, v_over);
+  if p_change_id is not null then
+    v_times := private.settings_times_with(v_times, array['answered/' || p_change_id], v_now);
+  end if;
+  if cardinality(v_keys) > 0 or p_change_id is not null then
     insert into private.settings_change_times as t (user_id, bag, times)
-    values (p_user_id, v_bag, private.settings_times_with(v_times, v_keys, v_at, p_line, p_n))
+    values (p_user_id, v_bag, v_times)
     on conflict (user_id, bag) do update set times = excluded.times;
   end if;
   return jsonb_build_object('prefs', v_new, 'not_applied', to_jsonb(v_not));
@@ -573,7 +608,7 @@ $$;
 revoke execute on function private.settings_clock_us() from public, anon, authenticated;
 revoke execute on function private.json_object_or_empty(jsonb) from public, anon, authenticated;
 revoke execute on function private.settings_changed_keys(jsonb, jsonb) from public, anon, authenticated;
-revoke execute on function private.settings_times_with(jsonb, text[], bigint, text, bigint) from public, anon, authenticated;
+revoke execute on function private.settings_times_with(jsonb, text[], bigint, text, bigint, jsonb) from public, anon, authenticated;
 revoke execute on function private.settings_change_wins(jsonb, bigint, text, bigint) from public, anon, authenticated;
 revoke execute on function private.settings_reach(text, jsonb) from public, anon, authenticated;
 revoke execute on function private.settings_narrower(text, jsonb, jsonb) from public, anon, authenticated;
