@@ -369,6 +369,12 @@ class _ReadSettings extends SettingsService {
 
   final Map<String, dynamic> written = {};
 
+  /// Writes stay on this phone: nothing reaches the server.
+  bool offline = false;
+
+  @override
+  bool isUniversalQueued(String key) => offline && written.containsKey(key);
+
   @override
   T? effective<T>(String key, {T? fallback}) =>
       written[key] as T? ?? fallback;
@@ -1352,6 +1358,29 @@ void main() {
       expect(sync.answers, hasLength(2));
       expect(tester.widget<DropdownButton<int?>>(window).value, isNull);
       expect(find.textContaining('Could not save setting'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('an alert change that waits on this phone is not called updated',
+        (tester) async {
+      final sync = await _fakeSync();
+      sync._service.offline = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(api: null, settingsSync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(await _scrollTo(tester, find.text('Off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('30 min').last);
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.commonSavedOnPhone), findsOneWidget);
+      expect(find.text(l10n.safetyOverdueSaved), findsNothing);
       await tester.pump(const Duration(seconds: 7));
     });
 

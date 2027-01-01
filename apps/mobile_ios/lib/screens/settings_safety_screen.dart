@@ -204,6 +204,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     _recomputeAutoLiveShare();
   }
 
+  /// The server scans for the alerts, so one that is still only on this phone
+  /// is not on yet.
+  bool _queued(String key) =>
+      widget.settingsSync?.service?.isUniversalQueued(key) ?? false;
+
   // A safety switch that reads on while the server still has it off is worse
   // than one that visibly refused: nobody is being alerted, and the control
   // says otherwise. Every setter below puts back what the settings hold when
@@ -219,7 +224,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     try {
       await widget.settingsSync
           ?.updateUniversal({SettingsKeys.safetyOverdueMinutes: minutes});
-      _banner(l10n.safetyOverdueSaved);
+      _banner(_queued(SettingsKeys.safetyOverdueMinutes)
+          ? l10n.commonSavedOnPhone
+          : l10n.safetyOverdueSaved);
     } catch (e) {
       debugPrint('safety overdue save failed: $e');
       if (mounted) {
@@ -268,6 +275,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     try {
       await widget.settingsSync
           ?.updateUniversal({SettingsKeys.safetyOffRouteAlerts: value});
+      if (_queued(SettingsKeys.safetyOffRouteAlerts)) {
+        _banner(l10n.commonSavedOnPhone);
+      }
     } catch (e) {
       debugPrint('safety off-route save failed: $e');
       if (mounted) {
