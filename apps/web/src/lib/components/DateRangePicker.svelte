@@ -581,9 +581,9 @@
 		padding: 10px 12px;
 	}
 
-	/* At large text the month would be squeezed to nothing between the rows
-	   around it, so the dialog scrolls instead of the month. */
-	@media (max-width: 17rem), (max-height: 15rem) {
+	/* On a small or short screen the month would be squeezed to nothing between
+	   the rows around it, so the dialog scrolls instead of the month. */
+	@media (max-width: 17rem), (max-height: 20rem) {
 		.range-picker {
 			flex: none;
 			max-height: none;

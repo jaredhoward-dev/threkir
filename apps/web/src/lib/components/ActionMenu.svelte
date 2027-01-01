@@ -73,9 +73,14 @@
 			const shift = Math.max(over, page.left + EDGE_PX - box.left);
 			if (shift !== 0) panel.style.translate = `${Math.round(shift)}px`;
 		};
-		place();
+		const resized = new ResizeObserver(place);
+		resized.observe(panel);
 		addEventListener('resize', place);
-		return () => removeEventListener('resize', place);
+		place();
+		return () => {
+			resized.disconnect();
+			removeEventListener('resize', place);
+		};
 	}
 </script>
 
