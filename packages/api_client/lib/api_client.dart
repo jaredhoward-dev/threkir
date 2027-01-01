@@ -23,3 +23,4 @@ export 'src/segments_rank.dart';
 export 'src/sent_maps.dart';
 export 'src/settings_service.dart';
 export 'src/smoothed_sidecar.dart';
+export 'src/whole_list.dart';

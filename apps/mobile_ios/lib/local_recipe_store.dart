@@ -240,31 +240,23 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
   /// copy. Newer-wins on the synced copies, mirroring
   /// [LocalMealTemplateStore.replaceFromServer].
   ///
-  /// The read stops at the newest hundred. When it was full, [windowStart] is
-  /// where it ends ([startOfFullPage]): recipes last changed before that may be
-  /// past it, so they are kept. Null says this is all of them.
+  /// The answer has to be all of them: a synced one it lacks is dropped.
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> recipe, List<StoredRecipeIngredient> ingredients})>
-        serverRecipes, {
-    DateTime? windowStart,
-  }) async {
+        serverRecipes,
+  ) async {
     requireInitialised('replaceFromServer');
-    await takeAnswer(() => _takeRecipes(serverRecipes, windowStart));
+    await takeAnswer(() => _takeRecipes(serverRecipes));
   }
 
   Future<void> _takeRecipes(
     List<({Map<String, dynamic> recipe, List<StoredRecipeIngredient> ingredients})>
         serverRecipes,
-    DateTime? windowStart,
   ) async {
-    final inPage = {for (final r in serverRecipes) r.recipe['id']};
     final preserved = <String, StoredRecipe>{};
     final syncedLocal = <String, StoredRecipe>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
-        preserved[entry.key] = entry.value;
-      } else if (!inPage.contains(entry.key) &&
-          outsideFetchWindow(entry.value.lastModifiedAt, windowStart, null)) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
@@ -292,7 +284,7 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
         );
       }
     }
-    installAnswer(next, preserved, whole: windowStart == null);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

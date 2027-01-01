@@ -2145,7 +2145,7 @@ class _DiaryApi extends ApiClient {
       shadowHidden: false,
       heightCm: 175,
       gender: 'male',
-      dateOfBirth: DateTime.utc(DateTime.now().year - 30, 1, 1),
+      dateOfBirth: DateTime.utc(DateTime.now().toUtc().year - 30, 1, 1),
       healthDataConsentAt: DateTime.utc(2026, 1, 1),
     );
   }
@@ -2200,22 +2200,21 @@ class _DiaryApi extends ApiClient {
       );
 
   @override
-  Future<List<MealTemplateRow>> fetchMealTemplates({int limit = 100}) async =>
-      [for (final name in savedMeals) _template(name)];
-
-  @override
-  Future<({MealTemplateRow template, List<MealTemplateItemRow> items})?>
-      fetchMealTemplateDetail(String id) async => (
-            template: _template(id),
-            items: [
-              MealTemplateItemRow(
-                  id: '$id-1',
-                  templateId: id,
-                  position: 0,
-                  itemName: 'Bagel',
-                  calories: 300),
-            ],
-          );
+  Future<List<({MealTemplateRow template, List<MealTemplateItemRow> items})>>
+      fetchAllMealTemplates() async => [
+            for (final name in savedMeals)
+              (
+                template: _template(name),
+                items: [
+                  MealTemplateItemRow(
+                      id: '$name-1',
+                      templateId: name,
+                      position: 0,
+                      itemName: 'Bagel',
+                      calories: 300),
+                ],
+              ),
+          ];
 
   @override
   Future<void> deleteMealTemplate(String id) async =>
@@ -2228,23 +2227,22 @@ class _DiaryApi extends ApiClient {
   }
 
   @override
-  Future<List<RecipeRow>> fetchRecipes({int limit = 100}) async =>
-      [for (final name in savedRecipes) _recipe(name)];
-
-  @override
-  Future<({RecipeRow recipe, List<RecipeIngredientRow> ingredients})?>
-      fetchRecipeDetail(String id) async => (
-            recipe: _recipe(id),
-            ingredients: [
-              RecipeIngredientRow(
-                  id: '$id-1',
-                  recipeId: id,
-                  position: 0,
-                  itemName: 'Beans',
-                  quantity: 1,
-                  calories: 300),
-            ],
-          );
+  Future<List<({RecipeRow recipe, List<RecipeIngredientRow> ingredients})>>
+      fetchAllRecipes() async => [
+            for (final name in savedRecipes)
+              (
+                recipe: _recipe(name),
+                ingredients: [
+                  RecipeIngredientRow(
+                      id: '$name-1',
+                      recipeId: name,
+                      position: 0,
+                      itemName: 'Beans',
+                      quantity: 1,
+                      calories: 300),
+                ],
+              ),
+          ];
 
   @override
   Future<void> deleteRecipe(String id) async => _deleteSaved(savedRecipes, id);
