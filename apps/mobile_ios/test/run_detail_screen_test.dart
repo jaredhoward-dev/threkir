@@ -305,6 +305,22 @@ class _VisibilityApi extends _MakePrivateApi {
   }
 }
 
+/// A public run that was shared with one named person first: the grant comes
+/// back into force when the run is made private.
+class _PublicSharedApi extends _VisibilityApi {
+  _PublicSharedApi() : super(public: true);
+
+  @override
+  Future<bool> audienceSharingEnabled() async => true;
+
+  @override
+  Future<List<ShareRecipient>> fetchShares(
+    ShareableKind kind,
+    String id,
+  ) async =>
+      const [ShareRecipient(recipientId: 'u-2', displayName: 'Ana')];
+}
+
 /// A private run that holds one park course time the boards count, so run
 /// detail's "Show this run on the board?" prompt can be driven.
 class _BoardPromptApi extends _VisibilityApi {
@@ -1342,6 +1358,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Make private'), findsNothing);
+        expect(
+          find.text('Others will be able to see this run'),
+          findsOneWidget,
+        );
         await tapAsync(tester, find.text('Make public'));
         await pumpUntil(
           tester,
@@ -1444,7 +1464,29 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Make private'), findsOneWidget);
+        expect(
+          find.text('Only you will be able to see this run'),
+          findsOneWidget,
+        );
         expect(find.text('Make public'), findsNothing);
+      });
+
+      testWidgets('Make private on a run also shared with specific people says '
+          'they keep their access', (tester) async {
+        await pumpVisibility(tester, _PublicSharedApi());
+
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text('Only you and the people you shared it with will be able '
+              'to see this run'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Only you will be able to see this run'),
+          findsNothing,
+        );
       });
 
       testWidgets('signed out there is no chip', (tester) async {

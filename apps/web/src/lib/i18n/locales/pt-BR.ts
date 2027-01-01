@@ -3606,7 +3606,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Salvar alterações",
 	"eventEditor.updateFailed": "Falha ao atualizar o evento",
 	"eventEditor.categoryChangeTitle": "Alterar o tipo de evento?",
-	"eventEditor.categoryChangeWarning": "Este evento tem sessões de corrida ou resultados registrados. Alterá-lo para um tipo de aula ou social oculta sua classificação e os controles de corrida, deixando esses registros órfãos. Continuar?",
+	"eventEditor.categoryChangeWarning": "Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?",
 	"eventEditor.categoryChangeConfirm": "Alterar tipo",
 	"eventNew.loadingAria": "Carregando",
 	"eventNew.backToClub": "Voltar ao clube",

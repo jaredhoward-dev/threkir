@@ -9306,6 +9306,10 @@
   "@eventLoadError": {
     "description": "Error shown when loading the event fails"
   },
+  "eventDateLoadError": "Couldn't load this date.",
+  "@eventDateLoadError": {
+    "description": "Banner on the event page when the picked date of a repeating event could not be read; the page goes back to the date it had, and the banner offers Retry. First sentence of web key clubEvent.instanceLoadError."
+  },
   "eventTimeoutError": "Connection timed out. Check your network and try again.",
   "@eventTimeoutError": {
     "description": "Error shown when loading the event times out"
@@ -35661,13 +35665,17 @@
   "@runDetailSaveAsRouteDescription": {
     "description": "Run menu row description under Save as route"
   },
-  "runDetailMakePublicDescription": "Others can see this run",
+  "runDetailMakePublicDescription": "Others will be able to see this run",
   "@runDetailMakePublicDescription": {
     "description": "Run menu row description under Make public"
   },
-  "runDetailMakePrivateDescription": "Only you can see this run",
+  "runDetailMakePrivateDescription": "Only you will be able to see this run",
   "@runDetailMakePrivateDescription": {
     "description": "Run menu row description under Make private"
+  },
+  "runDetailMakePrivateSharedDescription": "Only you and the people you shared it with will be able to see this run",
+  "@runDetailMakePrivateSharedDescription": {
+    "description": "Under Make private in a public run's More menu, when the run was also shared with specific people: they keep their access after it is made private."
   },
   "runDetailRecalculateDistanceDescription": "Measure it again from the GPS track",
   "@runDetailRecalculateDistanceDescription": {
@@ -36858,7 +36866,7 @@
   "@eventEditCategoryChangeTitle": {
     "description": "Club event edit form: title of the warning before an athletic event with race sessions or results becomes a class or social event. Web key eventEditor.categoryChangeTitle."
   },
-  "eventEditCategoryChangeWarning": "This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?",
+  "eventEditCategoryChangeWarning": "Race results recorded so far stay saved, but the page of a class or social event doesn't show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn't come back. Continue?",
   "@eventEditCategoryChangeWarning": {
     "description": "Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning."
   },

@@ -7339,6 +7339,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieses Event konnte nicht geladen werden. Tippe auf Wiederholen.';
 
   @override
+  String get eventDateLoadError => 'Dieses Datum konnte nicht geladen werden.';
+
+  @override
   String get eventTimeoutError =>
       'Zeitüberschreitung. Überprüfe dein Netzwerk und versuche es erneut.';
 
@@ -27957,11 +27960,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runDetailMakePublicDescription =>
-      'Andere können diesen Lauf sehen';
+      'Andere können diesen Lauf dann sehen';
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Nur du kannst diesen Lauf sehen';
+      'Nur du kannst diesen Lauf dann sehen';
+
+  @override
+  String get runDetailMakePrivateSharedDescription =>
+      'Nur du und die Personen, mit denen du diesen Lauf geteilt hast, können ihn dann sehen';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28857,7 +28864,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Dieses Event hat aufgezeichnete Rennsitzungen oder Ergebnisse. Wenn du es in einen Kurs oder ein Treffen änderst, werden die Bestenliste und die Rennsteuerung ausgeblendet, und diese Datensätze bleiben verwaist zurück. Fortfahren?';
+      'Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Angaben zu Route, Distanz und Zieltempo werden gelöscht und kommen nicht zurück. Fortfahren?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Typ ändern';

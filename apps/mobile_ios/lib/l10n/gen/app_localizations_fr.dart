@@ -7348,6 +7348,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger cet événement. Touchez Réessayer.';
 
   @override
+  String get eventDateLoadError => 'Impossible de charger cette date.';
+
+  @override
   String get eventTimeoutError =>
       'Délai de connexion dépassé. Vérifiez votre réseau et réessayez.';
 
@@ -28040,7 +28043,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Vous seul pouvez voir cette course';
+      'Vous seul pourrez voir cette course';
+
+  @override
+  String get runDetailMakePrivateSharedDescription =>
+      'Vous et les personnes avec qui vous l\'avez partagée serez les seuls à pouvoir voir cette course';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28939,7 +28946,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Cet événement a des sessions de course ou des résultats enregistrés. Le passer en type cours ou rencontre masque son classement et ses commandes de course, laissant ces enregistrements orphelins. Continuer ?';
+      'Les résultats de course déjà enregistrés sont conservés, mais la page d\'un cours ou d\'une rencontre ne les affiche pas, ni le contrôle de course. Ils réapparaissent si vous rétablissez le type d\'origine. L\'itinéraire, la distance et l\'allure cible éventuels sont effacés et ne reviennent pas. Continuer ?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Changer le type';

@@ -3623,7 +3623,7 @@ export const en = {
 	"eventEditor.saveChanges": "Save changes",
 	"eventEditor.updateFailed": "Failed to update event",
 	"eventEditor.categoryChangeTitle": "Change event type?",
-	"eventEditor.categoryChangeWarning": "This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?",
+	"eventEditor.categoryChangeWarning": "Race results recorded so far stay saved, but the page of a class or social event doesn't show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn't come back. Continue?",
 	"eventEditor.categoryChangeConfirm": "Change type",
 	"eventNew.loadingAria": "Loading",
 	"eventNew.backToClub": "Back to club",

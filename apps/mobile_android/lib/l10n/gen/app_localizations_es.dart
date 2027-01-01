@@ -7315,6 +7315,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo cargar este evento. Toca Reintentar.';
 
   @override
+  String get eventDateLoadError => 'No se pudo cargar esta fecha.';
+
+  @override
   String get eventTimeoutError =>
       'Se agotó el tiempo de conexión. Comprueba tu red e inténtalo de nuevo.';
 
@@ -27948,7 +27951,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runDetailMakePrivateDescription =>
-      'Solo tú puedes ver esta carrera';
+      'Solo tú podrás ver esta carrera';
+
+  @override
+  String get runDetailMakePrivateSharedDescription =>
+      'Solo la verás tú y las personas con quienes la has compartido';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28837,7 +28844,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Este evento tiene sesiones de carrera o resultados registrados. Cambiarlo a un tipo de clase o social oculta su clasificación y sus controles de carrera, dejando esos registros huérfanos. ¿Continuar?';
+      'Los resultados de carrera ya registrados se conservan, pero la página de una clase o de un encuentro social no los muestra, ni tampoco el control de carrera. Vuelven a aparecer si recuperas el tipo anterior. La ruta, la distancia y el ritmo objetivo que haya se borran y no vuelven. ¿Continuar?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Cambiar tipo';

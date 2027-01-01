@@ -682,10 +682,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
-      expect(find.text(l10n.eventLoadError), findsNothing);
+      expect(find.text(l10n.eventDateLoadError), findsNothing);
       await tester.pump(const Duration(seconds: 6));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(l10n.eventLoadError), findsOneWidget);
+      expect(find.text(l10n.eventDateLoadError), findsOneWidget);
       await clearBanners(tester);
     });
 

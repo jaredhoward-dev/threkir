@@ -7246,6 +7246,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t load this event. Tap retry to try again.';
 
   @override
+  String get eventDateLoadError => 'Couldn\'t load this date.';
+
+  @override
   String get eventTimeoutError =>
       'Connection timed out. Check your network and try again.';
 
@@ -27623,10 +27626,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailSaveAsRouteDescription => 'Run the same way again later';
 
   @override
-  String get runDetailMakePublicDescription => 'Others can see this run';
+  String get runDetailMakePublicDescription =>
+      'Others will be able to see this run';
 
   @override
-  String get runDetailMakePrivateDescription => 'Only you can see this run';
+  String get runDetailMakePrivateDescription =>
+      'Only you will be able to see this run';
+
+  @override
+  String get runDetailMakePrivateSharedDescription =>
+      'Only you and the people you shared it with will be able to see this run';
 
   @override
   String get runDetailRecalculateDistanceDescription =>
@@ -28505,7 +28514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?';
+      'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance or target pace is cleared and doesn\'t come back. Continue?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Change type';

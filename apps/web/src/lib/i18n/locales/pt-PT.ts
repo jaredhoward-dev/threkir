@@ -3606,7 +3606,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Guardar alterações",
 	"eventEditor.updateFailed": "Falha ao atualizar o evento",
 	"eventEditor.categoryChangeTitle": "Alterar o tipo de evento?",
-	"eventEditor.categoryChangeWarning": "Este evento tem sessões de prova ou resultados registados. Alterá-lo para um tipo de aula ou social oculta a classificação e os controlos de prova, deixando esses registos órfãos. Continuar?",
+	"eventEditor.categoryChangeWarning": "Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância e o ritmo alvo definidos são apagados e não voltam. Continuar?",
 	"eventEditor.categoryChangeConfirm": "Alterar tipo",
 	"eventNew.loadingAria": "A carregar",
 	"eventNew.backToClub": "Voltar ao clube",

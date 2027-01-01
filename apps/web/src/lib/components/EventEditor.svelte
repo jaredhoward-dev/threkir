@@ -554,7 +554,7 @@
 		}
 		// Switching an athletic event that already has race sessions / results
 		// to a class or social type hides its leaderboard + race controls (they
-		// gate on isAthleticCategory) and orphans those rows. Warn first;
+		// gate on isAthleticCategory); the rows stay stored. Warn first;
 		// athleticDataAtRisk is fail-safe (true when the check couldn't run), so
 		// we warn when unsure. Only reachable in edit mode.
 		if (existing && athleticDataAtRisk && !isAthleticCategory(category)) {

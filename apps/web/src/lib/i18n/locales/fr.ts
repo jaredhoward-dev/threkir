@@ -3607,7 +3607,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Enregistrer les modifications",
 	"eventEditor.updateFailed": "Échec de la mise à jour de l'événement",
 	"eventEditor.categoryChangeTitle": "Changer le type d'événement ?",
-	"eventEditor.categoryChangeWarning": "Cet événement a des sessions de course ou des résultats enregistrés. Le passer en type cours ou rencontre masque son classement et ses commandes de course, laissant ces enregistrements orphelins. Continuer ?",
+	"eventEditor.categoryChangeWarning": "Les résultats de course déjà enregistrés sont conservés, mais la page d'un cours ou d'une rencontre ne les affiche pas, ni le contrôle de course. Ils réapparaissent si vous rétablissez le type d'origine. L'itinéraire, la distance et l'allure cible éventuels sont effacés et ne reviennent pas. Continuer ?",
 	"eventEditor.categoryChangeConfirm": "Changer le type",
 	"eventNew.loadingAria": "Chargement",
 	"eventNew.backToClub": "Retour au club",

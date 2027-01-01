@@ -1417,7 +1417,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           AppBarAction(
             icon: const Icon(Icons.lock_outline),
             label: l10n.runDetailMakePrivate,
-            description: l10n.runDetailMakePrivateDescription,
+            description: _audienceOn && _shareCount > 0
+                ? l10n.runDetailMakePrivateSharedDescription
+                : l10n.runDetailMakePrivateDescription,
             onPressed: _visibilityBusy ? null : _makePrivate,
           ),
         if (_canRecomputeDistance)
