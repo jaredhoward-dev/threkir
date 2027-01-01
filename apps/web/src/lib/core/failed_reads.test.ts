@@ -218,7 +218,7 @@ test('a failed weight read never asks for a weight already given', () => {
 	assert.match(nutrition, /\{#if !bodyUnknown && waterBudget\.reached\}[\s\S]*?\{:else if !bodyUnknown\}/);
 
 	assert.match(read('routes/nutrition/targets/+page.svelte'), /if \(profileRes\.error\) throw dbError\(profileRes\.error\);/);
-	before(read('routes/nutrition/fuel/+page.svelte'), '{#if weightFailed}', "m('fuelPlan.weightUnavailable')");
+	before(read('routes/nutrition/fuel/+page.svelte'), '{#if weightFailed || unread}', "m('fuelPlan.weightUnavailable')");
 	assert.match(
 		read('routes/dashboard/DashboardView.svelte'),
 		/\{#if weightFailed \|\| cardFailed\.profile\}\s*\{@render readFailed\(m\('nutrition\.bodyLoadFailed'\), retryBody,/,
