@@ -631,3 +631,15 @@ test('/runs/[id] Share on a public run copies, whatever the chip last asked', ()
 		/if \(run\.is_public\) \{\s*shareConfirmCopiesLink = true;\s*await proceedShare\(\);/,
 	);
 });
+
+test('a past chat the reader has left does not open when its read answers', () => {
+	const source = stripComments(read('src/lib/components/CoachChat.svelte'));
+	const open = loaderBody(source, 'viewArchive');
+	assert.match(open, /openingArchiveAt = archivedAt;[\s\S]*await planFilter\([\s\S]*\);\s*if \(openingArchiveAt !== archivedAt\) return;\s*if \(err\)/);
+	for (const name of ['archiveCurrentThread', 'ask', 'runTurn']) {
+		const body = source.slice(source.indexOf(`async function ${name}(`));
+		const left = body.indexOf('openingArchiveAt = null;');
+		assert.ok(left !== -1 && !body.slice(0, left).includes('await '), name);
+	}
+	assert.match(source, /function leaveList\(\) \{\s*openingArchiveAt = null;/);
+});

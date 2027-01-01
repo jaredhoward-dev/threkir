@@ -945,6 +945,7 @@
 		keep?: Msg[];
 		turnId?: string | null;
 	}) {
+		openingArchiveAt = null;
 		busy = true;
 		error = null;
 
