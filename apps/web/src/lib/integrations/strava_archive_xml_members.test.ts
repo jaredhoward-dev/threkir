@@ -597,12 +597,12 @@ test('a file this app wrote, back from Strava, is the run it names: here, delete
 test('a GPX that starts a new track after a pause gives its run the whole line', async () => {
 	const half = (from: number) =>
 		`<trk><name>Morning</name><type>running</type><trkseg>${[0, 1, 2]
-			.map((i) => `<trkpt lat="${(47.37 + (from + i) * 0.001).toFixed(3)}" lon="8.54"><time>2019-03-10T01:${15 + from + i}:00Z</time></trkpt>`)
+			.map((i) => `<trkpt lat="${(47.37 + (from + i) * 0.0005).toFixed(4)}" lon="8.54"><time>2019-03-10T01:${15 + from + i}:00Z</time></trkpt>`)
 			.join('')}</trkseg></trk>`;
 	const account = new Account();
 	const out = await importStravaZip(
 		await zipOf({
-			'activities.csv': csv([{ id: '1', file: 'activities/1.gpx', metres: 556 }]),
+			'activities.csv': csv([{ id: '1', file: 'activities/1.gpx', metres: 278 }]),
 			'activities/1.gpx': `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1">${half(0)}${half(3)}</gpx>`,
 		}),
 		account,
