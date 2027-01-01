@@ -15953,7 +15953,7 @@ export interface GymRoutineInput {
 	}>;
 }
 
-/// Every row of one of the runner's own lists, newest-modified first, or the
+/// Every row of a runner's or a club's list, newest-modified first, or the
 /// error and no rows at all. Walked by `id`, which never changes: a row edited
 /// while a walk by `last_modified_at` runs moves ahead of the cursor and is
 /// missed (decisions § NUM-PAGES). The stamps are compared as the server's
@@ -17022,19 +17022,18 @@ export interface NutritionPlanInput {
 /// The signed-in user's authored plans, most-recently-modified first. The
 /// error is reported beside the list so "couldn't load" is never drawn as
 /// "no plans yet".
-export async function fetchNutritionPlansWithError(
-	limit = 100,
-): Promise<{ plans: NutritionPlan[]; error: Error | null }> {
+export async function fetchNutritionPlansWithError(): Promise<{
+	plans: NutritionPlan[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { plans: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.nutrition_plans)
-		.select(NUTRITION_PLAN_COLS)
-		.eq('author_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	if (error) return { plans: [], error: dbError(error) };
-	return { plans: (data ?? []).map(asNutritionPlan), error: null };
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase.from(TABLES.nutrition_plans).select(NUTRITION_PLAN_COLS).eq('author_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { plans: rows.map(asNutritionPlan), error };
 }
 
 /// One plan by id. `plan: null, error: null` is a genuine miss (deleted, or
@@ -18531,16 +18530,16 @@ export async function cloneSessionTemplate(templateId: string): Promise<string> 
 export async function fetchClubGymRoutineTemplatesWithError(
 	clubId: string,
 ): Promise<{ routines: (GymRoutineSummary & OfficialFlag)[]; error: Error | null }> {
-	const { data, error } = await supabase
-		.from(TABLES.gym_routines)
-		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
-		.eq('club_id', clubId)
-		.order('last_modified_at', { ascending: false });
-	if (error) {
-		console.error('fetchClubGymRoutineTemplatesWithError failed', error);
-		return { routines: [], error: dbError(error) };
-	}
-	return { routines: data ?? [], error: null };
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase
+			.from(TABLES.gym_routines)
+			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
+			.eq('club_id', clubId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (error) console.error('fetchClubGymRoutineTemplatesWithError failed', error);
+	return { routines: rows, error };
 }
 
 /** Publish a personal gym routine into a club-owned template. The
