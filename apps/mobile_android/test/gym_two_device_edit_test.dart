@@ -10,7 +10,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
-import '../lib/deleted_items.dart' show DeletePromise;
+import '../lib/deleted_items.dart' show DeletedItemKind, DeletePromise;
 import '../lib/gym_discards_owed.dart';
 import '../lib/gym_session_draft.dart' show saveGymDraftAsIs;
 import '../lib/local_gym_store.dart';
@@ -60,6 +60,16 @@ class _Account extends ApiClient {
   }
   Completer<void>? hold;
   final sent = Completer<void>();
+
+  /// The workouts read on their own.
+  final asked = <String>[];
+
+  /// Those reads time out.
+  bool noAnswer = false;
+
+  /// Holds the answer to such a read.
+  Completer<void>? holdRead;
+  final readOut = Completer<void>();
 
   /// What another device writes between the phone's read and its save.
   void Function()? meanwhile;
@@ -111,6 +121,9 @@ class _Account extends ApiClient {
     if (seen != null) {
       _late?.call();
       _late = null;
+    } else {
+      asked.add(id);
+      if (noAnswer) throw TimeoutException('no answer');
     }
     final plain = answerGymEdit(rows[id], this.sets[id] ?? const [],
         seen: seen, patch: patch, newSets: sets);
@@ -123,6 +136,10 @@ class _Account extends ApiClient {
       final write = meanwhile;
       meanwhile = null;
       write?.call();
+    }
+    if (seen == null) {
+      if (!readOut.isCompleted) readOut.complete();
+      await holdRead?.future;
     }
     if (answer.status == GymWorkoutSaveStatus.saved) {
       if (drop) {
@@ -247,6 +264,9 @@ class _Account extends ApiClient {
 
   /// Holds the answer to a delete once it is carried out.
   Completer<void>? holdDelete;
+
+  /// Holds the answer that there is no trash.
+  Completer<void>? holdOff;
   final deleteOut = Completer<void>();
 
   Future<void> _answerDelete() async {
@@ -257,7 +277,13 @@ class _Account extends ApiClient {
   @override
   Future<TrashMove> moveToTrash(String kind, String id) async {
     _reach();
-    if (!trashOn) return TrashMove.off;
+    if (!trashOn) {
+      if (holdOff case final off?) {
+        if (!deleteOut.isCompleted) deleteOut.complete();
+        await off.future;
+      }
+      return TrashMove.off;
+    }
     final there = rows.containsKey(id);
     if (there) bin(id);
     await _answerDelete();
@@ -1195,6 +1221,80 @@ void main() {
         expect(await remembered(), isTrue);
       });
 
+      for (final who in [null, 'b']) {
+        test('of a session being read for it is not sent for '
+            '${who ?? 'nobody'}, and stays owed', () async {
+          account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+          await refresh();
+          await phone.deleteLocal('w');
+          account.holdRead = Completer();
+          final drain = phone.syncWithServer(account);
+          await account.readOut.future;
+          await signOut();
+          signedIn = who;
+          account.holdRead!.complete();
+          await drain;
+          expect(account.deleted, isEmpty);
+          expect(await remembered(), isTrue);
+          await back();
+          expect(account.discarded, ['w']);
+          expect(await remembered(), isFalse);
+        });
+      }
+
+      for (final (state, outAs) in [
+        ('with its account here throughout', null),
+        ('after the sign-out', (now: null)),
+        ('with another account signed in', (now: 'b')),
+        ('with its account out and back', (now: 'a')),
+      ]) {
+        test('refused for want of a trash $state, it is '
+            '${outAs == null ? 'forgotten' : 'asked again'}', () async {
+          final told = <DeletedItemKind>[];
+          OfflineSyncStore.onDeleteNotKept = (kind, _) => told.add(kind);
+          addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
+          await phone.deleteLocal('w', promise: DeletePromise.restorable);
+          await signOut();
+          signedIn = 'a';
+          expect(await phone.carryOutDiscards(account), isTrue);
+          account.holdOff = Completer();
+          final drain = phone.syncWithServer(account);
+          await account.deleteOut.future;
+          if (outAs != null) {
+            await signOut();
+            signedIn = outAs.now;
+          }
+          account.holdOff!.complete();
+          await drain;
+          expect(await remembered(), outAs != null);
+          expect(told, hasLength(outAs == null ? 1 : 0));
+          await back();
+          expect(told, [DeletedItemKind.gymWorkout]);
+          expect(account.deleted, isEmpty);
+          expect(phone.workouts, hasLength(1));
+          expect(await remembered(), isFalse);
+        });
+      }
+
+      test('a read with no answer costs one wait, not one for each', () async {
+        account.put('v', [_s('Dip', 6, 0)]);
+        await refresh();
+        await phone.deleteLocal('w');
+        await phone.deleteLocal('v');
+        await signOut();
+        signedIn = 'a';
+        account
+          ..asked.clear()
+          ..noAnswer = true;
+        expect(await phone.carryOutDiscards(account), isFalse);
+        expect(account.asked, hasLength(1));
+        expect((await GymDiscardsOwed.load('a')).keys,
+            unorderedEquals(['v', 'w']));
+        account.noAnswer = false;
+        await back();
+        expect(account.deleted, unorderedEquals(['v', 'w']));
+      });
+
       test('a note that is never written does not keep the store full',
           () async {
         await phone.deleteLocal('w');
@@ -1235,6 +1335,23 @@ void main() {
         await signOut();
         signedIn = 'a';
         await phone.forgetDelete('w');
+        await back();
+        expect(account.deleted, isEmpty);
+        expect(phone.workouts, hasLength(1));
+      });
+
+      test('a workout restored while the account is asked about it is not '
+          'deleted again', () async {
+        await phone.deleteLocal('w');
+        await signOut();
+        signedIn = 'a';
+        account.holdRead = Completer();
+        final carried = phone.carryOutDiscards(account);
+        await account.readOut.future;
+        await phone.forgetDelete('w');
+        account.holdRead!.complete();
+        expect(await carried, isFalse);
+        expect(phone.rowsById, isEmpty);
         await back();
         expect(account.deleted, isEmpty);
         expect(phone.workouts, hasLength(1));
