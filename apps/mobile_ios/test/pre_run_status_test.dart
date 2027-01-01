@@ -762,6 +762,29 @@ void main() {
     });
 
     testWidgets(
+        'where the stored walk begins: what is left along it, not the '
+        'straight line beside it', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, courseBoxes: loopAt(37.423), courseWalkIn: [
+        (lat: 37.42, lng: -122.08),
+        (lat: 37.42, lng: -122.083),
+        (lat: 37.423, lng: -122.083),
+        (lat: 37.423, lng: -122.08),
+      ]);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('pre-run-course-chip')),
+              matching: find.text('863 m to the start')),
+          findsOneWidget,
+          reason: '265 m west, 334 m north, 265 m east; 334 m straight');
+      expect(map(tester).keepInView?.lat, 37.423);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
         'in the start box of a course with a stored walk: the walk stays '
         'drawn and the map stays on the runner', (tester) async {
       final probe = _FakeProbe();

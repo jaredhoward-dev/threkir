@@ -35040,7 +35040,7 @@
   },
   "runCourseToStart": "{distance} to the start",
   "@runCourseToStart": {
-    "description": "The run screen's top chip while following a park course and not yet in its start box: the straight-line distance to the start line, formatted with its unit.",
+    "description": "The run screen's top chip while following a park course and not yet in its start box: the distance to the start line, formatted with its unit. It is what is left along the course's stored walk to the start when the runner is on or near that walk, else the straight line.",
     "placeholders": {
       "distance": {
         "type": "String"

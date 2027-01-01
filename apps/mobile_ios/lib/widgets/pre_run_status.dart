@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../background_location_nudge.dart';
 import '../backend_timeout.dart';
 import '../battery_optimisation_hint.dart';
+import '../course_walk_left.dart';
 import '../event_course_run_offer.dart' show eventCourseOfferedOnIdleRun;
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
@@ -201,6 +202,9 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   bool _courseLoading = false;
   ({NearbyCourseStart course, String title, DateTime startsAt})? _groupRun;
   bool _groupRunReading = false;
+
+  List<({double lat, double lng})>? _walkLeftFor;
+  CourseWalkLeft? _walkLeft;
 
   BasemapHealth _tiles = BasemapHealth();
   int _mapGeneration = 0;
@@ -952,6 +956,22 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     }
   }
 
+  /// The metres the course chip says: along the stored walk within reach of
+  /// it. L4: a walk that cannot be measured reads as the straight line.
+  double _toStartM(CourseToStart at) {
+    try {
+      final walk = widget.courseWalkIn;
+      if (!listEquals(walk, _walkLeftFor)) {
+        _walkLeftFor = walk;
+        _walkLeft = CourseWalkLeft.of(walk);
+      }
+      return _walkLeft?.toStartM(at) ?? at.metres;
+    } catch (e) {
+      debugPrint('pre-run course walk distance failed: $e');
+      return at.metres;
+    }
+  }
+
   Widget _mapStage(BuildContext context, AppLocalizations l10n, PreRunGps gps,
       Position position, List<PreRunCourseOffer> offers) {
     final accuracy = _fix?.accuracy;
@@ -985,8 +1005,8 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         : courseApproach(
             boxes.start, boxes.finish, position.latitude, position.longitude);
     final courseLabel = switch (approach) {
-      CourseToStart(:final metres) =>
-        l10n.runCourseToStart(UnitFormat.shortDistance(metres, widget.unit)),
+      final CourseToStart at => l10n.runCourseToStart(
+          UnitFormat.shortDistance(_toStartM(at), widget.unit)),
       CourseInStartBox() => l10n.runCourseInStartBox,
       CourseToFinish() || null => null,
     };

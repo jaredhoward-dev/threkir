@@ -47,7 +47,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); the to-go chip and "Timing started: {course}" name the course; and a run that chose no course gets none of this: the courses starting within 400 m (`fetchParkCoursesStartingIn`) are followed in silence so the finished summary can know a time offline, and nothing reaches the screen, the voice or the haptics (issue #1661, decisions § 3096, reversing the adoption this row shipped with). See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box, the chip says what is left along it once the runner is within 40 m of it, and the line is named on the map; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -2528,13 +2528,28 @@ platforms:
   the whole walk; in the box the map returns to the runner and the walk
   stays drawn. After Start it stays on the recording map for the whole run,
   as the course line and the boxes do: a runner who pressed Start at the car
-  park follows it in, and it is the way back afterwards. It is drawn and
-  nothing else. It is no part of the timing geometry or the followed route,
-  so the distance, the clock, the top chip (still the straight line to the
-  start line), the tracker, the off-course and off-route warnings and the
-  turn cues never read it, and the follow camera is not held on it once the
-  run is recording. A walk that cannot be
+  park follows it in, and it is the way back afterwards. It is no part of the
+  timing geometry or the followed route, so the run's distance, the clock, the
+  tracker, the off-course and off-route warnings and the turn cues never read
+  it, and the follow camera is not held on it once the run is recording. A walk that cannot be
   read or drawn leaves both maps as they were (L4). No wording was added.
+  Only the distance to the start does: the chip on the idle map and the top
+  chip while recording say what is left **along the walk** once the runner is
+  within 40 m of it (`CourseWalkLeft`, `apps/mobile_android/lib/course_walk_left.dart`:
+  the way to the walk plus the walk from there, never less than the straight
+  line), and go back to the straight line past 60 m, so jitter at the edge
+  does not flick between the two. It follows the runner from fix to fix, so a
+  walk that comes back beside itself is counted round and not skipped; where
+  two stretches are equally near on the first fix the earlier is believed.
+  A runner in the car park but over 40 m from where the walk begins still
+  reads the straight line: the lot's stored point can be nearer the start
+  than the trailhead is, so a wider reach would overstate some starts. Both
+  of the recorder's maps and the full-screen map also name the dashed line
+  on it, "Walk to the start" (`CourseWalkTag`), since they carry no key. The
+  tag is not a button; it stands where it is whole and clear of the start
+  tag, the checkpoints, the route's pins, the runner's dot and the map
+  controls, and is left
+  off when the map has no such place or the walk is too short on screen.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it

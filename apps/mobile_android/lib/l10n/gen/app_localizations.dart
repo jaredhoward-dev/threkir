@@ -41661,7 +41661,7 @@ abstract class AppLocalizations {
   /// **'Timing started: {course}'**
   String runCourseTimingStartedNamed(String course);
 
-  /// The run screen's top chip while following a park course and not yet in its start box: the straight-line distance to the start line, formatted with its unit.
+  /// The run screen's top chip while following a park course and not yet in its start box: the distance to the start line, formatted with its unit. It is what is left along the course's stored walk to the start when the runner is on or near that walk, else the straight line.
   ///
   /// In en, this message translates to:
   /// **'{distance} to the start'**

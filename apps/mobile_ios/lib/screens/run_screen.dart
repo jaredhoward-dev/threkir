@@ -60,6 +60,7 @@ import '../ble_heart_rate.dart';
 import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
 import '../course_timing_note.dart';
+import '../course_walk_left.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../glance_courses.dart' show GlanceCourseSource;
 import '../gnss_location_bridge.dart';
@@ -1726,6 +1727,11 @@ class _RunScreenState extends State<RunScreen>
   /// The chosen course's name, for the to-go chip and "Timing started".
   String? _liveCourseName;
 
+  /// What is left of the walk to [_liveCourse]'s start line, and its latest
+  /// reading; null reads the straight line.
+  CourseWalkLeft? _courseWalkLeft;
+  double? _courseWalkToStartM;
+
   /// The followed route's course lookup has settled, so a run without one
   /// may look for a course near the runner.
   bool _liveCourseSettled = false;
@@ -1999,6 +2005,7 @@ class _RunScreenState extends State<RunScreen>
         course.offer(_resumedLine);
       }
       _liveCourse = course;
+      _armCourseWalk(followed.walkIn);
       _liveCourseName = course == null ? null : followed.name;
       if (course?.phase == LiveCoursePhase.waiting) _onCourseArmed();
       if (course != null) unawaited(_loadLineSpread(followed.courseId, course));
@@ -2141,6 +2148,39 @@ class _RunScreenState extends State<RunScreen>
     }
     for (final event in course.offer(track)) {
       _onLiveCourseEvent(event);
+    }
+    _followCourseWalk();
+  }
+
+  /// L4, as [_followCourseWalk]: a walk that cannot be measured leaves the
+  /// chip the straight line and the course timed.
+  void _armCourseWalk(List<({double lat, double lng})>? walk) {
+    _courseWalkLeft = null;
+    _courseWalkToStartM = null;
+    try {
+      _courseWalkLeft = CourseWalkLeft.of(walk);
+    } catch (e) {
+      debugPrint('course walk measure failed: $e');
+    }
+    _followCourseWalk();
+  }
+
+  /// Reads the distance to the start along the stored walk for the latest
+  /// fix, on the fix rather than in build, which a locked phone never runs.
+  void _followCourseWalk() {
+    final walk = _courseWalkLeft;
+    if (walk == null) return;
+    try {
+      final at = _liveCourse?.progress;
+      if (at is CourseToStart && _raceCourse == null) {
+        _courseWalkToStartM = walk.toStartM(at);
+      } else {
+        _courseWalkToStartM = null;
+        if (at is! CourseInStartBox) walk.reset();
+      }
+    } catch (e) {
+      _courseWalkToStartM = null;
+      debugPrint('course walk distance failed: $e');
     }
   }
 
@@ -2470,8 +2510,11 @@ class _RunScreenState extends State<RunScreen>
         ? _l10n.runCourseTimingHint
         : null;
     return switch (course?.progress) {
-      CourseToStart(:final metres) =>
-        (label: _l10n.runCourseToStart(short(metres)), hint: hint, name: null),
+      CourseToStart(:final metres) => (
+          label: _l10n.runCourseToStart(short(_courseWalkToStartM ?? metres)),
+          hint: hint,
+          name: null,
+        ),
       CourseInStartBox() =>
         (label: _l10n.runCourseInStartBox, hint: hint, name: null),
       CourseToFinish(:final metres) => (
@@ -2513,6 +2556,8 @@ class _RunScreenState extends State<RunScreen>
     _liveCourseLoad++;
     _liveCourse = null;
     _liveCourseName = null;
+    _courseWalkLeft = null;
+    _courseWalkToStartM = null;
     _liveCourseSettled = false;
     _courseDetector = null;
     _coveredCourses = const [];
