@@ -44,6 +44,34 @@ test.describe('/gym/routines — build, library, detail, promote, repeat', () =>
 		await expect(page.locator('.error-banner')).toHaveCount(0, { timeout: 10_000 });
 	});
 
+	test('a runner with more than a hundred routines sees every one, newest first', async ({ page }) => {
+		const rows = Array.from({ length: 130 }, (_, i) => ({
+			id: `c0000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+			author_id: USER_A.id,
+			club_id: null,
+			is_public_template: false,
+			title: `Stub routine ${i}`,
+			notes: null,
+			exercise_count: 1,
+			last_modified_at: `2026-07-04T12:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}+00:00`,
+			created_at: '2026-07-04T12:00:00+00:00',
+		}));
+		await page.route('**/rest/v1/gym_routines**', async (route) => {
+			if (route.request().method() !== 'GET') {
+				await route.fallback();
+				return;
+			}
+			const limit = Number(new URL(route.request().url()).searchParams.get('limit') ?? rows.length);
+			await route.fulfill({ json: rows.slice(0, limit) });
+		});
+
+		await page.goto('/gym/routines');
+		const items = page.getByTestId('routine-list').getByRole('listitem');
+		await expect(items).toHaveCount(130, { timeout: 10_000 });
+		await expect(items.first()).toContainText('Stub routine 129');
+		await expect(items.last()).toContainText('Stub routine 0');
+	});
+
 	test('library self-hides empty, builder creates a routine, detail + delete', async ({
 		page,
 	}) => {

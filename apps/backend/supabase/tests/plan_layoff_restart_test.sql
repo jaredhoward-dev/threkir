@@ -8,7 +8,7 @@
 -- has two easy runs of 6 km ahead, so moving it by 42 starts it over today.
 
 begin;
-select plan(76);
+select plan(85);
 
 create function pg_temp.runner(p_n int) returns uuid language sql immutable as $$
   select ('ad7ad7ad-0000-0000-0000-0000000001' || lpad(p_n::text, 2, '0'))::uuid;
@@ -28,10 +28,10 @@ $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.runner(n), 'authenticated', 'authenticated', 'plr-' || n || '@plr.local', '', now(), now()
-from generate_series(1, 38) n
+from generate_series(1, 39) n
 on conflict (id) do nothing;
 insert into user_profiles (id, display_name, subscription_tier)
-select pg_temp.runner(n), 'Plr', 'pro' from generate_series(1, 38) n
+select pg_temp.runner(n), 'Plr', 'pro' from generate_series(1, 39) n
 on conflict (id) do nothing;
 
 -- p_kept: how many days the break they answered "Keep the plan as it is" ran,
@@ -83,7 +83,12 @@ insert into plr_case values
   (31, 'abandoned', 28, 0, null, null),
   (32, 'active', 28, 9, null, null),
   (33, 'active', 28, 9, null, null),
-  (34, 'active', 28, 0, null, null);
+  (34, 'active', 28, 0, null, null),
+  (35, 'active', 28, 0, null, null),
+  (36, 'active', 28, 0, null, null),
+  (37, 'active', 28, 0, null, null),
+  (38, 'active', 28, 0, null, null),
+  (39, 'active', 28, 0, null, null);
 
 select pg_temp.settings(n, kept_days, kept_ago) from plr_case;
 insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status,
@@ -111,8 +116,8 @@ begin
     'pause_return:' || pg_temp.the_plan(p_n) || ':w6', (
       select jsonb_agg(jsonb_build_object(
         'workout_id', wo.id, 'reason', 'ramp_after_pause',
-        'before', jsonb_build_object('scheduled_date', wo.scheduled_date, 'kind', 'easy', 'target_distance_m', wo.target_distance_m),
-        'after', jsonb_build_object('scheduled_date', wo.scheduled_date, 'kind', 'easy', 'target_distance_m', 3000)) order by wo.id)
+        'before', jsonb_build_object('scheduled_date', wo.scheduled_date, 'kind', wo.kind, 'target_distance_m', wo.target_distance_m),
+        'after', jsonb_build_object('scheduled_date', wo.scheduled_date, 'kind', wo.kind, 'target_distance_m', 3000)) order by wo.id)
       from public.plan_workouts wo where wo.week_id = pg_temp.the_week(p_n)));
 end;
 $$;
@@ -433,6 +438,86 @@ select is(pg_temp.last_pause(31), array[now() - interval '28 days', now()], 'nor
 select pg_temp.act_as(29);
 select is(revert_plan_adjustment((select id from plan_adjustments where plan_id = pg_temp.the_plan(29))), 0,
   'steps and a time added since are not replaced by the runner''s own put back either');
+
+-- ── Eased key sessions (20280816100000) ────────────────────────────────────
+-- The tempo holds half of its steady part at 3 km; the intervals do not fit
+-- and become an easy run.
+update plan_workouts set kind = 'tempo', pace_zone = 'T', target_pace_sec_per_km = 300,
+  structure = '{"steady":{"distance_m":6000,"pace_sec_per_km":300}}'
+ where id in (select pg_temp.workout(n, 1) from generate_series(35, 37) n);
+update plan_workouts set kind = 'interval', pace_zone = 'I', target_pace_sec_per_km = 270, target_rpe_min = 8, target_rpe_max = 9,
+  structure = '{"warmup":{"distance_m":1000,"pace":"easy"},"repeats":{"count":4,"distance_m":800,"pace_sec_per_km":270,"recovery_distance_m":200,"recovery_pace":"jog"},"cooldown":{"distance_m":1000,"pace":"easy"}}'
+ where id in (select pg_temp.workout(n, 2) from generate_series(35, 37) n);
+create function pg_temp.sessions(p_plan uuid) returns text language sql as $$
+  select string_agg(concat_ws(' ', wo.kind, wo.target_distance_m::int, coalesce(wo.target_duration_seconds::text, '-'),
+    coalesce(wo.pace_zone, '-'), coalesce(wo.target_pace_sec_per_km::text, '-'), coalesce(wo.target_rpe_min::text, '-'),
+    coalesce(wo.structure->'steady'->>'distance_m', wo.structure->'repeats'->>'count', '-')), ', ' order by wo.scheduled_date)
+  from public.plan_workouts wo join public.plan_weeks w on w.id = wo.week_id where w.plan_id = p_plan;
+$$;
+select pg_temp.ease(n) from generate_series(35, 37) n;
+select is(pg_temp.sessions(pg_temp.the_plan(35)), 'tempo 3000 - T 300 - 3000, easy 3000 - - - - -',
+  'an eased tempo keeps its steps and intervals too long for the day become an easy run');
+
+select pg_temp.act_as(35);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(35), 42); end $$;
+reset role;
+select is(pg_temp.sessions(pg_temp.the_plan(35)), 'tempo 6000 2400 T 300 - 6000, interval 6000 2400 I 270 8 4',
+  'starting over puts both sessions back whole');
+select is((select restored_count from plan_adjustments where plan_id = pg_temp.the_plan(35)), 2, 'and counts both');
+
+select pg_temp.act_as(36);
+insert into plr_edit values (36, restart_training_plan(pg_temp.the_plan(36), pg_temp.today() + 7));
+select is(pg_temp.sessions((select id from plr_edit where n = 36)),
+  'tempo 6000 2400 T 300 - 6000, interval 6000 2400 I 270 8 4', 'a restarted plan copies both sessions whole');
+
+update plan_workouts set structure = '{"steady":{"distance_m":3000,"pace_sec_per_km":330}}' where id = pg_temp.workout(37, 1);
+update plan_workouts set target_pace_sec_per_km = 360 where id = pg_temp.workout(37, 2);
+select pg_temp.act_as(37);
+set local role authenticated;
+do $$ begin perform shift_training_plan(pg_temp.the_plan(37), 42); end $$;
+reset role;
+select is(pg_temp.sessions(pg_temp.the_plan(37)), 'tempo 3000 - T 300 - 3000, easy 3000 - - 360 - -',
+  'steps or a pace changed since are left as they are');
+select is((select restored_count from plan_adjustments where plan_id = pg_temp.the_plan(37)), 0, 'and not counted');
+select is((select count(*)::int from private.pause_eased_workouts where workout_id in (pg_temp.workout(37, 1), pg_temp.workout(37, 2))),
+  2, 'and are not eased again');
+
+-- The intervals became easy; what may not be stored now stays out. 38 withdrew
+-- consent and 39's plan is started over with heart-rate prescription off. The
+-- target is put back into 38's record, which the withdrawal had cleared, so
+-- the put back decides alone.
+insert into private.feature_flags (name, enabled) values ('hr_prescription', true)
+  on conflict (name) do update set enabled = true;
+select set_config('app.consent_write', 'on', true);
+update user_profiles set health_data_consent_at = now() where id in (pg_temp.runner(38), pg_temp.runner(39));
+update plan_workouts set kind = 'interval', pace_zone = 'I', target_pace_sec_per_km = 270,
+  target_hr_min_bpm = 150, target_hr_max_bpm = 165,
+  structure = '{"warmup":{"distance_m":1000,"pace":"easy"},"repeats":{"count":4,"distance_m":800,"pace_sec_per_km":270,"recovery_distance_m":200,"recovery_pace":"jog"},"cooldown":{"distance_m":1000,"pace":"easy"}}'
+ where id in (pg_temp.workout(38, 2), pg_temp.workout(39, 2));
+select pg_temp.ease(n) from generate_series(38, 39) n;
+update user_profiles set health_data_consent_at = null where id = pg_temp.runner(38);
+update plan_adjustments set changes = jsonb_set(jsonb_set(changes,
+  '{1,restore,target_hr_min_bpm}', '150'), '{1,restore,target_hr_max_bpm}', '165')
+ where plan_id = pg_temp.the_plan(38);
+create function pg_temp.start_over(p_n int) returns text language plpgsql as $$
+begin
+  perform pg_temp.act_as(p_n);
+  set local role authenticated;
+  perform public.shift_training_plan(pg_temp.the_plan(p_n), 42);
+  reset role;
+  return (select concat_ws(' ', wo.kind, wo.target_distance_m::int, wo.target_pace_sec_per_km,
+                           coalesce(wo.target_hr_min_bpm::text, '-'), coalesce(wo.target_hr_max_bpm::text, '-'))
+          from public.plan_workouts wo where wo.id = pg_temp.workout(p_n, 2));
+exception when others then
+  return sqlerrm;
+end;
+$$;
+select is(pg_temp.start_over(38), 'interval 6000 270 - -',
+  'starting over after consent is withdrawn puts the intervals back without a heart rate');
+update private.feature_flags set enabled = false where name = 'hr_prescription';
+select is(pg_temp.start_over(39), 'interval 6000 270 - -', 'and so it does with heart-rate prescription off');
+update private.feature_flags set enabled = true where name = 'hr_prescription';
 
 -- ── Not for clients ────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'private.put_back_pause_eases(uuid)', 'execute'),

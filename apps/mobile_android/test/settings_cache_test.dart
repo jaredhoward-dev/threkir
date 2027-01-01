@@ -102,7 +102,17 @@ void main() {
     await cache.writeDevice('u1', 'd1', {'k': 'v'});
     await cache.appendPending('u1', 'd1',
         PendingSettingsChange(isDevice: false, changes: {'a': 1}));
+    await cache.writeLine('u1', 'd1', (line: 'l', n: 7));
+    await cache.writeLine('u12', 'd1', (line: 'm', n: 8));
+    await cache.writeClock('u1', {'least': 1, 'most': 2, 'heard': 3});
+    await cache.writeClock('u12', {'least': 4, 'most': 5, 'heard': 6});
+    expect(cache.readLine('u1', 'd1'), (line: 'l', n: 7));
+    expect(cache.readClock('u1'), {'least': 1, 'most': 2, 'heard': 3});
     await cache.dropUser('u1');
+    expect(cache.readLine('u1', 'd1'), isNull);
+    expect(cache.readClock('u1'), isNull);
+    expect(cache.readLine('u12', 'd1'), (line: 'm', n: 8));
+    expect(cache.readClock('u12'), {'least': 4, 'most': 5, 'heard': 6});
     expect(cache.readUniversal('u1'), isNull);
     expect(cache.readDevice('u1', 'd1'), isNull);
     expect(cache.readPending('u1', 'd1'), isEmpty);

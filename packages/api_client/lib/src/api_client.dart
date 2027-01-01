@@ -21,6 +21,7 @@ import 'segments_rank.dart';
 import 'sent_maps.dart';
 import 'signed_out_writes.dart';
 import 'smoothed_sidecar.dart';
+import 'whole_list.dart';
 
 // Column-level grant lockdowns: see migrations 20260801_001 +
 // 20260818_001 (clubs.invite_token) and 20260723_001 + 20260806_001 +
@@ -136,8 +137,9 @@ enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 
 /// What [ApiClient.attachImportedTrack] found. [storedAndShown]: stored, on a
-/// run that people other than the runner can see.
-enum TrackAttach { stored, storedAndShown, alreadyThere, noRun }
+/// run that people other than the runner can see. [unfit]: the run has no map,
+/// or has lost it, and the track is not one it may be given.
+enum TrackAttach { stored, storedAndShown, alreadyThere, unfit, noRun }
 
 /// What [ApiClient.addImportedRunPhoto] did. [unusable]: Storage will never
 /// take this file, for its size or its type.
@@ -2441,6 +2443,9 @@ class ApiClient {
     }
     runs = [for (final r in runs) await _runAsConsented(r)];
     _sameAccount(userId);
+    // Oldest first: each chunk of rows is announced by what the account held
+    // before it, so a slower recent run ahead of an older one reads as a record.
+    runs.sort((a, b) => a.startedAt.compareTo(b.startedAt));
 
     // Upload tracks in parallel groups. A failure on ANY single
     // upload used to bubble through `Future.wait` and poison the
@@ -4002,7 +4007,8 @@ class ApiClient {
   /// the row is written,
   /// and a run that has a map, or is not the caller's, is left alone. A map
   /// whose file is gone or corrupt is none. A run from Strava is given only a
-  /// track that fits it, and is otherwise left alone too ([mapFitsRun],
+  /// track that fits it, and is otherwise left alone too, which
+  /// [TrackAttach.unfit] says when it has no map ([mapFitsRun],
   /// decisions § 3657); [elapsed] is how long [from] took with its stops, when
   /// the archive says. Heart rate goes up only with consent, as in [saveRun].
   ///
@@ -4045,7 +4051,11 @@ class ApiClient {
     var held = await stored();
     sameUser();
     if (held == null) return TrackAttach.noRun;
-    if (!mapFitsRun(held, from, elapsed)) return TrackAttach.alreadyThere;
+    if (!mapFitsRun(held, from, elapsed)) {
+      return await _hasNoMap(userId, runId, held[RunRow.colTrackUrl] as String?)
+          ? TrackAttach.unfit
+          : TrackAttach.alreadyThere;
+    }
     Future<String> upload({required bool replace}) => _uploadTrack(
         userId: userId, runId: runId, track: source.track, replace: replace);
     Map<String, dynamic> lackedBests(String path) {
@@ -4105,10 +4115,8 @@ class ApiClient {
       sameUser();
       held = await stored();
       if (held == null) return TrackAttach.noRun;
-      if (held[RunRow.colTrackUrl] != null ||
-          !mapFitsRun(held, from, elapsed)) {
-        return TrackAttach.alreadyThere;
-      }
+      if (held[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+      if (!mapFitsRun(held, from, elapsed)) return TrackAttach.unfit;
       if (!await _trackIsLeftOver(userId, runId)) {
         throw StateError('another upload of the map of $runId is under way');
       }
@@ -4133,6 +4141,20 @@ class ApiClient {
     if (await stored() != null) return TrackAttach.alreadyThere;
     await _client.storage.from(StorageBuckets.runs).remove([path]);
     return TrackAttach.noRun;
+  }
+
+  /// Whether run [runId], which names [url] as its map, is without one: it
+  /// names none, or the file is gone or corrupt. Not being able to tell is no.
+  Future<bool> _hasNoMap(String userId, String runId, String? url) async {
+    if (url == null) return true;
+    if (url != _trackPath(userId, runId)) return false;
+    try {
+      return (await _storedMap(userId, runId, url)).points == null;
+    } catch (e) {
+      debugPrint('a map that was not replaced was not read: '
+          '${safeErrorLabel(e)}');
+      return false;
+    }
   }
 
   /// How old a stored track that no row names must be to count as left by an
@@ -4322,6 +4344,38 @@ class ApiClient {
         final page = _orderBy(q, order).limit(limit);
         return await (pageTimeout == null ? page : page.timeout(pageTimeout));
       });
+
+  /// Every row of [table] the signed-in runner owns, each with its [children]
+  /// embedded, newest-modified first (decisions § 3683). A phone takes a row
+  /// this leaves out for deleted, so it throws on any failed page, and rather
+  /// than answer for nobody or for another account.
+  ///
+  /// Embedded, so a row and its children are one statement's view: one deleted meanwhile is left
+  /// out whole, never answered with its children missing.
+  Future<List<Map<String, dynamic>>> _everyOwned(
+    String table, {
+    required String owner,
+    required String children,
+  }) async {
+    final uid = _signedInUserId();
+    final rows = await readWholeListNewestFirst(
+      () => _client.from(table).select('*, $children').eq(owner, uid),
+      pageSize: 100,
+    );
+    _sameAccount(uid);
+    return rows;
+  }
+
+  static List<T> _embedded<T>(
+    Map<String, dynamic> row,
+    String table,
+    String orderBy,
+    T Function(Map<String, dynamic> child) parse,
+  ) {
+    final children = [...(row[table] as List).cast<Map<String, dynamic>>()]
+      ..sort((a, b) => (a[orderBy] as int).compareTo(b[orderBy] as int));
+    return [for (final c in children) parse(c)];
+  }
 
   /// Upsert a raw run row. The backup restore path builds these
   /// directly from the archive so `metadata`, `source`, and every other
@@ -12036,22 +12090,31 @@ class ApiClient {
   // NOT a dated activity, so it never feeds the activities view. P1 leaves the
   // superset / progression / periodisation columns at their defaults.
 
-  /// Authored routines for the signed-in user, most-recently-modified first.
-  /// Author-only RLS scopes the read; the explicit `author_id` filter is
-  /// defence-in-depth, matching the other personal-data reads.
-  Future<List<GymRoutineRow>> fetchGymRoutines({int limit = 100}) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return const [];
-    final data = await _client
-        .from(GymRoutineRow.table)
-        .select()
-        .eq(GymRoutineRow.colAuthorId, uid)
-        .order(GymRoutineRow.colLastModifiedAt, ascending: false)
-        .limit(limit);
-    return (data as List)
-        .map((r) => GymRoutineRow.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
+  /// Every routine the signed-in user authored, each in the shape of
+  /// [fetchGymRoutineDetail].
+  Future<List<({
+    GymRoutineRow routine,
+    List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})> exercises,
+  })>> fetchAllGymRoutines() async => [
+        for (final r in await _everyOwned(
+          GymRoutineRow.table,
+          owner: GymRoutineRow.colAuthorId,
+          children: '${GymRoutineExerciseRow.table}(*, ${GymRoutineSetRow.table}(*))',
+        ))
+          (
+            routine: GymRoutineRow.fromJson(r),
+            exercises: _embedded(
+              r,
+              GymRoutineExerciseRow.table,
+              GymRoutineExerciseRow.colPosition,
+              (e) => (
+                exercise: GymRoutineExerciseRow.fromJson(e),
+                sets: _embedded(e, GymRoutineSetRow.table,
+                    GymRoutineSetRow.colSetIndex, GymRoutineSetRow.fromJson),
+              ),
+            ),
+          ),
+      ];
 
   /// A single routine with its exercises (by position) + their planned sets
   /// (by set_index). Two round-trips (exercises, then every set whose
@@ -12539,14 +12602,11 @@ class ApiClient {
   /// 20270109_001). Throws on a failed read, like the session-template fetch.
   Future<List<GymRoutineRow>> fetchClubGymRoutineTemplates(String clubId) async {
     try {
-      final data = await _client
+      final rows = await readWholeListNewestFirst(() => _client
           .from(GymRoutineRow.table)
           .select()
-          .eq(GymRoutineRow.colClubId, clubId)
-          .order(GymRoutineRow.colLastModifiedAt, ascending: false);
-      return (data as List)
-          .map((r) => GymRoutineRow.fromJson(r as Map<String, dynamic>))
-          .toList();
+          .eq(GymRoutineRow.colClubId, clubId));
+      return [for (final r in rows) GymRoutineRow.fromJson(r)];
     } catch (e) {
       debugPrint('fetchClubGymRoutineTemplates failed: ${safeErrorLabel(e)}');
       rethrow;
@@ -12899,20 +12959,20 @@ class ApiClient {
   // (fetchMealTemplates / fetchMealTemplateDetail / createMealTemplate /
   // deleteMealTemplate).
 
-  /// Saved meal templates for the signed-in user, most-recently-modified first.
-  Future<List<MealTemplateRow>> fetchMealTemplates({int limit = 100}) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return const [];
-    final data = await _client
-        .from(MealTemplateRow.table)
-        .select()
-        .eq(MealTemplateRow.colUserId, uid)
-        .order(MealTemplateRow.colLastModifiedAt, ascending: false)
-        .limit(limit);
-    return (data as List)
-        .map((r) => MealTemplateRow.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
+  /// Every saved meal of the signed-in user, each with its items (by position).
+  Future<List<({MealTemplateRow template, List<MealTemplateItemRow> items})>>
+      fetchAllMealTemplates() async => [
+            for (final t in await _everyOwned(
+              MealTemplateRow.table,
+              owner: MealTemplateRow.colUserId,
+              children: '${MealTemplateItemRow.table}(*)',
+            ))
+              (
+                template: MealTemplateRow.fromJson(t),
+                items: _embedded(t, MealTemplateItemRow.table,
+                    MealTemplateItemRow.colPosition, MealTemplateItemRow.fromJson),
+              ),
+          ];
 
   /// A single template with its items (by position). Null when the id doesn't
   /// resolve (RLS hides others').
@@ -13032,20 +13092,21 @@ class ApiClient {
   // parity pair. last_modified_at + ingredient_count are client-stamped. A
   // recipe is NOT a dated activity, so it never feeds the activities view.
 
-  /// Saved recipes for the signed-in user, most-recently-modified first.
-  Future<List<RecipeRow>> fetchRecipes({int limit = 100}) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return const [];
-    final data = await _client
-        .from(RecipeRow.table)
-        .select()
-        .eq(RecipeRow.colUserId, uid)
-        .order(RecipeRow.colLastModifiedAt, ascending: false)
-        .limit(limit);
-    return (data as List)
-        .map((r) => RecipeRow.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
+  /// Every recipe of the signed-in user, each with its ingredients (by
+  /// position).
+  Future<List<({RecipeRow recipe, List<RecipeIngredientRow> ingredients})>>
+      fetchAllRecipes() async => [
+            for (final r in await _everyOwned(
+              RecipeRow.table,
+              owner: RecipeRow.colUserId,
+              children: '${RecipeIngredientRow.table}(*)',
+            ))
+              (
+                recipe: RecipeRow.fromJson(r),
+                ingredients: _embedded(r, RecipeIngredientRow.table,
+                    RecipeIngredientRow.colPosition, RecipeIngredientRow.fromJson),
+              ),
+          ];
 
   /// A single recipe with its ingredients (by position). Null when the id
   /// doesn't resolve (RLS hides others').
@@ -13181,16 +13242,23 @@ class ApiClient {
   /// cache is RLS-scoped to the caller; the explicit `user_id` filter is
   /// defence-in-depth, matching the other personal-data reads. Newest brackets
   /// first per the canonical order; returns [] when signed out or empty.
-  Future<List<PersonalRecordRow>> fetchPersonalRecords() async {
+  /// Each comes with the activity of the run that set it, null when that run
+  /// is gone.
+  Future<List<PersonalRecord>> fetchPersonalRecords() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const [];
     final data = await _client
         .from(PersonalRecordRow.table)
-        .select()
+        .select('*, ${RunRow.table}(${RunRow.colActivityType})')
         .eq(PersonalRecordRow.colUserId, uid);
-    return data
-        .map<PersonalRecordRow>((r) => PersonalRecordRow.fromJson(r))
-        .toList();
+    return [
+      for (final r in data)
+        (
+          row: PersonalRecordRow.fromJson(r),
+          activityType: (r[RunRow.table]
+              as Map<String, dynamic>?)?[RunRow.colActivityType] as String?,
+        ),
+    ];
   }
 
   /// The personal records [runId] set, for the PR share card: the logged

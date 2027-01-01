@@ -109,8 +109,13 @@ test('a TCX is one activity per Activity, a course beside them is none, and each
 	assert.deepEqual(all.map((a) => a.indoor?.distanceM), [5000, 5000], 'never joined, however close');
 });
 
-test('parseActivityFile, which knows one run is wanted, still gives the first track alone', async () => {
-	const file = await parseActivityFile(gpx(trk(0), trk(50, { lat: 38.0003 })));
-	assert.equal(file.route!.waypoints.length, 3);
-	assert.equal(file.parts, undefined);
+test('parseActivityFile, which knows one run is wanted, gives the whole of the first recording', async () => {
+	const count = async (...tracks: string[]) => (await parseActivityFile(gpx(...tracks))).route!.waypoints.length;
+	assert.equal(await count(trk(0), trk(50, { lat: 38.0003 }), trk(100, { lat: 38.0006 })), 9);
+	assert.equal(await count(trk(0), trk(50, { lat: 38.0003 }), trk(5000)), 6, 'a recording of its own is not part of it');
+	assert.equal(await count(trk(0), trk(5000)), 3);
+	const fix = '<trk><name>Morning</name><trkseg><trkpt lat="38" lon="-78.48"/></trkseg></trk>';
+	assert.equal(await count('<trk><name>Empty</name></trk>', trk(0)), 3);
+	assert.equal(await count(fix, trk(0)), 3, 'a stray position before the line does not hide it');
+	assert.equal((await parseActivityFile(gpx(fix))).loneFix, true);
 });

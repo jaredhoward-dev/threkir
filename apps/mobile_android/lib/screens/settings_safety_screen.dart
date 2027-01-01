@@ -119,6 +119,11 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     _probeSafetyAudience();
   }
 
+  /// A change that waited offline may have been sent, and not taken.
+  void _onSync() {
+    if (mounted) setState(_loadPrefs);
+  }
+
   Future<void> _probeSafetyAudience() async {
     final api = widget.api;
     if (api == null || api.userId == null) return;
@@ -221,6 +226,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _overdueMinutes = previous;
+          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
         });
       }
@@ -244,6 +250,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _autoLiveShareExplicit = previous;
+          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
         });
       }
@@ -267,6 +274,7 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
       if (mounted) {
         setState(() {
           _offRouteAlerts = previous;
+          if (e is SettingsNotAppliedException) _loadPrefs();
           _recomputeAutoLiveShare();
         });
       }

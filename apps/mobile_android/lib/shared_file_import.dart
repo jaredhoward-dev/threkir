@@ -126,7 +126,7 @@ String _text(ArchiveFile file) =>
 /// [ZipMemberTooLarge] for one too large to open.
 String? _kmlFromKmz(Uint8List bytes) {
   try {
-    final archive = ZipDecoder().decodeBytes(bytes);
+    final archive = openZipArchive(InputMemoryStream(bytes));
     ArchiveFile? chosen;
     for (final file in archive.files) {
       if (!file.isFile) continue;

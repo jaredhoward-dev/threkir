@@ -390,6 +390,13 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 	// the one before it (decisions § 3315, § 3463). A read that failed cannot say the
 	// effort is new, and nothing takes a second copy away later, so the event
 	// waits and is read again (decisions § 3212).
+	// The database announces a record or badge on an imported run only when this
+	// row says Strava told us of it (decisions § 3690), and a wait above took it
+	// back.
+	if _, noticeErr := w.Backend.InsertWebhookEvent(ctx, "strava", stravaEventID(*p)); noticeErr != nil {
+		w.Log.Warn("strava_event: Strava's notice not recorded; the run is saved without news",
+			"err", noticeErr, "activity_id", p.ObjectID)
+	}
 	info, err := w.saveStravaRunOnce(ctx, userID, act)
 	if err != nil {
 		// A concurrent backfill (strava-import EF) can insert the same

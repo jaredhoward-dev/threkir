@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import JSZip from 'jszip';
 
 import { countingStream, MAX_MEMBER_BYTES, ZipTooLargeError } from './unpack_limit';
@@ -190,6 +191,18 @@ test('a wrapped zip is read against what is left of the limit of the one that ho
 	const two = (await zip.nested('two.zip'))!;
 	await assert.rejects(two.bytes('a.gpx'), tooLarge('importZip.archiveTooLarge'));
 	assert.equal(await zip.nested('none.zip'), null);
+});
+
+test('a gzipped member spends the limit of the archive by what it unpacks to, once', async () => {
+	const packed = gzipSync(zeros(60_000));
+	const bytes = await deflated({ 'a.gz': packed, 'b.gz': packed, 'bad.gz': zeros(10) });
+	const zip = await openZip(bytes, { archiveBytes: 100_000 });
+	for (let i = 0; i < 3; i++) assert.equal((await zip.gunzipped('a.gz'))!.size, 60_000);
+	assert.equal(await zip.gunzipped('bad.gz'), null);
+	assert.equal(await zip.gunzipped('none.gz'), null);
+	await assert.rejects(zip.gunzipped('b.gz'), tooLarge('importZip.archiveTooLarge'));
+	const small = await openZip(bytes, { memberBytes: 50_000 });
+	await assert.rejects(small.gunzipped('a.gz'), tooLarge('importZip.fileTooLarge'));
 });
 
 test('the limits hold the longest race recorded every second, and a small archive of text', () => {

@@ -368,6 +368,42 @@ func TestStravaEvent_RateLimitDefersAndRollsBackDedupe(t *testing.T) {
 	}
 }
 
+// A rate limit takes the notice back, and the database announces the run's
+// records only while it is there (decisions § 3690).
+func TestStravaEvent_ARetryPutsStravasNoticeBackBeforeTheRun(t *testing.T) {
+	payload := StravaEventPayload{
+		ObjectType: "activity", AspectType: "create",
+		ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
+	}
+	for name, noticeErr := range map[string]error{"recorded": nil, "refused": errors.New("unreachable")} {
+		t.Run(name, func(t *testing.T) {
+			be := newFakeBackend()
+			be.integrationByAthlete[200] = "user-A"
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A"}
+			be.insertWebhookErr = noticeErr
+			be.beforeStravaInsert = func() {
+				if got, want := be.webhookEvents["strava:"+stravaEventID(payload)], noticeErr == nil; got != want {
+					t.Errorf("notice held when the run is written = %v, want %v", got, want)
+				}
+			}
+			st := &fakeStrava{byActivity: map[int64]StravaActivityResult{
+				100: {Status: StravaFetchOK, Activity: &StravaActivity{
+					ID: 100, Name: "Morning Run", Distance: 5000, MovingTime: 1500,
+					StartDate: "2026-05-11T10:00:00Z", Type: "Run", SportType: "Run",
+				}},
+			}}
+			be.jobs = []*Job{{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, payload)}}
+			w := newStravaWorker(be, st)
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			_ = w.Run(ctx)
+			if len(be.insertedStravaRuns) != 1 {
+				t.Fatalf("the run is saved either way; got %v", be.insertedStravaRuns)
+			}
+		})
+	}
+}
+
 // A backfill (strava-import EF) inserting the SAME activity between this
 // handler's dedupe check and its own insert hits the per-user external_id
 // unique index, surfacing a 23505 (409). That is a benign duplicate — the

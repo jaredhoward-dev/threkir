@@ -39,6 +39,21 @@ Uint8List _zip(Map<String, List<int>> files, CompressionType how) {
   return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
+/// [zip] as made on Unix, with the member [link] marked as a symbolic link.
+Uint8List _linking(List<int> zip, String link) {
+  final out = Uint8List.fromList(zip);
+  final view = ByteData.sublistView(out);
+  for (var i = 0; i + 46 <= out.length; i++) {
+    if (view.getUint32(i, Endian.little) != 0x02014b50) continue;
+    final name = utf8.decode(
+        out.sublist(i + 46, i + 46 + view.getUint16(i + 28, Endian.little)));
+    view.setUint16(i + 4, 3 << 8 | 20, Endian.little);
+    view.setUint32(
+        i + 38, (name == link ? 0xa1ff : 0x81a4) << 16, Endian.little);
+  }
+  return out;
+}
+
 void main() {
   final fits = Uint8List(_limit)..[7] = 7;
   final big = Uint8List(_limit + 1);
@@ -65,6 +80,45 @@ void main() {
           _tooLarge);
     });
   }
+
+  test('a member marked as a symbolic link is left out, and never unpacked',
+      () {
+    // No text, so reading it as the link's target throws: the package does,
+    // once it has unpacked the whole member.
+    final notText = Uint8List(_limit)..fillRange(0, _limit, 0xff);
+    final zip = _linking(
+        _zip({'link': notText, 'fits': fits, 'dir/a': const [1]},
+            CompressionType.deflate),
+        'link');
+    expect(() => ZipDecoder().decodeBytes(zip), throwsFormatException);
+    final archive = openZipArchive(InputMemoryStream(zip));
+    expect(archive.files.map((f) => f.name), ['fits', 'dir/a']);
+    expect(readZipMember(archive.find('fits')!), fits);
+  });
+
+  test('a mark that means a link only on Unix leaves another zip\'s file in',
+      () {
+    final zip = _linking(_zip({'a': fits}, CompressionType.deflate), 'a');
+    final view = ByteData.sublistView(zip);
+    for (var i = 0; i + 46 <= zip.length; i++) {
+      if (view.getUint32(i, Endian.little) == 0x02014b50) {
+        view.setUint16(i + 4, 20, Endian.little);
+      }
+    }
+    final archive = openZipArchive(InputMemoryStream(zip));
+    expect(readZipMember(archive.files.single), fits);
+  });
+
+  test('no importer lists a zip with the package\'s own decoder', () {
+    final using = [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.readAsStringSync().contains('ZipDecoder()'))
+          f.path,
+    ];
+    expect(using, isEmpty, reason: 'use openZipArchive');
+  });
 
   test('members read from a file on disk do not disturb each other', () async {
     final dir = Directory.systemTemp.createTempSync('zip_member_');

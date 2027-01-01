@@ -32,12 +32,13 @@ import { stripHeartRate } from './heart_rate_consent';
 import {
 	attachTrackWhereNone,
 	mapFitsRun,
+	mapMayBePutBack,
 	repairTrack,
 	sendTrack,
 	SMALLEST_TRACK_BYTES,
 	storedTrackIsCorrupt,
 	storedTrackIsGone,
-	type RunFigures,
+	type RecordedFigures,
 } from './run_track_attach';
 import { fillHeartRateWhereNone, type FileHeartRate } from './run_heart_rate';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
@@ -280,6 +281,7 @@ import {
 	RACE_TRAIL_ROWS,
 } from '../runs/race_leaderboard';
 import { crossingKey } from '../runs/checkpoint_board';
+import type { RunTrackFigures } from '../runs/track_recheck';
 import { readRankRows } from '../segments/effort_rank';
 import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
 import {
@@ -1093,7 +1095,7 @@ export async function fetchPublicRecap(
 /// indistinguishable from a deleted run and rendered "Run not found".
 export async function fetchRunById(
 	id: string
-): Promise<{ run: Run | null; error: Error | null }> {
+): Promise<{ run: Run | null; error: Error | null; trackUnread?: boolean }> {
 	const userId = auth.user?.id;
 	if (!userId) return { run: null, error: null };
 	const { data, error } = await supabase
@@ -1116,11 +1118,32 @@ export async function fetchRunById(
 			track = await fetchOwnerTrack(data.track_url, data.user_id, data.id, data.metadata);
 		} catch (e) {
 			console.warn('Failed to fetch track', e);
-			return { run: { ...asRun(data, null), line_unavailable: true }, error: null };
+			return { run: { ...asRun(data, null), line_unavailable: true }, error: null, trackUnread: true };
 		}
 	}
 	return { run: asRun(data, track), error: null };
 }
+
+/// What says whether the track a page holds of this run is still the run's
+/// (`runs/track_recheck.ts`). Null when the account has no such run.
+export async function fetchRunTrackFigures(id: string): Promise<RunTrackFigures | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const { data, error } = await supabase
+		.from(TABLES.runs)
+		.select('started_at, duration_s, distance_m, track_url')
+		.eq('id', id)
+		.eq('user_id', userId)
+		.maybeSingle();
+	if (error) throw dbError(error);
+	return data;
+}
+
+/// A crop stores the new track at the old one's path, and Storage answers with
+/// an hour's `max-age`, so the browser's own copy can be the track from before
+/// it. Every read whose track can leave the app skips that copy
+/// (decisions § 3697); a list thumbnail may be an hour old.
+const STORED_NOW = { cache: 'no-store' } as const;
 
 /// The owner's run-detail track: the stored waypoints plus, for a track that
 /// carries no smoothed pair of its own (a watch run, an old run the server
@@ -1131,7 +1154,7 @@ export async function fetchRunById(
 /// over the track: any failure to fetch or read it leaves the raw line, and is
 /// not an error.
 async function fetchOwnerTrack(path: string, userId: string, runId: string, metadata: unknown) {
-	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path, {}, STORED_NOW);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
 	const decompressed = new Uint8Array(await (await gunzip(data)).arrayBuffer());
 	const points = JSON.parse(new TextDecoder().decode(decompressed));
@@ -1141,7 +1164,7 @@ async function fetchOwnerTrack(path: string, userId: string, runId: string, meta
 		if (!sidecarNamedFor(metadata, sha256)) return points;
 		const { data: sc, error: scErr } = await supabase.storage
 			.from(BUCKETS.runs)
-			.download(smoothedSidecarPath(userId, runId));
+			.download(smoothedSidecarPath(userId, runId), {}, STORED_NOW);
 		if (scErr || !sc) return points;
 		const sidecar = JSON.parse(await (await gunzip(sc)).text());
 		return mergeSmoothedSidecar(points, sidecar, { points: points.length, sha256 });
@@ -1185,8 +1208,8 @@ export async function fetchRunsOnRoute(
  * Download a gzipped GPS track from the `runs` Storage bucket.
  * Throws if the path is invalid or the user can't read it.
  */
-async function fetchTrack(path: string) {
-	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path);
+async function fetchTrack(path: string, parameters?: { cache: RequestCache }) {
+	const { data, error } = await supabase.storage.from(BUCKETS.runs).download(path, {}, parameters);
 	if (error || !data) throw error ? dbError(error) : new Error('No data');
 	return readTrackFile(data);
 }
@@ -1367,7 +1390,7 @@ export async function fetchRunMatchedTrack(
 	let track: import('#lib/types.ts').TrackPoint[] | null = null;
 	if (data.status === 'matched' && data.matched_track_url) {
 		try {
-			track = (await fetchTrack(data.matched_track_url)) as import('#lib/types.ts').TrackPoint[];
+			track = (await fetchTrack(data.matched_track_url, STORED_NOW)) as import('#lib/types.ts').TrackPoint[];
 		} catch (e) {
 			console.warn('Failed to fetch matched track', e);
 		}
@@ -2218,7 +2241,7 @@ async function readStoredMap(
 	named: () => Promise<boolean>,
 ): Promise<{ points: { bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
 	const own = url === `${userId}/${runId}.json.gz`;
-	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url);
+	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url, {}, STORED_NOW);
 	if (error || !stored) {
 		const gone = await storedTrackIsGone(error, {
 			own,
@@ -2275,7 +2298,8 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// given it too. A run from Strava is given only a track that fits it
 /// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
-/// run has a map by now or is gone, and 'shown' when it was given the map and
+/// run has a map by now or is gone, 'unfit' when it has none and this track was
+/// refused, and 'shown' when it was given the map and
 /// people other than the runner can see the run. Throws when the track did not land, so the
 /// importer reports it and tries again next time.
 export async function attachRunTrack(
@@ -2283,9 +2307,9 @@ export async function attachRunTrack(
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
-		recorded?: RunFigures;
+		recorded?: RecordedFigures;
 	},
-): Promise<boolean | 'shown'> {
+): Promise<boolean | 'shown' | 'unfit'> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
@@ -2296,7 +2320,8 @@ export async function attachRunTrack(
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
 	let shown = false;
-	let repairable = false;
+	let unfit = false;
+	let lostMap = null as 'repair' | 'refuse' | null;
 	const upload = async (replace: boolean): Promise<'stored' | 'taken'> => {
 		const error = await sendTrack(gzipped, () =>
 			bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
@@ -2328,13 +2353,12 @@ export async function attachRunTrack(
 			}
 			// A recompute here keeps the distance the run came with.
 			const { distance_recorded_m: before } = data;
-			const fits = mapFitsRun(
-				{ ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] },
-				track,
-				input.recorded,
-			);
-			if (data.track_url === null) return fits ? 'no_map' : 'mapped';
-			repairable = fits && data.track_url === path && input.recorded !== undefined;
+			const run = { ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] };
+			unfit = data.track_url === null && !mapFitsRun(run, track, input.recorded);
+			if (data.track_url === null) return unfit ? 'mapped' : 'no_map';
+			if (data.track_url === path && input.recorded) {
+				lostMap = mapMayBePutBack(run, track, input.recorded) ? 'repair' : 'refuse';
+			}
 			shown = data.is_public === true || data.followers_only === true;
 			return 'mapped';
 		},
@@ -2359,7 +2383,9 @@ export async function attachRunTrack(
 		},
 		remove,
 	});
-	if (attached || !repairable) return attached && shown ? 'shown' : attached;
+	if (attached) return shown ? 'shown' : true;
+	if (unfit) return 'unfit';
+	if (lostMap === null) return false;
 	const named = async () => {
 		const { data, error } = await supabase
 			.from(TABLES.runs)
@@ -2371,13 +2397,15 @@ export async function attachRunTrack(
 		return data?.track_url === path;
 	};
 	let readAt: string | null = null;
+	const map = async () => {
+		const stored = await readStoredMap(userId, runId, path, named);
+		if ('points' in stored) return 'good';
+		readAt = stored.at;
+		return stored.lost;
+	};
+	if (lostMap === 'refuse') return (await map()) === 'good' ? false : 'unfit';
 	const repaired = await repairTrack({
-		map: async () => {
-			const map = await readStoredMap(userId, runId, path, named);
-			if ('points' in map) return 'good';
-			readAt = map.at;
-			return map.lost;
-		},
+		map,
 		unchanged: async () => (await listedTrack(userId, runId))?.at === readAt,
 		upload,
 		named,
@@ -3336,7 +3364,7 @@ export async function fetchPersonalRecords() {
 
 	const { data, error } = await supabase
 		.from(TABLES.personal_records)
-		.select('distance, best_time_s, achieved_at')
+		.select('distance, best_time_s, achieved_at, runs(activity_type)')
 		.eq('user_id', userId);
 
 	if (error) throw dbError(error);
@@ -3373,6 +3401,8 @@ export async function fetchPersonalRecords() {
 			distance: PR_BRACKET_LABELS[r.distance] ?? r.distance,
 			time_s: r.best_time_s,
 			date: r.achieved_at.slice(0, 10),
+			// Null when the run that set it is gone: the activity is not known.
+			activityType: r.runs?.activity_type ?? null,
 		}));
 }
 
@@ -15954,22 +15984,41 @@ export interface GymRoutineInput {
 	}>;
 }
 
+/// Every row of a runner's or a club's list, newest-modified first, or the
+/// error and no rows at all. Walked by `id`, which never changes: a row edited
+/// while a walk by `last_modified_at` runs moves ahead of the cursor and is
+/// missed (decisions § 3683). The stamps are compared as the server's
+/// strings, because `Date` drops the microseconds.
+async function readWholeListNewestFirst<T extends { id: string; last_modified_at: string }>(
+	fetchPage: (after: string | null, limit: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<{ rows: T[]; error: Error | null }> {
+	const walk = await walkKeyset([ORDER_ID], fetchPage);
+	if (!walk.complete) return { rows: [], error: dbError(walk.error ?? new Error('list walk ended short')) };
+	const rows = walk.rows.sort((a, b) =>
+		a.last_modified_at < b.last_modified_at ? 1 : a.last_modified_at > b.last_modified_at ? -1 : 0,
+	);
+	return { rows, error: null };
+}
+
 /// Authored routines for the signed-in user, most-recently-modified first.
 /// Surfaces the error so a page can show a "couldn't load — retry" state
 /// rather than an empty list (indistinguishable from "no routines yet").
 /// Mirrors the `fetchRoutesWithError` / `fetchMyPlansWithError` convention.
-export async function fetchGymRoutinesWithError(
-	limit = 100
-): Promise<{ routines: GymRoutineSummary[]; error: Error | null }> {
+export async function fetchGymRoutinesWithError(): Promise<{
+	routines: GymRoutineSummary[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { routines: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.gym_routines)
-		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at')
-		.eq('author_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	return { routines: (data ?? []) as GymRoutineSummary[], error: error ? dbError(error) : null };
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase
+			.from(TABLES.gym_routines)
+			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at')
+			.eq('author_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { routines: rows, error };
 }
 
 /// A single routine with its exercises (by position) + their planned sets (by
@@ -16532,22 +16581,21 @@ export interface MealTemplateInput {
 /// Surfaces the error so the list can show a "couldn't load — retry" state
 /// rather than an empty list (indistinguishable from "no templates yet"),
 /// mirroring `fetchGymRoutinesWithError`.
-export async function fetchMealTemplatesWithError(
-	limit = 100,
-): Promise<{ templates: MealTemplateSummary[]; error: Error | null }> {
+export async function fetchMealTemplatesWithError(): Promise<{
+	templates: MealTemplateSummary[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { templates: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.meal_templates)
-		.select('id, user_id, name, meal_slot, item_count, last_modified_at, created_at')
-		.eq('user_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	return { templates: (data ?? []) as MealTemplateSummary[], error: error ? dbError(error) : null };
-}
-
-export async function fetchMealTemplates(limit = 100): Promise<MealTemplateSummary[]> {
-	return (await fetchMealTemplatesWithError(limit)).templates;
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase
+			.from(TABLES.meal_templates)
+			.select('id, user_id, name, meal_slot, item_count, last_modified_at, created_at')
+			.eq('user_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { templates: rows as MealTemplateSummary[], error };
 }
 
 /// A single template with its items ordered by `position`. Returns null when
@@ -16766,22 +16814,21 @@ export interface RecipeInput {
 /// Saved recipes for the signed-in user, most-recently-modified first.
 /// Surfaces the error so the list can show a "couldn't load — retry" state
 /// rather than an empty list, mirroring `fetchMealTemplatesWithError`.
-export async function fetchRecipesWithError(
-	limit = 100,
-): Promise<{ recipes: RecipeSummary[]; error: Error | null }> {
+export async function fetchRecipesWithError(): Promise<{
+	recipes: RecipeSummary[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { recipes: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.recipes)
-		.select('id, user_id, name, servings, meal_slot, ingredient_count, last_modified_at, created_at')
-		.eq('user_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	return { recipes: (data ?? []) as RecipeSummary[], error: error ? dbError(error) : null };
-}
-
-export async function fetchRecipes(limit = 100): Promise<RecipeSummary[]> {
-	return (await fetchRecipesWithError(limit)).recipes;
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase
+			.from(TABLES.recipes)
+			.select('id, user_id, name, servings, meal_slot, ingredient_count, last_modified_at, created_at')
+			.eq('user_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { recipes: rows as RecipeSummary[], error };
 }
 
 /// A single recipe with its ingredients ordered by `position`. Returns null
@@ -17006,19 +17053,18 @@ export interface NutritionPlanInput {
 /// The signed-in user's authored plans, most-recently-modified first. The
 /// error is reported beside the list so "couldn't load" is never drawn as
 /// "no plans yet".
-export async function fetchNutritionPlansWithError(
-	limit = 100,
-): Promise<{ plans: NutritionPlan[]; error: Error | null }> {
+export async function fetchNutritionPlansWithError(): Promise<{
+	plans: NutritionPlan[];
+	error: Error | null;
+}> {
 	const userId = auth.user?.id;
 	if (!userId) return { plans: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.nutrition_plans)
-		.select(NUTRITION_PLAN_COLS)
-		.eq('author_id', userId)
-		.order('last_modified_at', { ascending: false })
-		.limit(limit);
-	if (error) return { plans: [], error: dbError(error) };
-	return { plans: (data ?? []).map(asNutritionPlan), error: null };
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase.from(TABLES.nutrition_plans).select(NUTRITION_PLAN_COLS).eq('author_id', userId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	return { plans: rows.map(asNutritionPlan), error };
 }
 
 /// One plan by id. `plan: null, error: null` is a genuine miss (deleted, or
@@ -18515,16 +18561,16 @@ export async function cloneSessionTemplate(templateId: string): Promise<string> 
 export async function fetchClubGymRoutineTemplatesWithError(
 	clubId: string,
 ): Promise<{ routines: (GymRoutineSummary & OfficialFlag)[]; error: Error | null }> {
-	const { data, error } = await supabase
-		.from(TABLES.gym_routines)
-		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
-		.eq('club_id', clubId)
-		.order('last_modified_at', { ascending: false });
-	if (error) {
-		console.error('fetchClubGymRoutineTemplatesWithError failed', error);
-		return { routines: [], error: dbError(error) };
-	}
-	return { routines: data ?? [], error: null };
+	const { rows, error } = await readWholeListNewestFirst((after, limit) => {
+		let q = supabase
+			.from(TABLES.gym_routines)
+			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
+			.eq('club_id', clubId);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (error) console.error('fetchClubGymRoutineTemplatesWithError failed', error);
+	return { routines: rows, error };
 }
 
 /** Publish a personal gym routine into a club-owned template. The

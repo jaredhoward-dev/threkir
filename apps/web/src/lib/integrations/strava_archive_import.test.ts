@@ -1530,7 +1530,7 @@ test('a run whose map looks lost is offered the archive\'s, with the figures it 
 		assert.equal(out.filledMaps, filled);
 		assert.deepEqual(
 			offered,
-			filled ? ['held', { startedAt: '2019-03-10T01:15:00.000Z', distanceM: 5000, durationS: 1800, elapsedS: 2400 }] : [],
+			filled ? ['held', { startedAt: '2019-03-10T01:15:00.000Z', distanceM: 5000, durationS: 1800, elapsedS: 2400, source: 'strava' }] : [],
 		);
 	}
 });
@@ -1564,5 +1564,32 @@ test('a map found corrupt while heart rate is given is put back from the same fi
 			[out.filledMaps, out.missingMaps.items.length, out.filledHeartRate],
 			online ? [1, 0, 1] : [0, 1, 1],
 		);
+	}
+});
+
+test('a run whose map was refused is named once, and not when another row gives it one', async () => {
+	const held: ExistingRun = {
+		id: 'held', source: 'strava', started_at: '2019-03-10T01:15:00+00:00', distance_m: 5000, duration_s: 1800,
+		stravaId: '1', hasTrack: false, hasAverageHeartRate: true, pendingPhotos: [],
+	};
+	const file = await zipOf({
+		'activities.csv': csv([
+			{ id: '1', file: 'activities/1.geojson' },
+			{ id: '2', file: 'activities/1.geojson', date: 'Mar 10, 2019, 1:15:20 AM' },
+		]),
+		'activities/1.geojson': TRACK,
+	});
+	for (const [answers, unfit, filled] of [
+		[['unfit', 'unfit'], ['Run 1'], 0],
+		[['unfit', true], [], 1],
+		[[false, false], [], 0],
+	] as const) {
+		const account = new Account();
+		account.others = [held];
+		const left: (boolean | 'unfit')[] = [...answers];
+		account.attachTrack = async () => left.shift()!;
+		const out = await importStravaZip(file, account);
+		assert.deepEqual([out.skipped, out.filledMaps, out.unfitMaps.items.map((f) => f.name)], [2, filled, unfit]);
+		assert.deepEqual([out.missingMaps.items.length, out.unreadableMaps.items.length, left.length], [0, 0, 0]);
 	}
 });

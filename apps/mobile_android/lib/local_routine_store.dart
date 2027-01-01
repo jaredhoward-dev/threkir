@@ -624,44 +624,23 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// clobbered by the server's copy. Newer-wins on the synced copies, mirroring
   /// [LocalGymStore.replaceFromServer].
   ///
-  /// The library fetches only the newest N routines
-  /// (`fetchGymRoutines(limit:)`), so pass that limit as [fetchLimit]. When the
-  /// returned page is full (>= limit) there may be OLDER routines the fetch
-  /// couldn't see; their lower bound is the oldest `last_modified_at` returned,
-  /// and a synced routine at or below it is preserved — its absence is "outside
-  /// the fetch window", not a server-side deletion. With no [fetchLimit] this is a
-  /// full replace — correct only when the caller fetched the COMPLETE set.
+  /// The answer has to be all of them: a synced one it lacks is dropped.
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
-        serverRoutines, {
-    int? fetchLimit,
-  }) async {
+        serverRoutines,
+  ) async {
     requireInitialised('replaceFromServer');
-    await takeAnswer(() => _takePage(serverRoutines, fetchLimit));
+    await takeAnswer(() => _takeRoutines(serverRoutines));
   }
 
-  Future<void> _takePage(
+  Future<void> _takeRoutines(
     List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
         serverRoutines,
-    int? fetchLimit,
   ) async {
-    DateTime? windowStart;
-    if (fetchLimit != null && serverRoutines.length >= fetchLimit) {
-      windowStart = startOfFullPage([
-        for (final r in serverRoutines)
-          parseServerTimestamp(r.routine['last_modified_at']),
-      ]);
-    }
-    // A routine the page holds is taken from it: a change made elsewhere brings
-    // one held here from before the bound back into it.
-    final inPage = {for (final r in serverRoutines) r.routine['id']};
     final preserved = <String, StoredRoutine>{};
     final syncedLocal = <String, StoredRoutine>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
-        preserved[entry.key] = entry.value;
-      } else if (!inPage.contains(entry.key) &&
-          outsideFetchWindow(entry.value.lastModifiedAt, windowStart, null)) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
@@ -689,7 +668,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         );
       }
     }
-    installAnswer(next, preserved, whole: windowStart == null);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

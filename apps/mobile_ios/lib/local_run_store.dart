@@ -1427,6 +1427,19 @@ class LocalRunStore extends ChangeNotifier {
   /// written, because the run is no longer on this phone.
   Future<bool> update(Run updated) => _serialised(() => _update(updated));
 
+  /// Apply [change] to the run as the store has it when the write's turn comes,
+  /// and answer with what was stored. A page holds the run from when it opened,
+  /// so [update] with that copy puts back whatever a sync has changed since
+  /// (decisions § 3697). [shown] is used only for a stored copy that cannot be
+  /// read. Null, and nothing written, when the store no longer holds the run.
+  Future<Run?> edit(Run shown, Run Function(Run stored) change) =>
+      _serialised(() async {
+        if (!_hasRunFile(shown.id)) await _catchUpMoved();
+        final id = currentRunId(shown.id);
+        if (!await _update(change(await _runByIdRaw(id) ?? shown))) return null;
+        return _runByIdRaw(id);
+      });
+
   /// Point [owner]'s runs, and those nobody has signed in for yet, at [to]
   /// where they name the route [from], which now has that id. One the server
   /// holds gets the link as a pending edit. Asking twice changes nothing.
@@ -2923,12 +2936,14 @@ class LocalRunStore extends ChangeNotifier {
 
   bool isQueuedImport(String runId) => _importQueue.contains(runId);
 
-  /// Up to [limit] queued imports with their tracks, newest first, skipping
-  /// [except]. Read from disk and not kept.
+  /// Up to [limit] queued imports with their tracks, oldest first, skipping
+  /// [except]. Read from disk and not kept. The server announces a record by
+  /// what it holds when the run lands, so last week's run sent ahead of the
+  /// faster ones of other years was announced as one.
   Future<List<Run>> loadQueuedImports(int limit,
       {Set<String> except = const {}}) async {
     final out = <Run>[];
-    for (final s in _summaries.toList()) {
+    for (final s in _summaries.reversed.toList()) {
       if (out.length >= limit) break;
       if (!_importQueue.contains(s.id) ||
           _blocked.containsKey(s.id) ||

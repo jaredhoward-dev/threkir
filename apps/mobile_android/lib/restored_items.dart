@@ -138,29 +138,20 @@ class RestoredItems {
   ) async {
     switch (item.kind) {
       case DeletedItemKind.food:
-        final at = item.itemDate;
-        if (at == null) return false;
         final store = await _foodStore();
         final mark = store.accountMark();
-        final rows = await api.fetchFoodLog(
-          from: at,
-          to: at.add(const Duration(seconds: 1)),
+        final rows = await api.fetchFoodLogByIds([item.id]);
+        if (rows.isEmpty || !sameReader()) return false;
+        final json = rows.single.toJson();
+        await store.installRestored(
+          StoredFood(
+            row: json,
+            syncState: SyncState.synced,
+            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+          ),
+          mark: mark,
         );
-        for (final row in rows) {
-          if (row.id != item.id) continue;
-          if (!sameReader()) return false;
-          final json = row.toJson();
-          await store.installRestored(
-            StoredFood(
-              row: json,
-              syncState: SyncState.synced,
-              lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-            ),
-            mark: mark,
-          );
-          return true;
-        }
-        return false;
+        return true;
       case DeletedItemKind.gymWorkout:
         final store = await _gymStore();
         final shown =

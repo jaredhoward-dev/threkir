@@ -468,6 +468,33 @@ class _ThrowingSettingsSync extends SettingsSyncService {
   }
 }
 
+/// The server holds a newer window than the one being saved.
+class _KeptSettingsSync extends SettingsSyncService {
+  _KeptSettingsSync(Preferences prefs) : super(preferences: prefs);
+  final _KeptService _kept = _KeptService();
+
+  @override
+  bool get synced => true;
+
+  @override
+  SettingsService? get service => _kept;
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) async {
+    _kept.minutes = 60;
+    throw const SettingsNotAppliedException(['safety_overdue_minutes']);
+  }
+}
+
+class _KeptService extends SettingsService {
+  _KeptService() : super(deviceId: 'd', platform: 'android');
+  int? minutes;
+
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      key == 'safety_overdue_minutes' ? minutes as T? : fallback;
+}
+
 Future<_ThrowingSettingsSync> _throwingSync() async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
@@ -1271,6 +1298,34 @@ void main() {
           reason: 'a rejected escalation window must not read as configured');
       expect(find.textContaining('Could not save setting'), findsOneWidget);
 
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('when the server kept another window the dropdown shows that one',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsSafetyScreen(
+              api: null, settingsSync: _KeptSettingsSync(prefs)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byType(DropdownButton<int?>));
+      await tester.tap(find.byType(DropdownButton<int?>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('30 min').last);
+      await tester.pumpAndSettle();
+
+      expect(
+          tester.widget<DropdownButton<int?>>(find.byType(DropdownButton<int?>))
+              .value,
+          60);
+      expect(find.textContaining('Could not save setting'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
     });
 

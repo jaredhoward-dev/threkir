@@ -1,5 +1,5 @@
 -- Pins `structure_from` of apply_plan_adjustment (migrations 20280731100200
--- and 20280806100000, issue #1753): a day that takes over a missed key
+-- and 20280806100000, issue #1753; 20280816100000 for the eased week): a day that takes over a missed key
 -- session gets that session's own targets, read from the stored row and never
 -- from the call; a shorter day gets fewer of its repeats or less of its
 -- steady distance, and stays easy when too little fits; the record
@@ -8,7 +8,7 @@
 -- take one without becoming a key session (22023).
 
 begin;
-select plan(47);
+select plan(79);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -463,6 +463,165 @@ select is(
   pg_temp.steps('01'),
   'and so are harder steps: the day holds the missed session''s own'
 );
+
+-- ── Back from a pause, an eased key session keeps its steps ─────────────────
+-- Gives 05 a session and forgets the eases before, which would leave it out.
+reset role;
+create function pg_temp.session(p_kind text, p_m numeric, p_steps text) returns void
+language plpgsql security definer as $$
+begin
+  delete from public.plan_adjustments where trigger = 'pause_return';
+  update public.plan_workouts set kind = p_kind::public.workout_kind, target_distance_m = p_m,
+    target_duration_seconds = 3300, pace_zone = 'I', target_pace_sec_per_km = 270, target_pace_tolerance_sec = 5,
+    target_hr_min_bpm = 150, target_hr_max_bpm = 165, target_rpe_min = 6, target_rpe_max = 7,
+    structure = p_steps::jsonb
+  where id = 'd3add3ad-0000-0000-0000-000000000005';
+end;
+$$;
+set local role authenticated;
+create function pg_temp.ease(p_kind0 text, p_m0 numeric, p_kind1 text, p_m1 numeric) returns uuid language sql as $$
+  select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'pause_return', 0, 'w0-eased',
+    jsonb_build_array(pg_temp.ch('05', 2, p_kind0, p_m0, p_kind1, p_m1) || '{"reason":"ramp_after_pause"}'));
+$$;
+create function pg_temp.keep() returns int language sql as $$
+  select revert_plan_adjustment((select id from plan_adjustments where occurrence_key = 'w0-eased'));
+$$;
+create temp table padj_steps on commit drop as select
+  '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":270,"recovery_distance_m":400,"recovery_pace":"jog"},"cooldown":{"distance_m":1500,"pace":"easy"}}'::text as reps;
+grant select on padj_steps to authenticated;
+
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select isnt(pg_temp.ease('interval', 10000, 'interval', 8500), null, 'an interval day is eased after a pause');
+select is(pg_temp.shape('05'), '2:interval:7200.00:-:I:270:5:150-165:6-7',
+  'it keeps its paces and runs what the kept repeats add up to');
+select is(pg_temp.steps('05'), (select jsonb_set(reps::jsonb, '{repeats,count}', '3') from padj_steps),
+  'with three of its five repeats');
+select is(
+  (select (pa.changes->0->'after'->>'target_distance_m')::numeric from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  7200::numeric, 'and the record of the eased day holds that distance');
+select is(pg_temp.keep(), 1, 'Keep the original week puts the eased session back');
+select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:150-165:6-7', 'at its own distance and time');
+select is(pg_temp.steps('05'), (select reps::jsonb from padj_steps), 'with all five repeats');
+
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select isnt(pg_temp.ease('interval', 10000, 'interval', 5000), null, 'a released app halves the day after a layoff');
+select is(pg_temp.shape('05') || ' ' || coalesce(pg_temp.steps('05')::text, 'no steps'),
+  '2:easy:5000.00:-:-:-:-:---:--- no steps',
+  'a day too short for its session is an easy run of that distance, without the interval pace');
+select is(
+  (select pa.changes->0->'after'->>'kind' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  'easy', 'and the record says so');
+select is(pg_temp.keep(), 1, 'it can be put back');
+select is(pg_temp.shape('05') || ' ' || (pg_temp.steps('05')->'repeats'->>'count'),
+  '2:interval:10000.00:3300:I:270:5:150-165:6-7 5', 'as the whole session it was');
+
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select isnt(pg_temp.ease('interval', 10000, 'easy', 5000), null, 'a day the app already made easy is taken as sent');
+
+-- The engine's own figure for the same session (plan_auto_adjust.test.ts).
+select pg_temp.session('tempo', 8046.72,
+  '{"warmup":{"distance_m":1609.34,"pace":"easy"},"repeats":{"count":3,"distance_m":1609.34,"pace_sec_per_km":240},"cooldown":{"distance_m":1609.34,"pace":"easy"}}');
+select pg_temp.ease('tempo', 8046.72, 'tempo', 6800);
+select is(pg_temp.shape('05') || ' ' || (pg_temp.steps('05')->'repeats'->>'count'),
+  '2:tempo:6437.37:-:I:270:5:150-165:6-7 2', 'a session in miles is cut as the engine cuts it');
+
+select pg_temp.session('tempo', 8000, null);
+select pg_temp.ease('tempo', 8000, 'tempo', 6800);
+select is(pg_temp.shape('05'), '2:tempo:6800.00:-:I:270:5:150-165:6-7', 'a tempo with no steps runs the eased distance');
+
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 8500);
+reset role;
+update plan_workouts set structure = jsonb_set(structure, '{repeats,count}', '4')
+ where id = 'd3add3ad-0000-0000-0000-000000000005';
+set local role authenticated;
+select is(pg_temp.keep(), 0, 'steps changed since are the runner''s and are not replaced');
+select is(pg_temp.steps('05')->'repeats'->>'count', '4', 'so they stay');
+
+-- A day that became easy and that the runner has given a target of their own.
+create function pg_temp.edit(p_set text) returns void language plpgsql security definer as $$
+begin
+  execute 'update public.plan_workouts set ' || p_set || ' where id = ''d3add3ad-0000-0000-0000-000000000005''';
+end;
+$$;
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.edit('target_pace_sec_per_km = 360');
+select is(pg_temp.keep(), 0, 'a pace set since on the easy day is the runner''s and is not replaced');
+select is(pg_temp.shape('05'), '2:easy:5000.00:-:-:360:-:---:---', 'so the day stays as they left it');
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.edit('target_hr_min_bpm = 120, target_hr_max_bpm = 135');
+select is(pg_temp.keep(), 0, 'nor is a heart rate');
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.edit('target_rpe_min = 2, target_rpe_max = 3');
+select is(pg_temp.keep(), 0, 'nor an effort');
+
+-- Heart-rate prescription switched off between the ease and the put back.
+reset role;
+create function pg_temp.hr_flag(p_on boolean) returns void language sql security definer as $$
+  update private.feature_flags set enabled = p_on where name = 'hr_prescription';
+$$;
+set local role authenticated;
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select pg_temp.hr_flag(false);
+select is(pg_temp.keep(), 1, 'with heart-rate prescription off the session still goes back');
+select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:---:6-7', 'without its heart-rate targets');
+select pg_temp.hr_flag(true);
+
+-- A missed session that has targets is taken by a day while it is off.
+reset role;
+update plan_workouts set kind = 'easy', target_distance_m = 8000, target_duration_seconds = null, structure = null,
+  pace_zone = null, target_pace_sec_per_km = null, target_pace_tolerance_sec = null,
+  target_hr_min_bpm = null, target_hr_max_bpm = null, target_rpe_min = null, target_rpe_max = null
+ where id = 'd3add3ad-0000-0000-0000-000000000003';
+select pg_temp.hr_flag(false);
+set local role authenticated;
+select lives_ok($$
+  select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_session', 0, 'w0-hr-off',
+    jsonb_build_array(pg_temp.ch('03', 0, 'easy', 8000, 'tempo', 8000, pg_temp.src('01')))) $$,
+  'a missed session with heart-rate targets can be moved while prescription is off');
+select is(pg_temp.shape('03'), '0:tempo:8000.00:2400:T:300:10:---:6-7', 'and arrives without them');
+select pg_temp.hr_flag(true);
+
+-- Consent withdrawn between the ease and the put back.
+select pg_temp.session('interval', 10000, reps) from padj_steps;
+select pg_temp.ease('interval', 10000, 'interval', 5000);
+select is((select pa.changes->0->'restore'->>'target_hr_max_bpm' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  '165', 'the record holds the heart-rate targets while consent stands');
+create temp table padj_kept on commit drop as
+  select changes #- '{0,restore,target_hr_min_bpm}' #- '{0,restore,target_hr_max_bpm}' as changes
+  from plan_adjustments where occurrence_key = 'w0-eased';
+select withdraw_health_data_consent();
+select is((select string_agg(pa.changes::text, ' ') from plan_adjustments pa
+           where pa.changes::text ~ '_bpm": *[0-9]'), null, 'withdrawing it leaves none in any record');
+select is((select pa.changes #- '{0,restore,target_hr_min_bpm}' #- '{0,restore,target_hr_max_bpm}'
+           from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  (select changes from padj_kept), 'and nothing else of the record changes');
+-- A target left in the record all the same, so the put back decides alone.
+reset role;
+update plan_adjustments set changes = jsonb_set(jsonb_set(changes,
+  '{0,restore,target_hr_min_bpm}', '150'), '{0,restore,target_hr_max_bpm}', '165')
+ where occurrence_key = 'w0-eased';
+set local role authenticated;
+select is(pg_temp.keep(), 1, 'a session whose heart-rate targets may no longer be stored still goes back');
+select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:---:6-7', 'without them');
+
+-- What a withdrawal before migration 20280816110000 left behind.
+reset role;
+update plan_adjustments set changes = jsonb_set(changes, '{0,restore,target_hr_max_bpm}', '165')
+ where occurrence_key = 'w0-eased';
+select private.erase_values_held_without_consent();
+select is((select string_agg(pa.changes::text, ' ') from plan_adjustments pa
+           where pa.changes::text ~ '_bpm": *[0-9]'), null, 'the clean-up clears a target held without consent');
+update user_profiles set health_data_consent_at = now() where id = 'ad4ad4ad-0000-0000-0000-000000000001';
+update plan_adjustments set changes = jsonb_set(changes, '{0,restore,target_hr_max_bpm}', '165')
+ where occurrence_key = 'w0-eased';
+select private.erase_values_held_without_consent();
+select is((select pa.changes->0->'restore'->>'target_hr_max_bpm' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  '165', 'and keeps one held with it');
 
 select * from finish();
 rollback;

@@ -63,6 +63,13 @@ export interface RunFigures {
 	elapsedS?: number | null;
 }
 
+/// The figures an import states for a track, and the service whose file it is.
+export interface RecordedFigures extends RunFigures {
+	source: 'strava' | 'garmin';
+	/// Other distances the same file gives, as a TCX has the watch's and its line's.
+	otherDistancesM?: number[];
+}
+
 /// Room for a figure rounded elsewhere; a crop worth hiding moves it by more.
 const FIGURES_TOLERANCE_M = 10;
 
@@ -97,32 +104,49 @@ export function trackWithinRun(track: readonly MeasuredPoint[], figures: RunFigu
 	return (track.at(-1)?.distM ?? metres) <= figures.distanceM + FIGURES_TOLERANCE_M;
 }
 
+/// A run as the account has it, with the distance it came with when that was
+/// recomputed here.
+interface StoredFigures {
+	source: string;
+	started_at: string;
+	duration_s: number | null;
+	distances_m: (number | null)[];
+}
+
+/// Whether [run] still starts, lasts and measures what [from] states.
+function hasFigures(run: StoredFigures, from: RecordedFigures): boolean {
+	return (
+		Math.abs(Date.parse(run.started_at) - Date.parse(from.startedAt)) < 1000 &&
+		Math.abs((run.duration_s ?? 0) - from.durationS) <= 1 &&
+		[from.distanceM, ...(from.otherDistancesM ?? [])].some((stated) =>
+			run.distances_m.some((m) => m !== null && Math.abs(m - stated) <= FIGURES_TOLERANCE_M),
+		)
+	);
+}
+
 /// Whether [track] may be the map of a run that has none, or has lost it.
 /// Cropping an activity on Strava rewrites the track and its figures and leaves
 /// no other mark (decisions § 3412), and an archive downloaded before it holds
 /// the part the runner took off. So for a run from Strava the figures the track
-/// came with, when an import states them, must still be the run's, and the
-/// track itself must lie within them. A run from elsewhere cannot be cropped.
-export function mapFitsRun(
-	run: { source: string; started_at: string; duration_s: number | null; distances_m: (number | null)[] },
-	track: readonly MeasuredPoint[],
-	from?: RunFigures,
-): boolean {
+/// came with, when Strava states them, must still be the run's, and the track
+/// itself must lie within them. Another service's figures were never this run's,
+/// so its track has to lie within the run's own. A run from elsewhere cannot be
+/// cropped.
+export function mapFitsRun(run: StoredFigures, track: readonly MeasuredPoint[], from?: RecordedFigures): boolean {
 	if (run.source !== 'strava') return true;
-	const metres = run.distances_m.filter((m) => m !== null);
-	if (!from) {
-		return trackWithinRun(track, {
-			startedAt: run.started_at,
-			distanceM: Math.max(0, ...metres),
-			durationS: run.duration_s ?? 0,
-		});
-	}
-	return (
-		Math.abs(Date.parse(run.started_at) - Date.parse(from.startedAt)) < 1000 &&
-		Math.abs((run.duration_s ?? 0) - from.durationS) <= 1 &&
-		metres.some((m) => Math.abs(m - from.distanceM) <= FIGURES_TOLERANCE_M) &&
-		trackWithinRun(track, from)
-	);
+	if (from?.source === 'strava') return hasFigures(run, from) && trackWithinRun(track, from);
+	return trackWithinRun(track, {
+		startedAt: run.started_at,
+		distanceM: Math.max(0, ...run.distances_m.filter((m) => m !== null)),
+		durationS: run.duration_s ?? 0,
+	});
+}
+
+/// Whether [track] may stand in for a map the run has lost. Besides fitting,
+/// a run from the service the file is from must still have the file's figures:
+/// one edited here since is not repaired.
+export function mapMayBePutBack(run: StoredFigures, track: readonly MeasuredPoint[], from: RecordedFigures): boolean {
+	return mapFitsRun(run, track, from) && (run.source !== from.source || hasFigures(run, from));
 }
 
 /// The fewest bytes a gzipped track can have: an empty gzip stream is 20.

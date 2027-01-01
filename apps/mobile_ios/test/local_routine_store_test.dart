@@ -247,66 +247,21 @@ void main() {
     }
   });
 
-  test('a count-windowed fetch (fetchLimit) preserves synced routines older '
-      'than the returned page', () async {
-    final f = await _store('fetch_limit');
-    try {
-      await f.store.replaceFromServer([
-        _server('old', title: 'January', lastModifiedAt: DateTime.utc(2026, 1, 1)),
-        _server('new', title: 'June', lastModifiedAt: DateTime.utc(2026, 6, 1)),
-      ]);
-      // A later "newest N" hydrate returns a FULL page (limit 1) of only the
-      // newest routine — the older one is outside the fetch window.
-      await f.store.replaceFromServer(
-        [_server('new', title: 'June', lastModifiedAt: DateTime.utc(2026, 6, 1))],
-        fetchLimit: 1,
-      );
-      expect(f.store.byId('old'), isNotNull);
-      expect(f.store.byId('new'), isNotNull);
-      final reopened = LocalRoutineStore();
-      await reopened.init(overrideDirectory: f.dir);
-      expect(reopened.byId('old'), isNotNull);
-    } finally {
-      f.dir.deleteSync(recursive: true);
-    }
-  });
-
-  test('a full page keeps routines changed at the same moment as its last one',
-      () async {
-    final f = await _store('fetch_limit_edge');
-    try {
-      final edge = DateTime.utc(2026, 5, 1);
-      await f.store.replaceFromServer([
-        for (final id in ['listed', 'cut-off'])
-          _server(id, title: id, lastModifiedAt: edge),
-        _server('gone', title: 'May', lastModifiedAt: DateTime.utc(2026, 5, 2)),
-      ]);
-      await f.store.replaceFromServer([
-        _server('new', title: 'June', lastModifiedAt: DateTime.utc(2026, 6, 1)),
-        _server('listed', title: 'listed', lastModifiedAt: edge),
-      ], fetchLimit: 2);
-      expect(f.store.rowsById.keys,
-          unorderedEquals(['new', 'listed', 'cut-off']));
-    } finally {
-      f.dir.deleteSync(recursive: true);
-    }
-  });
-
-  test('a partial page (count below fetchLimit) is still a full replace',
-      () async {
-    final f = await _store('partial_page');
+  test('a synced routine the answer lacks goes, however old', () async {
+    final f = await _store('complete');
     try {
       await f.store.replaceFromServer([
         _server('old', lastModifiedAt: DateTime.utc(2026, 1, 1)),
         _server('new', lastModifiedAt: DateTime.utc(2026, 6, 1)),
       ]);
-      await f.store.replaceFromServer(
-        [_server('new', lastModifiedAt: DateTime.utc(2026, 6, 1))],
-        fetchLimit: 100,
-      );
-      expect(f.store.byId('old'), isNull,
-          reason: 'a sub-limit page is the full set; deletion propagates');
-      expect(f.store.byId('new'), isNotNull);
+      await f.store.replaceFromServer([
+        _server('new', lastModifiedAt: DateTime.utc(2026, 6, 1)),
+      ]);
+      final reopened = LocalRoutineStore();
+      await reopened.init(overrideDirectory: f.dir);
+      for (final store in [f.store, reopened]) {
+        expect(store.rowsById.keys, ['new']);
+      }
     } finally {
       f.dir.deleteSync(recursive: true);
     }

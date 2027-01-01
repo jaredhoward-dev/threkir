@@ -28,14 +28,36 @@ const _tempoSteps = {
   'steady': {'distance_m': 8000, 'pace_sec_per_km': 300},
 };
 
+const _repeatSteps = {
+  'warmup': {'distance_m': 1500, 'pace': 'easy'},
+  'repeats': {
+    'count': 5,
+    'distance_m': 700,
+    'pace_sec_per_km': 240,
+    'recovery_distance_m': 300,
+    'recovery_pace': 'jog',
+  },
+  'cooldown': {'distance_m': 1500, 'pace': 'easy'},
+};
+
 /// A Wednesday; the long run of the Sunday before was missed.
 final DateTime _today = DateTime(2026, 3, 11);
 final DateTime _start = DateTime(2026, 2, 23);
 
 class _Training extends TrainingService {
-  _Training({this.coachId, this.missAnswered = false, this.lastPause});
+  _Training({
+    this.coachId,
+    this.missAnswered = false,
+    this.missedDays = false,
+    this.lastPause,
+    this.tempoSteps = _tempoSteps,
+  });
+  final Map<String, Object?> tempoSteps;
   final String? coachId;
   final bool missAnswered;
+
+  /// An easy run missed yesterday as well as the long run.
+  final bool missedDays;
   final ({DateTime startedAt, DateTime endedAt})? lastPause;
   int fetches = 0;
 
@@ -100,13 +122,22 @@ class _Training extends TrainingService {
           manuallyCompleted: false,
           missedAckAt: missAnswered ? _today : null,
         ),
+        if (missedDays)
+          PlanWorkoutRow(
+            id: 'missed-easy',
+            weekId: 'w2',
+            scheduledDate: DateTime(2026, 3, 10),
+            kind: 'easy',
+            targetDistanceM: 5000,
+            manuallyCompleted: false,
+          ),
         PlanWorkoutRow(
           id: 'tempo',
           weekId: 'w2',
           scheduledDate: DateTime(2026, 3, 12),
           kind: 'tempo',
           targetDistanceM: 8000,
-          structure: _tempoSteps,
+          structure: tempoSteps,
           manuallyCompleted: false,
         ),
         PlanWorkoutRow(
@@ -301,15 +332,21 @@ Future<_Pumped> _pump(
   bool openMakeUp = false,
   PlanReview? openReview,
   bool missAnswered = false,
+  bool missedDays = false,
   String? coachId,
   _Coaches? coaches,
   ({DateTime startedAt, DateTime endedAt})? lastPause,
+  Map<String, Object?> tempoSteps = _tempoSteps,
 }) async {
   tester.view.physicalSize = const Size(420, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final training = _Training(
-      coachId: coachId, missAnswered: missAnswered, lastPause: lastPause);
+      coachId: coachId,
+      missAnswered: missAnswered,
+      missedDays: missedDays,
+      lastPause: lastPause,
+      tempoSteps: tempoSteps);
   var isPro = pro;
   final l10n = await AppLocalizations.delegate.load(const Locale('en'));
   final pumped = _Pumped(l10n, training);
@@ -402,6 +439,23 @@ void main() {
     expect(
         find.text(p.l10n.planAdjustLineChanged(
             'Sat, Mar 14', 'Easy 6.0 km', 'Easy 4.0 km')),
+        findsOneWidget);
+  });
+
+  testWidgets('several missed days, with the real engine: the first session '
+      'back is easy and the card says why', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api,
+        pro: true, realEngine: true, missedDays: true);
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(api.applies.single.trigger, AutoAdjustTrigger.missedDays);
+    expect(find.text(p.l10n.planAdjustWhyMissedDays), findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Thu, Mar 12', 'Tempo 8.0 km', 'Easy 8.0 km')),
         findsOneWidget);
   });
 
@@ -704,6 +758,64 @@ void main() {
     expect(p.inputs.last.easeReturn, isFalse);
     expect(p.inputs.last.pause?.untilIso, '2026-03-06');
     expect(api.applyCalls, greaterThan(0));
+  });
+
+  testWidgets('back from a layoff: the card says why, and a tempo too short for '
+      'its repeats is an easy run', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api,
+        pro: true,
+        realEngine: true,
+        tempoSteps: _repeatSteps,
+        lastPause: (
+          startedAt: DateTime(2026, 2, 5, 9),
+          endedAt: DateTime(2026, 3, 11, 7),
+        ));
+    await pumpUntil(tester, () => tester.any(_card),
+        describe: 'the adjustment card');
+    await _settle(tester);
+
+    expect(api.applies.single.trigger, AutoAdjustTrigger.pauseReturn);
+    expect(find.text(p.l10n.planAdjustWhyPauseReturn), findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Thu, Mar 12', 'Tempo 8.0 km', 'Easy 4.0 km')),
+        findsOneWidget);
+    expect(
+        find.text(p.l10n.planAdjustLineChanged(
+            'Sun, Mar 15', 'Long run 14.0 km', 'Long run 7.0 km')),
+        findsOneWidget);
+
+    await tester.tap(_keep);
+    await pumpUntil(tester, () => !tester.any(_card),
+        describe: 'the card to go');
+    await _settle(tester);
+    expect(api.reverts, ['adj-1']);
+    expect(api.applyCalls, 1, reason: 'the week put back is not eased again');
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('free, back from a pause: the line names the session as the '
+      'repeats that fit make it', (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api,
+        pro: false,
+        realEngine: true,
+        tempoSteps: _repeatSteps,
+        lastPause: (
+          startedAt: DateTime(2026, 2, 28, 9),
+          endedAt: DateTime(2026, 3, 11, 7),
+        ));
+    await pumpUntil(tester, () => tester.any(_freeLine),
+        describe: 'the free runner line');
+    await _settle(tester);
+
+    expect(
+        find.text(p.l10n.planAdjustFreeLine('Thu, Mar 12 · Tempo 8.0 km',
+            'Thu, Mar 12 · Tempo 6.0 km', 2)),
+        findsOneWidget);
+    expect(_card, findsNothing);
+    expect(api.applyCalls, 0);
   });
 
   testWidgets('a plan never resumed gives the engine no pause', (tester) async {

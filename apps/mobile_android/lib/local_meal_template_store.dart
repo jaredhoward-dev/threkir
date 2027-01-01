@@ -238,31 +238,23 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   /// copy. Newer-wins on the synced copies, mirroring
   /// [LocalRoutineStore.replaceFromServer].
   ///
-  /// The read stops at the newest hundred. When it was full, [windowStart] is
-  /// where it ends ([startOfFullPage]): templates last changed before that may be
-  /// past it, so they are kept. Null says this is all of them.
+  /// The answer has to be all of them: a synced one it lacks is dropped.
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> template, List<StoredMealTemplateItem> items})>
-        serverTemplates, {
-    DateTime? windowStart,
-  }) async {
+        serverTemplates,
+  ) async {
     requireInitialised('replaceFromServer');
-    await takeAnswer(() => _takeTemplates(serverTemplates, windowStart));
+    await takeAnswer(() => _takeTemplates(serverTemplates));
   }
 
   Future<void> _takeTemplates(
     List<({Map<String, dynamic> template, List<StoredMealTemplateItem> items})>
         serverTemplates,
-    DateTime? windowStart,
   ) async {
-    final inPage = {for (final t in serverTemplates) t.template['id']};
     final preserved = <String, StoredMealTemplate>{};
     final syncedLocal = <String, StoredMealTemplate>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
-        preserved[entry.key] = entry.value;
-      } else if (!inPage.contains(entry.key) &&
-          outsideFetchWindow(entry.value.lastModifiedAt, windowStart, null)) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
@@ -290,7 +282,7 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
         );
       }
     }
-    installAnswer(next, preserved, whole: windowStart == null);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:api_client/api_client.dart'
+    show SettingsNotAppliedException, zonesChanged, zonesFromKey;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -72,6 +74,9 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // that were never read.
   bool _zonesRead = false;
   bool _readFailed = false;
+  // The list [_zones] was edited from: a save sends both, so the server
+  // changes only the zones edited here.
+  List<PrivacyZone> _from = [];
   // Web's default, inside the 100-1000 m range both platforms offer.
   double _draftRadius = 250;
   // Zones saved under the floor when this app offered 50 m, read as the
@@ -158,7 +163,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       return;
     }
     if (!_onPhoneOnly || _saving || _zonesQueued()) return;
-    setState(() => _onPhoneOnly = false);
+    setState(() {
+      _onPhoneOnly = false;
+      // What waited has been sent, and the server may have kept more zones.
+      if (!_dirty) _loadZones();
+    });
   }
 
   @override
@@ -184,12 +193,15 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       _raisedToFloor = stored
           .where((z) => effectiveZoneRadius(z) != z.radiusM)
           .length;
-      _zones = [
+      _zones = _from = [
         for (final z in stored)
           PrivacyZone(lat: z.lat, lng: z.lng, radiusM: effectiveZoneRadius(z)),
       ];
     }
   }
+
+  static List<Map<String, dynamic>> _stored(List<PrivacyZone> zones) =>
+      [for (final z in zones) z.toJson()];
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
@@ -204,24 +216,44 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       _saveFailure = null;
     });
     var earlierListStored = false;
+    var sent = _zones;
     try {
       while (true) {
         // Every edit replaces the list, so a later one is a different object.
-        final sent = _zones;
+        sent = _zones;
         await s.updateUniversal({
-          privacyZonesKey: sent.map((z) => z.toJson()).toList(),
+          privacyZonesKey: _stored(sent),
+          zonesFromKey: _stored(_from),
         });
+        _from = sent;
         if (!mounted) return;
         if (identical(_zones, sent)) break;
         earlierListStored = true;
       }
       _dirty = false;
+      _loadZones();
       _onPhoneOnly = s.isUniversalQueued(privacyZonesKey);
       // Queued is said by the line under Save, which stays.
       if (!_onPhoneOnly) showTopBanner(context, l10n.privacyZonesSaved);
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
+      if (e is SettingsNotAppliedException) {
+        final drawn = _zones;
+        _loadZones();
+        _onPhoneOnly = _zonesQueued();
+        if (identical(drawn, sent)) {
+          _dirty = false;
+        } else {
+          // Changed while the save was out: that stays, over what the server
+          // holds.
+          _zones = [
+            for (final z in zonesChanged(
+                _stored(_from), _stored(sent), _stored(drawn)))
+              PrivacyZone.fromJson((z as Map).cast<String, dynamic>()),
+          ];
+        }
+      }
       final why = friendlyError(l10n, e);
       _saveFailure = earlierListStored
           ? l10n.privacyZonesLatestChangeNotSaved(why)

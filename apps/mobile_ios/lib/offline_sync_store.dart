@@ -1355,11 +1355,14 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// A [change] that makes a row where there is none needs the [mark] of what
   /// it was made from, and throws when the account has signed out since. One
   /// that only alters a row needs none: a sign-out takes the row away.
+  ///
+  /// [promise] is for a [change] that makes a tombstone, as in [deleteRow].
   @protected
   Future<S?> changeRow(
     String id,
     S? Function(S? existing) change, {
     AccountMark? mark,
+    DeletePromise? promise,
   }) {
     requireInitialised('changeRow');
     return _serialised(() async {
@@ -1384,6 +1387,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             continue;
           }
         }
+        if (promise != null) store._promises[id] = promise;
         await store._persistRow(next);
         await store._persistIndex();
         store.notifyListeners();

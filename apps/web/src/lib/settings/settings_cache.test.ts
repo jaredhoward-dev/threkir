@@ -202,10 +202,16 @@ function runCacheContract(name: string, factory: () => PrefsCache): void {
 		cache.markSent('user-a', 'device-1', Array.from({ length: SENT_RECORD_MAX }, (_, i) => `n${i}`));
 		assert.equal(cache.readSent('user-a', 'device-1').length, SENT_RECORD_MAX);
 		assert.equal(cache.readSent('user-a', 'device-1')[0], 'n0');
+		cache.markSent('user-a', 'device-1', ['kept-other'], ['privacy_default']);
+		cache.markSent('user-b', 'device-1', ['kept-b'], ['locale']);
+		assert.deepEqual(cache.readNotApplied('user-a', 'device-1', 'kept-other'), ['privacy_default']);
+		assert.deepEqual(cache.readNotApplied('user-a', 'device-1', 'n0'), []);
 		cache.markSent('user-b', 'device-1', ['b']);
 		cache.dropUser('user-a');
 		assert.deepEqual(cache.readSent('user-a', 'device-1'), []);
-		assert.deepEqual(cache.readSent('user-b', 'device-1'), ['b']);
+		assert.deepEqual(cache.readSent('user-b', 'device-1'), ['kept-b', 'b']);
+		assert.deepEqual(cache.readNotApplied('user-a', 'device-1', 'kept-other'), []);
+		assert.deepEqual(cache.readNotApplied('user-b', 'device-1', 'kept-b'), ['locale']);
 	});
 
 	test(`${name}: dropUser clears every entry for that user, leaves others`, () => {
@@ -378,6 +384,126 @@ test('LocalStoragePrefsCache: setItem throw is swallowed (quota / private-mode l
 	// And the subsequent read returns null (the write was lost), which
 	// just forces a network round-trip on the next loadSettings.
 	assert.equal(cache.readUniversal('user-a'), null);
+});
+
+test('LocalStoragePrefsCache: every waiting change has a storage key of its own', () => {
+	const storage = makeStorageStub();
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const [a, b] = [new LocalStoragePrefsCache(), new LocalStoragePrefsCache()];
+	a.appendPending('u', 'd', { id: 'one', isDevice: false, changes: { a: 1 } });
+	// Two tabs add a change at once: both have read the queue before either
+	// writes. Under one shared key the second write drops the first's change.
+	const real = storage.setItem.bind(storage);
+	let crossed = false;
+	storage.setItem = (k, v) => {
+		if (!crossed) {
+			crossed = true;
+			b.appendPending('u', 'd', { id: 'two', isDevice: false, changes: { b: 2 } });
+		}
+		real(k, v);
+	};
+	a.appendPending('u', 'd', { id: 'three', isDevice: false, changes: { c: 3 } });
+	assert.deepEqual(new Set(a.readPending('u', 'd').map((c) => c.id)), new Set(['one', 'two', 'three']));
+	assert.equal(a.readPending('u', 'd')[0].id, 'one');
+});
+
+test('LocalStoragePrefsCache: a change put back takes its place, and the others are not rewritten', () => {
+	const storage = makeStorageStub();
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const cache = new LocalStoragePrefsCache();
+	for (const id of ['a', 'b', 'c']) cache.appendPending('u', 'd', { id, isDevice: false, changes: { [id]: 1 } });
+	const written: string[] = [];
+	const real = storage.setItem.bind(storage);
+	storage.setItem = (k, v) => {
+		written.push(k);
+		real(k, v);
+	};
+	const between = { id: 'x', isDevice: false, changes: { x: 1 } };
+	cache.updatePending('u', 'd', (q) => [q[0], between, ...q.slice(1)]);
+	cache.updatePending('u', 'd', (q) => [{ id: 'y', isDevice: true, changes: {} }, ...q]);
+	assert.deepEqual(cache.readPending('u', 'd').map((c) => c.id), ['y', 'a', 'x', 'b', 'c']);
+	assert.deepEqual(written.map((k) => k.slice(-1)), ['x', 'y']);
+	cache.updatePending('u', 'd', (q) => q.filter((c) => c.id !== 'x').reverse());
+	assert.deepEqual(cache.readPending('u', 'd').map((c) => c.id), ['c', 'b', 'a', 'y']);
+});
+
+test('LocalStoragePrefsCache: what an earlier version left waiting is moved once, ahead of newer changes', () => {
+	const storage = makeStorageStub();
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const cache = new LocalStoragePrefsCache();
+	cache.appendPending('u', 'd', { id: 'new', isDevice: false, changes: { n: 1 } });
+	const old = JSON.stringify([
+		{ isDevice: false, changes: { a: 1 } },
+		{ id: 'z', isDevice: true, changes: { b: 2 } },
+	]);
+	storage.setItem('settings_cache_pending_u_d', old);
+	const moved = [
+		{ isDevice: false, changes: { a: 1 } },
+		{ id: 'z', isDevice: true, changes: { b: 2 } },
+		{ id: 'new', isDevice: false, changes: { n: 1 } },
+	];
+	assert.deepEqual(cache.readPending('u', 'd'), moved);
+	assert.equal(storage.getItem('settings_cache_pending_u_d'), null);
+	// A tab closed before it could remove the old key moves the same entries again.
+	storage.setItem('settings_cache_pending_u_d', old);
+	assert.deepEqual(cache.readPending('u', 'd'), moved);
+	cache.dropUser('u');
+	assert.equal(storage.length, 0);
+});
+
+test('LocalStoragePrefsCache: a change an old tab made later goes behind the ones made before it', () => {
+	const storage = makeStorageStub();
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const cache = new LocalStoragePrefsCache();
+	const id = (ms: number): string => `${ms.toString(36)}-0-x`;
+	const t = 1_700_000_000_000;
+	cache.appendPending('u', 'd', { id: id(t + 10), isDevice: false, changes: { a: 1 } });
+	cache.appendPending('u', 'd', { id: id(t + 30), isDevice: false, changes: { a: 2 } });
+	storage.setItem(
+		'settings_cache_pending_u_d',
+		JSON.stringify([
+			{ isDevice: false, changes: { a: 0 } },
+			{ id: id(t + 20), isDevice: false, changes: { a: 3 } },
+			{ id: id(t + 40), isDevice: false, changes: { a: 4 } },
+		]),
+	);
+	const order = [undefined, id(t + 10), id(t + 20), id(t + 30), id(t + 40)];
+	assert.deepEqual(cache.readPending('u', 'd').map((c) => c.id), order);
+	assert.deepEqual(new LocalStoragePrefsCache().readPending('u', 'd').map((c) => c.id), order, 'and stays there');
+	assert.equal(storage.getItem('settings_cache_pending_u_d'), null);
+});
+
+test('LocalStoragePrefsCache: with no room to record what was not applied, no send is recorded', () => {
+	const storage = makeStorageStub();
+	const setItem = storage.setItem.bind(storage);
+	storage.setItem = (key, value) => {
+		if (key.includes('not_applied')) throw new DOMException('full', 'QuotaExceededError');
+		setItem(key, value);
+	};
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	const cache = new LocalStoragePrefsCache();
+	cache.markSent('u', 'd', ['x'], ['privacy_default']);
+	assert.deepEqual(cache.readSent('u', 'd'), [], 'the tab that waits sends it itself and is told');
+});
+
+test('LocalStoragePrefsCache: with no room to move it, the old queue is still read and kept', () => {
+	const storage = makeStorageStub();
+	(globalThis as unknown as { localStorage: Storage }).localStorage = storage;
+	storage.setItem('settings_cache_pending_u_d', JSON.stringify([{ id: 'z', isDevice: false, changes: { b: 2 } }]));
+	storage.setItem = () => {
+		throw new Error('QuotaExceeded');
+	};
+	const cache = new LocalStoragePrefsCache();
+	assert.deepEqual(cache.readPending('u', 'd').map((c) => c.id), ['z']);
+	assert.notEqual(storage.getItem('settings_cache_pending_u_d'), null);
+});
+
+test('LocalStoragePrefsCache: a device id that begins with another does not read its changes', () => {
+	(globalThis as unknown as { localStorage: Storage }).localStorage = makeStorageStub();
+	const cache = new LocalStoragePrefsCache();
+	cache.appendPending('u', 'd_1', { id: 'a_b', isDevice: false, changes: { a: 1 } });
+	assert.deepEqual(cache.readPending('u', 'd'), []);
+	assert.deepEqual(cache.readPending('u', 'd_1').map((c) => c.id), ['a_b']);
 });
 
 // ───────────────── fenceWrites + DropEpochs (sign-out fence) ─────────────────

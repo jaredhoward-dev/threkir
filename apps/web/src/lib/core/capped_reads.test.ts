@@ -35,6 +35,8 @@ let failAt: number | null = null;
 let failTable: string | null = null;
 /// What `race_board_changes` answers; null for a database without it.
 let boardChanges: unknown = null;
+/// Runs once the 0-based request has been answered: a change between two pages.
+let afterRequest: ((at: number) => void) | null = null;
 
 afterEach(() => {
 	for (const name of Object.keys(tables)) delete tables[name];
@@ -42,6 +44,7 @@ afterEach(() => {
 	failAt = null;
 	failTable = null;
 	boardChanges = null;
+	afterRequest = null;
 });
 
 /// `gym_workouts.started_at` reads through the embedded row, as PostgREST does.
@@ -148,9 +151,11 @@ function answer(url: URL): Response {
 		return 0;
 	});
 	const limit = Number(url.searchParams.get('limit') ?? Infinity);
-	return Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)), {
+	const response = Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)), {
 		headers: { 'content-range': `*/${rows.length}` },
 	});
+	afterRequest?.(at);
+	return response;
 }
 
 const globals = globalThis as unknown as { __cappedReads: unknown };
@@ -372,6 +377,20 @@ test("fetchMonthRecapExtras: the month's own photos and records, on either side 
 		requests = [];
 		assert.deepEqual(await data.fetchMonthRecapExtras(2026, 3), { photoCount: 2, personalRecordCount: null }, table);
 	}
+});
+
+test('fetchPersonalRecords: each record says what its run was, and null when that run is gone', async () => {
+	const record = (id: string, distance: string, runs: { activity_type: string } | null) => ({
+		id, user_id: 'user-1', distance, best_time_s: 1500, achieved_at: '2026-06-06T08:00:00Z', runs,
+	});
+	tables.personal_records = [
+		record('gone', 'marathon', null),
+		record('walked', '10k', { activity_type: 'walk' }),
+		record('ran', '5k', { activity_type: 'run' }),
+	];
+	const records = await data.fetchPersonalRecords();
+	assert.deepEqual(records.map((r) => [r.key, r.activityType]), [['5k', 'run'], ['10k', 'walk'], ['marathon', null]]);
+	assert.match(requests[0].searchParams.get('select') ?? '', /\bruns\(activity_type\)/);
 });
 
 test('fetchFoodLogWithError: a window past the cap is read whole, oldest first', async () => {
@@ -730,3 +749,90 @@ test('fetchPastEvents: a count that could not be read is null, not 0', async () 
 	failTable = 'event_attendees';
 	assert.equal((await data.fetchPastEvents('club-1'))[0].viewer_rsvp_known, false);
 });
+
+// A runner's and a club's lists: newest first, and every one of them (decisions § 3683).
+
+const WHOLE_LISTS = [
+	['gym_routines', 'author_id', 'user-1', async () => {
+		const { routines, error } = await data.fetchGymRoutinesWithError();
+		return { rows: routines, error };
+	}],
+	['meal_templates', 'user_id', 'user-1', async () => {
+		const { templates, error } = await data.fetchMealTemplatesWithError();
+		return { rows: templates, error };
+	}],
+	['recipes', 'user_id', 'user-1', async () => {
+		const { recipes, error } = await data.fetchRecipesWithError();
+		return { rows: recipes, error };
+	}],
+	['nutrition_plans', 'author_id', 'user-1', async () => {
+		const { plans, error } = await data.fetchNutritionPlansWithError();
+		return { rows: plans, error };
+	}],
+	['gym_routines', 'club_id', 'club-1', async () => {
+		const { routines, error } = await data.fetchClubGymRoutineTemplatesWithError('club-1');
+		return { rows: routines, error };
+	}],
+] as const;
+
+/// `count` rows a microsecond apart, as Postgres spells them: trailing zeros of
+/// the fraction are left off. Ids in no relation to age, as uuids are.
+function listOf(owner: string, ownerId: string, count: number): Row[] {
+	return Array.from({ length: count }, (_, i) => {
+		const fraction = `.${String(i).padStart(6, '0')}`.replace(/\.?0+$/, '');
+		return {
+			id: `row-${shuffled(i, count)}`,
+			[owner]: ownerId,
+			nth: i,
+			last_modified_at: `2026-07-04T12:00:00${fraction}+00:00`,
+		};
+	});
+}
+
+const nths = (rows: readonly object[]) => rows.map((r) => (r as { nth: number }).nth);
+const newestFirst = (count: number) => Array.from({ length: count }, (_, i) => count - 1 - i);
+
+for (const [table, owner, ownerId, read] of WHOLE_LISTS) {
+	test(`${table} by ${owner}: every row of its owner's, newest-modified first, past a hundred and past the cap`, async () => {
+		for (const [count, pages] of [[0, 1], [101, 1], [2100, 3]] as const) {
+			requests = [];
+			tables[table] = [...listOf(owner, ownerId, count), { ...listOf(owner, ownerId, 1)[0], id: 'not-mine', [owner]: 'someone-else' }];
+			const { rows, error } = await read();
+			assert.equal(error, null);
+			assert.deepEqual(nths(rows), newestFirst(count));
+			assert.equal(requests.length, pages, `${count} rows`);
+		}
+	});
+
+	test(`${table} by ${owner}: an exact multiple of the page size ends on an empty page`, async () => {
+		tables[table] = listOf(owner, ownerId, 2 * POSTGREST_MAX_ROWS);
+		const { rows, error } = await read();
+		assert.equal(error, null);
+		assert.deepEqual(nths(rows), newestFirst(2 * POSTGREST_MAX_ROWS));
+		assert.equal(requests.length, 3);
+	});
+
+	test(`${table} by ${owner}: a second page that fails is an error and no rows, not a shorter list`, async () => {
+		tables[table] = listOf(owner, ownerId, 2100);
+		failAt = 1;
+		const { rows, error } = await read();
+		assert.ok(error);
+		assert.deepEqual(rows, []);
+	});
+
+	test(`${table} by ${owner}: a row changed between two pages is read once, not missed or repeated`, async () => {
+		tables[table] = listOf(owner, ownerId, 2100);
+		const byId = [...tables[table]].sort((a, b) => (a.id < b.id ? -1 : 1));
+		const [readAlready, notYetRead] = [byId[0], byId[2099]];
+		afterRequest = (at) => {
+			if (at !== 0) return;
+			readAlready.last_modified_at = '2026-07-05T12:00:00+00:00';
+			notYetRead.last_modified_at = '2026-07-05T12:00:01+00:00';
+		};
+		const { rows, error } = await read();
+		assert.equal(error, null);
+		assert.equal(rows.length, 2100);
+		assert.equal(unique(rows), 2100);
+		assert.equal(rows[0].id, notYetRead.id, 'it is placed by the stamp it was read with');
+	});
+}

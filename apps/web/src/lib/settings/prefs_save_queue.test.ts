@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrefsSaveQueue, type PrefsSaveStatus } from './prefs_save_queue';
 import type { PrefsBag } from './settings_overlay';
+import { SettingsNotAppliedError } from './settings_write';
 
 function harness(write: (batch: PrefsBag) => Promise<unknown>) {
 	const timers = new Map<number, { fn: () => void; ms: number }>();
@@ -85,4 +86,19 @@ test('a failed batch is reported and kept, under any edit made meanwhile', async
 	fail = false;
 	await h.queue.flush();
 	assert.deepEqual(writes.at(-1), { units_pace_format: 'kph', week_start_day: 'sunday' });
+});
+
+test('a batch the server kept a newer value over is not sent again with the next edit', async () => {
+	const sent: PrefsBag[] = [];
+	const h = harness(async (batch) => {
+		sent.push(batch);
+		if (sent.length === 1) throw new SettingsNotAppliedError(['privacy_default']);
+	});
+	h.queue.enqueue({ privacy_default: 'public' });
+	await h.queue.flush();
+	assert.equal(h.errors.length, 1, 'the page says so');
+	assert.equal(h.queue.unsaved, false, 'so the page may take the value that was kept');
+	h.queue.enqueue({ locale: 'de' });
+	await h.queue.flush();
+	assert.deepEqual(sent[1], { locale: 'de' });
 });

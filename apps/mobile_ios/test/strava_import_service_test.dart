@@ -253,6 +253,15 @@ void main() {
     expect(reopened.queuedImportCount, 0);
   });
 
+  test('the oldest run goes up first, so the server compares a recent one with '
+      'the whole history', () async {
+    final server = _FakeServer();
+    await run(archive(50), server);
+    final sent = [for (final r in server.sent) r.startedAt];
+    expect(server.pushes, greaterThan(1));
+    expect(sent, [...sent]..sort());
+  });
+
   test('importing it again adds nothing and keeps an edited title and notes',
       () async {
     final server = _FakeServer();
@@ -460,7 +469,7 @@ void main() {
     final snapshot = await _waitForRow(state, 20);
     await service.debugRunning;
     final partial = await _storeWith(
-        '${dir.path}/runs2', (await store.loadQueuedImports(50)).reversed.take(20));
+        '${dir.path}/runs2', await store.loadQueuedImports(20));
     state.writeAsStringSync(jsonEncode(snapshot));
 
     StravaImportService.debugUseStateFile(partial, state);

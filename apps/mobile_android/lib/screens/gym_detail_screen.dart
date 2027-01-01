@@ -140,6 +140,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     try {
       await widget.store.refreshFromServer(
         () => api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit),
+        api: api,
         fetchLimit: kGymFetchLimit,
         ask: api.fetchGymWorkoutsWithSetsByIds,
       );

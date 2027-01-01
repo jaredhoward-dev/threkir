@@ -2897,14 +2897,13 @@ class SocialService extends ChangeNotifier {
   Future<List<({String id, String title})>> fetchClubGymRoutineOptions(
     String clubId,
   ) async {
-    final rows = await _c
+    final rows = await readWholeListNewestFirst(() => _c
         .from('gym_routines')
-        .select('id, title')
-        .eq('club_id', clubId)
-        .order('last_modified_at', ascending: false);
+        .select('id, title, last_modified_at')
+        .eq('club_id', clubId));
     return [
-      for (final r in rows as List)
-        if ((r as Map)['id'] is String && r['title'] is String)
+      for (final r in rows)
+        if (r['id'] is String && r['title'] is String)
           (id: r['id'] as String, title: r['title'] as String),
     ];
   }

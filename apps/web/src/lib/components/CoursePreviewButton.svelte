@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { VideoLineCheck } from './course_preview/video_send.ts';
 	import type { PathPoint } from '#lib/routes/flyover_path.ts';
 	import { hasPreviewableCourse } from '#lib/routes/course_preview_points.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
@@ -12,6 +13,7 @@
 		noiseBandM,
 		replay = false,
 		videoSource,
+		videoUnchanged,
 		videoSummary,
 		autoOpen = false,
 		requireExplicitConsent = false,
@@ -25,7 +27,8 @@
 		replay?: boolean;
 		/// Passed straight to the dialog: the clipped line its video export
 		/// records. Omitted, the dialog offers no export.
-		videoSource?: () => Promise<{ points: PathPoint[]; noiseBandM?: number } | null>;
+		videoSource?: () => Promise<{ points: PathPoint[]; noiseBandM?: number } | 'stopped' | null>;
+		videoUnchanged?: () => Promise<VideoLineCheck>;
 		videoSummary?: string;
 		/// Open the dialog once on mount: the phone's Video share style lands
 		/// here with `?video=1` (decisions § 2259).
@@ -95,6 +98,7 @@
 			{noiseBandM}
 			climbSource={replay ? 'recorded' : 'planned'}
 			{videoSource}
+			{videoUnchanged}
 			{videoSummary}
 			{requireExplicitConsent}
 			{officialDistanceM}

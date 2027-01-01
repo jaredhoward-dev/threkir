@@ -62,10 +62,16 @@
 -- own control — the same population read a second, independent way — because a
 -- name-matching predicate that quietly matched nothing would leave (7) green
 -- over an empty set.
+--
+-- (9) names the anon-callable functions that are not declared read-only. The
+-- phone and the web read a 42501 as "signed out"; a function that writes for a
+-- signed-in caller, open to anon, answers an ended sign-in with success and
+-- changes nothing (decisions § 3693). Each name here works the same with
+-- or without an account.
 
 begin;
 
-select plan(8);
+select plan(9);
 
 -- Every `public` non-trigger function an anonymous caller may execute, and the
 -- logged-out surface that needs it.
@@ -535,6 +541,17 @@ select is(
                                      where k.command ~ ('\m' || p.proname || '\M\s*\(')))),
   '',
   'and the scheduled set (7) reads is the same one the schedule itself names');
+
+select is(
+  (select string_agg(p.proname, ', ' order by p.proname)
+     from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.prorettype <> 'trigger'::regtype
+      and p.provolatile = 'v'
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
+  'confirm_club_verification_email, confirm_safety_contact_by_token, is_challenge_visible, record_share_visit',
+  'the only anon-callable functions that may write are two that act on a mailed token and the share page counter; is_challenge_visible only reads');
 
 select * from finish();
 rollback;

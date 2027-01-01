@@ -58,7 +58,7 @@ class _SwitchableApi extends ApiClient {
   Stream<String?> get authUserChanges => _controller.stream;
 
   @override
-  Future<List<PersonalRecordRow>> fetchPersonalRecords() async {
+  Future<List<PersonalRecord>> fetchPersonalRecords() async {
     pbFetchesAs.add(uid);
     return const [];
   }
@@ -117,8 +117,9 @@ class _FakeApiPb extends ApiClient {
   String? get userId => 'u1';
 
   @override
-  Future<List<PersonalRecordRow>> fetchPersonalRecords() async => [
-        PersonalRecordRow(
+  Future<List<PersonalRecord>> fetchPersonalRecords() async => [
+        (
+          row: PersonalRecordRow(
           userId: 'u1',
           distance: '5k',
           bestTimeS: 1200,
@@ -126,6 +127,8 @@ class _FakeApiPb extends ApiClient {
           // — lets the test prove the grade uses achievedAt, not `now`.
           achievedAt: DateTime.utc(2016, 4, 1),
           updatedAt: DateTime.utc(2016, 4, 1),
+        ),
+          activityType: 'run',
         ),
       ];
 

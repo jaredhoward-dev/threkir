@@ -5205,8 +5205,9 @@ jobs:
             echo "::error::the exports Storage bucket is missing — migration 20270602_001 did not apply, so the archive upload would fail"
             exit 1
           fi
-      # The worker's conditional `or` writes, read by a real PostgREST. The
-      # test skips without WORKER_STACK_URL, so a skip here is a failure too.
+      # The worker's conditional `or` writes and two exports at once, against a
+      # real PostgREST. Both tests skip without WORKER_STACK_URL, so a skip here
+      # is a failure too.
       - name: Run the worker's export filters against the stack
         working-directory: apps/job_worker
         env:
@@ -5214,10 +5215,11 @@ jobs:
         run: |
           WORKER_STACK_SERVICE_KEY=$(cd ../backend && supabase status -o env | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '"')
           export WORKER_STACK_SERVICE_KEY
-          if ! go test -count=1 -v -run '^TestDataExportFilters_AgainstTheStack$' ./internal | tee "$RUNNER_TEMP/export-filters.log" \
-            || ! grep -q '^--- PASS: TestDataExportFilters_AgainstTheStack' "$RUNNER_TEMP/export-filters.log"; then
-            echo "::error::The export worker's conditional writes (exportStartableFilter / exportOpenFilter) did not match the rows they should against a real PostgREST, or the test did not run. Nothing here is about Playwright or the web app."
-            echo "Reproduce with the local stack up: cd apps/job_worker && WORKER_STACK_URL=http://127.0.0.1:24321 WORKER_STACK_SERVICE_KEY=<SERVICE_ROLE_KEY> go test -count=1 -v -run '^TestDataExportFilters_AgainstTheStack$' ./internal"
+          if ! go test -count=1 -v -run '^TestDataExport(Filters|Races)_AgainstTheStack$' ./internal | tee "$RUNNER_TEMP/export-filters.log" \
+            || ! grep -q '^--- PASS: TestDataExportFilters_AgainstTheStack' "$RUNNER_TEMP/export-filters.log" \
+            || ! grep -q '^--- PASS: TestDataExportRaces_AgainstTheStack' "$RUNNER_TEMP/export-filters.log"; then
+            echo "::error::The export worker's conditional writes (exportStartableFilter / exportOpenFilter) did not match the rows they should against a real PostgREST, two exports started at once, or a test did not run. Nothing here is about Playwright or the web app."
+            echo "Reproduce with the local stack up: cd apps/job_worker && WORKER_STACK_URL=http://127.0.0.1:24321 WORKER_STACK_SERVICE_KEY=<SERVICE_ROLE_KEY> go test -count=1 -v -run '^TestDataExport(Filters|Races)_AgainstTheStack$' ./internal"
             exit 1
           fi
       - name: Install workspace dependencies

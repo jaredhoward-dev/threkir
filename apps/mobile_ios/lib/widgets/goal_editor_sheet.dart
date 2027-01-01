@@ -1,4 +1,4 @@
-import 'package:api_client/api_client.dart' show settingsWriteRejected;
+import 'package:api_client/api_client.dart' show SettingsNotAppliedException, settingsWriteRejected;
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -424,7 +424,9 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     } catch (e) {
       debugPrint('goal push failed: $e');
       if (onAccount || settingsWriteRejected(e)) {
-        await _restore(widget.existing, goal.id);
+        if (e is! SettingsNotAppliedException) {
+          await _restore(widget.existing, goal.id);
+        }
         if (mounted) {
           showTopBanner(
               context, l10n.goalEditorSaveFailed(friendlyError(l10n, e)));
@@ -467,7 +469,9 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     } catch (e) {
       debugPrint('goal removal push failed: $e');
       if (onAccount || settingsWriteRejected(e)) {
-        await _restore(widget.existing, id);
+        if (e is! SettingsNotAppliedException) {
+          await _restore(widget.existing, id);
+        }
         if (mounted) {
           showTopBanner(
               context, l10n.goalEditorDeleteFailed(friendlyError(l10n, e)));

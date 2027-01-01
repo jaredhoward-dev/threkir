@@ -11167,7 +11167,34 @@ export type Database = {
         }
         Returns: Json
       }
+      merge_my_device_settings_in_order: {
+        Args: {
+          p_certain?: boolean
+          p_change_id: string
+          p_changes: Json
+          p_device_id: string
+          p_label?: string
+          p_line?: string
+          p_made_us: number
+          p_n?: number
+          p_platform: string
+          p_sent_us: number
+        }
+        Returns: Json
+      }
       merge_my_settings: { Args: { p_changes: Json }; Returns: Json }
+      merge_my_settings_in_order: {
+        Args: {
+          p_certain?: boolean
+          p_change_id: string
+          p_changes: Json
+          p_line?: string
+          p_made_us: number
+          p_n?: number
+          p_sent_us: number
+        }
+        Returns: Json
+      }
       move_plan_workout: {
         Args: { p_date: string; p_workout_id: string }
         Returns: string
@@ -12668,6 +12695,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      settings_clock_us: { Args: never; Returns: number }
       settle_park_alert_closures: {
         Args: {
           p_alerts: Json

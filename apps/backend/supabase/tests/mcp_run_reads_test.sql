@@ -1,4 +1,4 @@
--- Pins migration 20280302100000 (decisions § 3106): what the Claude
+-- Pins migrations 20280302100000 and 20280817100400 (decisions § 3106, § 3694): what the Claude
 -- connector's run tools read through definer functions.
 --
 --   1. mcp_hidden_run_counts counts only the caller's own activities from the
@@ -15,7 +15,7 @@
 --   5. Only mcp_connector and service_role can call them; the private helpers
 --      are callable by no client role.
 begin;
-select plan(30);
+select plan(32);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -128,9 +128,20 @@ select results_eq(
   $$ values ('3f000000-0000-4000-8000-0000000000c5'::uuid), ('3f000000-0000-4000-8000-0000000000c6'::uuid) $$,
   'the runs policy leaves out the four sources the tools leave out');
 select results_eq(
+  $$ select distance, best_time_s from mcp_personal_records() where best_time_s is not null order by distance $$,
+  $$ values ('10k'::text, 2700), ('5k', 1500) $$,
+  'a record set in a left-out run is not readable either');
+select throws_ok($$ select distance from personal_records $$, '42501', null,
+  'and the cache, which holds it, is refused outright');
+reset role;
+grant select (distance, best_time_s) on personal_records to mcp_connector;
+set local role mcp_connector;
+select results_eq(
   $$ select distance, best_time_s from personal_records order by distance $$,
   $$ values ('5k'::text, 1500) $$,
-  'a record set in a left-out run is not readable either');
+  'and with the column granted again its policy would still leave that record out');
+reset role;
+revoke select (distance, best_time_s) on personal_records from mcp_connector;
 
 -- ── 5. A revoked grant ──
 reset role;
@@ -147,10 +158,14 @@ reset role;
 delete from runs where user_id = '3f000000-0000-4000-8000-0000000000a1' and source in ('garmin', 'strava', 'healthkit', 'healthconnect');
 insert into auth.sessions (id, user_id, created_at, updated_at)
 values ('3f000000-0000-4000-8000-00000000005a', '3f000000-0000-4000-8000-0000000000a1', now(), now());
+create temporary table cached_after as
+  select distance, best_time_s, achieved_at from personal_records
+   where user_id = '3f000000-0000-4000-8000-0000000000a1';
+grant select on cached_after to mcp_connector;
 set local role mcp_connector;
 select results_eq(
   $$ select distance, best_time_s, achieved_at from mcp_personal_records() order by 1 $$,
-  $$ select distance, best_time_s, achieved_at from personal_records order by 1 $$,
+  $$ select distance, best_time_s, achieved_at from cached_after order by 1 $$,
   'with no hidden run the answer is the personal_records cache');
 
 -- ── 5. Grants ──

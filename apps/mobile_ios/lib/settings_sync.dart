@@ -83,6 +83,7 @@ class SettingsSyncService extends ChangeNotifier {
     _settings = null;
     _applied = null;
     _synced = false;
+    SettingsService.queuedChangeNotKept.value = false;
     await preferences.resetAccountScopedPrefs();
     if (priorUserId != null && priorUserId.isNotEmpty) {
       try {
@@ -295,9 +296,24 @@ class SettingsSyncService extends ChangeNotifier {
   Future<void> removeGoal(String id, {bool asWeekly = false}) =>
       _writeGoal(goalRemoveChanges(asWeekly ? kWeeklyGoalId : id));
 
+  /// The server kept another value than the one just saved: the phone shows
+  /// what is stored before the caller hears of it.
+  Future<void> _showKept(SettingsService s) async {
+    _mirrorAppleWatchHrZones(s);
+    if (preferences.goalsOnServer) {
+      await preferences.replaceGoals(goalsFromBag(s.universal));
+    }
+    notifyListeners();
+  }
+
   Future<void> _writeGoal(Map<String, dynamic> changes) async {
     final s = await _ensureService();
-    await s.updateUniversal(changes);
+    try {
+      await s.updateUniversal(changes);
+    } on SettingsNotAppliedException {
+      await _showKept(s);
+      rethrow;
+    }
     if (preferences.goalsOnServer) {
       await preferences.replaceGoals(goalsFromBag(s.universal));
     }
@@ -439,7 +455,12 @@ class SettingsSyncService extends ChangeNotifier {
   /// outright: it throws rather than reporting success (see [_ensureService]).
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
     final s = await _ensureService();
-    await s.updateUniversal(changes);
+    try {
+      await s.updateUniversal(changes);
+    } on SettingsNotAppliedException {
+      await _showKept(s);
+      rethrow;
+    }
     _mirrorAppleWatchHrZones(s);
     if (changes.containsKey(kRunGoalsKey) ||
         changes.containsKey(SettingsKeys.weeklyMileageGoalMetres)) {
@@ -480,7 +501,12 @@ class SettingsSyncService extends ChangeNotifier {
   /// Merge [changes] into the device bag. See [updateUniversal].
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     final s = await _ensureService();
-    await s.updateDevice(changes);
+    try {
+      await s.updateDevice(changes);
+    } on SettingsNotAppliedException {
+      await _showKept(s);
+      rethrow;
+    }
     _mirrorAppleWatchHrZones(s);
     notifyListeners();
   }

@@ -28,9 +28,9 @@ function fnBody(name: string): string {
 // a page's locale stamp, the page's own save), and the later upsert put the
 // earlier one's key back. The RPCs merge in one INSERT ... ON CONFLICT, which
 // is also the upsert the #234 0-row hole needs.
-test('pushUniversal merges through merge_my_settings, never a whole-bag write', () => {
+test('pushUniversal merges through merge_my_settings_in_order, never a whole-bag write', () => {
 	const body = fnBody('pushUniversal');
-	assert.match(body, /\.rpc\(\s*'merge_my_settings'/, 'pushUniversal must merge server-side');
+	assert.match(body, /\.rpc\(\s*'merge_my_settings_in_order'/, 'pushUniversal must merge server-side');
 	assert.doesNotMatch(
 		body,
 		/\.from\(|\.upsert\(|\.update\(/,
@@ -38,9 +38,9 @@ test('pushUniversal merges through merge_my_settings, never a whole-bag write', 
 	);
 });
 
-test('pushDevice merges through merge_my_device_settings with the NOT NULL platform', () => {
+test('pushDevice merges through merge_my_device_settings_in_order with the NOT NULL platform', () => {
 	const body = fnBody('pushDevice');
-	assert.match(body, /\.rpc\(\s*'merge_my_device_settings'/, 'pushDevice must merge server-side');
+	assert.match(body, /\.rpc\(\s*'merge_my_device_settings_in_order'/, 'pushDevice must merge server-side');
 	assert.doesNotMatch(
 		body,
 		/\.from\(|\.upsert\(|\.update\(/,

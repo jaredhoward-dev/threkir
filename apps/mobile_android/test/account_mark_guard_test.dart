@@ -14,7 +14,8 @@ const _taken = {
   'changed_items.dart _showFood': 'one answer from the server',
   'changed_items.dart _showRoutine': 'one answer from the server',
   'gym_session_draft.dart refreshOpenGymDraft': 'one answer from the server',
-  'local_gym_store.dart carryOutDiscards': 'one answer from the server',
+  'local_gym_store.dart _carryOutOwed':
+      'for whoever is signed in once a sign-out under way is done',
   'local_gym_store.dart pullOne': 'one answer from the server',
   'local_routine_store.dart saveAsNew': 'copies a row the store holds',
   'local_routine_store.dart upsertFromServer': 'runs inside refreshWith',

@@ -18,7 +18,7 @@
 	async function load() {
 		loading = true;
 		loadError = null;
-		const result = await fetchGymRoutinesWithError(100);
+		const result = await fetchGymRoutinesWithError();
 		routines = result.routines;
 		loadError = result.error ? errorCopy(result.error, t, 'gym routines: loadError') : null;
 		loading = false;

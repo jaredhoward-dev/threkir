@@ -50,6 +50,10 @@ world-record-grade efforts exceed it.
   hike or ride has no standard to be graded against, so it shows no computed
   grade and no "couldn't load" message (`takesAgeGrade`). A stored
   `metadata.age_grade` still shows.
+- **A record** in the records lists is graded by the activity of the run that set
+  it, read with the record (`personal_records.run_id` to `runs.activity_type`).
+  One whose activity is not known, because its run is gone, takes no grade
+  (`recordTakesAgeGrade`, decisions § 3698).
 - **Age** must fall in the table's 5..99 range.
 - **An input that could not be read is said, not hidden.** When the profile or
   the settings read fails and the run could still have had a grade, run detail on
@@ -81,5 +85,5 @@ series). They are **not** approximated from memory.
 
 - Logic: `apps/web/src/lib/runs/age_grade.ts` ↔ `apps/mobile_android/lib/age_grade.dart`
   — a TS↔Dart parity pair (`matchStandardDistance`, `ageOnDate`,
-  `computeAgeGrade`, `ageGradeForRun`, `ageGradeUnread`, `formatAgeGradePercent`); 15 mirrored
-  tests each side. See [decisions.md § 132](../architecture/decisions.md).
+  `computeAgeGrade`, `ageGradeForRun`, `ageGradeUnread`, `recordTakesAgeGrade`,
+  `formatAgeGradePercent`); 17 mirrored tests each side. See [decisions.md § 132](../architecture/decisions.md).

@@ -323,6 +323,7 @@ void main() {
                 _workout('w1'),
                 _workout('w0', startedAt: DateTime.utc(2026, 5, 1)),
               ],
+          api: _Refusing(),
           fetchLimit: 2,
           ask: (ids) {
             asked.addAll(ids);
@@ -448,23 +449,5 @@ void main() {
         expect(store.rowsById['moved']!.startedAt, july);
       });
     }
-
-    test('a routine changed on another device takes the server\'s version',
-        () async {
-      final store = LocalRoutineStore();
-      await store.init(overrideDirectory: dir);
-      await store.replaceFromServer([
-        (routine: _row('r1'), exercises: const []),
-        (routine: _row('old', changedAt: january), exercises: const []),
-      ]);
-      await store.replaceFromServer([
-        (
-          routine: {..._row('old', changedAt: july), 'title': 'Changed'},
-          exercises: const [],
-        ),
-        (routine: _row('r1'), exercises: const []),
-      ], fetchLimit: 2);
-      expect(store.rowsById['old']!.row['title'], 'Changed');
-    });
   });
 }

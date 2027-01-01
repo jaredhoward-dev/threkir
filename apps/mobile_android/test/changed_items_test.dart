@@ -60,7 +60,8 @@ class _Server extends ApiClient {
   }
 
   @override
-  Future<List<MealTemplateRow>> fetchMealTemplates({int limit = 100}) async {
+  Future<List<({MealTemplateRow template, List<MealTemplateItemRow> items})>>
+      fetchAllMealTemplates() async {
     final e = readError;
     if (e != null) throw e;
     duringRead?.call();

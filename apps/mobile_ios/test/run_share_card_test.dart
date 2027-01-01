@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -900,6 +901,7 @@ void main() {
       Run? run,
       Map<String, Object> prefs = const {},
       RunShareCourseLoader? courseLoad,
+      Future<bool> Function()? unchanged,
     }) async {
       tester.view.physicalSize = const Size(1200, 3300);
       tester.view.devicePixelRatio = 3;
@@ -919,6 +921,7 @@ void main() {
                 saveImageOverride: save ?? (_, __) async {},
                 openUrlOverride: openUrl ?? (_) async => true,
                 courseLoad: courseLoad,
+                unchanged: unchanged,
               ),
               child: const Text('open'),
             ),
@@ -953,6 +956,63 @@ void main() {
       // The map card has no look to edit.
       expect(find.text('Layout'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a track replaced while the sheet is open is not saved',
+        (tester) async {
+      var saves = 0;
+      await openSheet(tester,
+          save: (_, _) async => saves++, unchanged: () async => false);
+      await tester.tap(find.text('Save to Photos'));
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.byType(RunShareCard), findsNothing);
+    });
+
+    testWidgets('a refusal closes the sheet and its open menu, and the menu '
+        'is shut while the sheet asks', (tester) async {
+      var saves = 0;
+      final answer = Completer<bool>();
+      await openSheet(tester,
+          save: (_, _) async => saves++, unchanged: () => answer.future);
+      // The menu opens before the sheet has drawn itself busy.
+      await tester.tap(find.text('Save to Photos'));
+      tester
+          .state<PopupMenuButtonState<String>>(
+              find.byType(PopupMenuButton<String>))
+          .showButtonMenu();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('TCX'), findsOneWidget);
+      final menu = tester.widget<PopupMenuButton<String>>(
+          find.byType(PopupMenuButton<String>));
+      expect(menu.enabled, isFalse);
+      answer.complete(false);
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.byType(RunShareCard), findsNothing);
+      expect(find.text('TCX'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('a refusal leaves a dialog that is not the sheet\'s open',
+        (tester) async {
+      var saves = 0;
+      final answer = Completer<bool>();
+      await openSheet(tester,
+          save: (_, _) async => saves++, unchanged: () => answer.future);
+      await tester.tap(find.text('Save to Photos'));
+      await tester.pump();
+      unawaited(showDialog<void>(
+        context: tester.element(find.byType(RunShareCard)),
+        builder: (_) => const Text('over the sheet'),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      answer.complete(false);
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.byType(RunShareCard, skipOffstage: false), findsNothing);
+      expect(find.text('over the sheet'), findsOneWidget);
     });
 
     testWidgets(

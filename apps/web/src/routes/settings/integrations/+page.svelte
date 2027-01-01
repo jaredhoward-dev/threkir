@@ -365,7 +365,7 @@
 			garminTrashed = result.trashed ?? 0;
 			garminOtherSports = result.otherSports;
 			garminNoActivity = result.noActivity;
-			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
+			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length + result.unfitMaps.items.length > 0) {
 				garminMaps = result;
 			}
 			garminFilledHeartRate = result.filledHeartRate ?? 0;

@@ -36,6 +36,16 @@ class _FakeHttp extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/rpc/settings_clock_us') &&
+        transportError == null) {
+      return http.StreamedResponse(
+        Stream.value(
+            utf8.encode('${DateTime.now().microsecondsSinceEpoch}')),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
+    }
     calls++;
     final script = onMerge;
     if (script != null) {
@@ -46,6 +56,10 @@ class _FakeHttp extends http.BaseClient {
         merges.add(changes);
         answer = await script(merges.length, changes);
         if (answer == null) throw http.ClientException('Failed host lookup');
+        answer = {
+          'clock_us': DateTime.now().microsecondsSinceEpoch,
+          'prefs': answer,
+        };
       }
       return http.StreamedResponse(
         Stream.value(utf8.encode(jsonEncode(answer))),
@@ -56,7 +70,10 @@ class _FakeHttp extends http.BaseClient {
     }
     final err = transportError;
     if (err != null) throw err;
-    final raw = body is String ? body as String : jsonEncode(body);
+    final merged = status == 200 && request.url.path.contains('/rpc/merge_');
+    final raw = body is String
+        ? body as String
+        : jsonEncode(merged ? {'clock_us': null, 'prefs': body} : body);
     return http.StreamedResponse(
       Stream.value(utf8.encode(raw)),
       status,

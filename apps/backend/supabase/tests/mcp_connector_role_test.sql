@@ -7,8 +7,9 @@
 --   2. With a live session, the role reads its user's rows in every table it
 --      holds columns of, and none of another user's, even an athlete it
 --      coaches, a public run, a public session plan or a public gym workout.
---      It holds no column of the three plan tables (20280810100100) or of
---      food_log (20280810100300).
+--      It holds no column of the three plan tables (20280810100100), of
+--      food_log (20280810100300), or of gym_workouts and personal_records
+--      (20280817100400), whose policies still close the rows.
 --   3. It writes nothing, reads no column outside the grants, nothing in
 --      Storage, no settings bag and no gym_workouts.metadata; its preferences
 --      come through mcp_training_prefs() and its follow-along sessions through
@@ -22,7 +23,7 @@
 --      callable by the role, none in `public` or `private` is open through
 --      PUBLIC, and it holds no write privilege on any table.
 begin;
-select plan(64);
+select plan(69);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -146,10 +147,16 @@ select throws_ok($$ select count(*) from training_plans $$, '42501', null,
 select throws_ok($$ select count(*) from plan_weeks $$, '42501', null, 'cannot read plan_weeks directly');
 select throws_ok($$ select count(*) from plan_workouts $$, '42501', null,
   'cannot read plan_workouts directly: workouts come through mcp_plan_workouts()');
-select is((select count(*)::int from personal_records), 1, 'reads only its own personal record');
-select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
-  'the personal record joins to its run');
-select is((select count(*)::int from gym_workouts), 2, 'reads only its own gym workouts, not a public one');
+select is((select count(*)::int from mcp_personal_records()), 1, 'reads only its own personal record');
+select is((select count(*)::int from mcp_personal_records() pr
+            join runs r on r.started_at = pr.achieved_at and r.duration_s = pr.best_time_s), 1,
+  'the personal record is the run it reads');
+select is((select count(*)::int from mcp_gym_workouts(now() - interval '30 days', now()))
+        + (select count(*)::int from mcp_session_workouts()), 2, 'reads only its own gym workouts, not a public one');
+select throws_ok($$ select count(*) from personal_records $$, '42501', null,
+  'cannot read personal_records directly: records come through mcp_personal_records()');
+select throws_ok($$ select count(*) from gym_workouts $$, '42501', null,
+  'cannot read gym_workouts directly: they come through mcp_gym_workouts() and mcp_session_workouts()');
 select is((select count(*)::int from session_plans), 1, 'reads only its own session plan, not a public one');
 select is((select count(*)::int from session_plan_blocks), 1, 'reads only its own session plan blocks');
 select is((select count(*)::int from session_plan_items), 1, 'reads only its own session plan items');
@@ -165,8 +172,10 @@ select throws_ok(
 
 select is(
   (select count(*)::int from runs where user_id = '3c000000-0000-4000-8000-0000000000b2')
-  + (select count(*)::int from gym_workouts where user_id = '3c000000-0000-4000-8000-0000000000b2')
-  + (select count(*)::int from personal_records where user_id = '3c000000-0000-4000-8000-0000000000b2')
+  + (select count(*)::int from mcp_personal_records() where best_time_s = 1400)
+  + (select count(*)::int from mcp_gym_workouts(now() - interval '30 days', now())
+      where id = '3c000000-0000-4000-8000-000000000b05')
+  + (select count(*)::int from mcp_session_workouts() where id = '3c000000-0000-4000-8000-000000000b05')
   + (select count(*)::int from session_plans where author_id = '3c000000-0000-4000-8000-0000000000b2'),
   0, 'reads none of the coached athlete''s rows');
 
@@ -214,6 +223,22 @@ select throws_ok($$ select prefs from user_settings $$, '42501', null, 'cannot r
 select throws_ok($$ select metadata from gym_workouts $$, '42501', null, 'cannot read gym_workouts.metadata (gym step results and drafts live there)');
 select throws_ok($$ select count(*) from storage.objects $$, '42501', null, 'cannot read storage.objects');
 select throws_ok($$ select health_data_consent_at from user_profiles $$, '42501', null, 'cannot read user_profiles.health_data_consent_at');
+
+-- The policies on the two closed tables, under grants made for this check.
+reset role;
+grant select (id, user_id) on gym_workouts to mcp_connector;
+grant select (user_id, run_id) on personal_records to mcp_connector;
+set local role mcp_connector;
+select is((select count(*)::int from gym_workouts), 2, 'granted a column again, the role would read only its own gym workouts');
+select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
+  'and only its own personal record');
+select is((select count(*)::int from gym_workouts where user_id <> '3c000000-0000-4000-8000-0000000000a1')
+        + (select count(*)::int from personal_records where user_id <> '3c000000-0000-4000-8000-0000000000a1'), 0,
+  'and nobody else''s');
+reset role;
+revoke select (id, user_id) on gym_workouts from mcp_connector;
+revoke select (user_id, run_id) on personal_records from mcp_connector;
+set local role mcp_connector;
 
 -- ── 4. mcp_list_food_log needs the flag, then consent ──
 reset role;
@@ -290,7 +315,8 @@ set local role mcp_connector;
 -- refusal: a revoked grant is access control expressed as a lifecycle
 select is(
   (select count(*)::int from runs)
-  + (select count(*)::int from personal_records) + (select count(*)::int from gym_workouts)
+  + (select count(*)::int from mcp_personal_records())
+  + (select count(*)::int from mcp_gym_workouts(now() - interval '30 days', now()))
   + (select count(*)::int from session_plans) + (select count(*)::int from session_plan_blocks)
   + (select count(*)::int from session_plan_items),
   0, 'every read is empty once the session row is gone');
@@ -385,14 +411,13 @@ select is_empty(
         and c.relkind in ('r', 'p', 'v', 'm')
         and has_any_column_privilege('mcp_connector', c.oid, 'select')
         and c.oid not in (
-          'public.runs'::regclass, 'public.personal_records'::regclass,
-          'public.gym_workouts'::regclass, 'public.session_plans'::regclass,
+          'public.runs'::regclass, 'public.session_plans'::regclass,
           'public.session_plan_blocks'::regclass, 'public.session_plan_items'::regclass)
         and not exists (
           select 1 from pg_policy pol
            where pol.polrelid = c.oid and pol.polname = 'mcp connector reads none'
              and pol.polpermissive = false) $$,
-  'every other public relation the role can select from, the plan tables and food_log included, is closed to it by a restrictive false policy');
+  'every other public relation the role can select from, the plan, gym and record tables and food_log included, is closed to it by a restrictive false policy');
 
 select * from finish();
 rollback;

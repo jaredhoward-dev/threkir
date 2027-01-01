@@ -103,11 +103,16 @@ test('/runs/[id] keeps every owner-only control out of the non-owner branch', ()
 		.filter((rhs) => !rhs.startsWith('{ ...run'));
 	assert.deepEqual(
 		runSources,
-		['ownRun'],
+		['ownRun', 'found.run'],
 		'`run` drives the whole owner template (edit / delete / visibility / gear / rematch). ' +
 			'Only the owner-scoped fetchRunById may source it — assigning a public_runs row there ' +
 			'would render owner controls to a non-owner. Got: ' +
 			JSON.stringify(runSources),
+	);
+	assert.match(
+		src,
+		/const found = await recheckTrack\(shown, \{[\s\S]*?\n\t\t\trun: \(\) => readWithin\(fetchRunById\(shown\.id\)\),\n\t\t\}\);/,
+		'the run read again before its track is used must come from fetchRunById too',
 	);
 	// …and `ownRun` may only ever come from that fetch. fetchRunById reports
 	// its transport error separately (a failed read must not read as

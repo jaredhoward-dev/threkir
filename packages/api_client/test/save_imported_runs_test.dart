@@ -258,9 +258,9 @@ String _gunzipPart(Uint8List body) {
   return utf8.decode(gzip.decode(body.sublist(start, end)));
 }
 
-Run _run(String id, String externalId) => Run(
+Run _run(String id, String externalId, {DateTime? startedAt}) => Run(
       id: id,
-      startedAt: DateTime.utc(2026, 4, 9, 7),
+      startedAt: startedAt ?? DateTime.utc(2026, 4, 9, 7),
       duration: const Duration(minutes: 30),
       distanceMetres: 5000,
       track: [
@@ -325,6 +325,27 @@ void main() {
     expect(row.keys, isNot(contains('is_public')));
     expect(row.keys, isNot(contains('followers_only')));
   });
+
+  for (final (name, push) in [
+    ('an import', (ApiClient a, List<Run> r) => a.saveImportedRuns(r)),
+    ('an import sent later', (ApiClient a, List<Run> r) => a.saveRunsBatch(r)),
+  ]) {
+    test('$name of more than one write sends its oldest runs first', () async {
+      await push(api, [
+        for (var i = 0; i < 120; i++)
+          _run('phone-$i', 'strava:$i',
+              startedAt: DateTime.utc(2026, 4, 9, 7).subtract(Duration(days: i))),
+      ]);
+      final sent = [
+        for (final w in fake.runWrites)
+          for (final row in jsonDecode(w.body) as List)
+            row['started_at'] as String,
+      ];
+      expect(fake.runWrites, hasLength(greaterThan(1)));
+      expect(sent, hasLength(120));
+      expect(sent, [...sent]..sort());
+    });
+  }
 
   test('one that landed before its answer was lost is not sent again',
       () async {
@@ -529,10 +550,11 @@ void main() {
       final broken = List.filled(30, 7);
       ({int status, Map<String, String> body}) refused(String code) =>
           (status: 400, body: {'statusCode': code, 'error': 'x', 'message': 'x'});
-      Future<void> untouched(String what) async {
+      Future<void> untouched(String what,
+          [TrackAttach answer = TrackAttach.alreadyThere]) async {
         fake.namedMap = 'user-1/web-2.json.gz';
         try {
-          expect(await attach(), TrackAttach.alreadyThere, reason: what);
+          expect(await attach(), answer, reason: what);
         } on TestFailure {
           rethrow;
         } catch (_) {}
@@ -564,11 +586,24 @@ void main() {
         {'track_url': 'user-2/web-2.json.gz'},
       ]) {
         fake.trackRow = lost(cropped);
-        await untouched('$cropped');
-        if (cropped.containsKey('track_url')) continue;
+        if (cropped.containsKey('track_url')) {
+          await untouched('$cropped');
+          continue;
+        }
+        await untouched('$cropped', TrackAttach.unfit);
         fake.trackRow = lost({...cropped, 'track_url': null});
-        await untouched('$cropped, with no map at all');
+        await untouched('$cropped, with no map at all', TrackAttach.unfit);
       }
+      fake
+        ..trackRow = lost({'duration_s': 1700})
+        ..mapAnswer = refused('500');
+      expect(await attach(), TrackAttach.alreadyThere,
+          reason: 'nothing says its map is lost');
+      fake
+        ..mapAnswer = null
+        ..mapBytes = good
+        ..listedSize = good.length;
+      await untouched('a cropped run with a good map');
     });
 
     test('a track longer than the figures beside it is not given to a run '
@@ -597,7 +632,7 @@ void main() {
           ..namedMap = url
           ..trackRow = lost({'track_url': url});
         expect(await api.attachImportedTrack(runId: 'web-2', from: whole),
-            TrackAttach.alreadyThere);
+            TrackAttach.unfit);
         expect(fake.uploadBodies, isEmpty);
         expect(await attach(), TrackAttach.stored);
         fake.uploadBodies.clear();

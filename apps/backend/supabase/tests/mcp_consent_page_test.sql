@@ -14,7 +14,7 @@
 -- on page 4 keeps what page 4 listed, and Threkir's question in the chat is
 -- for an app approved on page 5 alone.
 begin;
-select plan(46);
+select plan(50);
 
 -- A connects two apps; B connects the first of them too.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -94,7 +94,6 @@ as $$
     'typed_in', (select count(*) from public.mcp_hand_entered_runs(array['5c000000-0000-4000-8000-000000000001'::uuid])),
     'left_out', (select count(*) from public.mcp_hidden_run_counts(current_date - 30, current_date + 1)),
     'record_marks', (select count(r.faster_hidden) from public.mcp_personal_records() r),
-    'gym_table', (select count(*) from public.gym_workouts),
     'gym', (select count(*) from public.mcp_gym_workouts(now() - interval '30 days', now())),
     'food', (select count(*) from public.mcp_list_food_log(now() - interval '1 day', now() + interval '1 day', 1000)),
     'water', (select count(public.mcp_water_intake(current_date)))
@@ -103,8 +102,8 @@ $$;
 grant execute on function pg_temp.reach() to mcp_connector;
 create temporary table expected (page integer primary key, reach jsonb not null);
 insert into expected values
-  (1, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":0,"notes":0,"goal_time":0,"laps":0,"typed_in":0,"left_out":0,"record_marks":0,"gym_table":0,"gym":0,"food":0,"water":0}'),
-  (2, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":1,"notes":1,"goal_time":1,"laps":1,"typed_in":1,"left_out":1,"record_marks":1,"gym_table":2,"gym":1,"food":1,"water":1}');
+  (1, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":0,"notes":0,"goal_time":0,"laps":0,"typed_in":0,"left_out":0,"record_marks":0,"gym":0,"food":0,"water":0}'),
+  (2, '{"runs":1,"plans":1,"sessions":1,"session_plans":1,"upcoming":1,"past":1,"notes":1,"goal_time":1,"laps":1,"typed_in":1,"left_out":1,"record_marks":1,"gym":1,"food":1,"water":1}');
 grant select on expected to mcp_connector;
 grant usage on schema extensions to mcp_connector;
 
@@ -154,6 +153,19 @@ select throws_ok($$ select mcp_undo_manual_run(gen_random_uuid()) $$, 'MCPF1', n
 
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c2"}';
 select is(pg_temp.reach(), (select reach from expected where page = 1), 'the runner''s other app gains nothing');
+-- The role holds no column of gym_workouts (20280817100400). Its policy asks
+-- the page too, seen under a grant made for this check.
+select throws_ok($$ select count(*) from gym_workouts $$, '42501', null, 'gym_workouts itself is refused to an app on page 1');
+reset role;
+grant select (id) on gym_workouts to mcp_connector;
+set local role mcp_connector;
+select is((select count(*)::int from gym_workouts), 0, 'and granted again, its policy would give that app no row');
+set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c1"}';
+select is((select count(*)::int from gym_workouts), 2, 'while the app on page 2 would read the runner''s two');
+reset role;
+revoke select (id) on gym_workouts from mcp_connector;
+set local role mcp_connector;
+select throws_ok($$ select count(*) from gym_workouts $$, '42501', null, 'as it stands it is refused as well');
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000b2","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005b","client_id":"5c000000-0000-4000-8000-0000000000c1"}';
 select is(mcp_consent_page(), 1, 'nor does the same app on another runner''s account');
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a"}';

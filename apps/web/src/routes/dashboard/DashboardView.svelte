@@ -29,7 +29,7 @@
 	} from '#lib/training/fitness.ts';
 	import { computeRunStreaks, type RunStreaks } from '#lib/runs/streaks.ts';
 	import { streakCardState } from '#lib/runs/streak_card.ts';
-	import { ageGradeForRun, formatAgeGradePercent } from '#lib/runs/age_grade.ts';
+	import { ageGradeForRun, recordTakesAgeGrade, formatAgeGradePercent } from '#lib/runs/age_grade.ts';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
 
 	// Hide the "Ask the Coach" promo when the Coach is off (rock-bottom deploy).
@@ -127,6 +127,7 @@
 	import { loadSettings, peekCachedSettings, effective, updateUniversal } from '#lib/settings/settings.ts';
 	import { relativeAge } from '#lib/runs/pr_recency.ts';
 	import type { LoadedSettings, PrefsBag } from '#lib/settings/settings.ts';
+	import { SettingsNotAppliedError } from '#lib/settings/settings_write.ts';
 	import {
 		goalMigrationChanges,
 		goalRemoveChanges,
@@ -172,7 +173,7 @@
 	// even though `runs` above is windowed. See fetchRunAllTimeStats.
 	// Null until read (decisions § 3441).
 	let allTimeStats = $state<{ totalRuns: number; longestRunM: number } | null>(null);
-	let personalRecords = $state<{ key: string; distance: string; time_s: number; date: string }[]>([]);
+	let personalRecords = $state<{ key: string; distance: string; time_s: number; date: string; activityType: string | null }[]>([]);
 	// Distance keys the runner has chosen to hide (comeback persona #28). Stored
 	// in the universal `hidden_prs` settings bag, so it roams across devices.
 	let hiddenPrs = $state<string[]>([]);
@@ -226,13 +227,13 @@
 		marathon: 42195,
 	};
 
-	function ageGradeForPr(pr: { key: string; time_s: number; date: string }): string | null {
+	function ageGradeForPr(pr: { key: string; time_s: number; date: string; activityType: string | null }): string | null {
+		if (!recordTakesAgeGrade(pr.activityType)) return null;
 		const distanceM = PR_KEY_DISTANCE_M[pr.key];
 		if (!distanceM) return null;
 		const sex = viewerGender === 'male' || viewerGender === 'female' ? viewerGender : null;
 		const res = ageGradeForRun({
-			// Records never hold a ride.
-			activityType: 'run',
+			activityType: pr.activityType,
 			distanceM,
 			durationSec: pr.time_s,
 			dobIso: viewerDobIso,
@@ -299,7 +300,9 @@
 	// The rows a grade is missing from, when nothing says whether the runner
 	// has the date of birth and sex a grade needs.
 	let ageGradesUnread = $derived(
-		cardFailed.profile && viewerProfile === null && visiblePrs.some((pr) => pr.key in PR_KEY_DISTANCE_M),
+		cardFailed.profile &&
+			viewerProfile === null &&
+			visiblePrs.some((pr) => pr.key in PR_KEY_DISTANCE_M && recordTakesAgeGrade(pr.activityType)),
 	);
 	async function loadCard(card: keyof typeof cardReads): Promise<void> {
 		try {
@@ -693,6 +696,7 @@
 			showGoalEditor = false;
 			editingGoal = null;
 		} catch (e) {
+			if (e instanceof SettingsNotAppliedError) goals = goalsFromBag(peekCachedSettings(uid).universal);
 			showToast(m(failed, { error: errorCopy(e, m, failed) }), 'error');
 		} finally {
 			savingGoal = false;

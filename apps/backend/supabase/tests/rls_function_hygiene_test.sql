@@ -146,8 +146,8 @@ select is(
 --    nothing granted it back, so every authenticated event_results write
 --    aborted with `42501 permission denied for function
 --    recompute_event_ranks`. `20270516_001` closed it the other way —
---    `event_results_rerank_trigger` is SECURITY DEFINER now, so it never
---    consults the writer's grants and the re-rank RPC stays shut to every
+--    the re-rank trigger functions are SECURITY DEFINER, so they never
+--    consult the writer's grants and the re-rank RPC stays shut to every
 --    client role.
 select is(
   has_function_privilege('authenticated', 'recompute_event_ranks(uuid, timestamptz)', 'execute'),

@@ -8,24 +8,30 @@ import 'package:core_models/core_models.dart'
         GymRoutineExerciseRow,
         GymRoutineRow,
         GymRoutineSetRow,
+        GymWorkoutCopy,
         GymWorkoutRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show EmptyState, PageHeading;
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/backend_timeout.dart';
+import '../lib/deleted_items.dart';
+import '../lib/gym_discards_owed.dart';
 import '../lib/gym_prs.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
+import '../lib/offline_sync_store.dart' show OfflineSyncStore;
 import '../lib/screens/gym_records_screen.dart';
 import '../lib/screens/gym_screen.dart';
 import '../lib/training_load_inputs.dart' show liftsForLoad;
 import '../lib/screens/routine_library_screen.dart';
 import '../lib/screens/sessions_screen.dart';
 import '../lib/widgets/pending_sync_banner.dart';
+import 'gym_account_fake.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 import 'worst_case_layout.dart';
@@ -258,6 +264,45 @@ class _EmptyCatalogueApi extends ApiClient {
 
   @override
   Future<List<ExerciseRow>> fetchExerciseCatalogue() async => const [];
+}
+
+/// The account of whoever is signed in, holding [rows]. It has no trash.
+class _AccountApi extends _EmptyCatalogueApi {
+  @override
+  String? userId = 'user-1';
+
+  final rows = <String,
+      ({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>{};
+  final asked = <String>[];
+
+  @override
+  Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
+      fetchGymWorkoutsWithSets({int limit = 50}) async =>
+          userId == null ? const [] : [...rows.values];
+
+  @override
+  Future<GymEditAnswer> saveGymWorkoutEdit(
+    String id, {
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
+    String? saveId,
+    List<String> unanswered = const [],
+  }) async =>
+      answerGymEdit(rows[id]?.workout, rows[id]?.sets ?? const [],
+          seen: seen, patch: patch, newSets: sets);
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async {
+    asked.add(id);
+    return TrashMove.off;
+  }
+
+  @override
+  Future<void> discardGymSession(String id) async => rows.remove(id);
+
+  @override
+  Future<void> deleteGymWorkout(String id) async => rows.remove(id);
 }
 
 /// A workout as `mcp_log_gym_workout()` stores it: no title, no external id,
@@ -1393,6 +1438,61 @@ void main() {
           describe: 'the in-progress card to clear after the discard');
 
       expect(s.store.workouts, isEmpty);
+    });
+
+    testWidgets('a session discarded as restorable while signed out is not '
+        'deleted for good', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final api = _AccountApi();
+      OfflineSyncStore.currentUserIdProvider = () => api.userId;
+      recentlyDeletedSwitch.debugSet('user-1', true);
+      addTearDown(() {
+        OfflineSyncStore.currentUserIdProvider = null;
+        recentlyDeletedSwitch.debugSet(null, null);
+      });
+      final s = await _seedDraft(tester);
+      addTearDown(() => s.dir.deleteSync(recursive: true));
+      final draft = s.store.workouts.single;
+      final held = (
+        workout: {
+          ...draft.row,
+          'user_id': 'user-1',
+          'last_modified_at': '2026-03-01T10:05:00.000Z',
+        },
+        sets: draft.sets,
+      );
+      api.rows[draft.id] = held;
+      await tester.runAsync(() async {
+        await s.store.clear();
+        await s.store.replaceFromServer([held]);
+      });
+
+      await tester.pumpWidget(_gymScreen(s.store, s.routines, api: api));
+      await pumpUntilStoreWritesSettle(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Discard'));
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(() async {
+        api.userId = null;
+        await s.store.clearForSignOut('user-1');
+      });
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Discard')));
+      var owed = const <String, GymDeleteOwed>{};
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+          () async => owed = await GymDiscardsOwed.load('user-1'));
+      expect(owed[draft.id]?.promise, DeletePromise.restorable);
+
+      api.userId = 'user-1';
+      await tester.runAsync(() async {
+        expect(await s.store.carryOutDiscards(api), isTrue);
+        await s.store.syncWithServer(api);
+      });
+      expect(api.asked, [draft.id]);
+      expect(api.rows, contains(draft.id));
+      expect(s.store.byId(draft.id), isNotNull);
+      await pumpUntilStoreWritesSettle(tester);
     });
   });
 }

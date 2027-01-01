@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show TimeoutException, unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -97,6 +97,47 @@ bool isPartialSession(StoredGymWorkout w) {
   return meta is Map && meta[MetadataKeys.sessionAdherence] == 'partial';
 }
 
+/// [mine], unsent work that a sign-out took and the runner has saved again, was
+/// laid over [held], the work waiting here by then, as [laid]. That was done
+/// with no connection, by guessing which saves of [mine] the account has. Kept
+/// until the account is read and can say (decisions § 3685).
+class GymLaidOver {
+  const GymLaidOver({
+    required this.mine,
+    required this.held,
+    required this.laid,
+  });
+
+  final StoredGymWorkout mine;
+  final StoredGymWorkout held;
+  final GymWorkoutCopy laid;
+
+  /// The ids of the saves to ask the account about.
+  List<String> get asked => [
+        for (final c in [...mine.creates, ...mine.sent]) ?c.saveId,
+        ...?mine.over?.asked,
+        ...?held.over?.asked,
+      ];
+
+  Map<String, dynamic> toJson() => {
+        'mine': mine.toJson(),
+        'held': held.toJson(),
+        'laid': laid.toJson(),
+      };
+
+  static GymLaidOver? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final laid = GymWorkoutCopy.fromJson(json['laid']);
+    final mine = json['mine'], held = json['held'];
+    if (laid == null || mine is! Map || held is! Map) return null;
+    return GymLaidOver(
+      mine: StoredGymWorkout.fromJson(Map<String, dynamic>.from(mine)),
+      held: StoredGymWorkout.fromJson(Map<String, dynamic>.from(held)),
+      laid: laid,
+    );
+  }
+}
+
 /// One stored workout in the [LocalGymStore]. Holds the `gym_workouts`
 /// row shape plus the workout's sets inline (the composer always edits
 /// the whole set list, so they travel together) and the sync-state tag.
@@ -111,6 +152,7 @@ class StoredGymWorkout implements SyncEntry {
     this.base,
     this.sent = const [],
     this.creates = const [],
+    this.over,
     this.restored = false,
     this.notice,
     DateTime? lastModifiedAt,
@@ -135,6 +177,10 @@ class StoredGymWorkout implements SyncEntry {
   /// Every first save of this workout sent, oldest first, while none was
   /// answered: any one of them may be what the account made it from.
   final List<GymWorkoutCopy> creates;
+
+  /// How another edit was laid into this one on a guess the account has yet to
+  /// settle.
+  final GymLaidOver? over;
 
   /// A backup brought it here and it has not been sent since, so the account
   /// may hold a later version of it (decisions § 3464).
@@ -161,6 +207,7 @@ class StoredGymWorkout implements SyncEntry {
       syncState == SyncState.pendingCreate &&
       !editedSinceSent &&
       base == null &&
+      over == null &&
       sent.isEmpty;
 
   DateTime? get startedAt => parseServerTimestamp(row['started_at']);
@@ -177,6 +224,7 @@ class StoredGymWorkout implements SyncEntry {
     GymWorkoutCopy? base,
     List<GymWorkoutCopy>? sent,
     List<GymWorkoutCopy>? creates,
+    GymLaidOver? over,
     required GymWorkoutNotice? notice,
   }) =>
       StoredGymWorkout(
@@ -187,6 +235,31 @@ class StoredGymWorkout implements SyncEntry {
         base: base ?? this.base,
         sent: sent ?? this.sent,
         creates: creates ?? this.creates,
+        over: over ?? this.over,
+        restored: restored,
+        notice: notice,
+        lastModifiedAt: lastModifiedAt,
+      );
+
+  /// This one with [copy] as what it holds.
+  StoredGymWorkout _holding(
+    GymWorkoutCopy copy, {
+    required GymLaidOver? over,
+    required GymWorkoutNotice? notice,
+  }) =>
+      StoredGymWorkout(
+        row: {
+          ...row,
+          ...copy.row,
+          'last_modified_at': row['last_modified_at'],
+        },
+        sets: copy.sets,
+        syncState: syncState,
+        editedSinceSent: editedSinceSent,
+        base: base,
+        sent: sent,
+        creates: creates,
+        over: over,
         restored: restored,
         notice: notice,
         lastModifiedAt: lastModifiedAt,
@@ -203,6 +276,7 @@ class StoredGymWorkout implements SyncEntry {
         if (sent.isNotEmpty) 'sent': [for (final c in sent) c.toJson()],
         if (creates.isNotEmpty)
           'creates': [for (final c in creates) c.toJson()],
+        'over': ?over?.toJson(),
         if (restored) 'restored': true,
         'notice': ?notice?.wire,
         'last_modified_at': lastModifiedAt.toIso8601String(),
@@ -219,6 +293,7 @@ class StoredGymWorkout implements SyncEntry {
         base: GymWorkoutCopy.fromJson(json['base']),
         sent: _copies(json['sent']),
         creates: _copies(json['creates']),
+        over: GymLaidOver.fromJson(json['over']),
         restored: json['restored'] == true,
         notice: GymWorkoutNotice.fromWire(json['notice']),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
@@ -302,6 +377,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         base: entry.base,
         sent: entry.sent,
         creates: entry.creates,
+        over: entry.over,
         restored: true,
         notice: entry.notice,
         lastModifiedAt: entry.lastModifiedAt,
@@ -802,6 +878,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: sets != null ? gymSetMaps(sets) : start.sets,
       );
       var notice = existing.notice;
+      var over = existing.over;
       if (from != null) {
         var merged = mergeGymWorkout(
           base: start,
@@ -810,9 +887,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         );
         if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
         if (left != null && held != null && !identical(existing, left)) {
+          final mine = left._holding(merged.copy, over: left.over, notice: null);
           final before = _baseOf(left, held.copy);
+          final doubled = merged.keptBoth;
           merged = _laidOver(before?.base, merged.copy, held.copy);
-          if (merged.keptBoth || (before?.unsure ?? false)) {
+          final laid =
+              GymLaidOver(mine: mine, held: held, laid: merged.copy);
+          if (laid.asked.isNotEmpty) {
+            // The account says later what to tell the runner of it.
+            over = laid;
+            if (doubled) notice = GymWorkoutNotice.keptBoth;
+          } else if (merged.keptBoth || (before?.unsure ?? false)) {
             notice = GymWorkoutNotice.keptBoth;
           }
         }
@@ -854,6 +939,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         base: base,
         sent: existing.sent,
         creates: existing.creates,
+        over: over,
         restored: existing.restored,
         notice: notice,
         lastModifiedAt: at,
@@ -874,20 +960,49 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   /// What the unsent work in [mine] is an edit of, now that [held] is there.
   /// Null for one of an older app version that kept no record of it.
+  /// [landed] is what the account says of its saves, null when it has not been
+  /// asked or cannot say.
   static ({GymWorkoutCopy? base, bool unsure})? _baseOf(
     StoredGymWorkout mine,
-    GymWorkoutCopy held,
-  ) {
+    GymWorkoutCopy held, {
+    Set<String>? landed,
+  }) {
     if (mine.creates.isNotEmpty) {
-      return landedGymCreate(sent: mine.creates, held: held);
+      return landedGymCreate(sent: mine.creates, held: held, landed: landed);
     }
     final base = mine.base;
     if (base != null) {
-      return sentGymBase(from: base, sent: mine.sent, held: held);
+      return sentGymBase(
+          from: base, sent: mine.sent, held: held, landed: landed);
     }
     // One never sent is here only because it was put back, so [held] is a
     // later version of it.
     return mine._asMade ? (base: mine.copy, unsure: false) : null;
+  }
+
+  /// [w] with the edit it was given on a guess ([StoredGymWorkout.over]) laid
+  /// again by what the account says. What was changed here since stays on top.
+  static StoredGymWorkout _resolved(StoredGymWorkout w, Set<String>? landed) {
+    final over = w.over;
+    if (over == null) return w;
+    final mine = _resolved(over.mine, landed);
+    final held = _resolved(over.held, landed);
+    final before = _baseOf(mine, held.copy, landed: landed);
+    final laid = _laidOver(before?.base, mine.copy, held.copy);
+    final now =
+        mergeGymWorkout(base: over.laid, local: w.copy, server: laid.copy);
+    final doubled = laid.keptBoth ||
+        now.keptBoth ||
+        (before?.unsure ?? false) ||
+        mine.notice == GymWorkoutNotice.keptBoth ||
+        // Not one the runner has put away since.
+        (held.notice != over.held.notice &&
+            held.notice == GymWorkoutNotice.keptBoth);
+    return w._holding(
+      now.copy,
+      over: null,
+      notice: doubled ? GymWorkoutNotice.keptBoth : w.notice,
+    );
   }
 
   /// Throw away the unfinished session [id], read or written last as [from]. A
@@ -895,10 +1010,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// to delete what it was sent of it: now when the same person is back, else
   /// once they are ([carryOutDiscards]). One that was finished meanwhile stays,
   /// there too ([pushDelete]).
-  Future<void> discardSession(String id, {GymEditStart? from}) async {
+  Future<void> discardSession(
+    String id, {
+    GymEditStart? from,
+    DeletePromise promise = DeletePromise.none,
+  }) async {
     final held = byId(id);
     if (held != null) {
-      if (isOpenGymSession(held.row['metadata'])) await deleteLocal(id);
+      if (isOpenGymSession(held.row['metadata'])) {
+        await deleteLocal(id, promise: promise);
+      }
       return;
     }
     final left = from == null ? null : _leftBySignOut(id, from);
@@ -921,7 +1042,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
               : null);
       // A first save with no answer yet: nothing says what the account has.
       if (seen == null) return;
-      await GymDiscardsOwed.add(owner, id, seen);
+      await GymDiscardsOwed.add(owner, id, seen, promise: promise);
       return;
     }
     await changeRow(
@@ -935,26 +1056,80 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
                   syncState: SyncState.pendingDelete,
                 ),
       mark: from.mark,
+      promise: promise,
     );
     _dropOlderSetsOf(id);
   }
 
-  /// Queue the deletes of what the signed-in account discarded while it was
-  /// signed out (decisions § 3540), and answer whether any is waiting to be
-  /// sent. Asked before the account's workouts are read, so a discarded session
-  /// is not offered again.
+  /// Empties this store for a sign-out of [departing]. The deletes still
+  /// waiting to be sent are first remembered for that account (decisions
+  /// § 3684), in the same turn of the write chain, so nothing the next
+  /// account does can come between. Emptied whatever becomes of that.
+  Future<void> clearForSignOut(String? departing) async {
+    _signOuts++;
+    final d = dir;
+    if (d == null) return clear();
+    await serialiseStoreWrite(d.path, () async {
+      try {
+        await GymDiscardsOwed.rememberDeletes(d,
+                owner: departing, answered: _deletesAnswered)
+            .timeout(kGymDeletesNotedWithin);
+      } catch (e) {
+        debugPrint('$debugLabel: waiting deletes not remembered: $e');
+      }
+      await clear();
+    });
+  }
+
+  /// Counted as a sign-out begins, before the store is emptied for it.
+  int _signOuts = 0;
+
+  /// Deletes the account has answered whose tombstones are still here.
+  final Set<String> _deletesAnswered = {};
+
+  @override
+  Future<void> dropIfUnchanged(StoredGymWorkout pushed) async {
+    await super.dropIfUnchanged(pushed);
+    _deletesAnswered.remove(pushed.id);
+  }
+
+  /// A workout restored is not deleted again for an account it was owed to.
+  @override
+  Future<void> forgetDelete(
+    String id, {
+    Duration wait = kBackendLoadTimeout,
+  }) async {
+    final owner = OfflineSyncStore.currentUserIdProvider?.call();
+    if (owner != null) await GymDiscardsOwed.forget(owner, id);
+    await super.forgetDelete(id, wait: wait);
+  }
+
+  /// Queue the deletes the signed-in account is owed: of sessions discarded
+  /// while it was signed out (decisions § 3540), and those its sign-out found
+  /// unsent (§ 3684). Answers whether any is waiting to be sent. Asked
+  /// before the account's workouts are read, so none of them is shown again.
   ///
-  /// Only a session the account still has unfinished, and as it was when it was
-  /// discarded: one finished, or carried on here or on another device since,
-  /// stays and the discard is dropped. A read that fails leaves it for the next
-  /// time. Never throws.
+  /// A discard is only of a session the account still has unfinished, and as
+  /// it was then: one finished, or carried on here or on another device since,
+  /// stays and the discard is dropped. A delete goes on as it would have
+  /// without the sign-out ([pushDelete]); only an edit made here since drops
+  /// it. A read that fails leaves it for the next time. Never throws.
   Future<bool> carryOutDiscards(ApiClient api) async {
+    final d = dir;
+    if (d == null) return false;
+    // A sign-out still being finished is writing down what is owed.
+    await serialiseStoreWrite(d.path, () async {});
+    return _carryOutOwed(api);
+  }
+
+  Future<bool> _carryOutOwed(ApiClient api) async {
     final mark = accountMark();
     final owner = mark.owner;
-    if (owner == null || dir == null) return false;
+    if (owner == null) return false;
     var waiting = false;
     final owed = await GymDiscardsOwed.load(owner);
-    for (final MapEntry(key: id, value: asOf) in owed.entries) {
+    for (final MapEntry(key: id, value: delete) in owed.entries) {
+      final asOf = delete.asOf;
       try {
         final here = rowsById[id];
         if (here != null && here.isTombstone) {
@@ -972,28 +1147,49 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         // Without its session the server says the workout is not there.
         if (OfflineSyncStore.currentUserIdProvider?.call() != owner) break;
         final at = parseServerTimestamp(held?.version);
-        if (held == null ||
-            !isOpenGymSession(held.row['metadata']) ||
-            at == null ||
-            at.isAfter(asOf)) {
+        final finished =
+            held != null && !isOpenGymSession(held.row['metadata']);
+        if ((delete.open && finished) ||
+            (held == null && delete.promise == DeletePromise.restorable) ||
+            (asOf != null &&
+                (held == null || at == null || at.isAfter(asOf)))) {
           await GymDiscardsOwed.forget(owner, id);
           continue;
         }
+        // Restored from Recently deleted while this was being asked.
+        if (!(await GymDiscardsOwed.load(owner)).containsKey(id)) continue;
         final queued = await changeRow(
           id,
           (existing) =>
               existing != null && existing.syncState != SyncState.synced
                   ? null
                   : StoredGymWorkout(
-                      row: held.row,
-                      sets: held.sets,
+                      // Not there: still sent, for a copy in Recently deleted
+                      // or a first save on its way.
+                      row: held?.row ??
+                          {
+                            'id': id,
+                            if (delete.open)
+                              'metadata': {
+                                MetadataKeys.gymSessionDraft:
+                                    <String, dynamic>{},
+                              },
+                          },
+                      sets: held?.sets ?? const [],
                       syncState: SyncState.pendingDelete,
+                      lastModifiedAt:
+                          held == null ? null : storedClockOrEpoch(held.version),
                     ),
           mark: mark,
+          promise: delete.promise,
         );
         if (queued == null) continue;
         waiting = true;
         _dropOlderSetsOf(id);
+      } on TimeoutException {
+        // One wait, not one for each: a screen is waiting behind this.
+        debugPrint('$debugLabel: discards not carried out: no answer');
+        break;
       } catch (e) {
         debugPrint('$debugLabel: discard of $id not carried out: $e');
       }
@@ -1052,30 +1248,46 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             );
     }
 
+    StoredGymWorkout? strippedEntry(StoredGymWorkout w) {
+      final row = stripped(w.row);
+      final base = strippedCopy(w.base);
+      final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
+      final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
+      GymLaidOver? over;
+      if (w.over case final was?) {
+        final mine = strippedEntry(was.mine);
+        final held = strippedEntry(was.held);
+        final laid = strippedCopy(was.laid);
+        if (mine != null || held != null || laid != null) {
+          over = GymLaidOver(
+            mine: mine ?? was.mine,
+            held: held ?? was.held,
+            laid: laid ?? was.laid,
+          );
+        }
+      }
+      if (row == null &&
+          base == null &&
+          over == null &&
+          listEquals(sent, w.sent) &&
+          listEquals(creates, w.creates)) {
+        return null;
+      }
+      return w._with(
+        row: row,
+        base: base,
+        sent: sent,
+        creates: creates,
+        over: over,
+        notice: w.notice,
+      );
+    }
+
     final wipesAtEntry = wipes;
     for (final id in rowsById.keys.toList()) {
       // Signed out between two writes: the rest are the departed account's.
       if (wipesAtEntry != wipes) return;
-      await changeRow(id, (w) {
-        if (w == null) return null;
-        final row = stripped(w.row);
-        final base = strippedCopy(w.base);
-        final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
-        final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
-        if (row == null &&
-            base == null &&
-            listEquals(sent, w.sent) &&
-            listEquals(creates, w.creates)) {
-          return null;
-        }
-        return w._with(
-          row: row,
-          base: base,
-          sent: sent,
-          creates: creates,
-          notice: w.notice,
-        );
-      });
+      await changeRow(id, (w) => w == null ? null : strippedEntry(w));
     }
   }
 
@@ -1104,6 +1316,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// asked about with [ask], by id: one moved to an earlier date is on the
   /// account still (decisions § 3545). Answers the page, or null when the store
   /// was emptied by a sign-out meanwhile and nothing was taken.
+  ///
+  /// The deletes the account is owed are queued first ([carryOutDiscards]), so
+  /// no screen that refreshes shows a deleted workout again.
   Future<
       List<
           ({
@@ -1118,11 +1333,14 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
                     })>>
             Function()
         fetch, {
+    required ApiClient api,
     int? fetchLimit,
     required Future<List<GymServerWorkout>> Function(List<String> ids) ask,
   }) async {
+    var queued = false;
     Future<({List<GymServerWorkout> page, AskedRows<GymServerWorkout>? asked})>
         read() async {
+      queued = await carryOutDiscards(api);
       final page = await fetch();
       if (fetchLimit == null || page.length < fetchLimit) {
         return (page: page, asked: null);
@@ -1149,6 +1367,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       (fresh) => replaceFromServer(fresh.page,
           fetchLimit: fetchLimit, asked: fresh.asked),
     );
+    if (queued) {
+      unawaited(syncWithServer(api).then<void>((_) {}, onError: (Object e) {
+        debugPrint('$debugLabel: deletes owed not sent: $e');
+      }));
+    }
     return fresh?.page;
   }
 
@@ -1562,6 +1785,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             (sent.syncState == SyncState.synced ? sent.copy : sent.base),
         sent: left.sent,
         creates: left.creates.isEmpty ? sent.creates : left.creates,
+        over: left.over,
         restored: left.restored,
         notice: left.notice,
         lastModifiedAt: left.lastModifiedAt,
@@ -1623,6 +1847,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     // Also read first when this edit takes a set away: were its answer lost, a
     // set another device logs like it could not be told from the one taken.
     var held = start == null ||
+            stored.over != null ||
             made.isNotEmpty ||
             stored.sent.isNotEmpty ||
             takesFromGymSets(start.sets, stored.sets)
@@ -1635,13 +1860,20 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     for (var tries = 0; tries < 8; tries++) {
       if (held == null) {
         final read = await api.saveGymWorkoutEdit(stored.id,
-            seen: null, unanswered: idsOf([...made, ...mine.sent]));
+            seen: null,
+            unanswered: [
+              ...idsOf([...made, ...mine.sent]),
+              ...?mine.over?.asked,
+            ]);
         held = read.copy;
         landed = read.landed;
         if (held != null) takesIds = landed != null;
         if (held == null) {
           final base = mine.base;
-          if (base != null && _nothingToKeep(base, mine.copy)) {
+          // What was laid on a guess may hold sets the account never had.
+          if (base != null &&
+              mine.over == null &&
+              _nothingToKeep(base, mine.copy)) {
             return dropIfUnchanged(mine);
           }
           notice = GymWorkoutNotice.broughtBack;
@@ -1659,6 +1891,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             notice,
           );
         }
+      }
+      if (mine.over != null) {
+        final was = mine;
+        final settled = _resolved(was, landed);
+        final taken = await changeRow(was.id,
+            (existing) => identical(existing, was) ? settled : null);
+        // Changed here while the account was read: the next drain has it.
+        if (taken == null) return;
+        mine = settled;
+        if (mine.notice == GymWorkoutNotice.keptBoth) notice = mine.notice;
       }
       final base = mine.base;
       var next = mine.copy;
@@ -1743,6 +1985,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           syncState: SyncState.pendingUpdate,
           base: held,
           sent: [...sent, next],
+          over: was.over,
           notice: notice,
           lastModifiedAt: was.lastModifiedAt,
         );
@@ -1825,7 +2068,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (identical(existing, sent)) return synced;
       final merged = mergeGymWorkout(
           base: sent.copy, local: existing.copy, server: held);
-      if (identicalGymWorkout(held, merged.copy)) return synced;
+      if (existing.over == null && identicalGymWorkout(held, merged.copy)) {
+        return synced;
+      }
       return StoredGymWorkout(
         row: {
           ...held.row,
@@ -1835,6 +2080,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: merged.copy.sets,
         syncState: SyncState.pendingUpdate,
         base: held,
+        over: existing.over,
         notice: merged.keptBoth
             ? GymWorkoutNotice.keptBoth
             : notice ?? existing.notice,
@@ -1852,15 +2098,19 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// first save of it still on its way is refused (decisions § 3658).
   @override
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
-    final owner = OfflineSyncStore.currentUserIdProvider?.call();
+    String? signedIn() => OfflineSyncStore.currentUserIdProvider?.call();
+    final owner = signedIn();
+    final signOuts = _signOuts;
     final id = stored.id;
-    final open = isOpenGymSession(stored.row['metadata']);
+    final owed = owner == null ? null : (await GymDiscardsOwed.load(owner))[id];
+    // One finished here, deleted, and finished nowhere else is read back from
+    // the account as a session still open.
+    final open =
+        isOpenGymSession(stored.row['metadata']) && (owed?.open ?? true);
     if (open) {
       final held =
           (await api.saveGymWorkoutEdit(id, seen: null)).copy;
-      final asOf = owner == null
-          ? null
-          : (await GymDiscardsOwed.load(owner))[stored.id];
+      final asOf = owed?.asOf;
       if (held != null &&
           (!isOpenGymSession(held.row['metadata']) ||
               _carriedOn(asOf, stored.row, held))) {
@@ -1879,16 +2129,38 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         return;
       }
     }
-    noteDeleteAnswer(
-      stored.id,
-      await sendDelete(
+    if (signedIn() != owner) {
+      throw StateError('signed out before the delete of $id was sent');
+    }
+    final TrashMove answer;
+    try {
+      answer = await sendDelete(
         api,
         DeletedItemKind.gymWorkout,
         stored.id,
         promise: deletePromiseOf(stored.id),
         permanently: () => open ? api.discardGymSession(id) : api.deleteGymWorkout(id),
-      ),
-    );
+      );
+    } on DeleteNotKept {
+      // Signed out meanwhile, nobody has been told: it is asked again then.
+      if (owner != null && signedIn() == owner && signOuts == _signOuts) {
+        await GymDiscardsOwed.forget(owner, id);
+      }
+      rethrow;
+    }
+    noteDeleteAnswer(stored.id, answer);
+    // Signed out while it was out, the answer may be to nobody's request. Not
+    // one from Recently deleted, which answers only who is signed in, and
+    // `moved` only to whose workout it is.
+    final now = signedIn();
+    final taken = switch (answer) {
+      TrashMove.moved => true,
+      TrashMove.notFound => now == null || now == owner,
+      _ => now == owner && signOuts == _signOuts,
+    };
+    if (!taken) return;
+    // Before the wait: the sign-out may be writing down what is owed.
+    _deletesAnswered.add(id);
     // Now, or one restored from Recently deleted would be deleted again.
     if (owner != null) await GymDiscardsOwed.forget(owner, stored.id);
   }
