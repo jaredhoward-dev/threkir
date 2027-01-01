@@ -599,40 +599,24 @@ void main() {
       });
     });
 
-    for (final MapEntry(key: name, value: (make, page)) in {
-      'gym': (
-        LocalGymStore.new as OfflineSyncStore Function(),
-        (OfflineSyncStore s, List<Map<String, dynamic>> rows) =>
-            (s as LocalGymStore).replaceFromServer(
-                [for (final r in rows) (workout: r, sets: const [])],
-                fetchLimit: 1),
-      ),
-      'routines': (
-        LocalRoutineStore.new as OfflineSyncStore Function(),
-        (OfflineSyncStore s, List<Map<String, dynamic>> rows) =>
-            (s as LocalRoutineStore).replaceFromServer(
-                [for (final r in rows) (routine: r, exercises: const [])],
-                fetchLimit: 1),
-      ),
-    }.entries) {
-      test('$name: brings a later version of a row another store\'s full page '
-          'dropped', () async {
-        final august = DateTime.utc(2026, 8, 1);
-        for (final (changedAt, shown) in [(_july, false), (august, true)]) {
-          final store = await open(make);
-          await page(store, [_row('m', at: _july, changedAt: _july)]);
-          final other = await open(make);
-          await outOfOrder(
-              store,
-              page,
-              [_row('m', at: _july, changedAt: changedAt)],
-              [_row('w1')],
-              through: other);
-          expect(store.rowsById.containsKey('m'), shown);
-          await store.clear();
-        }
-      });
-    }
+    test('brings a later version of a workout another store\'s full page '
+        'dropped', () async {
+      Future<void> page(OfflineSyncStore s, List<Map<String, dynamic>> rows) =>
+          (s as LocalGymStore).replaceFromServer(
+              [for (final r in rows) (workout: r, sets: const [])],
+              fetchLimit: 1);
+      final august = DateTime.utc(2026, 8, 1);
+      for (final (changedAt, shown) in [(_july, false), (august, true)]) {
+        final store = await open(LocalGymStore.new);
+        await page(store, [_row('m', at: _july, changedAt: _july)]);
+        final other = await open(LocalGymStore.new);
+        await outOfOrder(store, page,
+            [_row('m', at: _july, changedAt: changedAt)], [_row('w1')],
+            through: other);
+        expect(store.rowsById.containsKey('m'), shown);
+        await store.clear();
+      }
+    });
 
     test('of other days than the newer one is still taken', () async {
       final store = LocalFoodStore();

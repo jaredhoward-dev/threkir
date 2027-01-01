@@ -4315,13 +4315,50 @@ class ApiClient {
     List<KeysetKey> order,
     PostgrestFilterBuilder<PostgrestList> Function() query, {
     Duration? pageTimeout,
+    int pageSize = kKeysetWalkPageSize,
   }) =>
       walkKeyset(order, (after, limit) async {
         var q = query();
         if (after != null) q = q.or(after);
         final page = _orderBy(q, order).limit(limit);
         return await (pageTimeout == null ? page : page.timeout(pageTimeout));
-      });
+      }, pageSize: pageSize);
+
+  /// Every row of [table] the signed-in runner owns, each with its [children]
+  /// embedded, in no useful order (decisions § NUM-PAGES). A phone takes a row
+  /// this leaves out for deleted, so it throws on any failed page, and rather
+  /// than answer for nobody or for another account.
+  ///
+  /// Walked by `id`, which never changes: a row edited during the read moves in
+  /// a `last_modified_at` order and could be passed over. Embedded, so a row
+  /// and its children are one statement's view: one deleted meanwhile is left
+  /// out whole, never answered with its children missing.
+  Future<List<Map<String, dynamic>>> _everyOwned(
+    String table, {
+    required String owner,
+    required String children,
+  }) async {
+    final uid = _signedInUserId();
+    final rows = await _walk(
+      const [KeysetKey('id', ascending: true, nullsFirst: false)],
+      () => _client.from(table).select('*, $children').eq(owner, uid),
+      pageSize: 100,
+      pageTimeout: const Duration(seconds: 15),
+    );
+    _sameAccount(uid);
+    return rows;
+  }
+
+  static List<T> _embedded<T>(
+    Map<String, dynamic> row,
+    String table,
+    String orderBy,
+    T Function(Map<String, dynamic> child) parse,
+  ) {
+    final children = [...(row[table] as List).cast<Map<String, dynamic>>()]
+      ..sort((a, b) => (a[orderBy] as int).compareTo(b[orderBy] as int));
+    return [for (final c in children) parse(c)];
+  }
 
   /// Upsert a raw run row. The backup restore path builds these
   /// directly from the archive so `metadata`, `source`, and every other
@@ -12036,22 +12073,31 @@ class ApiClient {
   // NOT a dated activity, so it never feeds the activities view. P1 leaves the
   // superset / progression / periodisation columns at their defaults.
 
-  /// Authored routines for the signed-in user, most-recently-modified first.
-  /// Author-only RLS scopes the read; the explicit `author_id` filter is
-  /// defence-in-depth, matching the other personal-data reads.
-  Future<List<GymRoutineRow>> fetchGymRoutines({int limit = 100}) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return const [];
-    final data = await _client
-        .from(GymRoutineRow.table)
-        .select()
-        .eq(GymRoutineRow.colAuthorId, uid)
-        .order(GymRoutineRow.colLastModifiedAt, ascending: false)
-        .limit(limit);
-    return (data as List)
-        .map((r) => GymRoutineRow.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
+  /// Every routine the signed-in user authored, each in the shape of
+  /// [fetchGymRoutineDetail].
+  Future<List<({
+    GymRoutineRow routine,
+    List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})> exercises,
+  })>> fetchAllGymRoutines() async => [
+        for (final r in await _everyOwned(
+          GymRoutineRow.table,
+          owner: GymRoutineRow.colAuthorId,
+          children: '${GymRoutineExerciseRow.table}(*, ${GymRoutineSetRow.table}(*))',
+        ))
+          (
+            routine: GymRoutineRow.fromJson(r),
+            exercises: _embedded(
+              r,
+              GymRoutineExerciseRow.table,
+              GymRoutineExerciseRow.colPosition,
+              (e) => (
+                exercise: GymRoutineExerciseRow.fromJson(e),
+                sets: _embedded(e, GymRoutineSetRow.table,
+                    GymRoutineSetRow.colSetIndex, GymRoutineSetRow.fromJson),
+              ),
+            ),
+          ),
+      ];
 
   /// A single routine with its exercises (by position) + their planned sets
   /// (by set_index). Two round-trips (exercises, then every set whose
@@ -12899,20 +12945,20 @@ class ApiClient {
   // (fetchMealTemplates / fetchMealTemplateDetail / createMealTemplate /
   // deleteMealTemplate).
 
-  /// Saved meal templates for the signed-in user, most-recently-modified first.
-  Future<List<MealTemplateRow>> fetchMealTemplates({int limit = 100}) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return const [];
-    final data = await _client
-        .from(MealTemplateRow.table)
-        .select()
-        .eq(MealTemplateRow.colUserId, uid)
-        .order(MealTemplateRow.colLastModifiedAt, ascending: false)
-        .limit(limit);
-    return (data as List)
-        .map((r) => MealTemplateRow.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
+  /// Every saved meal of the signed-in user, each with its items (by position).
+  Future<List<({MealTemplateRow template, List<MealTemplateItemRow> items})>>
+      fetchAllMealTemplates() async => [
+            for (final t in await _everyOwned(
+              MealTemplateRow.table,
+              owner: MealTemplateRow.colUserId,
+              children: '${MealTemplateItemRow.table}(*)',
+            ))
+              (
+                template: MealTemplateRow.fromJson(t),
+                items: _embedded(t, MealTemplateItemRow.table,
+                    MealTemplateItemRow.colPosition, MealTemplateItemRow.fromJson),
+              ),
+          ];
 
   /// A single template with its items (by position). Null when the id doesn't
   /// resolve (RLS hides others').
@@ -13032,20 +13078,21 @@ class ApiClient {
   // parity pair. last_modified_at + ingredient_count are client-stamped. A
   // recipe is NOT a dated activity, so it never feeds the activities view.
 
-  /// Saved recipes for the signed-in user, most-recently-modified first.
-  Future<List<RecipeRow>> fetchRecipes({int limit = 100}) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return const [];
-    final data = await _client
-        .from(RecipeRow.table)
-        .select()
-        .eq(RecipeRow.colUserId, uid)
-        .order(RecipeRow.colLastModifiedAt, ascending: false)
-        .limit(limit);
-    return (data as List)
-        .map((r) => RecipeRow.fromJson(r as Map<String, dynamic>))
-        .toList();
-  }
+  /// Every recipe of the signed-in user, each with its ingredients (by
+  /// position).
+  Future<List<({RecipeRow recipe, List<RecipeIngredientRow> ingredients})>>
+      fetchAllRecipes() async => [
+            for (final r in await _everyOwned(
+              RecipeRow.table,
+              owner: RecipeRow.colUserId,
+              children: '${RecipeIngredientRow.table}(*)',
+            ))
+              (
+                recipe: RecipeRow.fromJson(r),
+                ingredients: _embedded(r, RecipeIngredientRow.table,
+                    RecipeIngredientRow.colPosition, RecipeIngredientRow.fromJson),
+              ),
+          ];
 
   /// A single recipe with its ingredients (by position). Null when the id
   /// doesn't resolve (RLS hides others').
