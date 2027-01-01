@@ -2714,6 +2714,7 @@ export const en = {
 	"settingsIntegrations.stravaResultMissingMaps": "{count, plural, one {# run is here without its map. Choose the same file again to add it.} other {# runs are here without their maps. Choose the same file again to add them.}}",
 	"settingsIntegrations.stravaResultUnreadableMaps": "{count, plural, one {# run is here without its map, because its file in the archive could not be read.} other {# runs are here without their maps, because their files in the archive could not be read.}}",
 	"settingsIntegrations.stravaResultTooLargeMaps": "{count, plural, one {# run is here, but its map is too large to save to your account. Choosing the file again will not change that.} other {# runs are here, but their maps are too large to save to your account. Choosing the file again will not change that.}}",
+	"settingsIntegrations.importUnfitMaps": "{count, plural, one {# run was added without its map, because the track in the file did not match the run's time or distance.} other {# runs were added without their maps, because the track in the file did not match the run's time or distance.}}",
 	"settingsIntegrations.stravaResultUnreadableMapsShow": "Show these runs",
 	"settingsIntegrations.stravaResultUnreadableMapsMore": "{count, plural, one {# more is not listed.} other {# more are not listed.}}",
 	"settingsIntegrations.stravaResultMissingPhotos": "{count, plural, one {# run is missing photos. Choose the same file again to add them.} other {# runs are missing photos. Choose the same file again to add them.}}",

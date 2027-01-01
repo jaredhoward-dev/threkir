@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import {
 	attachTrackWhereNone,
 	mapFitsRun,
+	mapMayBePutBack,
 	repairTrack,
 	RUNS_BUCKET_MAX_BYTES,
 	sendTrack,
@@ -187,7 +188,7 @@ test('bytes that give no track are a corrupt file only when they are the whole o
 
 test('a run cropped on Strava does not get back what the crop took off', () => {
 	const run = { source: 'strava', started_at: '2019-03-10T01:15:00+00:00', duration_s: 1800, distances_m: [5000, null] };
-	const archive = { startedAt: '2019-03-10T01:15:00.000Z', durationS: 1800, distanceM: 5000, elapsedS: 2000 };
+	const archive = { startedAt: '2019-03-10T01:15:00.000Z', durationS: 1800, distanceM: 5000, elapsedS: 2000, source: 'strava' } as const;
 	const at = (seconds: number, lat = 0) => ({ lat, lng: 0, ts: new Date(Date.UTC(2019, 2, 10, 1, 15, seconds)).toISOString() });
 	const track = [at(0), at(2000)];
 	assert.equal(mapFitsRun(run, track, archive), true);
@@ -220,4 +221,23 @@ test('a run cropped on Strava does not get back what the crop took off', () => {
 	assert.equal(mapFitsRun(run, [at(0), at(2000, 5000 / 111_195)]), true, 'it stopped on the way');
 	assert.equal(mapFitsRun(run, [at(0), at(2000, 5100 / 111_195)]), false);
 	assert.equal(mapFitsRun(run, [at(-60), at(1800)]), false);
+});
+
+test("another service's file is held to the run's own figures, and a run edited here is not repaired", () => {
+	const run = { source: 'garmin', started_at: '2019-03-10T01:15:00+00:00', duration_s: 1800, distances_m: [5000, null] };
+	const file = { source: 'garmin', startedAt: '2019-03-10T01:15:00.000Z', durationS: 1800, distanceM: 5000 } as const;
+	const at = (seconds: number) => ({ lat: 0, lng: 0, ts: new Date(Date.UTC(2019, 2, 10, 1, 15, seconds)).toISOString() });
+	const track = [at(0), at(1800)];
+	assert.equal(mapMayBePutBack(run, track, file), true);
+	assert.equal(mapMayBePutBack({ ...run, distances_m: [5120, 5000] }, track, file), true, 'its distance was recomputed here');
+	for (const edited of [{ started_at: '2019-03-10T01:16:00+00:00' }, { duration_s: 1740 }, { distances_m: [4900, null] }]) {
+		assert.equal(mapMayBePutBack({ ...run, ...edited }, track, file), false, JSON.stringify(edited));
+		assert.equal(mapFitsRun({ ...run, ...edited }, track, file), true, 'one that never had a map is given it');
+		assert.equal(mapMayBePutBack({ ...run, ...edited, source: 'app' }, track, file), true, 'the figures were never this file\'s');
+	}
+
+	const strava = { ...run, source: 'strava', duration_s: 1795, distances_m: [4950, null] };
+	assert.equal(mapMayBePutBack(strava, track, file), true, 'Strava has figures of its own');
+	assert.equal(mapMayBePutBack(strava, [at(-60), at(1800)], file), false);
+	assert.equal(mapMayBePutBack(strava, track, { ...file, source: 'strava' }), false);
 });

@@ -21,7 +21,7 @@
 
 import { openZip, type ZipArchive } from '../core/zip_archive';
 import { parseActivities, tracklessActivityKind, type ActivityFile, type ImportedRoute, type TcxIndoorSummary } from './import';
-import { attachRunTrack, fillRunHeartRate, saveRun, type SavedRun } from '../core/data';
+import { attachRunTrack, fetchStoredMapIds, fillRunHeartRate, saveRun, type SavedRun } from '../core/data';
 import { closestRun } from '../core/imported_run_save';
 import { heartRateReadings, mayLackHeartRate, storedReadings, type FileHeartRate, type HeldHeartRate } from '../core/run_heart_rate';
 import type { JsonObject, TrackPoint } from '../types';
@@ -53,13 +53,16 @@ import { walkKeyset } from '../core/keyset_page';
 import {
 	newImportFailureLog,
 	recordImportFailure,
+	withdrawImportFailure,
 	type ImportFailureLog,
+	type RecordedImportFailure,
 } from './import_failures';
-import { countFilledMap, newMapReport, recordMapNotStored, type MapReport } from './import_maps';
+import { countFilledMap, newMapReport, recordMapNotStored, recordUnfitMap, type MapReport } from './import_maps';
 import { ImportRefusedError } from './import_refusal';
 import { ownDownloadFormat } from './own_download';
 import { knownRun } from './exported_run_id';
 import { NEAR_RUN_RULE } from './strava_other_upload';
+import type { RecordedFigures } from '../core/run_track_attach';
 import type { DeletedRun } from '../settings/recently_deleted';
 import { trashedRuns } from '../settings/recently_deleted_api';
 
@@ -103,6 +106,24 @@ interface HeldRun extends HeldHeartRate {
 	started_at: string;
 	distance_m: number | null;
 	duration_s: number | null;
+	/// It names a map whose file does not look to be there. The account is asked.
+	mapMayBeLost?: boolean;
+}
+
+/// What a file says of its run. A TCX has two distances, the device's and the
+/// line's, and runs have been stored with either.
+interface FileEffort {
+	garminId?: string | null;
+	startedAt: string;
+	distancesM: readonly number[];
+	durationS: number;
+}
+
+/// The map and heart rate of a file, for a run already here.
+interface FileExtras {
+	track: TrackPoint[];
+	bests: () => ReturnType<typeof computeEmbeddedBests>;
+	heartRate: FileHeartRate;
 }
 
 /// Every run from a Garmin file is private, whatever the runner's default. The
@@ -124,8 +145,10 @@ interface ImportCollector {
 	/// The runs in Recently deleted, by id.
 	deleted: ReadonlyMap<string, DeletedRun>;
 	held: HeldRun[];
-	/// The runs of `held` this import has tried to give a map.
+	/// The runs this import has given a map, or failed to for now.
 	mapsTried: Set<string>;
+	/// The runs reported as refusing a file's map, which another file may fit.
+	unfitMaps: Map<string, RecordedImportFailure>;
 	filledHeartRate: number;
 	missingHeartRate: number;
 }
@@ -142,28 +165,55 @@ function noteMap(
 	recordMapNotStored(collector.maps, entry, saved.trackError);
 }
 
+/// Give a run already here the file's map where it has none. True when it was
+/// given it. With [recorded], a map the run has lost is put back.
 async function attachMap(
 	id: string,
-	track: TrackPoint[],
-	bests: () => ReturnType<typeof computeEmbeddedBests>,
+	{ track, bests }: FileExtras,
+	recorded: RecordedFigures | undefined,
 	entry: { name: string; startedAt: string },
-	maps: MapReport,
-): Promise<void> {
-	if (track.length < 2) return;
+	{ maps, mapsTried, unfitMaps }: ImportCollector,
+): Promise<boolean> {
+	// The bundle can hold the activity twice; one try is enough for one report.
+	if (track.length < 2 || mapsTried.has(id)) return false;
+	const withdrawReport = () => {
+		const reported = unfitMaps.get(id);
+		if (reported) withdrawImportFailure(reported);
+		unfitMaps.delete(id);
+	};
 	try {
-		const attached = await attachRunTrack(id, { track, embedded_bests: bests() });
-		if (attached) countFilledMap(maps, attached);
+		const attached = await attachRunTrack(id, { track, embedded_bests: bests(), recorded });
+		if (attached === 'unfit') {
+			if (!unfitMaps.has(id)) unfitMaps.set(id, recordUnfitMap(maps, entry));
+			return false;
+		}
+		mapsTried.add(id);
+		if (!attached) return false;
+		countFilledMap(maps, attached);
+		withdrawReport();
+		return true;
 	} catch (err) {
+		mapsTried.add(id);
+		withdrawReport();
 		recordMapNotStored(maps, entry, err);
+		return false;
 	}
+}
+
+/// The figures the file states, at the distance nearest the one [held] has.
+function recordedFigures({ startedAt, distancesM, durationS }: FileEffort, held: HeldRun): RecordedFigures {
+	const off = (m: number) => Math.abs(m - (held.distance_m ?? 0));
+	return {
+		source: 'garmin',
+		startedAt,
+		distanceM: [...distancesM].sort((a, b) => off(a) - off(b))[0],
+		durationS,
+	};
 }
 
 /// The run already here that a skipped file is: the one with its Garmin id, or
 /// else the closest one it is a copy of, whichever source brought it.
-function heldRunOf(
-	run: { garminId?: string | null; startedAt: string; distancesM: readonly number[]; durationS: number },
-	{ held }: ImportCollector,
-): HeldRun | undefined {
+function heldRunOf(run: FileEffort, { held }: ImportCollector): HeldRun | undefined {
 	const startedAtMs = Date.parse(run.startedAt);
 	const composites = run.distancesM.map((distanceM) => compositeKey(run.startedAt, distanceM));
 	return (
@@ -186,20 +236,22 @@ function heldRunOf(
 }
 
 /// Give a run already here the map and the heart rate of the file, each only
-/// where it has none.
+/// where it has none. Its map may turn out to be corrupt only when it is opened
+/// for heart rate; it is put back then.
 async function fillHeld(
 	held: HeldRun | undefined,
-	file: { track: TrackPoint[]; bests: () => ReturnType<typeof computeEmbeddedBests>; heartRate: FileHeartRate },
+	file: FileExtras,
+	effort: FileEffort,
 	entry: { name: string; startedAt: string },
 	collector: ImportCollector,
 ): Promise<void> {
 	if (!held || held.id === null) return;
-	// The bundle can hold the activity twice; one try is enough for one report.
-	if (!held.hasTrack && file.track.length >= 2 && !collector.mapsTried.has(held.id)) {
-		collector.mapsTried.add(held.id);
-		await attachMap(held.id, file.track, file.bests, entry, collector.maps);
+	const { id } = held;
+	const giveMap = () => attachMap(id, file, recordedFigures(effort, held), entry, collector);
+	if (!held.hasTrack || held.mapMayBeLost) await giveMap();
+	if (mayLackHeartRate(held, file.heartRate)) {
+		await giveHeartRate(id, file.heartRate, collector, async () => (await giveMap()) && file.track.some((p) => p.bpm != null));
 	}
-	if (mayLackHeartRate(held, file.heartRate)) await giveHeartRate(held.id, file.heartRate, collector);
 }
 
 /// Keep a run just added among those a later file of the bundle is compared
@@ -229,9 +281,14 @@ function noteAdded(
 	if (saved && !saved.trackUploaded && track.length >= 2) mapsTried.add(saved.id);
 }
 
-async function giveHeartRate(id: string, file: FileHeartRate, collector: ImportCollector): Promise<void> {
+async function giveHeartRate(
+	id: string,
+	file: FileHeartRate,
+	collector: ImportCollector,
+	putBack?: () => Promise<boolean>,
+): Promise<void> {
 	try {
-		if (await fillRunHeartRate(id, file)) collector.filledHeartRate++;
+		if (await fillRunHeartRate(id, file, putBack)) collector.filledHeartRate++;
 	} catch (err) {
 		console.warn('garmin import: the heart rate was not added', err);
 		collector.missingHeartRate++;
@@ -354,6 +411,8 @@ export async function importGarminBundle(
 	}, undefined, () => {
 		throw new ImportRefusedError('existing_runs_unread');
 	});
+	const maps = held.some((h) => h.hasTrack) ? await fetchStoredMapIds() : null;
+	for (const h of held) h.mapMayBeLost = h.hasTrack && maps !== null && !maps.has(h.id!);
 	// The database knows a deleted run by the id its file carries. The same run
 	// recorded here, or brought from elsewhere, has another.
 	const deleted = await trashedRuns().catch((err: unknown) => {
@@ -369,6 +428,7 @@ export async function importGarminBundle(
 		deleted,
 		held,
 		mapsTried: new Set(),
+		unfitMaps: new Map(),
 		filledHeartRate: 0,
 		missingHeartRate: 0,
 	};
@@ -555,7 +615,7 @@ async function importFitFile(
 		series: heartRateReadings(parsed.track, parsed.hr_series),
 	};
 	const file = { track: parsed.track, bests, heartRate };
-	const effort = {
+	const effort: FileEffort = {
 		garminId: parsed.garmin_file_id,
 		startedAt: parsed.startedAt,
 		distancesM: [parsed.distance_m],
@@ -563,7 +623,7 @@ async function importFitFile(
 	};
 	const composite = compositeKey(parsed.startedAt, parsed.distance_m);
 	if ((parsed.garmin_file_id && seenIds.has(parsed.garmin_file_id)) || seenComposite.has(composite)) {
-		await fillHeld(heldRunOf(effort, collector), file, entry, collector);
+		await fillHeld(heldRunOf(effort, collector), file, effort, entry, collector);
 		return 'skipped';
 	}
 
@@ -578,7 +638,7 @@ async function importFitFile(
 			existingIdentities,
 		)
 	) {
-		await fillHeld(heldRunOf(effort, collector), file, entry, collector);
+		await fillHeld(heldRunOf(effort, collector), file, effort, entry, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -589,7 +649,7 @@ async function importFitFile(
 	);
 	if (known === 'trashed') return known;
 	if (known !== null) {
-		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), file, entry, collector);
+		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), file, effort, entry, collector);
 		return 'skipped';
 	}
 
@@ -629,7 +689,7 @@ async function importFitFile(
 		external_id: garminExternalId(parsed.garmin_file_id),
 	});
 	if (saved && 'alreadyHere' in saved) {
-		await attachMap(saved.alreadyHere, parsed.track, bests, entry, collector.maps);
+		await attachMap(saved.alreadyHere, file, undefined, entry, collector);
 		await giveHeartRate(saved.alreadyHere, heartRate, collector);
 		return 'skipped';
 	}
@@ -719,6 +779,7 @@ async function importRouteActivity(
 	const entry = { name: fileName, startedAt };
 	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: heartRateReadings(waypoints, hrSeries) };
 	const activityFile = { track: waypoints, bests, heartRate };
+	const effort: FileEffort = { startedAt, distancesM: [routeDistanceM, r.distance_m], durationS };
 	if (
 		isImportDuplicate(
 			startedAt,
@@ -728,8 +789,7 @@ async function importRouteActivity(
 			durationS,
 		)
 	) {
-		const held = heldRunOf({ startedAt, distancesM: [routeDistanceM, r.distance_m], durationS }, collector);
-		await fillHeld(held, activityFile, entry, collector);
+		await fillHeld(heldRunOf(effort, collector), activityFile, effort, entry, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -740,7 +800,7 @@ async function importRouteActivity(
 	);
 	if (known === 'trashed') return known;
 	if (known !== null) {
-		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), activityFile, entry, collector);
+		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), activityFile, effort, entry, collector);
 		return 'skipped';
 	}
 
@@ -764,7 +824,7 @@ async function importRouteActivity(
 		title: activity.name,
 	});
 	if (saved && 'alreadyHere' in saved) {
-		await attachMap(saved.alreadyHere, waypoints, bests, entry, collector.maps);
+		await attachMap(saved.alreadyHere, activityFile, undefined, entry, collector);
 		await giveHeartRate(saved.alreadyHere, heartRate, collector);
 		return 'skipped';
 	}
@@ -795,10 +855,10 @@ async function importIndoorTcx(
 	const distanceM = Math.max(0, Math.round(summary.distanceM));
 	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: hrSeries };
 	const activityFile = { track: [], bests: () => ({}), heartRate };
+	const effort: FileEffort = { startedAt, distancesM: [summary.distanceM], durationS: summary.durationS };
 	const entry = { name: fileName, startedAt };
 	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities, summary.durationS)) {
-		const held = heldRunOf({ startedAt, distancesM: [summary.distanceM], durationS: summary.durationS }, collector);
-		await fillHeld(held, activityFile, entry, collector);
+		await fillHeld(heldRunOf(effort, collector), activityFile, effort, entry, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -809,7 +869,7 @@ async function importIndoorTcx(
 	);
 	if (known === 'trashed') return known;
 	if (known !== null) {
-		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), activityFile, entry, collector);
+		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), activityFile, effort, entry, collector);
 		return 'skipped';
 	}
 	const saved = await saveRun({

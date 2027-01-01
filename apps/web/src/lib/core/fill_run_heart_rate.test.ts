@@ -179,7 +179,7 @@ test('a map given to a run other people can see is told apart (decisions § 3523
 });
 
 const whole = (points: unknown) => new Uint8Array(gzipSync(JSON.stringify(points)));
-const recorded = { startedAt: '2026-06-01T07:00:00Z', distanceM: 5000, durationS: 1800 };
+const recorded = { source: 'strava' as 'strava' | 'garmin', startedAt: '2026-06-01T07:00:00Z', distanceM: 5000, durationS: 1800 };
 const lostMap = (id: string): Row => ({
 	...none(),
 	track_url: `user-1/${id}.json.gz`,
@@ -218,8 +218,8 @@ test('a map that is gone or corrupt is put back from the archive, and any other 
 		assert.equal(account.uploads.length, 1);
 	}
 
-	const untouched = async (what: string, figures?: typeof recorded) => {
-		await attach(figures).then((given) => assert.equal(given, false, what), () => {});
+	const untouched = async (what: string, answer: false | 'unfit' = false) => {
+		await attach().then((given) => assert.equal(given, answer, what), (err) => assert.equal(answer, false, String(err)));
 		assert.deepEqual([account.uploads, account.writes], [[], []], what);
 	};
 	set({ map: broken, files: ['g.json.gz'], mapSize: broken.byteLength + 1 });
@@ -232,7 +232,9 @@ test('a map that is gone or corrupt is put back from the archive, and any other 
 		await untouched(`a ${status}`);
 	}
 	set({ download: missing }, { duration_s: 1700 });
-	await untouched('a run that was cropped');
+	await untouched('a run that was cropped', 'unfit');
+	set({ map: good, files: ['g.json.gz'], mapSize: good.byteLength }, { duration_s: 1700 });
+	await untouched('a cropped run that has its map');
 	set({ download: missing }, { track_url: 'user-2/g.json.gz' });
 	await untouched('a file in another folder');
 	set({ download: missing });
@@ -241,12 +243,26 @@ test('a map that is gone or corrupt is put back from the archive, and any other 
 
 	// A run with no map at all is asked the same.
 	set({}, { track_url: null, duration_s: 1700 });
-	await untouched('a cropped run without a map');
+	await untouched('a cropped run without a map', 'unfit');
 	set({}, { track_url: null });
-	assert.equal(await attachRunTrack('g', { track: [{ ...track[0], ts: '2026-06-01T06:59:00Z' }, track[1]] }), false);
+	assert.equal(await attachRunTrack('g', { track: [{ ...track[0], ts: '2026-06-01T06:59:00Z' }, track[1]] }), 'unfit');
 	assert.deepEqual(account.uploads, []);
 	assert.equal(await attach(), true);
 	assert.equal(account.uploads.length, 1);
+});
+
+test("a Garmin file's map is put back on the Garmin run that still has its figures", async () => {
+	const track = [
+		{ lat: 1, lng: 2, ts: '2026-06-01T07:00:00Z' },
+		{ lat: 1.1, lng: 2, ts: '2026-06-01T07:30:00Z' },
+	];
+	const missing = { status: 400, body: { statusCode: '404', error: 'not_found', message: 'Object not found' } };
+	for (const [edit, answer] of [[{}, true], [{ distance_m: 4800 }, 'unfit']] as const) {
+		account.runs = { g: { ...lostMap('g'), source: 'garmin', ...edit } };
+		Object.assign(account, { map: null, download: missing, files: [], uploads: [], writes: [], mapSize: null });
+		assert.equal(await attachRunTrack('g', { track, recorded: { ...recorded, source: 'garmin' } }), answer);
+		assert.equal(account.uploads.length, answer === true ? 1 : 0);
+	}
 });
 
 test('a map that did not unpack for want of memory or by a limit is not a corrupt one', async () => {

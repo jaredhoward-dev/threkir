@@ -45,6 +45,12 @@ const account = {
 	heartRateFails: false,
 	/// Whether other people can see a run that is given a map.
 	shown: false,
+	/// The runs whose map file the folder's list has; null when it was not read.
+	stored: null as string[] | null,
+	/// The runs that refuse a track of fewer points than this.
+	refuses: {} as Record<string, number>,
+	/// Whether the map of a run is found corrupt when it is opened for heart rate.
+	corrupt: false,
 	/// What Storage answers an upload with; null when it takes the file.
 	refusal: null as unknown,
 	trashed: false,
@@ -61,6 +67,9 @@ beforeEach(() => {
 	account.heartRateFails = false;
 	account.refusal = null;
 	account.shown = false;
+	account.stored = null;
+	account.refuses = {};
+	account.corrupt = false;
 	account.trashed = false;
 	account.arrived = null;
 	account.deleted = [];
@@ -126,16 +135,23 @@ function runsQuery() {
 			heartRateDropped: false,
 		};
 	},
-	fillRunHeartRate: async (id: string, file: FileHeartRate) => {
+	fetchStoredMapIds: async () => account.stored && new Set(account.stored),
+	fillRunHeartRate: async (id: string, file: FileHeartRate, putBack?: () => Promise<boolean>) => {
 		if (account.heartRateFails) throw new Error('Failed to fetch');
+		if (account.corrupt) {
+			account.runs.find((r) => r.id === id)!.track_url = null;
+			if (await putBack?.()) file = { ...file, series: [] };
+		}
 		account.heartRate.push({ id, file });
 		return true;
 	},
 	attachRunTrack: async (id: string, input: AttachInput) => {
 		account.attached.push({ id, input });
 		if (account.refusal !== null) throw account.refusal;
+		if (input.track.length < (account.refuses[id] ?? 0)) return 'unfit';
 		const run = account.runs.find((r) => r.id === id);
-		if (!run || run.track_url !== null) return false;
+		const lost = input.recorded !== undefined && account.stored !== null && !account.stored.includes(id);
+		if (!run || (run.track_url !== null && !lost)) return false;
 		run.track_url = `${UID}/${id}.json.gz`;
 		return account.shown ? 'shown' : true;
 	},
@@ -164,6 +180,7 @@ registerHooks({
 				export const saveRun = seam.saveRun;
 				export const attachRunTrack = seam.attachRunTrack;
 				export const fillRunHeartRate = seam.fillRunHeartRate;
+				export const fetchStoredMapIds = seam.fetchStoredMapIds;
 				export const browser = false;
 			`,
 		};
@@ -458,4 +475,46 @@ test('maps given to runs other people can see are counted (decisions § 3523)', 
 	Object.assign(account, { refusal: null, shown: true });
 	const out = await importGarminBundle(file);
 	assert.deepEqual([out.filledMaps, out.shownMaps], [1, 1]);
+});
+
+test('a map the run lost is put back, with the figures the file states, and a stored one is not looked at', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	await importGarminBundle(file);
+	const [run] = account.runs;
+	for (const [stored, filled] of [[[run.id], 0], [null, 0], [[], 1]] as const) {
+		account.stored = stored && [...stored];
+		account.attached = [];
+		const out = await importGarminBundle(file);
+		assert.deepEqual([out.skipped, out.filledMaps, account.attached.length], [1, filled, filled]);
+	}
+	const { recorded } = account.attached[0].input;
+	assert.deepEqual(recorded && { ...recorded, distanceM: Math.round(recorded.distanceM) }, {
+		source: 'garmin', startedAt: '2026-06-01T06:30:00Z', distanceM: run.distance_m, durationS: 180,
+	});
+});
+
+test('a map found corrupt while heart rate is given is put back from the same file', async () => {
+	const rated = gpx('2026-06-01').replace(/<\/time>/g, '</time><extensions><hr>140</hr></extensions>');
+	const file = await bundle({ 'one.gpx': rated });
+	await importGarminBundle(file);
+	account.runs[0].source = 'strava';
+	account.corrupt = true;
+	const out = await importGarminBundle(file);
+	assert.deepEqual([out.skipped, out.filledMaps, out.filledHeartRate], [1, 1, 1]);
+	assert.deepEqual(account.heartRate.map((h) => h.file.series.length), [0], 'the readings are in the map');
+});
+
+test('a run that refused the map of every file is named once, and not when one of them fits', async () => {
+	const day = gpx('2026-06-01');
+	const short = day.replace(/<trkpt lat="12.342".*?<\/trkpt>/, '');
+	const file = await bundle({ 'a.gpx': short, 'b.gpx': day });
+	await importGarminBundle(await bundle({ 'b.gpx': day }));
+	const held = { ...account.runs[0], source: 'strava', track_url: null };
+	for (const [points, unfit, filled] of [[5, ['a.gpx'], 0], [4, [], 1]] as const) {
+		account.runs = [{ ...held }];
+		account.refuses = { [held.id]: points };
+		const out = await importGarminBundle(file);
+		assert.deepEqual([out.skipped, out.filledMaps, out.unfitMaps.items.map((f) => f.name)], [2, filled, unfit]);
+		assert.equal(out.missingMaps.items.length, 0);
+	}
 });
