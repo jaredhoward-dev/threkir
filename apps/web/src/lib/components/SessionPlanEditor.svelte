@@ -1110,7 +1110,7 @@
 		text-align: end;
 	}
 	.add-movement {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 
@@ -1216,7 +1216,7 @@
 	.icon-btn:hover:not(:disabled),
 	.icon-btn.active {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.icon-btn:disabled {
 		opacity: 0.4;

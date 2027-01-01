@@ -292,7 +292,7 @@
 	}
 	.near-you-map,
 	.near-you-fallback a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.near-you-place {
 		margin: 0;
@@ -308,7 +308,7 @@
 		background: none;
 		border: none;
 		font: inherit;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: underline;
 		cursor: pointer;
 	}

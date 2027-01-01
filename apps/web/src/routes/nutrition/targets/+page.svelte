@@ -405,7 +405,7 @@
 	.goal-total {
 		font-size: 1.5rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.derivation,

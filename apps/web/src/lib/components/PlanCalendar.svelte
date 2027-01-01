@@ -258,7 +258,7 @@
 	}
 	.nav:hover:not(:disabled) {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.nav:disabled {
 		opacity: 0.4;

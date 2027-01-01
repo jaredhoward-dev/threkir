@@ -131,7 +131,7 @@
 		background: var(--color-bg-secondary);
 	}
 	.list a.current {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 

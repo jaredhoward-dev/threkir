@@ -117,7 +117,7 @@
 	}
 
 	.view-tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 
@@ -161,7 +161,7 @@
 
 	.seg-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 

@@ -547,7 +547,7 @@
 	}
 	.duration {
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.1rem 0.5rem;
 		border-radius: 999px;
 		font-size: var(--font-size-section-label);
@@ -601,7 +601,7 @@
 		transition: color var(--transition-fast), background var(--transition-fast);
 	}
 	.guided-all:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-bg-tertiary);
 	}
 	.guided-all .material-symbols {

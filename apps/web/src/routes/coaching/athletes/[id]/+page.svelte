@@ -533,7 +533,7 @@
 		border-radius: 9999px;
 		padding: 1px 10px;
 		background: color-mix(in srgb, var(--color-primary) 16%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.card {
 		background: var(--color-surface);
@@ -647,7 +647,7 @@
 	}
 	.status-pill.status-done {
 		background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.status-pill.status-missed {
 		background: color-mix(in srgb, var(--color-danger) 16%, transparent);

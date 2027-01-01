@@ -170,7 +170,7 @@
 	}
 	.target {
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		overflow-wrap: anywhere;
 	}
 	.status,

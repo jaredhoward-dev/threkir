@@ -505,7 +505,7 @@
 	}
 	.filter:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.filter.active {
 		background: var(--color-primary);
@@ -644,7 +644,7 @@
 		align-items: center;
 	}
 	.expander:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-bg-secondary);
 	}
 	.expander .material-symbols {

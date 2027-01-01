@@ -1677,7 +1677,7 @@
 		transition: color var(--transition-fast);
 	}
 	.panel-back:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.panel-back .material-symbols {
 		font-family: 'Material Symbols Outlined';
@@ -1829,7 +1829,7 @@
 	}
 
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	/* Header lays out title-block (title + star) + actions side by
@@ -2023,7 +2023,7 @@
 		color: var(--color-text-secondary);
 	}
 	.desc-upgrade a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 

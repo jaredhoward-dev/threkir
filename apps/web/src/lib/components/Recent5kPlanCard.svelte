@@ -60,7 +60,7 @@
 	.recent-5k-kicker {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}

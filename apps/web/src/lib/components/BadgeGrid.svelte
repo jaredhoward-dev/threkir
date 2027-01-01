@@ -160,7 +160,7 @@
 		padding: 0;
 		font: inherit;
 		font-size: 0.75rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		text-decoration: underline;
 	}

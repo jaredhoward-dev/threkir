@@ -41,8 +41,8 @@
 	--color-success: #4A9F5A;
 	--color-success-light: rgba(74, 159, 90, 0.10);
 	/* Foreground for anything painted ON a --color-primary fill. It cannot be
-	   a constant: primary is dark teal in light mode but light coral in dark,
-	   so the white that reads 7.07:1 on the teal reads 2.08:1 on the coral. */
+	   a constant: primary is a deep coral in light mode but a pale one in dark,
+	   so the white that reads 4.76:1 on the first reads 2.47:1 on the second. */
 	--color-on-primary: #FFFFFF;
 	/* "-strong" variants are dark enough for WHITE text at WCAG 2.2 AA
 	   (>=4.5:1) — used only as solid status backgrounds (toasts, the
@@ -73,6 +73,11 @@
 	   palest of them all at 2.08:1 on white, below even the 3:1 non-text floor.
 	   6.18:1 on white, 5.62:1 on its own 14% chip; dark reverts to the base. */
 	--color-accent-orange-text: #9B4A24;
+	/* Coral WORDS, and the icon in line with them. --color-primary is a fill, a
+	   border and a mark: as text it is 4.28:1 on the page body and 3.78:1 on
+	   its own 10% tint there. This is 5.83:1 and 5.14:1, and its tightest
+	   ground, a 14% primary tint over --color-bg-tertiary, is 4.52:1. */
+	--color-primary-text: #A33D19;
 	/* Same shape for success / danger, and the same values as mobile's
 	   AppSemanticColors so a signed delta reads identically on both. The base
 	   tokens are 3.28:1 and 4.58:1 on white and 2.97:1 / 4.14:1 on the page —
@@ -343,7 +348,7 @@
 	--sidebar-text-muted: #504B5B;
 	--sidebar-hover-bg: rgba(26, 23, 34, 0.06);
 	--sidebar-active-bg: var(--color-primary-light);
-	--sidebar-active-text: var(--color-primary);
+	--sidebar-active-text: var(--color-primary-text);
 	--sidebar-border: var(--color-border);
 	--sidebar-logo: #1A1722;
 
@@ -537,6 +542,7 @@
 		--color-secondary-text: var(--color-secondary);
 		--color-accent-cyan-text: var(--color-accent-cyan);
 		--color-accent-orange-text: var(--color-accent-orange);
+		--color-primary-text: var(--color-primary);
 		--color-success-text: #8CC49B;
 		--color-danger-text: #EC8B7A;
 
@@ -644,6 +650,7 @@
 	--color-secondary-text: var(--color-secondary);
 	--color-accent-cyan-text: var(--color-accent-cyan);
 	--color-accent-orange-text: var(--color-accent-orange);
+	--color-primary-text: var(--color-primary);
 	--color-success-text: #8CC49B;
 	--color-danger-text: #EC8B7A;
 
@@ -781,7 +788,7 @@ input, select, textarea {
 }
 
 /* Brand-consistent native controls. Checkboxes + radios render in the
-   browser-default blue otherwise, which clashes with the teal/terracotta
+   browser-default blue otherwise, which clashes with the coral/violet
    palette everywhere they appear (every create / edit modal, settings
    toggles, filter chips). Setting accent-color globally fixes them all in
    one place — several components used to set this locally; the global rule
@@ -948,7 +955,7 @@ img {
 	padding: var(--space-sm) var(--space-md);
 	background: var(--color-primary);
 	/* NOT a frozen white: --color-primary flips to a light coral in dark,
-	   where white reads 2.081:1. On the token it is 9.120 dark / 7.073 light.
+	   where white reads 2.47:1. On the token it is 7.66 dark / 4.76 light.
 	   This is the same defect § 506 minted --color-on-primary for, on the one
 	   control a keyboard user reaches before anything else. */
 	color: var(--color-on-primary);
@@ -1061,7 +1068,7 @@ img {
 	background: var(--color-fill-subtle);
 	/* The line token cannot edge the fill token — see --color-fill-subtle's
 	   note — so the hover edge follows .btn-outline:hover onto primary
-	   (4.849:1 light / 5.848:1 dark on the hover fill). */
+	   (3.462:1 light / 5.744:1 dark on the hover fill). */
 	border-color: var(--color-primary);
 }
 .btn-outline {
@@ -1071,7 +1078,7 @@ img {
 }
 .btn-outline:hover:not(:disabled) {
 	border-color: var(--color-primary);
-	color: var(--color-primary);
+	color: var(--color-primary-text);
 }
 .btn-danger {
 	background: transparent;

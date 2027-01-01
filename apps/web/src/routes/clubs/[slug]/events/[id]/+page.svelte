@@ -5073,7 +5073,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.hero {
@@ -5121,7 +5121,7 @@
 	.hero-eyebrow {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}
@@ -5234,7 +5234,7 @@
 		background: none;
 		border: none;
 		padding: 0;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		font-size: 0.85rem;
 		cursor: pointer;
@@ -5430,7 +5430,7 @@
 		align-items: center;
 		gap: 0.4rem;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.4rem 0.85rem;
 		border-radius: var(--radius-md);
 		margin-top: var(--space-sm);
@@ -5478,7 +5478,7 @@
 	.register-price-amount {
 		font-size: 1.4rem;
 		font-weight: 800;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 	}
 	.register-refund-policy {
@@ -5955,7 +5955,7 @@
 	.btn-link {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		font-size: 0.85rem;
 		padding: 0.2rem 0.4rem;
@@ -5982,7 +5982,7 @@
 	}
 	.result .rank {
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-align: center;
 		font-variant-numeric: tabular-nums;
 	}
@@ -6181,7 +6181,7 @@
 		gap: 0.4rem;
 		margin: 0.3rem 0;
 	}
-	.race-state.armed { color: var(--color-primary); }
+	.race-state.armed { color: var(--color-primary-text); }
 	.race-state.running { color: var(--color-success-text); }
 	.dot {
 		width: 0.6rem;

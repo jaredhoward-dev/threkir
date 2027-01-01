@@ -173,7 +173,7 @@
 		background: none;
 		border: none;
 		border-radius: var(--radius-md);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font: inherit;
 		font-size: 0.9rem;
 		font-weight: 600;

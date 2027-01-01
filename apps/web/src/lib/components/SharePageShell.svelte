@@ -81,7 +81,7 @@
 	.share-logo {
 		font-weight: 700;
 		font-size: 1.15rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: none;
 	}
 
@@ -105,7 +105,7 @@
 
 	.share-return:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.share-return .material-symbols {
@@ -128,7 +128,7 @@
 	}
 
 	.share-footer a:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.dot {

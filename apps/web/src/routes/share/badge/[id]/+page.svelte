@@ -142,7 +142,7 @@
 		color: var(--color-text-secondary);
 	}
 	.cta {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 </style>

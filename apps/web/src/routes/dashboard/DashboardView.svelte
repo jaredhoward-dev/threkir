@@ -2936,7 +2936,7 @@
 	}
 	.filter-btn:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.filter-btn.active {
 		background: var(--color-primary);
@@ -2975,7 +2975,7 @@
 	.view-toggle button:hover { color: var(--color-text); }
 	.view-toggle button.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 
@@ -3020,7 +3020,7 @@
 	.plan-hero-label {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}
@@ -3077,7 +3077,7 @@
 		padding: var(--space-2xs) var(--space-sm);
 		border-radius: 9999px;
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.8rem;
 		font-weight: 600;
 		letter-spacing: 0.02em;
@@ -3155,7 +3155,7 @@
 		height: 2.75rem;
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		flex-shrink: 0;
 	}
 	.plan-hero-today-icon :global(.material-symbols) { font-size: 1.5rem; }
@@ -3243,7 +3243,7 @@
 		transition: color var(--transition-fast);
 	}
 	.plan-hero-manage:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.plan-hero-manage :global(.material-symbols) { font-size: 1.05rem; }
 	.plan-hero-next {
@@ -3256,14 +3256,14 @@
 		overflow-wrap: anywhere;
 	}
 	.plan-hero-next:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.plan-hero-next :global(.material-symbols) { font-size: 1.05rem; }
 
 	.today-label {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}
@@ -3362,7 +3362,7 @@
 		height: 2.5rem;
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		flex-shrink: 0;
 	}
 	.event-body {
@@ -3375,7 +3375,7 @@
 	.event-label {
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
 	}
@@ -3530,7 +3530,7 @@
 		height: 2.5rem;
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		flex-shrink: 0;
 	}
 	.today-hero-main {
@@ -3799,7 +3799,7 @@
 		margin: var(--space-xs) 0 0;
 		font-size: 0.82rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.fitness-gym-note {
 		display: flex;
@@ -3817,7 +3817,7 @@
 		height: 40px;
 		margin-top: var(--space-sm);
 		display: block;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.goals-section { display: flex; flex-direction: column; gap: var(--space-sm); }
@@ -3834,7 +3834,7 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
@@ -3930,7 +3930,7 @@
 	.goal-overall {
 		font-size: 1.65rem;
 		font-weight: 800;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 		line-height: 1;
 	}
@@ -4102,7 +4102,7 @@
 	.manual-hint {
 		display: block;
 		font-size: 0.72rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		margin-top: var(--space-2xs);
 	}
 
@@ -4391,7 +4391,7 @@
 	}
 	.goals-strip-pct {
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.goals-strip-pct.done {
 		color: var(--color-success-text);
@@ -4443,7 +4443,7 @@
 	.pr-age-grade {
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.pr-age {
 		display: block;
@@ -4470,7 +4470,7 @@
 		background: none;
 		border: none;
 		padding: 0;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.8rem;
 		font-weight: 600;
 		cursor: pointer;
@@ -4492,7 +4492,7 @@
 	.pr-unhide {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.8rem;
 		cursor: pointer;
 		padding: 0;
@@ -4500,7 +4500,7 @@
 	.pr-time {
 		font-family: 'SF Mono', 'Menlo', monospace;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 	}
 	.pr-date {

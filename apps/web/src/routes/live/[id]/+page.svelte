@@ -1740,7 +1740,7 @@
 	.live-logo {
 		font-weight: 700;
 		font-size: 1.25rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		display: flex;
 		align-items: center;
 		gap: var(--space-sm);
@@ -1894,7 +1894,7 @@
 		height: 2.75rem;
 		border-radius: 50%;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -2290,7 +2290,7 @@
 		margin: var(--space-md) 0 0;
 		font-size: 0.84rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.live-body {

@@ -1119,7 +1119,7 @@
 		font-size: 0.85rem;
 	}
 	.card-sub a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.zip-btn {
 		display: inline-block;

@@ -387,7 +387,7 @@
 	}
 	.tabs .active {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.request-queue {
 		list-style: none;

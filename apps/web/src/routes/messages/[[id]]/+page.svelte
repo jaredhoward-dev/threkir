@@ -1215,12 +1215,12 @@
 		cursor: pointer;
 	}
 	.icon-action[aria-pressed='true'] {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.icon-action:hover,
 	.icon-action:focus-visible {
 		border-color: var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.icon-action:disabled,
 	.icon-action[aria-disabled='true'] {

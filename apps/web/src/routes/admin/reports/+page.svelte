@@ -1240,7 +1240,7 @@
 	}
 	.target-link {
 		font-family: var(--font-mono);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.reasons,
 	.report-top {
@@ -1300,7 +1300,7 @@
 		color: var(--color-text);
 	}
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 	.hold-badge {
@@ -1308,7 +1308,7 @@
 		padding: 0.1rem 0.45rem;
 		border-radius: var(--radius-sm);
 		border: 1px solid var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.72rem;
 		text-transform: uppercase;
 		letter-spacing: 0.03em;
@@ -1426,7 +1426,7 @@
 		padding: 0.1rem 0.45rem;
 		border-radius: var(--radius-sm);
 		border: 1px solid var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.72rem;
 		text-transform: uppercase;
 		letter-spacing: 0.03em;

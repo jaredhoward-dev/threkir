@@ -58,7 +58,7 @@
 		min-height: 2.25rem;
 		font-size: 0.875rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: none;
 		cursor: pointer;
 	}

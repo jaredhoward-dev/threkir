@@ -716,7 +716,7 @@
 		font-size: 0.9rem;
 		font-weight: 500;
 	}
-	.back-link:hover { color: var(--color-primary); }
+	.back-link:hover { color: var(--color-primary-text); }
 	.back-link .material-symbols { font-size: 1.05rem; }
 	.portion-name { font-size: 1.1rem; font-weight: 600; color: var(--color-text); }
 	.portion-macros {

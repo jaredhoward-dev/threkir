@@ -821,12 +821,12 @@
 		cursor: pointer;
 	}
 	.pin-toggle[aria-pressed='true'] {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.pin-toggle:hover,
 	.pin-toggle:focus-visible {
 		border-color: var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.pin-toggle .material-symbols {
 		font-size: 1.15rem;

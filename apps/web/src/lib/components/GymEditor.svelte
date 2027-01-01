@@ -675,7 +675,7 @@
 	/* The browse-catalogue button is a neutral action, not destructive — keep
 	   it on the primary accent on hover rather than the delete-red. */
 	.icon-btn.browse:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 

@@ -86,7 +86,7 @@
 		margin-bottom: var(--space-md);
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back-link .material-symbols {
 		font-size: 1.1rem;
@@ -140,7 +140,7 @@
 	.card header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 	.duration {
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.2rem 0.6rem;
 		border-radius: 999px;
 		font-size: 0.78rem;

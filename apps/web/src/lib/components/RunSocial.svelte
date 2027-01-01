@@ -669,7 +669,7 @@
 
 	.kudos-btn:not(:disabled):not([aria-disabled='true']):not(.given):hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	/* A given chip keeps its words in the secondary ink: primary on its own
@@ -751,7 +751,7 @@
 	}
 
 	.mention {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -823,7 +823,7 @@
 		padding: 0.25rem 0.5rem;
 		border: none;
 		background: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
@@ -897,7 +897,7 @@
 	}
 
 	.comment-author-link:hover strong {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.comment-head {
@@ -952,7 +952,7 @@
 	}
 
 	.link-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.replies {
@@ -1014,7 +1014,7 @@
 	}
 
 	.muted a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.error-banner {

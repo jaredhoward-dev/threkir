@@ -231,7 +231,7 @@
 		font-size: 0.9rem;
 		padding: var(--space-xl) 0;
 	}
-	.cmp-footer a { color: var(--color-primary); }
+	.cmp-footer a { color: var(--color-primary-text); }
 	.cmp-links { margin-top: var(--space-sm); font-size: 0.85rem; }
 	.cmp-links .sep { margin: 0 0.3rem; color: var(--color-text-tertiary); }
 

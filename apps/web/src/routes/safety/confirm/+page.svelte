@@ -107,7 +107,7 @@
 		color: var(--color-text);
 	}
 	p.ok {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	p.bad {
 		color: var(--color-danger-text);

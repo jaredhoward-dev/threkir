@@ -1160,7 +1160,7 @@
 	}
 
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 	}
 
@@ -1319,7 +1319,7 @@
 	}
 
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 
@@ -1332,7 +1332,7 @@
 		height: 1.2rem;
 		padding: 0 0.4rem;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		border-radius: 9999px;
@@ -1422,7 +1422,7 @@
 
 	.run-stat:first-child .run-stat-value {
 		font-size: 1.3rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.run-stat-label {

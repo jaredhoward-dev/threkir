@@ -355,7 +355,7 @@
 	.browse-link {
 		font-size: 0.85rem;
 		font-weight: 500;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: none;
 	}
 	.browse-link:hover {

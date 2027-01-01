@@ -3039,7 +3039,7 @@
 		padding: 0;
 		font: inherit;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: transparent;
 		border: none;
 		cursor: pointer;
@@ -3077,7 +3077,7 @@
 		border: 2px solid var(--color-primary);
 		font-size: 8px;
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		display: flex;
 		align-items: center;
 		justify-content: center;

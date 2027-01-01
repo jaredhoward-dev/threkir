@@ -1652,7 +1652,7 @@
 
 	.pos {
 		font-weight: 800;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 		font-size: 0.95rem;
 	}

@@ -1319,7 +1319,7 @@
 	}
 	.seg-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 	.seg-btn:focus-visible {
@@ -1545,7 +1545,7 @@
 
 	.run-stat:first-child .run-stat-value {
 		font-size: 1.3rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.run-event {
@@ -1620,14 +1620,14 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
 		padding: var(--space-xs);
 	}
 	.link-btn:hover {
-		color: var(--color-primary-hover);
+		text-decoration: underline;
 	}
 
 	/* Select-mode renders the card as <button> instead of <a>. Visuals

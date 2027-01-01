@@ -120,7 +120,7 @@
 	.chip.active {
 		border-color: var(--color-primary);
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.chip:focus-visible {

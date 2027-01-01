@@ -158,7 +158,7 @@
 		white-space: nowrap;
 	}
 	.budget-left {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 	}
 	.budget-on {

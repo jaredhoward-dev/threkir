@@ -3170,7 +3170,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.hero {
@@ -3204,7 +3204,7 @@
 	.hero-eyebrow {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}
@@ -3245,7 +3245,7 @@
 		font-size: 0.75rem;
 		text-decoration: none;
 	}
-	.chip-link:hover { color: var(--color-primary); }
+	.chip-link:hover { color: var(--color-primary-text); }
 	.chip .material-symbols,
 	.chip-link .material-symbols { font-size: 0.95rem; }
 
@@ -3317,7 +3317,7 @@
 		font-weight: 700;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.hero-next-race {
@@ -3372,7 +3372,7 @@
 		text-underline-offset: 0.25em;
 	}
 	.week-pill:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-pill em {
 		font-style: normal;
@@ -3385,7 +3385,7 @@
 		padding: var(--space-2xs) var(--space-sm);
 		border-radius: 9999px;
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.8rem;
 		font-weight: 600;
 		max-width: 100%;
@@ -3564,7 +3564,7 @@
 	.drift-under {
 		background: color-mix(in srgb, var(--color-primary) 10%, var(--color-bg));
 		border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.missed-skip {
 		background: var(--color-bg-tertiary);
@@ -3670,7 +3670,7 @@
 	}
 	.week-recovery-btn:hover:not(:disabled) {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-recovery-btn:disabled {
 		opacity: 0.5;
@@ -3703,7 +3703,7 @@
 		margin: 0 0 var(--space-sm);
 		font-size: 0.82rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.replan-preview ul {
 		list-style: none;
@@ -3789,7 +3789,7 @@
 		height: 2.75rem;
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		flex-shrink: 0;
 	}
 	.today-icon.done {
@@ -3936,7 +3936,7 @@
 		font-size: 0.78rem;
 		letter-spacing: 0.07em;
 		text-transform: uppercase;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-stats {
 		display: inline-flex;

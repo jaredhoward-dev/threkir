@@ -2468,7 +2468,7 @@
 	}
 
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 
@@ -2580,7 +2580,7 @@
 	.link-btn {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		font-size: 0.85rem;
 		cursor: pointer;
@@ -2683,7 +2683,7 @@
 		font-size: 0.75rem;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 	}
 
@@ -2842,7 +2842,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		font-size: 0.95rem;
 		line-height: 1.15;
@@ -2861,7 +2861,7 @@
 
 	.chip-going {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.2rem 0.6rem;
 		border-radius: var(--radius-sm);
 		font-size: 0.8rem;
@@ -2922,7 +2922,7 @@
 
 	.member-link:hover strong,
 	.author-link:hover strong {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.author-link {
@@ -2973,7 +2973,7 @@
 	}
 	.role-badge.role-owner {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.role-badge.role-admin {
 		background: color-mix(in srgb, var(--color-accent-cyan, var(--color-primary)) 18%, transparent);
@@ -3072,7 +3072,7 @@
 	}
 
 	.public-tag {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.surface-tag {
@@ -3210,7 +3210,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.88rem;
 		font-weight: 500;
 		margin: 0.25rem 0 0 0;
