@@ -46,13 +46,13 @@ const NAME = /^[a-z][a-z0-9_]*$/;
 const SUMMARY_MAX = 160;
 const HINTS = /** @type {const} */ (['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']);
 
-/** @typedef {'off' | 'testers' | 'everyone'} State */
+/** @typedef {'off' | 'testers' | 'new_accounts' | 'everyone'} State */
 /** @typedef {{ name: string, title: string | null, description: string, annotations: Record<string, unknown>, flags: string[] }} ServedTool */
 /** @typedef {{ name: string, title: string | null, summary: string, annotations: Record<string, unknown>, switches: string[], state: State }} ListedTool */
 /** @typedef {{ generated_by: string, connector_enabled: boolean, switches: Record<string, State>, tools: ListedTool[] }} ToolList */
-/** @typedef {{ feature_flags?: Record<string, { enabled?: boolean, testers?: boolean }>, function_env?: Record<string, { enabled?: boolean }> }} ProdConfig */
+/** @typedef {{ feature_flags?: Record<string, { enabled?: boolean, testers?: boolean, new_accounts_from?: string | null }>, function_env?: Record<string, { enabled?: boolean }> }} ProdConfig */
 
-const RANK = /** @type {const} */ ({ off: 0, testers: 1, everyone: 2 });
+const RANK = /** @type {const} */ ({ off: 0, testers: 1, new_accounts: 2, everyone: 3 });
 
 /**
  * The first sentence of a description, cut at a word when it runs long.
@@ -76,7 +76,7 @@ export function summary(description) {
 export function switchState(config, name) {
 	const entry = config.feature_flags?.[name];
 	if (entry?.enabled === true) return 'everyone';
-	if (entry?.testers === true) return 'testers';
+	if (entry?.testers === true) return entry.new_accounts_from ? 'new_accounts' : 'testers';
 	return 'off';
 }
 
@@ -196,6 +196,11 @@ export function renderMarkdown(list) {
 			'Live for everyone',
 			'Every runner who connects is offered these. These are the names the directory listing should show.',
 			of('everyone'),
+		),
+		...section(
+			'On for new accounts and testers',
+			'Offered to accounts created from the day in `prod_config.json`, and to tester accounts. Not for the directory listing yet.',
+			of('new_accounts'),
 		),
 		...section(
 			'On for testers only',

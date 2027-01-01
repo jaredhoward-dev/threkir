@@ -13,6 +13,7 @@ import test from 'node:test';
 
 import { checkProdConfig, paths, prodConfigStages, readTasks, REPO as ROOT } from '../config.mjs';
 import {
+	CONNECTOR_WORDING_LIVE,
 	duplicateKeys,
 	connectorFlagNamesFromMigrations,
 	noticeEndsOn,
@@ -78,7 +79,7 @@ test('an entry is { enabled, signoff } and nothing more', () => {
 	assert.match(parse({ feature_flags: { 'Live-Overlay': { enabled: false } } }).problems[0], /not a valid name/);
 	assert.match(parse({ function_env: { parkrun: { enabled: false } } }).problems[0], /not a valid name/);
 	assert.deepEqual(parse({ feature_flags: { live_overlay: { enabled: false } } }).config?.feature_flags, {
-		live_overlay: { enabled: false, testers: false, signoff: null, notice_sent_on: null },
+		live_overlay: { enabled: false, testers: false, new_accounts_from: null, signoff: null, notice_sent_on: null },
 	});
 });
 
@@ -86,7 +87,7 @@ test('a feature flag may be on for testers, with enabled false and a sign-off', 
 	const flag = (/** @type {Record<string, unknown>} */ v) => parse({ feature_flags: { mcp_gym_write: v } });
 	const r = flag({ enabled: false, testers: true, signoff: ISSUE });
 	assert.deepEqual(r.problems, []);
-	assert.deepEqual(r.config?.feature_flags.mcp_gym_write, { enabled: false, testers: true, signoff: ISSUE, notice_sent_on: null });
+	assert.deepEqual(r.config?.feature_flags.mcp_gym_write, { enabled: false, testers: true, new_accounts_from: null, signoff: ISSUE, notice_sent_on: null });
 	assert.deepEqual(flag({ enabled: false, testers: false }).problems, []);
 	assert.match(flag({ enabled: false, testers: true }).problems.join('\n'), /on for testers with no signoff/);
 	assert.match(flag({ enabled: false, testers: true, signoff: 'yes' }).problems.join('\n'), /neither a GitHub issue/);
@@ -111,6 +112,28 @@ test('each flag has one state, and both at once is off', () => {
 	assert.equal(featureFlagState({ enabled: false, testers: true, signoff: ISSUE }), 'testers');
 	assert.equal(featureFlagState({ enabled: true, testers: false, signoff: ISSUE }), 'everyone');
 	assert.equal(featureFlagState({ enabled: true, testers: true, signoff: ISSUE }), 'off');
+});
+
+test('a testers flag may also be on for accounts created from a UTC day', () => {
+	const flag = (/** @type {unknown} */ v) => parse({ feature_flags: { mcp_gym_write: v } });
+	const ok = flag({ enabled: false, testers: true, new_accounts_from: '2027-01-02', signoff: ISSUE });
+	assert.deepEqual(ok.problems, []);
+	assert.equal(ok.config?.feature_flags.mcp_gym_write.new_accounts_from, '2027-01-02');
+	assert.equal(featureFlagState({ enabled: false, testers: true, new_accounts_from: '2027-01-02', signoff: ISSUE }), 'testers');
+	assert.match(flag({ enabled: false, new_accounts_from: '2027-01-02', signoff: ISSUE }).problems.join('\n'), /without "testers": true/);
+	assert.match(flag({ enabled: true, new_accounts_from: '2027-01-02', signoff: ISSUE }).problems.join('\n'), /without "testers": true/);
+	assert.match(flag({ enabled: false, testers: true, new_accounts_from: '2027-01-02' }).problems.join('\n'), /no signoff/);
+	for (const bad of ['2027-02-30', '2027-1-2', '2027-01-02T00:00:00Z', 20270102, true, '']) {
+		assert.match(flag({ enabled: false, testers: true, new_accounts_from: bad, signoff: ISSUE }).problems.join('\n'), /is not a UTC day/);
+	}
+});
+
+test('a connector flag is never on for an account created before its wording was live', () => {
+	const from = (/** @type {string} */ day) =>
+		repoCheck({ feature_flags: { mcp_gym_write: { enabled: false, testers: true, new_accounts_from: day, signoff: ISSUE } } }).problems;
+	assert.equal(CONNECTOR_WORDING_LIVE, '2027-01-02');
+	assert.deepEqual(from('2027-01-02'), []);
+	assert.match(from('2027-01-01').join('\n'), /owed the notice/);
 });
 
 test('only a flag whose newest gate asks the shared check can be on for testers', () => {
