@@ -253,6 +253,8 @@ class _RootPageState extends State<RootPage> {
         children: [
           KeyedSubtree(
             key: _edge,
+            // semantics-children: the page's name over its own tabs and
+            // actions, which are still read one by one.
             child: Semantics(
               container: inStrip,
               explicitChildNodes: inStrip,
