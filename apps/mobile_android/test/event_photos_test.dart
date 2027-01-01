@@ -490,4 +490,16 @@ void main() {
           closeTo(tester.getCenter(find.text('Photos (0)')).dy, 1));
     });
   });
+
+  testWidgets('a failed first read shows no count in the heading',
+      (tester) async {
+    await tester.pumpWidget(_host(_widget(_PhotosApi(failLoads: 1))));
+    await tester.pumpAndSettle();
+    expect(find.text('Photos'), findsOneWidget);
+    expect(find.text('Photos (0)'), findsNothing);
+
+    await tester.tap(find.text('Reload photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Photos (0)'), findsOneWidget);
+  });
 }
