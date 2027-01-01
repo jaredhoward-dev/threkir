@@ -88,7 +88,7 @@ test.describe('the club page at 390 px', () => {
 		});
 	});
 
-	test('a signed-out reader has Join as the one filled button', async ({ browser }) => {
+	test('a signed-out reader has Join as the one filled button on every tab', async ({ browser }) => {
 		const ctx = await browser.newContext({
 			storageState: { cookies: [], origins: [] },
 			viewport: { width: 390, height: 844 },
@@ -97,7 +97,10 @@ test.describe('the club page at 390 px', () => {
 		try {
 			const page = await ctx.newPage();
 			await openClub(page);
-			await expectFilled(page, [/Join/], 'signed out');
+			for (const name of TABS) {
+				await openTab(page, name);
+				await expectFilled(page, [/Join/], `the ${name} tab, signed out`);
+			}
 		} finally {
 			await ctx.close();
 		}
