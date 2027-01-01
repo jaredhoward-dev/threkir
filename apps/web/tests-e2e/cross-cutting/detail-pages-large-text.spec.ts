@@ -183,4 +183,38 @@ test.describe('a route and a run at large text on a phone', () => {
 		});
 		expect(chip.x >= words.right || chip.y >= words.bottom).toBe(true);
 	});
+
+	test("a park's name keeps its words whole beside the page's action", async ({ page }) => {
+		const slug = `e2e-large-text-${Date.now()}`;
+		const admin = getAdminClient();
+		const park = await admin.from('parks').insert({
+			slug,
+			name: 'Laurel Ridge State Park',
+			kind: 'park',
+			agency: 'state',
+			region_code: 'US-VA',
+			country_code: 'US',
+			timezone: 'America/New_York',
+			website_url: 'https://example.gov/e2e-large-text',
+		});
+		if (park.error) throw park.error;
+		try {
+			await openAtTextSize(page, `/parks/us-va/${slug}`, 32);
+			await expect(page.getByTestId('park-website')).toBeVisible({ timeout: 15_000 });
+			const broken = await page.locator('h1').evaluate((h1) => {
+				const range = document.createRange();
+				const text = h1.firstChild!;
+				return [...text.textContent!.matchAll(/\S+/g)]
+					.filter((word) => {
+						range.setStart(text, word.index);
+						range.setEnd(text, word.index + word[0].length);
+						return range.getClientRects().length > 1;
+					})
+					.map((word) => word[0]);
+			});
+			expect(broken).toEqual([]);
+		} finally {
+			await admin.from('parks').delete().eq('slug', slug);
+		}
+	});
 });
