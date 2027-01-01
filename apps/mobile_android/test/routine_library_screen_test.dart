@@ -164,10 +164,11 @@ void main() {
         ]));
     final api =
         _Api(() async => [for (var i = 0; i < 150; i++) _detail('r$i')]);
+    var stored = false;
+    f.store.addListener(() => stored = true);
     await tester.pumpWidget(_app(f.store, f.gym, api: api));
-    await pumpUntil(tester, () => f.store.rowsById.length == 150,
-        describe: 'the routines read');
-    await tester.runAsync(f.store.debugWritesSettled);
+    await pumpUntil(tester, () => stored, describe: 'the routines stored');
+    expect(f.store.rowsById, hasLength(150));
     expect(f.store.byId('gone'), isNull);
     for (final r in f.store.routines) {
       expect(r.exercises.single.exerciseName, 'Row');
@@ -184,7 +185,6 @@ void main() {
     final api = _Api(() async => throw const SocketException('no network'));
     await tester.pumpWidget(_app(f.store, f.gym, api: api));
     await pumpUntil(tester, () => api.answered, describe: 'the refused read');
-    await tester.runAsync(f.store.debugWritesSettled);
     await tester.pump();
     expect(f.store.rowsById.keys, ['kept']);
     expect(find.text('kept'), findsOneWidget);
