@@ -85,6 +85,9 @@
 		line: TrackPoint[];
 		/// The map card's PNG, rasterised from the page's off-screen card.
 		captureCard: (mark: boolean) => Promise<Blob>;
+		/// Asked as the image is about to go: false when the run's track is no
+		/// longer the one drawn, and nothing is sent.
+		unchanged?: () => Promise<boolean>;
 		fileBase: string;
 		/// The route this run is on, which offers the Versus style: the
 		/// caller's best there against a mutual-follow friend's (§ 2267).
@@ -129,6 +132,7 @@
 		title,
 		line,
 		captureCard,
+		unchanged = async () => true,
 		fileBase,
 		records = [],
 		recordDate = '',
@@ -207,7 +211,7 @@
 	let retries = $state(0);
 	/// The captured map card, keyed on what the capture draws: the mark, and
 	/// the line, which can land after the editor opens.
-	let cardBlob: { mark: boolean; points: number; blob: Blob } | null = null;
+	let cardBlob: { mark: boolean; line: TrackPoint[]; blob: Blob } | null = null;
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let canShare = $state(false);
 	let photoSeq = $state(0);
@@ -404,8 +408,8 @@
 		r: PrCardEntry | null,
 	): Promise<Rendered> {
 		if (s === 'card') {
-			if (cardBlob?.mark !== l.mark || cardBlob.points !== line.length) {
-				cardBlob = { mark: l.mark, points: line.length, blob: await captureCard(l.mark) };
+			if (cardBlob?.mark !== l.mark || cardBlob.line !== line) {
+				cardBlob = { mark: l.mark, line, blob: await captureCard(l.mark) };
 			}
 			return { blob: cardBlob.blob, laid: null };
 		}
@@ -446,6 +450,7 @@
 
 	let renderSeq = 0;
 	let lastRender: Promise<void> = Promise.resolve();
+	let drawnLine: TrackPoint[] | null = null;
 	$effect(() => {
 		if (!open) return;
 		const s = style;
@@ -461,10 +466,10 @@
 			s === 'photo' ? photoSeq : 0,
 			s === 'pr' ? r : null,
 			occasion,
-			s === 'card' ? line.length : 0,
 		]);
+		const forLine = line;
 		void retries;
-		if (preview?.key === key) return;
+		if (preview?.key === key && drawnLine === forLine) return;
 		const seq = ++renderSeq;
 		rendering = true;
 		renderError = null;
@@ -473,6 +478,7 @@
 				if (seq !== renderSeq) return;
 				if (preview) URL.revokeObjectURL(preview.url);
 				preview = { url: URL.createObjectURL(blob), blob, key };
+				drawnLine = forLine;
 				if (laid) photoLaid = laid;
 			})
 			.catch((e) => {
@@ -687,14 +693,16 @@
 	async function deliver(mode: 'share' | 'download') {
 		if (!ready || !preview) return;
 		busy = true;
+		const drawn = preview;
 		try {
-			const file = new File([preview.blob], fileName, { type: 'image/png' });
+			if (!(await unchanged())) return;
+			const file = new File([drawn.blob], fileName, { type: 'image/png' });
 			if (mode === 'share' && navigator.canShare?.({ files: [file] })) {
 				await navigator.share({ title, files: [file] });
 				return;
 			}
 			const a = document.createElement('a');
-			a.href = preview.url;
+			a.href = drawn.url;
 			a.download = fileName;
 			a.click();
 			showToast(m('runDetail.imageSaved'), 'success');

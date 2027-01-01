@@ -170,3 +170,10 @@ test('dashboard: a failed profile read is told under the food rings, and Retry r
 		/async function retryBody\(\)[^{]*\{\s*if \(cardFailed\.profile\) await loadCard\('profile'\);\s*await loadTodaysNutrition\(/,
 	);
 });
+
+test('dashboard: a record is graded by the activity that set it, and none is missed for one that takes no grade', () => {
+	const grade = SRC.slice(SRC.indexOf('function ageGradeForPr('), SRC.indexOf('let prAgeGrades'));
+	assert.match(grade, /if \(!recordTakesAgeGrade\(pr\.activityType\)\) return null;/);
+	assert.match(grade, /activityType: pr\.activityType,/);
+	assert.match(SRC, /pr\.key in PR_KEY_DISTANCE_M && recordTakesAgeGrade\(pr\.activityType\)/);
+});

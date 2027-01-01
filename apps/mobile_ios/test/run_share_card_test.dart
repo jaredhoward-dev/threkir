@@ -900,6 +900,7 @@ void main() {
       Run? run,
       Map<String, Object> prefs = const {},
       RunShareCourseLoader? courseLoad,
+      Future<bool> Function()? unchanged,
     }) async {
       tester.view.physicalSize = const Size(1200, 3300);
       tester.view.devicePixelRatio = 3;
@@ -919,6 +920,7 @@ void main() {
                 saveImageOverride: save ?? (_, __) async {},
                 openUrlOverride: openUrl ?? (_) async => true,
                 courseLoad: courseLoad,
+                unchanged: unchanged,
               ),
               child: const Text('open'),
             ),
@@ -953,6 +955,17 @@ void main() {
       // The map card has no look to edit.
       expect(find.text('Layout'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a track replaced while the sheet is open is not saved',
+        (tester) async {
+      var saves = 0;
+      await openSheet(tester,
+          save: (_, _) async => saves++, unchanged: () async => false);
+      await tester.tap(find.text('Save to Photos'));
+      await tester.pumpAndSettle();
+      expect(saves, 0);
+      expect(find.byType(RunShareCard), findsNothing);
     });
 
     testWidgets(

@@ -90,6 +90,7 @@ import '../widgets/run_park_course_attempts.dart';
 import '../widgets/run_park_course_chips.dart';
 import '../widgets/run_photos.dart';
 import '../widgets/section_scroll_view.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/run_segment_efforts.dart';
 import '../widgets/audience_sheet.dart';
 import '../audience_level.dart';
@@ -151,6 +152,10 @@ List<Waypoint> rawFixTrack(List<Waypoint> track) {
       w.hasSmoothedPosition ? w.withSmoothedPosition(null, null) : w,
   ]);
 }
+
+/// What reading a run again said of the track its page shows: still the run's,
+/// another one (now on the page), or none that may leave the page.
+enum _TrackCheck { unchanged, replaced, heldBack }
 
 /// Detail view for a completed run, showing the route map, splits, and stats.
 class RunDetailScreen extends StatefulWidget {
@@ -271,6 +276,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// before the server has scored it. Null when it was not judged here.
   bool? _coversRouteHere;
   bool _sharing = false;
+  final _editFlight = SingleFlight();
+  final _routeFlight = SingleFlight();
 
   /// Linked-cursor index — fed by `ElevationChart.onHoverIdx`,
   /// consumed by `LiveRunMap.hoverIdx`. Null when the chart pointer
@@ -523,6 +530,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _sharing = true;
     setState(() {});
     try {
+      if (await _recheckTrack() == _TrackCheck.heldBack || !mounted) return;
       final zones = await _knownPrivacyZones();
       if (!mounted) return;
       if (zones == null) {
@@ -530,18 +538,19 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             context, AppLocalizations.of(context).runDetailShareZonesUnknown);
         return;
       }
-      await showRunShareSheet(
-        context,
-        run: run,
-        preferences: widget.preferences,
-        title: _title,
-        privacyZones: zones,
-        records: _runRecords,
-        initialStyle: RunShareStyle.pr,
-        streakDays: _shareStreakDays(),
-        badgeLoad: _shareBadgeLoader(),
-        courseLoad: _shareCourseLoader(),
-      );
+      await _whileTrackChanges((unchanged) => showRunShareSheet(
+            context,
+            run: run,
+            preferences: widget.preferences,
+            title: _title,
+            privacyZones: zones,
+            records: _runRecords,
+            initialStyle: RunShareStyle.pr,
+            streakDays: _shareStreakDays(),
+            badgeLoad: _shareBadgeLoader(),
+            courseLoad: _shareCourseLoader(),
+            unchanged: unchanged,
+          ));
     } finally {
       if (mounted) {
         setState(() => _sharing = false);
@@ -913,6 +922,127 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  /// The run as this phone has it now, its store brought up to the account
+  /// first when that answers in time; the account's row when the store has no
+  /// such run. Null when neither says.
+  Future<Run?> _runNow({required bool askAccount}) async {
+    final api = widget.apiClient;
+    final id = run.id;
+    Run? pulled;
+    if (askAccount && api?.userId != null) {
+      try {
+        pulled = await api!.fetchRunById(id).timeout(kRunRecheckWait);
+        if (pulled != null && widget.runStore.hasRun(id)) {
+          await widget.runStore.saveFromRemote(pulled);
+        }
+      } catch (e) {
+        debugPrint('run $id not read again from the account: $e');
+      }
+    }
+    try {
+      return await widget.runStore.runById(id) ?? pulled;
+    } catch (e) {
+      debugPrint('run $id not read again from this phone: $e');
+      return pulled;
+    }
+  }
+
+  /// Whether the track on this page is still the run's, [now] being the run as
+  /// it was just read. A pulled crop leaves the page with the track from
+  /// before it (decisions § 3657): the store marks that track held back, or
+  /// drops it for the account's, and the run's figures move.
+  bool _trackIsStill(Run now) {
+    if (now.track.isNotEmpty) {
+      return runLeavingPhone(now).track.isNotEmpty && !_figuresMoved(now);
+    }
+    final url = now.metadata?[MetadataKeys.trackUrl];
+    return url is String && url.isNotEmpty && !_figuresMoved(now);
+  }
+
+  bool _figuresMoved(Run now) =>
+      now.startedAt.difference(run.startedAt).abs() >=
+          const Duration(seconds: 1) ||
+      (now.duration - run.duration).abs() > const Duration(seconds: 1) ||
+      (now.distanceMetres - run.distanceMetres).abs() >
+          kRunFiguresToleranceMetres;
+
+  /// Put the run as it was just read on the page, and what was worked out from
+  /// the track it replaces aside.
+  void _showRunNow(Run now) {
+    setState(() {
+      run = now.routeId != null || run.routeId == null
+          ? now
+          : Run(
+              id: now.id,
+              startedAt: now.startedAt,
+              duration: now.duration,
+              distanceMetres: now.distanceMetres,
+              track: now.track,
+              routeId: run.routeId,
+              source: now.source,
+              externalId: now.externalId,
+              metadata: now.metadata,
+              createdAt: now.createdAt,
+            );
+      _statsCacheRunId = null;
+      _trackEmpty = false;
+      _trackFetchFailed = false;
+      _selectedSegment = null;
+      _matchInfo = null;
+      _suggestedRoute = null;
+      _routeChoices = const [];
+    });
+    unawaited(_maybeFetchMatchedTrack());
+  }
+
+  /// Read the run again before its track leaves this page, by a share, an
+  /// export or a route made of it (decisions § NUM-HELD). Held back now, or
+  /// not to be had, the page says so, with [noTrack] when given. An account or a phone that does not
+  /// answer changes nothing, so offline the runner's own line still goes.
+  Future<_TrackCheck> _recheckTrack({String? noTrack}) async {
+    if (runLeavingPhone(run).track.isEmpty) return _TrackCheck.unchanged;
+    final now = await _runNow(askAccount: true);
+    if (!mounted || now == null || _trackIsStill(now)) {
+      return _TrackCheck.unchanged;
+    }
+    _showRunNow(now);
+    await _maybeFetchTrack();
+    if (!mounted) return _TrackCheck.heldBack;
+    if (runLeavingPhone(run).track.length >= 2) return _TrackCheck.replaced;
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+        context,
+        _trackFetchFailed
+            ? l10n.runDetailGpsUnavailable
+            : noTrack ?? l10n.runDetailNoGpsTrack);
+    return _TrackCheck.heldBack;
+  }
+
+  /// Before an edit, which is saved over the stored run whole: a page opened
+  /// before a crop would put the old figures and the old track back.
+  Future<void> _catchUpBeforeEdit() async {
+    if (run.track.isEmpty) return;
+    final now = await _runNow(askAccount: false);
+    if (!mounted || now == null || _trackIsStill(now)) return;
+    _showRunNow(now);
+    unawaited(_maybeFetchTrack());
+  }
+
+  /// Open the share sheet with [open], and again on the run's new track when
+  /// that was replaced while it stood open.
+  Future<void> _whileTrackChanges(
+      Future<void> Function(Future<bool> Function() unchanged) open) async {
+    var again = true;
+    while (again && mounted) {
+      again = false;
+      await open(() async {
+        final check = await _recheckTrack();
+        again = check == _TrackCheck.replaced;
+        return check == _TrackCheck.unchanged;
+      });
+    }
+  }
+
   /// A track held on this device (its own recording, or a watch run relayed
   /// through the phone) never passes through [ApiClient.fetchTrack], so the
   /// sidecar the job_worker wrote for the uploaded copy is merged here when
@@ -1046,6 +1176,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       run.metadata?[MetadataKeys.recoveredUnfinished] == true;
 
   Future<void> _editDetails() async {
+    await _catchUpBeforeEdit();
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final unit = widget.preferences.unit;
     final titleCtl = TextEditingController(text: _title);
@@ -1305,6 +1437,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// The server's re-score trigger on activity_type queues the run's segment
   /// match again. True when the local copy was saved.
   Future<bool> _changeActivityType(String type) async {
+    await _catchUpBeforeEdit();
     final metadata = Map<String, dynamic>.from(run.metadata ?? const {});
     metadata[MetadataKeys.activityType] = type;
     final updated = Run(
@@ -1385,7 +1518,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         AppBarAction(
           icon: const Icon(Icons.edit_outlined),
           label: l10n.runDetailEditTooltip,
-          onPressed: _editDetails,
+          onPressed: () => _editFlight.openOnce(() => _editDetails()),
         ),
         AppBarAction(
           icon: const Icon(Icons.share_outlined),
@@ -1404,7 +1537,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           icon: const Icon(Icons.add_road),
           label: l10n.runDetailSaveAsRoute,
           description: l10n.runDetailSaveAsRouteDescription,
-          onPressed: _saveAsRoute,
+          onPressed: () => _routeFlight.openOnce(() => _saveAsRoute()),
         ),
         if (signedIn && _isPublic == false)
           AppBarAction(
@@ -1757,7 +1890,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             onRetry: _retryAlreadyInAccount,
             onOpenDeleted: _openRecentlyDeleted,
             onDelete: () => _confirmDelete(context),
-            onEdit: run.track.isEmpty ? _editDetails : null,
+            onEdit: run.track.isEmpty
+                ? () => _editFlight.openOnce(() => _editDetails())
+                : null,
           ),
         ),
 
@@ -1987,7 +2122,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           routeId: run.routeId,
           refresh: _courseLinkChecks + _parkCourseClaims + _parkCourseRefresh,
           routeLinks: _routeLinks,
-          hasTrack: run.track.isNotEmpty ||
+          hasTrack: runLeavingPhone(run).track.isNotEmpty ||
               run.metadata?[MetadataKeys.trackUrl] != null,
           dueFrom: _segmentsDueFrom,
         ),
@@ -3326,6 +3461,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// Ramer–Douglas–Peucker so the saved route isn't noisy.
   Future<void> _saveAsRoute() async {
     final l10n = AppLocalizations.of(context);
+    final noTrack = l10n.runDetailNoTrackToSave;
+    if (await _recheckTrack(noTrack: noTrack) == _TrackCheck.heldBack ||
+        !mounted) {
+      return;
+    }
     if (runLeavingPhone(run).track.length < 2) {
       showTopBanner(context, l10n.runDetailNoTrackToSave);
       return;
@@ -3383,6 +3523,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (saved != true) return;
 
     final name = nameCtl.text.trim().isEmpty ? _title : nameCtl.text.trim();
+    if (!mounted ||
+        await _recheckTrack(noTrack: noTrack) == _TrackCheck.heldBack ||
+        !mounted) {
+      return;
+    }
     final simplified =
         simplifyTrack(runAltitude(run.track, run.source).track, epsilonMetres: 10);
     final gain = computeRunElevationGain(run.track, run.source);
@@ -3431,6 +3576,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _sharing = true;
     setState(() {});
     try {
+      if (await _recheckTrack() == _TrackCheck.heldBack || !mounted) return;
       final zones = await _knownPrivacyZones();
       if (!mounted) return;
       if (zones == null) {
@@ -3439,21 +3585,22 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         return;
       }
       final api = widget.apiClient;
-      await showRunShareSheet(
-        context,
-        run: run,
-        preferences: widget.preferences,
-        title: _title,
-        privacyZones: zones,
-        api: api,
-        records: _runRecords,
-        streakDays: _shareStreakDays(),
-        badgeLoad: _shareBadgeLoader(),
-        courseLoad: _shareCourseLoader(),
-        onShareLink: api != null && api.userId != null
-            ? () => _shareRunLink(api)
-            : null,
-      );
+      await _whileTrackChanges((unchanged) => showRunShareSheet(
+            context,
+            run: run,
+            preferences: widget.preferences,
+            title: _title,
+            privacyZones: zones,
+            api: api,
+            records: _runRecords,
+            streakDays: _shareStreakDays(),
+            badgeLoad: _shareBadgeLoader(),
+            courseLoad: _shareCourseLoader(),
+            onShareLink: api != null && api.userId != null
+                ? () => _shareRunLink(api)
+                : null,
+            unchanged: unchanged,
+          ));
     } finally {
       if (mounted) {
         setState(() => _sharing = false);
@@ -3676,6 +3823,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _exportBeforeDrop() async {
     // The sheet can also share the image, which withholds the zones, so it
     // opens only once they are known.
+    if (await _recheckTrack() == _TrackCheck.heldBack || !mounted) return;
     final zones = await _knownPrivacyZones();
     if (!mounted) return;
     if (zones == null) {
@@ -3683,14 +3831,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           context, AppLocalizations.of(context).runDetailShareZonesUnknown);
       return;
     }
-    await showRunShareSheet(
-      context,
-      run: run,
-      preferences: widget.preferences,
-      title: _title,
-      privacyZones: zones,
-      api: widget.apiClient,
-    );
+    await _whileTrackChanges((unchanged) => showRunShareSheet(
+          context,
+          run: run,
+          preferences: widget.preferences,
+          title: _title,
+          privacyZones: zones,
+          api: widget.apiClient,
+          unchanged: unchanged,
+        ));
   }
 
   Future<void> _confirmDropTrack() async {
@@ -3770,7 +3919,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           return;
         }
       }
-      final held = (await widget.runStore.runById(run.id))?.track ?? const [];
+      final now = await _runNow(askAccount: false);
+      if (now != null && mounted && run.track.isNotEmpty && !_trackIsStill(now)) {
+        _showRunNow(now);
+      }
+      final held = now?.track ?? const <Waypoint>[];
       final source = held.isNotEmpty ? held : _recordedTrack();
       final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
       if (files == null) {

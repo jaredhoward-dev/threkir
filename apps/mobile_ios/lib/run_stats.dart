@@ -644,3 +644,11 @@ Map<String, DateTime> pbAchievedAtByLabel(List<PersonalRecordRow> records) => {
         if (_pbBracketLabels.containsKey(r.distance))
           _pbBracketLabels[r.distance]!: r.achievedAt,
     };
+
+/// The activity each PB best-effort was set on, keyed by the same label as
+/// [bestEffortsFromPersonalRecords]; null when its run is gone.
+Map<String, String?> pbActivityByLabel(List<PersonalRecord> records) => {
+      for (final r in records)
+        if (_pbBracketLabels.containsKey(r.row.distance))
+          _pbBracketLabels[r.row.distance]!: r.activityType,
+    };

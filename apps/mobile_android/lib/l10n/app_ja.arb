@@ -1071,6 +1071,7 @@
   "runDetailSaveAsRouteTitle": "ルートとして保存",
   "runDetailSaveAsRouteBody": "この GPS トレースを、もう一度たどれるルートとして保存します。",
   "runDetailRouteNameLabel": "ルート名",
+  "runDetailNoGpsTrack": "このランにGPSトラックがありません",
   "runDetailNoTrackToSave": "このランにはルートとして保存できる GPS トラックがありません",
   "runDetailRouteLinked": "{route} にリンクしました",
   "runDetailRouteLinkFailed": "ルートをリンクできませんでした",

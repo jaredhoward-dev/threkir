@@ -526,6 +526,19 @@ void main() {
       expect(api.asked, 0);
     });
 
+    testWidgets('a wait ends when the track is held back', (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      expect(find.text(checking), findsOneWidget);
+      await _pumpLinked(tester, api, hasTrack: false, dueFrom: justNow);
+      expect(find.text(checking), findsNothing);
+      expect(find.text(untimed), findsOneWidget);
+      final asked = api.asked;
+      await tester.pump(_linkEvery * 2);
+      await _settle(tester);
+      expect(api.asked, asked);
+    });
+
     testWidgets('one the server never scored does not wait after a day',
         (tester) async {
       await _pumpLinked(tester, _LinkedApi(),

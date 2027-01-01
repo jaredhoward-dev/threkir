@@ -39,6 +39,7 @@ export 'src/local_store_schema.dart';
 export 'src/metadata_keys.dart';
 export 'src/park_collections.dart';
 export 'src/park_course_attempt.dart';
+export 'src/personal_record.dart';
 export 'src/profile_query.dart';
 export 'src/route.dart';
 export 'src/route_coverage.dart';

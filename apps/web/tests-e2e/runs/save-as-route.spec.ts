@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
-import { resetRateLimit } from '../fixtures/local-supabase';
+import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { deleteRoute, deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
@@ -117,6 +117,33 @@ test.describe('/runs/[id] — Save as route', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: routeName })
 		).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a track taken off the run since the page opened is not made a route', async ({ page }) => {
+		runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: new Date('2026-05-02T11:00:00Z').toISOString(),
+			duration_s: 1800,
+			distance_m: 5000,
+			is_public: false,
+			metadata: { activity_type: 'run', title: 'e2e held-back track' },
+			track
+		});
+
+		await page.goto(`/runs/${runId}`);
+		const saveButton = page.locator('button[title="Save as route"]');
+		await expect(saveButton).toBeEnabled({ timeout: 10_000 });
+
+		const { error } = await getAdminClient()
+			.from('runs')
+			.update({ distance_m: 4000, track_url: null })
+			.eq('id', runId);
+		expect(error).toBeNull();
+
+		await saveButton.click();
+		await expect(page.getByText('No GPS track for this run').first()).toBeVisible();
+		await expect(page.getByTestId('name-route-dialog')).toHaveCount(0);
+		await expect(saveButton).toBeDisabled();
 	});
 
 	test('Save button is disabled when the name is blank (non-empty validation)', async ({

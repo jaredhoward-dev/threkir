@@ -5366,6 +5366,10 @@
   "@runDetailRouteNameLabel": {
     "description": "Label for the name field in the save-as-route dialog"
   },
+  "runDetailNoGpsTrack": "No GPS track for this run",
+  "@runDetailNoGpsTrack": {
+    "description": "Run detail banner when Share, Export or Save as route finds that the run no longer has a GPS track that can be used"
+  },
   "runDetailNoTrackToSave": "This run has no GPS track to save as a route",
   "@runDetailNoTrackToSave": {
     "description": "Banner shown when trying to save a trackless run as a route"

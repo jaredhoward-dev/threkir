@@ -120,7 +120,13 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
   void didUpdateWidget(RunSegmentEfforts oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refresh != widget.refresh) unawaited(_read());
-    if (oldWidget.routeLinks != widget.routeLinks) _startLinkCheck();
+    if (oldWidget.routeLinks != widget.routeLinks) {
+      _startLinkCheck();
+    } else if (oldWidget.hasTrack &&
+        !widget.hasTrack &&
+        _linkCheck != CourseLinkCheck.settled) {
+      _startLinkCheck(afterLink: _afterLink);
+    }
   }
 
   /// Until the server says it scored the run on its route, the list is not

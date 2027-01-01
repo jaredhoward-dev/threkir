@@ -4278,6 +4278,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Nome da rota';
 
   @override
+  String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
+
+  @override
   String get runDetailNoTrackToSave =>
       'Esta corrida não tem trajeto de GPS para guardar como rota';
 
@@ -34406,6 +34409,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailRouteNameLabel => 'Nome da rota';
+
+  @override
+  String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
 
   @override
   String get runDetailNoTrackToSave =>

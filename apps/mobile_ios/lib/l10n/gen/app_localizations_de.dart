@@ -4273,6 +4273,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Routenname';
 
   @override
+  String get runDetailNoGpsTrack => 'Keine GPS-Aufzeichnung für diesen Lauf';
+
+  @override
   String get runDetailNoTrackToSave =>
       'Dieser Lauf hat keine GPS-Aufzeichnung zum Speichern als Route';
 

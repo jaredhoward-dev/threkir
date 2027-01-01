@@ -151,7 +151,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   /// Authoritative all-history personal records from the server cache; empty
   /// offline or signed out, when the track scan over resident runs stands in.
-  List<PersonalRecordRow> _serverPbs = const [];
+  List<PersonalRecord> _serverPbs = const [];
 
   /// DOB + sex for the PB rows' age grade. Null until read; the grade then
   /// simply doesn't render.
@@ -403,15 +403,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   /// Age grade (e.g. `72.4%`) for a timed best-effort PB, or null when the
-  /// distance isn't a graded standard or the viewer's DOB/sex is unknown.
+  /// distance isn't a graded standard, the record was not run or its activity
+  /// is not known, or the viewer's DOB/sex is unknown.
   String? _pbAgeGrade(String label, Duration time, DateTime now,
-      {DateTime? achievedAt}) {
+      {required String? activityType, DateTime? achievedAt}) {
+    if (!recordTakesAgeGrade(activityType)) return null;
     final metres = _pbLabelMetres[label];
     if (metres == null) return null;
     final p = _viewerProfile;
     final result = ageGradeForRun(
-      // Records never hold a ride.
-      activityType: 'run',
+      activityType: activityType,
       distanceM: metres,
       durationSec: time.inSeconds.toDouble(),
       // Age grading is an Art 9 use of the age record, which carries no
@@ -691,6 +692,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       'Marathon': 42195,
     };
     final bestEfforts = <String, Duration>{};
+    final bestEffortRuns = <String, Run>{};
     for (final r in runs) {
       allDistance += r.distanceMetres;
       final vert = runVertMetres(r);
@@ -719,16 +721,26 @@ class _ProgressScreenState extends State<ProgressScreen> {
               (!bestEfforts.containsKey(e.key) ||
                   cached < bestEfforts[e.key]!)) {
             bestEfforts[e.key] = cached;
+            bestEffortRuns[e.key] = r;
           }
         }
       }
     }
-    final displayEfforts = _serverPbs.isNotEmpty
-        ? bestEffortsFromPersonalRecords(_serverPbs)
+    final serverRows = [for (final r in _serverPbs) r.row];
+    final displayEfforts = serverRows.isNotEmpty
+        ? bestEffortsFromPersonalRecords(serverRows)
         : bestEfforts;
-    final pbDates = _serverPbs.isNotEmpty
-        ? pbAchievedAtByLabel(_serverPbs)
-        : const <String, DateTime>{};
+    final pbDates = serverRows.isNotEmpty
+        ? pbAchievedAtByLabel(serverRows)
+        : {
+            for (final e in bestEffortRuns.entries) e.key: e.value.startedAt,
+          };
+    final pbActivities = serverRows.isNotEmpty
+        ? pbActivityByLabel(_serverPbs)
+        : {
+            for (final e in bestEffortRuns.entries)
+              e.key: e.value.metadata?[MetadataKeys.activityType] as String?,
+          };
     final hasAnyPb = longest != null || displayEfforts.isNotEmpty;
     final api = widget.apiClient;
 
@@ -848,6 +860,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       bestEffortDistanceLabel(l10n, e.key)),
                   value: _formatDuration(e.value),
                   subValue: switch (_pbAgeGrade(e.key, e.value, now,
+                      activityType: pbActivities[e.key],
                       achievedAt: pbDates[e.key])) {
                     final ag? => metricText(l10n, Metric.ageGrade,
                         variant: 'pb', args: {'percent': ag}),
@@ -857,7 +870,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ],
               if (_profileFailed &&
                   _viewerProfile == null &&
-                  displayEfforts.isNotEmpty)
+                  displayEfforts.keys
+                      .any((k) => recordTakesAgeGrade(pbActivities[k])))
                 AppErrorState.inline(
                   key: const Key('progressAgeGradeError'),
                   message: l10n.dashboardAgeGradesLoadFailed,

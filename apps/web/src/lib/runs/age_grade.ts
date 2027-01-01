@@ -127,6 +127,15 @@ export function takesAgeGrade(activityType: string | null | undefined): boolean 
 }
 
 /**
+ * Whether a personal record can be graded, by the activity of the run that set
+ * it. Unlike a run, a record whose activity is not known takes no grade: the
+ * records cache holds walks and hikes too (decisions § NUM-GRADE).
+ */
+export function recordTakesAgeGrade(activityType: string | null | undefined): boolean {
+	return activityType != null && takesAgeGrade(activityType);
+}
+
+/**
  * Convenience over `computeAgeGrade` that derives age from the runner's DOB and
  * the run's start date. `sex` is null for unset / withheld gender, which yields
  * null (age grading has no standard without a binary sex reference), as does an

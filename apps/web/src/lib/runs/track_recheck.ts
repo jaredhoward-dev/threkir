@@ -1,0 +1,57 @@
+/// Reading a run again before its track leaves the page that shows it, by a
+/// share, an export or a route made of it (decisions § NUM-HELD). A page open
+/// since before a crop still holds what the runner took off. The phone's run
+/// page does the same over its own store.
+
+/// How long the action waits for the account. No answer is not a change, so
+/// past it the track on the page goes ahead, as it does offline. Short enough
+/// that a browser still takes the tap for the runner's when the share opens.
+export const TRACK_RECHECK_WAIT_MS = 3000;
+
+export interface RunTrackFigures {
+	started_at: string;
+	duration_s: number;
+	distance_m: number;
+	track_url: string | null;
+}
+
+export type TrackCheck = 'unchanged' | 'replaced' | 'held_back';
+
+/// Whether the track read with [shown] may no longer be the run's: a crop
+/// stores the new track at the same path and moves the figures. The room is
+/// the one a figure rounded elsewhere gets.
+export function trackMayHaveMoved(shown: RunTrackFigures, now: RunTrackFigures): boolean {
+	return (
+		shown.track_url !== now.track_url ||
+		Math.abs(Date.parse(shown.started_at) - Date.parse(now.started_at)) >= 1000 ||
+		Math.abs(shown.duration_s - now.duration_s) > 1 ||
+		Math.abs(shown.distance_m - now.distance_m) > 10
+	);
+}
+
+/// Check [shown]'s track against the account, and give the run the page should
+/// show from now on when it has moved. `held_back` is no track to act on.
+export async function recheckTrack<R extends RunTrackFigures & { track: readonly unknown[] | null }>(
+	shown: R,
+	account: {
+		figures(): Promise<RunTrackFigures | null>;
+		run(): Promise<{ run: R | null }>;
+	},
+): Promise<{ check: TrackCheck; run: R }> {
+	let now: RunTrackFigures | null;
+	try {
+		now = await account.figures();
+	} catch (e) {
+		console.warn('run not read again before its track is used', e);
+		return { check: 'unchanged', run: shown };
+	}
+	if (!now || !trackMayHaveMoved(shown, now)) return { check: 'unchanged', run: shown };
+	let fresh: R | null = null;
+	try {
+		fresh = (await account.run()).run;
+	} catch (e) {
+		console.warn('moved run not read', e);
+	}
+	const run = fresh ?? { ...shown, ...now, track: null };
+	return { check: (run.track?.length ?? 0) >= 2 ? 'replaced' : 'held_back', run };
+}

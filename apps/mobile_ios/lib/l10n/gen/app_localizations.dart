@@ -6471,6 +6471,12 @@ abstract class AppLocalizations {
   /// **'Route name'**
   String get runDetailRouteNameLabel;
 
+  /// Run detail banner when Share, Export or Save as route finds that the run no longer has a GPS track that can be used
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS track for this run'**
+  String get runDetailNoGpsTrack;
+
   /// Banner shown when trying to save a trackless run as a route
   ///
   /// In en, this message translates to:

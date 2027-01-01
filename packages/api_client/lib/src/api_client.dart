@@ -13242,16 +13242,23 @@ class ApiClient {
   /// cache is RLS-scoped to the caller; the explicit `user_id` filter is
   /// defence-in-depth, matching the other personal-data reads. Newest brackets
   /// first per the canonical order; returns [] when signed out or empty.
-  Future<List<PersonalRecordRow>> fetchPersonalRecords() async {
+  /// Each comes with the activity of the run that set it, null when that run
+  /// is gone.
+  Future<List<PersonalRecord>> fetchPersonalRecords() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const [];
     final data = await _client
         .from(PersonalRecordRow.table)
-        .select()
+        .select('*, ${RunRow.table}(${RunRow.colActivityType})')
         .eq(PersonalRecordRow.colUserId, uid);
-    return data
-        .map<PersonalRecordRow>((r) => PersonalRecordRow.fromJson(r))
-        .toList();
+    return [
+      for (final r in data)
+        (
+          row: PersonalRecordRow.fromJson(r),
+          activityType: (r[RunRow.table]
+              as Map<String, dynamic>?)?[RunRow.colActivityType] as String?,
+        ),
+    ];
   }
 
   /// The personal records [runId] set, for the PR share card: the logged
