@@ -2335,8 +2335,8 @@ token "stroller" in every language. Corollaries:
   tree-wide source sweep with a *named* allowlist — web in
   `training/workout_labels.test.ts`, mobile in `activity_type_vocabulary_test.dart`
   — so a new one fails wherever it lands, and an entry must say why the value
-  cannot be resolved (an open vendor string like a FIT `sub_sport` can; a closed
-  domain cannot).
+  cannot be resolved. An open vendor string is no excuse: a FIT `sub_sport`
+  resolves through a table, and a value the table lacks shows nothing.
 - **Never interpolate the stored token into the DOM.** `{route.surface}`,
   `{club.join_policy}`, `{club.viewer_role}`, `{run.activity_type}` — nine such
   renders shipped, and they read as English in all six locales while the page

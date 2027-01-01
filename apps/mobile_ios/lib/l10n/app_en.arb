@@ -7553,6 +7553,90 @@
   "@activityTypeStroller": {
     "description": "The one activity_type vocabulary — running while pushing a stroller"
   },
+  "disciplineBmx": "BMX",
+  "@disciplineBmx": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (bmx)"
+  },
+  "disciplineCommute": "Commute",
+  "@disciplineCommute": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (commute)"
+  },
+  "disciplineCyclocross": "Cyclocross",
+  "@disciplineCyclocross": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (cyclocross)"
+  },
+  "disciplineDownhill": "Downhill",
+  "@disciplineDownhill": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (downhill)"
+  },
+  "disciplineEasyWalk": "Casual walk",
+  "@disciplineEasyWalk": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (easyWalk)"
+  },
+  "disciplineEbike": "E-bike",
+  "@disciplineEbike": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ebike)"
+  },
+  "disciplineGravel": "Gravel",
+  "@disciplineGravel": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (gravel)"
+  },
+  "disciplineHandcycle": "Handcycle",
+  "@disciplineHandcycle": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (handcycle)"
+  },
+  "disciplineIndoor": "Indoor",
+  "@disciplineIndoor": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (indoor)"
+  },
+  "disciplineMountain": "Mountain bike",
+  "@disciplineMountain": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (mountain)"
+  },
+  "disciplineObstacle": "Obstacle course",
+  "@disciplineObstacle": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (obstacle)"
+  },
+  "disciplineRecumbent": "Recumbent bike",
+  "@disciplineRecumbent": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (recumbent)"
+  },
+  "disciplineRucking": "Rucking",
+  "@disciplineRucking": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (rucking)"
+  },
+  "disciplineSpeedWalk": "Speed walk",
+  "@disciplineSpeedWalk": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (speedWalk)"
+  },
+  "disciplineSwimrun": "Swimrun",
+  "@disciplineSwimrun": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (swimrun)"
+  },
+  "disciplineTrack": "Track",
+  "@disciplineTrack": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (track)"
+  },
+  "disciplineTransition": "Transition",
+  "@disciplineTransition": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (transition)"
+  },
+  "disciplineTreadmill": "Treadmill",
+  "@disciplineTreadmill": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (treadmill)"
+  },
+  "disciplineUltra": "Ultra",
+  "@disciplineUltra": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ultra)"
+  },
+  "disciplineVirtual": "Virtual",
+  "@disciplineVirtual": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (virtual)"
+  },
+  "disciplineWheelchair": "Wheelchair",
+  "@disciplineWheelchair": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (wheelchair)"
+  },
   "feedActivityAll": "All",
   "@feedActivityAll": {
     "description": "Feed activity filter chip — all activity types"
@@ -15217,6 +15301,15 @@
   "devicesAdd": "Add",
   "@devicesAdd": {
     "description": "Confirm button in the add-override sheet"
+  },
+  "devicesCuesOff": "{count} off",
+  "@devicesCuesOff": {
+    "description": "Per-device settings list: value of Spoken cues, how many of them are turned off",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "devicesKeyPreferredUnitLabel": "Preferred unit",
   "@devicesKeyPreferredUnitLabel": {

@@ -178,6 +178,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
+	import { disciplineKey, runDiscipline } from '#lib/runs/run_discipline.ts';
 	import { buildRunShareCanonical } from '#lib/share/share_meta.ts';
 	import type { ActivityType, Run, TrackPoint } from '#lib/types.ts';
 
@@ -542,16 +543,11 @@
 	/// `weight × distance` and ignored gender entirely — every
 	/// female runner was over-estimated by ~5%.
 	let runActivityType = $derived(run?.activity_type ?? 'run');
-	/// Garmin discipline (FIT sub_sport) — the trail/track/treadmill/road
+	/// Garmin discipline (FIT sub_sport): the trail/track/treadmill/road
 	/// distinction the coarse activity_type throws away. Shown as a header
 	/// chip so a trail run reads as trail, not generic "Run" (round-5 F1).
-	let subSport = $derived(
-		((run?.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.sub_sport] as
-			| string
-			| null) ?? null,
-	);
-	let disciplineLabel = $derived(
-		subSport ? subSport.charAt(0).toUpperCase() + subSport.slice(1) : null,
+	let discipline = $derived(
+		runDiscipline((run?.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.sub_sport]),
 	);
 	/// Which scripted coach workout this run was recorded under. Owner-only:
 	/// `20270627000001` strips the key from `public_runs`, and the whole
@@ -2422,10 +2418,10 @@
 								{activity.label}
 							</span>
 						{/if}
-						{#if disciplineLabel}
+						{#if discipline}
 							<span class="meta-item discipline-chip" data-testid="discipline-chip">
 								<span class="material-symbols">terrain</span>
-								{disciplineLabel}
+								{m(disciplineKey(discipline))}
 							</span>
 						{/if}
 						<span class="meta-item meta-source" style:--source-color={sourceColor(run.source)}>

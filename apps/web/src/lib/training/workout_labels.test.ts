@@ -129,10 +129,6 @@ test('the hand-capitalisation scan flags the shape and spares a bare initial', (
 const HAND_CAPITALISED_ALLOWED: Record<string, number> = {
 	// Not UI: a test building the capitalised entity name it then asserts on.
 	'lib/share/share_entity_dispatch_guard.test.ts': 1,
-	// `sub_sport` off a FIT file — a third party's free-text discipline string,
-	// not an enum this app owns, so there is no vocabulary to route it onto and
-	// inventing one would mean translating values we do not control.
-	'routes/runs/[id]/+page.svelte': 1,
 };
 
 test('every hand-capitalisation site is named, and no workout kind is among them', () => {

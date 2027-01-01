@@ -53,6 +53,7 @@ import '../metrics.dart';
 import '../missing_object.dart';
 import '../restored_items.dart';
 import '../run_deletion.dart';
+import '../run_discipline.dart';
 import '../deleted_items.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
@@ -1800,14 +1801,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                 ),
               ),
             ),
-            if (_disciplineLabel != null) ...[
+            if (_discipline case final discipline?) ...[
               const SizedBox(width: 8),
               Icon(Icons.terrain, size: 16, color: theme.colorScheme.outline),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  _disciplineLabel!,
-                  overflow: TextOverflow.ellipsis,
+                  disciplineLabel(l10n, discipline),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -2187,14 +2187,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     return raw.trim();
   }
 
-  // Garmin FIT discipline (sub_sport) — trail / treadmill / track / road —
-  // capitalised for a header chip beside the activity type. Null when the
-  // import carried no informative sub_sport.
-  String? get _disciplineLabel {
-    final raw = run.metadata?[MetadataKeys.subSport];
-    if (raw is! String || raw.isEmpty) return null;
-    return raw[0].toUpperCase() + raw.substring(1);
-  }
+  /// What the imported watch file called this run (trail, treadmill, track),
+  /// shown beside the activity type.
+  Discipline? get _discipline =>
+      runDiscipline(run.metadata?[MetadataKeys.subSport]);
 
   // Garmin Running Dynamics off an imported FIT session — only the
   // sub-fields the watch recorded are present.

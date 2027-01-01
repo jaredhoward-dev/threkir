@@ -100,6 +100,7 @@ test.describe('/settings/devices on a phone', () => {
 				prefs: {
 					map_style: 'satellite',
 					voice_feedback_interval_km: 0.5,
+					dim_screen_while_recording: true,
 					not_in_this_build: { address: `https://example.test/${'dummy'.repeat(40)}` }
 				}
 			});
