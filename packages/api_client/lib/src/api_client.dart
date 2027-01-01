@@ -2443,6 +2443,9 @@ class ApiClient {
     }
     runs = [for (final r in runs) await _runAsConsented(r)];
     _sameAccount(userId);
+    // Oldest first: each chunk of rows is announced by what the account held
+    // before it, so a slower recent run ahead of an older one reads as a record.
+    runs.sort((a, b) => a.startedAt.compareTo(b.startedAt));
 
     // Upload tracks in parallel groups. A failure on ANY single
     // upload used to bubble through `Future.wait` and poison the

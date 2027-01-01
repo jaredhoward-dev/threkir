@@ -839,7 +839,7 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 **Badges and records**
 
 - B1: badges are awarded, and announced only when the write holds a run that was recorded here or is under seven days old (`imports_quiet_private_once_test.sql`).
-- B2: a personal record over seven days old is logged and not announced (`personal_record_notifications_test.sql`).
+- B2: a personal record over seven days old is logged and not announced (`personal_record_notifications_test.sql`). One under seven days old is announced by what the account held when its write landed, so the phone sends an import oldest first: newest first, last week's run was announced as a record before the faster older ones arrived (`loadQueuedImports`, `_saveRuns`; `strava_import_service_test.dart`, `save_imported_runs_test.dart`).
 - B3: a run synced on the day it was run is announced like any other.
 
 **Safety contacts, shoes, jobs**

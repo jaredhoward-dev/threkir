@@ -258,9 +258,9 @@ String _gunzipPart(Uint8List body) {
   return utf8.decode(gzip.decode(body.sublist(start, end)));
 }
 
-Run _run(String id, String externalId) => Run(
+Run _run(String id, String externalId, {DateTime? startedAt}) => Run(
       id: id,
-      startedAt: DateTime.utc(2026, 4, 9, 7),
+      startedAt: startedAt ?? DateTime.utc(2026, 4, 9, 7),
       duration: const Duration(minutes: 30),
       distanceMetres: 5000,
       track: [
@@ -325,6 +325,27 @@ void main() {
     expect(row.keys, isNot(contains('is_public')));
     expect(row.keys, isNot(contains('followers_only')));
   });
+
+  for (final (name, push) in [
+    ('an import', (ApiClient a, List<Run> r) => a.saveImportedRuns(r)),
+    ('an import sent later', (ApiClient a, List<Run> r) => a.saveRunsBatch(r)),
+  ]) {
+    test('$name of more than one write sends its oldest runs first', () async {
+      await push(api, [
+        for (var i = 0; i < 120; i++)
+          _run('phone-$i', 'strava:$i',
+              startedAt: DateTime.utc(2026, 4, 9, 7).subtract(Duration(days: i))),
+      ]);
+      final sent = [
+        for (final w in fake.runWrites)
+          for (final row in jsonDecode(w.body) as List)
+            row['started_at'] as String,
+      ];
+      expect(fake.runWrites, hasLength(greaterThan(1)));
+      expect(sent, hasLength(120));
+      expect(sent, [...sent]..sort());
+    });
+  }
 
   test('one that landed before its answer was lost is not sent again',
       () async {

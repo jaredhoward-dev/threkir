@@ -2923,12 +2923,14 @@ class LocalRunStore extends ChangeNotifier {
 
   bool isQueuedImport(String runId) => _importQueue.contains(runId);
 
-  /// Up to [limit] queued imports with their tracks, newest first, skipping
-  /// [except]. Read from disk and not kept.
+  /// Up to [limit] queued imports with their tracks, oldest first, skipping
+  /// [except]. Read from disk and not kept. The server announces a record by
+  /// what it holds when the run lands, so last week's run sent ahead of the
+  /// faster ones of other years was announced as one.
   Future<List<Run>> loadQueuedImports(int limit,
       {Set<String> except = const {}}) async {
     final out = <Run>[];
-    for (final s in _summaries.toList()) {
+    for (final s in _summaries.reversed.toList()) {
       if (out.length >= limit) break;
       if (!_importQueue.contains(s.id) ||
           _blocked.containsKey(s.id) ||
