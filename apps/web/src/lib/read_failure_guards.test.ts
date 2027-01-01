@@ -598,3 +598,15 @@ test('the messages inbox keeps its error through a poll, and hands a held Retry\
 	assert.match(layout, /\$effect\.pre\(\(\) => \{[\s\S]*?threadsLoading[\s\S]*?closest\('\[data-testid="inbox-threads-error"\]'\)[\s\S]*?landFocus\(retry, /);
 	assert.match(layout, /threadsLoading \? m\('shell\.loading'\) : m\('messages\.emptyThreads'\)/);
 });
+
+test('/settings/safety shows what stands after a refused save, never a choice it remembered', () => {
+	// Settings read again mid-save carry the change being sent, so a value
+	// remembered from that read can be the refused one.
+	const source = stripComments(read('src/routes/settings/safety/+page.svelte'));
+	assert.match(source, /function showKept\(\) \{\s*if \(auth\.user\) show\(peekCachedSettings\(auth\.user\.id\)\);/);
+	for (const name of ['saveOverdue', 'saveOffRoute']) {
+		const [, failed] = loaderBody(source, name).split('} catch (e) {');
+		assert.match(failed, /^\s*showKept\(\);\s*showToast\(/, name);
+		assert.doesNotMatch(failed, /(overdueMinutes|offRouteAlerts) = /, name);
+	}
+});
