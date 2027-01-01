@@ -3633,7 +3633,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Salvar alterações",
 	"eventEditor.updateFailed": "Falha ao atualizar o evento",
 	"eventEditor.categoryChangeTitle": "Alterar o tipo de evento?",
-	"eventEditor.categoryChangeWarning": "Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. A rota, a distância, o ritmo alvo e as configurações de largada são apagados. Continuar?",
+	"eventEditor.categoryChangeWarning": "A rota, a distância, o ritmo alvo e as configurações de largada são apagados. Os resultados de corrida já registrados continuam salvos, mas a página de uma aula ou de um encontro social não os mostra, nem o controle da corrida. Eles voltam a aparecer se você retornar ao tipo anterior. Continuar?",
 	"eventEditor.categoryChangeConfirm": "Alterar tipo",
 	"eventNew.loadingAria": "Carregando",
 	"eventNew.backToClub": "Voltar ao clube",

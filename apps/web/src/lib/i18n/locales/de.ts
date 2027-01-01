@@ -3634,7 +3634,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Änderungen speichern",
 	"eventEditor.updateFailed": "Event konnte nicht aktualisiert werden",
 	"eventEditor.categoryChangeTitle": "Event-Typ ändern?",
-	"eventEditor.categoryChangeWarning": "Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Route, Distanz, Zieltempo und Starteinstellungen werden gelöscht. Fortfahren?",
+	"eventEditor.categoryChangeWarning": "Route, Distanz, Zieltempo und Starteinstellungen werden gelöscht. Bisher eingetragene Rennergebnisse bleiben gespeichert, aber die Event-Seite eines Kurses oder Treffens zeigt weder sie noch die Rennsteuerung an. Änderst du den Typ zurück, erscheinen sie wieder. Fortfahren?",
 	"eventEditor.categoryChangeConfirm": "Typ ändern",
 	"eventNew.loadingAria": "Wird geladen",
 	"eventNew.backToClub": "Zurück zum Club",

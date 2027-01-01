@@ -28592,7 +28592,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Any route, distance, target pace and race start settings are cleared. Continue?';
+      'Any route, distance, target pace and race start settings are cleared. Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Continue?';
 
   @override
   String get eventEditCategoryChangeConfirm => 'Change type';

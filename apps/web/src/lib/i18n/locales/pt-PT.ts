@@ -3633,7 +3633,7 @@ export const messages = {
 	"eventEditor.saveChanges": "Guardar alterações",
 	"eventEditor.updateFailed": "Falha ao atualizar o evento",
 	"eventEditor.categoryChangeTitle": "Alterar o tipo de evento?",
-	"eventEditor.categoryChangeWarning": "Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. A rota, a distância, o ritmo alvo e as definições de partida são apagados. Continuar?",
+	"eventEditor.categoryChangeWarning": "A rota, a distância, o ritmo alvo e as definições de partida são apagados. Os resultados de prova já registados continuam guardados, mas a página de uma aula ou de um encontro social não os mostra, nem o controlo da prova. Voltam a aparecer se repuser o tipo anterior. Continuar?",
 	"eventEditor.categoryChangeConfirm": "Alterar tipo",
 	"eventNew.loadingAria": "A carregar",
 	"eventNew.backToClub": "Voltar ao clube",

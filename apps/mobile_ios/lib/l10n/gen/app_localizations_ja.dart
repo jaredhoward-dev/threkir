@@ -26833,7 +26833,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      '記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。ルート、距離、目標ペース、レース開始の設定は消去されます。続行しますか？';
+      'ルート、距離、目標ペース、レース開始の設定は消去されます。記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。続行しますか？';
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';
