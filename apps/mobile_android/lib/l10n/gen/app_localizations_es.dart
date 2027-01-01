@@ -4256,6 +4256,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Nombre de la ruta';
 
   @override
+  String get runDetailNoGpsTrack => 'Sin traza GPS para esta carrera';
+
+  @override
   String get runDetailNoTrackToSave =>
       'Esta carrera no tiene traza GPS para guardar como ruta';
 

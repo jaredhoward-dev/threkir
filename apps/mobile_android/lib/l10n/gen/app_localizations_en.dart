@@ -4206,6 +4206,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Route name';
 
   @override
+  String get runDetailNoGpsTrack => 'No GPS track for this run';
+
+  @override
   String get runDetailNoTrackToSave =>
       'This run has no GPS track to save as a route';
 

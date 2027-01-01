@@ -1070,6 +1070,7 @@
   "runDetailSaveAsRouteTitle": "Guardar como ruta",
   "runDetailSaveAsRouteBody": "Guarda esta traza GPS como una ruta que podrás seguir de nuevo.",
   "runDetailRouteNameLabel": "Nombre de la ruta",
+  "runDetailNoGpsTrack": "Sin traza GPS para esta carrera",
   "runDetailNoTrackToSave": "Esta carrera no tiene traza GPS para guardar como ruta",
   "runDetailRouteLinked": "Vinculada a {route}",
   "runDetailRouteLinkFailed": "No se pudo vincular la ruta",

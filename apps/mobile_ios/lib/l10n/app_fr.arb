@@ -1070,6 +1070,7 @@
   "runDetailSaveAsRouteTitle": "Enregistrer comme itinéraire",
   "runDetailSaveAsRouteBody": "Enregistrez cette trace GPS comme itinéraire que vous pourrez suivre à nouveau.",
   "runDetailRouteNameLabel": "Nom de l'itinéraire",
+  "runDetailNoGpsTrack": "Aucune trace GPS pour cette course",
   "runDetailNoTrackToSave": "Cette course n'a pas de trace GPS à enregistrer comme itinéraire",
   "runDetailRouteLinked": "Associée à {route}",
   "runDetailRouteLinkFailed": "Impossible d'associer l'itinéraire",

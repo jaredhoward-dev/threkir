@@ -1070,6 +1070,7 @@
   "runDetailSaveAsRouteTitle": "Als Route speichern",
   "runDetailSaveAsRouteBody": "Speichere diese GPS-Aufzeichnung als Route, der du erneut folgen kannst.",
   "runDetailRouteNameLabel": "Routenname",
+  "runDetailNoGpsTrack": "Keine GPS-Aufzeichnung für diesen Lauf",
   "runDetailNoTrackToSave": "Dieser Lauf hat keine GPS-Aufzeichnung zum Speichern als Route",
   "runDetailRouteLinked": "Mit {route} verknüpft",
   "runDetailRouteLinkFailed": "Route konnte nicht verknüpft werden",

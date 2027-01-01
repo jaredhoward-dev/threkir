@@ -3976,6 +3976,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailRouteNameLabel => 'ルート名';
 
   @override
+  String get runDetailNoGpsTrack => 'このランにGPSトラックがありません';
+
+  @override
   String get runDetailNoTrackToSave => 'このランにはルートとして保存できる GPS トラックがありません';
 
   @override

@@ -4268,6 +4268,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Nom de l\'itinéraire';
 
   @override
+  String get runDetailNoGpsTrack => 'Aucune trace GPS pour cette course';
+
+  @override
   String get runDetailNoTrackToSave =>
       'Cette course n\'a pas de trace GPS à enregistrer comme itinéraire';
 
