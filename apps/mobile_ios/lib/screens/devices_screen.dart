@@ -306,6 +306,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           final overrideCount = _overridesOf(l10n, d).length;
                           return ListCard.row(
                             margin: EdgeInsets.zero,
+                            titleMaxLines: 12,
+                            subtitleMaxLines: 6,
                             leading: Icon(
                               _iconFor(d.platform),
                               color: theme.colorScheme.primary,
@@ -782,6 +784,7 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
                 ? UnitFormat.distanceLabel(activeDistanceUnit)
                 : null,
             errorText: _numError,
+            errorMaxLines: 4,
           ),
         );
     }
