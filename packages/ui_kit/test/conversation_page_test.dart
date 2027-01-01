@@ -164,4 +164,24 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('a footer taller than the room over the keyboard scrolls',
+      (tester) async {
+    _phone(tester, keyboard: 400);
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        title: const Text('Coach'),
+        body: const SizedBox(),
+        footer: Column(children: [
+          const SizedBox(height: 300),
+          FilledButton(onPressed: () {}, child: const Text('Send')),
+        ]),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(FilledButton)).bottom,
+        lessThanOrEqualTo(240));
+  });
 }
