@@ -56,6 +56,8 @@
 	let kudos = $state<RunKudosSummary>({ count: 0, viewer_has_kudos: false });
 	let comments = $state<RunCommentWithAuthor[]>([]);
 	let loading = $state(true);
+	/// [kudos] and [comments] hold an answer, not the zero they start at.
+	let countsRead = $state(false);
 	let loadError = $state<string | null>(null);
 	let commentList = $state<HTMLElement>();
 	let kudosBusy = $state(false);
@@ -102,6 +104,7 @@
 			loadError = null;
 			kudos = k.kudos;
 			comments = c.comments;
+			countsRead = true;
 			await loadExtras(c.comments);
 		} catch (e) {
 			showLoadError(e);
@@ -376,13 +379,15 @@
 			<span class="material-symbols">
 				{kudos.viewer_has_kudos ? 'favorite' : 'favorite_border'}
 			</span>
-			<span class="kudos-count">{kudos.count}</span>
+			{#if countsRead}<span class="kudos-count">{kudos.count}</span>{/if}
 			<span class="kudos-label">{t('runSocial.kudosLabel')}</span>
 		</button>
-		<span class="comment-count" data-testid="run-comment-count">
-			<span class="material-symbols">chat_bubble_outline</span>
-			{t('runSocial.commentCount', { n: comments.length })}
-		</span>
+		{#if countsRead}
+			<span class="comment-count" data-testid="run-comment-count">
+				<span class="material-symbols">chat_bubble_outline</span>
+				{t('runSocial.commentCount', { n: comments.length })}
+			</span>
+		{/if}
 	</div>
 
 	<div class="reactions" role="group" aria-label={t('runSocial.reactionsLabel')} data-testid="run-reactions">

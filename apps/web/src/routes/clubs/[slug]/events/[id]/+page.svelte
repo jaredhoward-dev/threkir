@@ -1654,7 +1654,8 @@
 			await reloadInstance();
 		} catch (e: unknown) {
 			void checkStillThere();
-			error = errorCopy(e, m, 'clubEvent.approvalFailed', 'clubEvent.approvalFailed');
+			const failed = approve ? 'clubEvent.approvalFailed' : 'clubEvent.rejectFailed';
+			error = errorCopy(e, m, failed, failed);
 		} finally {
 			resultActionBusy = null;
 		}
@@ -1672,7 +1673,8 @@
 			await reloadInstance();
 		} catch (e: unknown) {
 			void checkStillThere();
-			error = errorCopy(e, m, 'clubEvent.approvalFailed', 'clubEvent.approvalFailed');
+			const failed = approve ? 'clubEvent.approvalFailed' : 'clubEvent.rejectFailed';
+			error = errorCopy(e, m, failed, failed);
 		} finally {
 			resultActionBusy = null;
 		}

@@ -148,7 +148,7 @@
 		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="state error" role="alert">
-			<p>{t('gymLibrary.loadError')}</p>
+			<p>{t('gym.routine.detailLoadError')}</p>
 			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['.state.error button', '#main-content h1'])}>{t('gymLibrary.retry')}</button>
 		</div>
 	{:else if notFound || !detail}

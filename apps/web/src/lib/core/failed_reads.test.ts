@@ -139,7 +139,7 @@ test('a saved RSVP keeps its page when the re-read fails', () => {
 
 test('a failed public results read is not "no such event"', () => {
 	const page = read('routes/share/event/[id]/results/+page.svelte');
-	assert.match(page, /catch \(e\) \{\s*loadError = errorCopy\(/);
+	assert.match(page, /catch \(e\) \{\s*loadError = errorCopy\(e, m, '[^']*'\);/, 'a fallback would say the title twice');
 });
 
 test('the paid-order poll outlives a failed read, since the money may be taken', () => {
@@ -855,6 +855,15 @@ for (const [path, line, borrowed] of [
 	['lib/components/RouteConditions.svelte', 'routeConditions.loadFailed', 'routesPage.loadError'],
 	['lib/components/RunSocial.svelte', 'socialFeed.engagementLoadFailed', 'runs.loadFailed'],
 	['lib/components/CheckpointManager.svelte', 'checkpoint.listLoadFailed', 'checkpoint.loadFailed'],
+	['routes/plans/[id]/+page.svelte', 'planLibrary.planLoadError', 'plansPage.loadError'],
+	['routes/coaching/athletes/[id]/+page.svelte', 'coachingAthlete.loadError', 'coaching.loadError'],
+	['routes/gym/[id]/+page.svelte', 'workoutDetail.loadFailedTitle', 'gym.loadError'],
+	['routes/gym/routines/[id]/+page.svelte', 'gym.routine.detailLoadError', 'gym.routine.loadError'],
+	['routes/gym/routines/[id]/edit/+page.svelte', 'gym.routine.detailLoadError', 'gym.routine.loadError'],
+	['routes/gym/session/[routineId]/+page.svelte', 'gym.routine.detailLoadError', 'gym.routine.loadError'],
+	['routes/gym/routines/library/[id]/+page.svelte', 'gym.routine.detailLoadError', 'gymLibrary.loadError'],
+	['routes/sessions/[id]/+page.svelte', 'session.detailLoadError', 'session.loadError'],
+	['routes/share/event/[id]/results/+page.svelte', 'clubEvent.resultsLoadFailed', 'clubEvent.loadError'],
 ]) {
 	test(`${path} names what it could not read with ${line}`, () => {
 		const text = read(path);
@@ -867,4 +876,18 @@ test('a session plan that could not be put on a class does not say a session was
 	const save = fnOf(read(EVENT_PAGE), 'saveAttach');
 	assert.match(save, /'session\.event\.planFailed'/);
 	assert.doesNotMatch(save, /'session\.saveFailed'/);
+});
+
+test('a rejection that failed is not told as a failed approval', () => {
+	const page = read(EVENT_PAGE);
+	for (const name of ['handleApprove', 'handleApproveById']) {
+		assert.match(fnOf(page, name), /approve \? 'clubEvent\.approvalFailed' : 'clubEvent\.rejectFailed'/, name);
+	}
+});
+
+// Styles are scoped, so a page that names the class and no rule has no padding.
+test('every page that draws a .page gives it its padding', () => {
+	const pages = globSync('routes/**/+page.svelte', { cwd: SRC }).filter((p) => read(p).includes('<div class="page">'));
+	assert.ok(pages.length > 30, String(pages.length));
+	assert.deepEqual(pages.filter((p) => !/\.page\s*[,{]/.test(read(p))), []);
 });

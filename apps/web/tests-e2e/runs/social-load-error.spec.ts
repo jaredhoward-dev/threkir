@@ -37,6 +37,8 @@ test.describe('/runs/[id] — RunSocial load failure', () => {
 		const banner = page.locator('.error-banner', { hasText: "Couldn't load kudos and comments." });
 		await expect(banner).toBeVisible({ timeout: 10_000 });
 		await expect(banner.getByRole('button', { name: 'Retry' })).toBeVisible();
+		await expect(page.locator('.kudos-count')).toHaveCount(0);
+		await expect(page.getByTestId('run-comment-count')).toHaveCount(0);
 		// The composer survives the failure — the signed-in user can still comment.
 		await expect(page.getByPlaceholder('Add a comment…')).toBeVisible();
 	});

@@ -398,7 +398,7 @@
 		<EmptyState
 			icon="error"
 			tone="danger"
-			title={t('gym.loadError')}
+			title={t('workoutDetail.loadFailedTitle')}
 			role="alert"
 			data-testid="gym-detail-load-error"
 		>

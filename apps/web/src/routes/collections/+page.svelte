@@ -502,6 +502,9 @@
 </div>
 
 <style>
+	.page {
+		padding: var(--page-padding-y) var(--page-padding-x);
+	}
 	.list {
 		list-style: none;
 		margin: 0;
