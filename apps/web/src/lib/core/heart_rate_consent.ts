@@ -11,6 +11,8 @@
 // `Run`; this side takes the save input's three heart-rate-bearing fields,
 // which is where web holds them (`saveRun`'s `metadata`, `track`, `hrSeries`).
 
+import { gunzip } from '../util/gunzip';
+
 /** The `runs.metadata` keys that are heart rate. `hr_series_url` is a
  *  column on the server; mobile carries it in the bag, so both twins list it. */
 export const HEART_RATE_METADATA_KEYS = ['avg_bpm', 'max_bpm', 'hr_coverage', 'hr_series_url'] as const;
@@ -54,13 +56,10 @@ export function stripHeartRate<T extends HeartRateBearing>(input: T): T {
 /** A gzipped stored track with every point's `bpm` removed, or `bytes`
  *  itself when no point carries one. Used where a track is uploaded as
  *  stored bytes (a backup restore). Throws on bytes that are not a gzipped
- *  JSON array, so the caller reports the track rather than storing
+ *  JSON array, or that unpack past the limit, so the caller reports the track rather than storing
  *  something it could not check. */
-export async function trackBytesWithoutBpm(bytes: Uint8Array): Promise<Uint8Array> {
-	const text = await new Response(
-		new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip')),
-	).text();
-	const points: unknown = JSON.parse(text);
+export async function trackBytesWithoutBpm(bytes: Uint8Array, maxBytes?: number): Promise<Uint8Array> {
+	const points: unknown = JSON.parse(await (await gunzip(new Blob([bytes as BlobPart]), maxBytes)).text());
 	if (!Array.isArray(points)) throw new Error('track is not a list');
 	const track = points as Array<{ bpm?: number | null; [field: string]: unknown }>;
 	const stripped = stripHeartRate({ track }).track;

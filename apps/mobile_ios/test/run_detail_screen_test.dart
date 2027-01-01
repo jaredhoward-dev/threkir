@@ -1634,6 +1634,33 @@ void main() {
 
     });
 
+    testWidgets('a track held back is not made a route (decisions § 3657)',
+        (tester) async {
+      final store = _MadeRouteStore();
+      await _pump(
+          tester,
+          _run(withTrack: true, source: RunSource.strava, metadata: {
+            'title': 'Morning Tempo',
+            MetadataKeys.trackHeldBack: true,
+          }),
+          routeStore: store);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).track,
+          hasLength(2),
+          reason: 'the runner still sees it here');
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Save as route').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('This run has no GPS track to save as a route'),
+          findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(store.made, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
     testWidgets('a route name past the limit is refused and kept',
         (tester) async {
       final store = _MadeRouteStore();

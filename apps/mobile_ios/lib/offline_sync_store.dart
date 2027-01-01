@@ -84,6 +84,18 @@ bool outsideFetchWindow(DateTime? at, DateTime? start, DateTime? end) {
   return false;
 }
 
+/// Where a full page of the newest rows, dated [dates], stops speaking for the
+/// rest: a row before this may be past the page. Rows written together share
+/// one time and the page can end partway through them, so the oldest time on it
+/// is itself before the bound. Null when no row is dated.
+DateTime? startOfFullPage(Iterable<DateTime?> dates) {
+  DateTime? oldest;
+  for (final at in dates) {
+    if (at != null && (oldest == null || at.isBefore(oldest))) oldest = at;
+  }
+  return oldest?.add(const Duration(microseconds: 1));
+}
+
 // The strict ISO reader both named readers below go through, `parseIsoStrict`,
 // lives in `core_models` (decisions § 1377) rather than here: the same
 // `DateTime.tryParse` rollover reaches the stores' neighbours —
@@ -160,8 +172,8 @@ final DateTime kUnknownStoredClock = DateTime.utc(1970);
 DateTime storedClockOrEpoch(dynamic v) =>
     parseServerTimestamp(v) ?? kUnknownStoredClock;
 
-/// What the server said of rows a full page did not hold: the [ids] it was
-/// asked about, and those of them it still has.
+/// What the server said of rows a full page or a window did not hold: the [ids]
+/// it was asked about, and those of them it still has.
 typedef AskedRows<R> = ({Set<String> ids, List<R> rows});
 
 /// How many such rows one refresh asks about. The rest stay as they are until
@@ -423,10 +435,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
   }
 
-  /// Asks the server about rows [missing] from a full page, which a row that
-  /// was moved past the page is as much as a deleted one. Answers which ids it
-  /// asked and those still there; a row not among the ids stays as it is. For
-  /// inside the read of a [refreshWith]. Never throws: no answer names no ids.
+  /// Asks the server about rows [missing] from a full page or a window of
+  /// dates, which a row that was moved off it is as much as a deleted one.
+  /// Answers which ids it asked and those still there; a row not among the ids
+  /// stays as it is. For inside the read of a [refreshWith]. Never throws: no
+  /// answer names no ids.
   @protected
   Future<AskedRows<R>> askAbout<R>(
     Iterable<String> missing,
@@ -438,8 +451,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         final rows = await ask(ids).timeout(kBackendLoadTimeout);
         return (ids: ids.toSet(), rows: rows);
       } catch (e) {
-        debugPrint('$debugLabel: ${ids.length} rows past the page not asked '
-            'about: $e');
+        debugPrint('$debugLabel: ${ids.length} rows an answer left out '
+            'could not be asked about: $e');
       }
     }
     return (ids: <String>{}, rows: <R>[]);

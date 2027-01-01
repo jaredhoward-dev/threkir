@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// At very large text on a narrow screen (`max-width: 15rem`) app.css names the
+// At very large text on a narrow screen (`max-width: 17rem`) app.css names the
 // rows that wrap and the labels that may break, by the class their components
 // give them. Those classes are scoped, so nothing else notices when one is
 // renamed and its row goes back to running off the screen (WCAG 1.4.10).
@@ -29,7 +29,7 @@ function drawn(selector: string, decl: RegExp): boolean {
 
 function listBefore(declaration: string): string[] {
 	const css = uncommented(readFileSync(join(SRC, 'app.css'), 'utf-8'));
-	const block = css.slice(css.lastIndexOf('@media (max-width: 15rem)'));
+	const block = css.slice(css.lastIndexOf('@media (max-width: 17rem)'));
 	const rule = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, , body]) => body.trim() === declaration);
 	assert.ok(rule, `app.css has a large-text rule holding only "${declaration}"`);
 	return rule[1]

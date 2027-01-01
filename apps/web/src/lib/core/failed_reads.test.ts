@@ -152,6 +152,30 @@ test('a post that was saved is not reported as failed when the re-read fails', (
 	assert.match(page, /async function readFeed[\s\S]*?catch \(e\) \{\s*feedError =/);
 });
 
+// One try over both told a posted reply as failed, and it was sent again
+// (decisions § 3654).
+test('a reply that was posted is not reported as failed when the re-read fails', () => {
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	const send = fnOf(page, 'sendReply');
+	const refused = send.search(/await createClubPost\([^;]*\);\s*\} catch \(e\) \{[^}]*clubHome\.replyFailed[\s\S]*?return;/);
+	const cleared = send.indexOf("[postId]: '' }");
+	assert.ok(refused > 0 && refused < cleared, 'only the write is in the try that says "not posted"');
+	assert.ok(cleared < send.indexOf('await readReplies(postId)'));
+	assert.doesNotMatch(send, /fetchPostReplies/);
+	assert.match(fnOf(page, 'readReplies'), /catch \(e\) \{\s*if \(!turn\.fails\(postId\)\) return;\s*repliesUnread = \{[^;]*clubHome\.repliesLoadFailed/);
+	assert.match(page, /\{#if repliesUnread\[post\.id\]\}[\s\S]{0,500}readReplies\(post\.id\)/);
+});
+
+test('a slow read of a thread does not take back a reply posted after it, or open a thread closed since', () => {
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	const reads = fnOf(page, 'readReplies');
+	assert.match(reads, /const turn = replyReads\.at\(replyReads\.begin\(\)\);\s*try \{\s*const replies = await fetchPostReplies\(postId\);\s*if \(!turn\.lands\(postId\)\) return;\s*expandedThreads = /);
+	assert.match(reads, /if \(turn\.clears\(postId\)\) repliesUnread = /);
+	const toggle = fnOf(page, 'toggleReplies');
+	assert.match(toggle, /if \(expandedThreads\[postId\]\) \{[^}]*replyReads\.lands\(postId, replyReads\.begin\(\)\);/);
+	assert.match(toggle, /await fetchPostReplies\(postId\);\s*if \(turn\.lands\(postId\)\) expandedThreads = /);
+});
+
 test('connect cards wait for a read that answered', () => {
 	const page = read('routes/settings/integrations/+page.svelte');
 	assert.match(page, /\{#if accountsKnown && visibleConnect\.length > 0\}/);
@@ -372,7 +396,7 @@ test('no race control is drawn for a date whose race was not read', () => {
 	assert.match(page, /details\.read\(fetchRaceSession\(ev\.id, instance\)\)/);
 	// The poll keeps the race it holds; a time sent asks whether it is a race.
 	assert.match(page, /if \(raceSession !== held\) \{\s*raceReads\.changed\(\);\s*return;\s*\}\s*raceSession = fresh;\s*raceFor = instance;/);
-	assert.match(page, /if \(failures >= RACE_ROW_TELL_AFTER && lands\(`race \$\{instance\}`\)\) raceStale = true;/);
+	assert.match(page, /if \(failures >= RACE_ROW_TELL_AFTER && turn\.fails\(`race \$\{instance\}`\)\) raceStale = true;/);
 	assert.match(page, /const session = raceKnown \? raceSession : await fetchRaceSession\(event\.id, instance\);/);
 });
 
@@ -380,7 +404,7 @@ test('the results poll takes its message back for another date or a Retry, not o
 	const page = read(EVENT_PAGE);
 	assert.match(
 		page,
-		/const asked = `\$\{instance\} \$\{resultsChecks\}`;\s*if \(asked !== resultsStaleFor\) \{\s*resultsStaleFor = asked;\s*resultsStale = false;\s*\}\s*resultsPollEnded = false;/,
+		/if \(resultsToldAbout\.is\(`\$\{instance\} \$\{resultsChecks\}`\)\) resultsStale = false;\s*resultsPollEnded = false;/,
 	);
 	assert.doesNotMatch(page, /resultsStale = resultsPollEnded = false/);
 });
@@ -390,7 +414,7 @@ test('a race is not armed on courses that were never read, and its answer stays 
 	const arm = fnOf(page, 'handleArm');
 	const reread = arm.search(/if \(!coursesKnown\) \{\s*courses = await fetchEventCourses\(event\.id\);/);
 	assert.ok(reread > 0 && reread < arm.indexOf('preflightFor('), 'read before the preflight, inside the try that reports a failure');
-	assert.match(fnOf(page, 'setRace'), /if \(activeInstance === instance\) raceSession = session;/);
+	assert.match(fnOf(page, 'setRace'), /if \(activeInstance !== instance\) return;\s*raceSession = session;/);
 	assert.doesNotMatch(page, /raceSession = await (?:arm|start|end)Race\(/);
 });
 
@@ -729,7 +753,6 @@ const ERROR_NOT_READ: Record<string, string> = {
 	'searchDms: groups': 'hits in "Group"',
 	'fetchGroupInvites: profiles': 'an invite from "Runner"',
 	'fetchGroupProfiles: data': 'members and senders without a name',
-	'fetchBadgeForShare: profile': 'a badge without its owner name',
 	'fetchNotificationsWithError: profiles': 'a notice from "Someone"',
 	'fetchNotificationsWithError: runs': 'a notice without the distance',
 	'fetchNotificationsWithError: publicRuns': 'a notice without the distance',

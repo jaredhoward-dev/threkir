@@ -4,7 +4,9 @@
  * same weeks and pin what the page will be handed.
  */
 
-export type SeedKind = 'easy' | 'tempo' | 'long';
+import type { WorkoutStructure } from '../../src/lib/training/training';
+
+export type SeedKind = 'easy' | 'tempo' | 'interval' | 'long';
 
 export interface SeedWorkout {
 	/// Days from the first day of the workout's own plan week.
@@ -12,6 +14,7 @@ export interface SeedWorkout {
 	kind: SeedKind;
 	metres: number;
 	done?: boolean;
+	steps?: WorkoutStructure;
 }
 
 /// The plan's first day, in days from today: today is the third day of week 1.
@@ -65,3 +68,23 @@ export const STALE_RETRY_EXPECTED = {
 	longAfter: 14000,
 	easyAfter: 4500
 } as const;
+
+/// A plan whose third day is today: yesterday's 10 km of intervals was
+/// missed, and today's easy run is 8 km.
+export const MISSED_INTERVALS_START = -2;
+export const MISSED_INTERVALS: WorkoutStructure = {
+	warmup: { distance_m: 1500, pace: 'easy' },
+	repeats: { count: 5, distance_m: 1000, pace_sec_per_km: 270, recovery_distance_m: 400, recovery_pace: 'jog' },
+	cooldown: { distance_m: 1500, pace: 'easy' }
+};
+export function missedIntervalsWeek(index: number): SeedWorkout[] {
+	const done = index === 0;
+	return [
+		{ day: 0, kind: 'easy', metres: 6000, done },
+		{ day: 1, kind: 'interval', metres: 10000, steps: MISSED_INTERVALS },
+		{ day: 2, kind: 'easy', metres: 8000 }
+	];
+}
+
+/// What today runs instead: three of the five repeats fit in 8 km.
+export const MISSED_INTERVALS_EXPECTED = { day: 2, before: 8000, after: 7200, repeats: 3 } as const;

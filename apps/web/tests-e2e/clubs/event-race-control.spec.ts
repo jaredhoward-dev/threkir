@@ -349,9 +349,15 @@ test.describe('/clubs/[slug]/events/[id] — a finished race without realtime', 
 
 			fail = true;
 			await page.clock.fastForward(2 * 3_600_000 + 60_000);
-			await expect(stale).toContainText("Couldn't load the results. This page has stopped checking", {
-				timeout: 10_000
-			});
+			await expect(stale).toContainText("Couldn't load the results.", { timeout: 10_000 });
+			await expect(stale).not.toContainText('stopped checking');
+			// The last ask is made up to three times more, ten minutes apart at most.
+			await expect(async () => {
+				await page.clock.fastForward(760_000);
+				await expect(stale).toContainText("Couldn't load the results. This page has stopped checking", {
+					timeout: 1_000
+				});
+			}).toPass({ timeout: 30_000 });
 		} finally {
 			await deleteEvent(eventId);
 		}

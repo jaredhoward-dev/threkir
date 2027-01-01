@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
+import '../lib/l10n/date_format.dart' show formatDow;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/locale_support.dart' show localeToTag;
 import '../lib/training.dart';
 import '../lib/widgets/current_week_strip.dart';
+import '../lib/widgets/plan_day_cell.dart';
 import '../lib/workout_kind_color.dart';
 import 'worst_case_layout.dart';
 
@@ -331,5 +334,74 @@ void main() {
       ),
     ));
     await tester.pump();
+  });
+
+  // At 1.5x a seventh of a 320 dp phone broke "Wed" over two lines and cut
+  // "Rec" and "W/R" short.
+  for (final locale in kWorstCaseLocales) {
+    testWidgets(
+        'every day reads whole at 1.5x on 320 dp [${locale.toLanguageTag()}]',
+        (tester) async {
+      useWorstCasePhone(tester);
+      final tapped = <String>[];
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: MediaQuery(
+          data: const MediaQueryData(
+              size: kWorstCasePhone, textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: CurrentWeekStrip(
+                startDate: start,
+                weekIndex: 0,
+                weekWorkouts: [
+                  _wo('a', DateTime(2024, 4, 1), 'recovery', 12500, done: true),
+                  _wo('b', DateTime(2024, 4, 2), 'walk_run', 5000),
+                  _wo('c', DateTime(2024, 4, 7), 'long', 32000),
+                ],
+                today: DateTime(2024, 4, 3),
+                onSelect: (w) => tapped.add(w.id),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expectNoOverflow(tester, 'the strip at 1.5x');
+
+      final tag = localeToTag(locale);
+      for (var i = 0; i < 7; i++) {
+        final day = formatDow(DateTime(2024, 4, 1 + i), tag);
+        final para = tester.renderObject<RenderParagraph>(find.text(day));
+        expect(
+            para.getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: day.length)),
+            hasLength(1),
+            reason: '$day broke over two lines');
+      }
+      for (final text in tester.renderObjectList<RenderParagraph>(
+          find.descendant(
+              of: find.byType(PlanDayCell), matching: find.byType(RichText)))) {
+        expect(text.didExceedMaxLines, isFalse,
+            reason: '${text.text.toPlainText()} was cut');
+      }
+      await tester.tap(find.byKey(const ValueKey('planDayCell-2024-04-07')));
+      expect(tapped, ['c']);
+    });
+  }
+
+  testWidgets('the week stays seven columns at normal text on 390 dp',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(tester,
+        start: start,
+        weekIndex: 0,
+        workouts: [_wo('a', DateTime(2024, 4, 2), 'recovery', 12500)]);
+    final cells = find.byType(PlanDayCell);
+    expect(tester.getSize(cells.first).width, closeTo(390 / 7, 0.01));
+    expect(tester.getTopLeft(cells.last).dx, greaterThan(300));
   });
 }

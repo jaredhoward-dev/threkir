@@ -20,7 +20,7 @@ import { siteOrigin } from '#lib/core/site_url.ts';
 export const prerender = false;
 
 export const load: PageLoad = async ({ params }) => {
-	const { recap } = await lookupSharedRecap(
+	const { recap, unread } = await lookupSharedRecap(
 		params.id,
 		PUBLIC_SUPABASE_URL && PUBLIC_SUPABASE_ANON_KEY
 			? { supabaseUrl: PUBLIC_SUPABASE_URL, supabaseAnonKey: PUBLIC_SUPABASE_ANON_KEY }
@@ -30,6 +30,7 @@ export const load: PageLoad = async ({ params }) => {
 	return {
 		id: params.id,
 		recap,
+		unread,
 		periodLabel,
 		siteUrl: siteOrigin(PUBLIC_SITE_URL),
 	};

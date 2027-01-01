@@ -75,7 +75,7 @@ const _maps = <String, _MapSite>{
       why: 'with interactive: false it is the idle Run page\'s glance at the '
           'planned route and the fix (pre_run_status.dart), under which the '
           'page scrolls; every other host builds it with gestures',
-      opener: 'the Look around chip, and a tap on the glance above its '
+      opener: 'the round Look around button, and a tap on the glance above its '
           'credit line, push RunGlanceMapScreen: the same place, route and '
           'course boxes on a LiveRunMap with gestures and the control stack '
           '(Re-centre and the zoom pair), following the Run page\'s fixes',
@@ -208,7 +208,8 @@ const _mapPages = <String, _Page>{
   'lib/widgets/pre_run_status.dart': (
     on: _On.glance,
     seat: null,
-    noSeat: 'a still glance with no stack; its full-screen map is '
+    noSeat: 'a still glance whose one round button is measured in the '
+        'stack\'s seat by pre_run_status_test.dart; its full-screen map is '
         'run_glance_map_screen.dart',
   ),
   'lib/screens/run_screen.dart': (
@@ -242,28 +243,6 @@ const _owed = <_Owed>[
     needle: "ValueKey('park-course-look-around')",
     what: "the labelled Look around chip on the course page's still map "
         '(the baseline\'s opener; a product choice)',
-  ),
-  (
-    file: 'lib/widgets/pre_run_status.dart',
-    rule: 3,
-    needle: "ValueKey('pre-run-look-around')",
-    what: "the labelled Look around chip on the Run page's idle glance "
-        '(the baseline\'s opener; a product choice)',
-  ),
-  (
-    file: 'lib/widgets/pre_run_status.dart',
-    rule: 3,
-    needle: 'child: _NearbyCourseChip(',
-    what: "the course offer with its Run it, a labelled button over the Run "
-        "page's idle glance (found 2026-12-25; where the offer goes is a "
-        'layout choice for the idle Run page)',
-  ),
-  (
-    file: 'lib/widgets/pre_run_status.dart',
-    rule: 3,
-    needle: 'child: Text(l10n.runPreRunMapRetry)',
-    what: "Retry in the card over the idle glance when the map's tiles "
-        'cannot be read (found 2026-12-25)',
   ),
 ];
 

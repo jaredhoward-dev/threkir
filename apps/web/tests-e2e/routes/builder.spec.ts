@@ -747,7 +747,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		const controls = page.getByTestId('route-builder-controls');
 		await expectStackSeat(controls);
 		const corner = await controls.evaluate((el) => {
-			const host = (el as HTMLElement).offsetParent as HTMLElement;
+			const host = ((el as HTMLElement).offsetParent as HTMLElement).offsetParent as HTMLElement;
 			const frame = host.getBoundingClientRect();
 			const top = document.elementFromPoint(frame.right - 8, frame.bottom - 8);
 			return { inCredit: !!top?.closest('.maplibregl-ctrl-bottom-right'), onCanvas: top?.tagName === 'CANVAS' };

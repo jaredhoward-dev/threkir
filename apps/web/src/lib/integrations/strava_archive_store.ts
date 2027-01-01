@@ -4,6 +4,7 @@ import {
 	addRunPhoto,
 	attachRunTrack,
 	fetchMyGear,
+	fetchStoredMapIds,
 	fillRunHeartRate,
 	saveRun,
 	setImportPendingPhotos,
@@ -57,7 +58,8 @@ export function stravaArchiveStore(): StravaArchiveStore {
 				throw new ImportRefusedError('existing_runs_unread');
 			}
 			for (const r of walk.rows) owned.add(r.id);
-			return walk.rows.map(toExistingRun);
+			const maps = walk.rows.some((r) => r.track_url !== null) ? await fetchStoredMapIds() : null;
+			return walk.rows.map((r) => toExistingRun(r, maps));
 		},
 		knownRun: (file) => knownRun(uid!, file, owned, deleted),
 		shoes: fetchMyGear,

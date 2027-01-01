@@ -115,22 +115,62 @@ AgeGradeResult? computeAgeGrade({
   return AgeGradeResult(percent: percent, distance: distance, age: age, factor: factor);
 }
 
+/// Whether an activity is run, and so has a standard to be graded against. A
+/// stroller run is one; a walk, hike or ride is not. Unset is a run, as the
+/// column defaults.
+bool takesAgeGrade(String? activityType) =>
+    activityType == null || activityType == 'run' || activityType == 'stroller';
+
 /// Convenience over [computeAgeGrade] that derives age from the runner's DOB
 /// and the run's start date. [sex] is null for unset / non-binary, which yields
-/// null (age grading has no standard without a binary sex reference).
+/// null (age grading has no standard without a binary sex reference), as does an
+/// activity that is not run.
 AgeGradeResult? ageGradeForRun({
+  required String? activityType,
   required double distanceM,
   required double durationSec,
   required String? dobIso,
   required String? runStartIso,
   required String? sex,
 }) {
+  if (!takesAgeGrade(activityType)) return null;
   if (dobIso == null || runStartIso == null || (sex != 'male' && sex != 'female')) {
     return null;
   }
   final age = ageOnDate(dobIso, runStartIso);
   if (age == null) return null;
   return computeAgeGrade(distanceM: distanceM, durationSec: durationSec, age: age, sex: sex!);
+}
+
+/// Whether a run is missing its age grade only because the date of birth or the
+/// sex was not read. False when either was read as unset: that runner has no
+/// grade to miss.
+bool ageGradeUnread({
+  required String? activityType,
+  required double distanceM,
+  required double durationSec,
+  required String? dobIso,
+  required bool dobUnread,
+  required String? runStartIso,
+  required String? sex,
+  required bool sexUnread,
+}) {
+  if (!takesAgeGrade(activityType)) return false;
+  if (!dobUnread && !sexUnread) return false;
+  if (!dobUnread && (dobIso == null || dobIso.isEmpty)) return false;
+  if (!sexUnread && sex != 'male' && sex != 'female') return false;
+  if (dobUnread) {
+    return durationSec > 0 && matchStandardDistance(distanceM) != null;
+  }
+  return ageGradeForRun(
+        activityType: activityType,
+        distanceM: distanceM,
+        durationSec: durationSec,
+        dobIso: dobIso,
+        runStartIso: runStartIso,
+        sex: sexUnread ? 'male' : sex,
+      ) !=
+      null;
 }
 
 /// Display string, e.g. `72.4%`. One decimal is the masters convention.

@@ -12,7 +12,8 @@ import { isDeletedRun, type ImportedFileRun } from './garmin_dedupe';
 export const RUN_ID_NAMESPACE = 'https://threkir.com/xmlschemas/run/1';
 
 /// The id of the run this app wrote `doc` from, or null for any other file.
-/// A file that names two is not one run's export.
+/// Something that names two is not one run's export. Takes one activity's
+/// element too, for a file that holds several.
 export function exportedRunId(doc: Pick<Document, 'getElementsByTagNameNS'>): string | null {
 	const named = doc.getElementsByTagNameNS(RUN_ID_NAMESPACE, 'run');
 	return asRunId(named.length === 1 ? named[0].textContent : null);

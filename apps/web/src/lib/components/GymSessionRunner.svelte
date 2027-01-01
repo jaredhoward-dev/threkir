@@ -5,7 +5,7 @@
 	import type { GymRoutineSummary, GymWorkout } from '#lib/core/data.ts';
 	import {
 		createGymWorkout,
-		deleteGymWorkout,
+		discardGymSession,
 		gymEditServer,
 		removeLiveGymWorkout,
 		type GymSetInput,
@@ -35,6 +35,12 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { GymWorkoutCopy } from '#lib/gym/gym_workout_merge.ts';
 	import type { GymTrail, StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
+	import {
+		dropFirstSave,
+		keepFirstSave,
+		type PendingFirstSave,
+	} from '#lib/gym/pending_first_save.ts';
+	import { auth } from '#lib/stores/auth.svelte.ts';
 
 	interface Props {
 		routine: Pick<GymRoutineSummary, 'id' | 'title'>;
@@ -43,15 +49,20 @@
 		/// replays its snapshot instead of starting fresh, and every later
 		/// durable save lands on that same row rather than forking a second one.
 		draft?: GymWorkout | null;
+		/// The session this tab was reloaded in before its first save was
+		/// answered. It goes on under the same id, as one that may be stored.
+		pending?: PendingFirstSave | null;
 		onfinish: (workoutId: string) => void;
 		oncancel: () => void;
 	}
 
-	let { routine, steps, draft = null, onfinish, oncancel }: Props = $props();
+	let { routine, steps, draft = null, pending = null, onfinish, oncancel }: Props = $props();
 
+	const resumed = untrack(() => draft ?? pending);
 	const restored = untrack(() =>
-		draft ? restoreSessionDraft(draft.metadata, steps.length) : null,
+		resumed ? restoreSessionDraft(resumed.metadata, steps.length) : null,
 	);
+	const userId = auth.user?.id ?? null;
 
 	const demos = exerciseDemoLibrary();
 
@@ -74,16 +85,31 @@
 		sets: GymSetInput[];
 	};
 	const row = sessionRow<SessionFields>(
-		untrack(() => draft?.id ?? null),
+		resumed?.id ?? null,
 		{
 			create: async (id, fields) => {
-				// A create sent again may find the first one stored: what was logged
-				// since is then still to be laid over it.
+				// One sent before may be stored, and what was logged since is then laid
+				// over it. With no signal this read fails, so no other is sent.
+				if (trail.created.length > 0) {
+					keepForReload();
+					if (await onAccount(id)) return;
+					if (takenUp) {
+						if (!(await wanted(takenUp, fields))) return;
+						const { resendFirstSave } = await import('#lib/gym/gym_workout_save.ts');
+						return resendFirstSave(trail, (made) => sendCreate(id, made, made.saveId), keepForReload);
+					}
+				}
 				const at = new Date().toISOString();
 				const made = { ...asCopy(fields), at };
-				if (trail.created.push(made) === 1) lastWritten = made;
+				if (trail.created.length === 0) lastWritten = made;
+				const { sendGymCreate } = await import('#lib/gym/gym_workout_save.ts');
 				try {
-					await createGymWorkout({ id, title: routine.title, started_at: startedAt, last_modified_at: at, ...fields });
+					await sendGymCreate(
+						trail,
+						made,
+						(saveId) => sendCreate(id, made, saveId),
+						keepForReload,
+					);
 				} catch (e) {
 					// No row came back: an earlier save landed and was deleted
 					// elsewhere. The update that follows brings it back.
@@ -92,7 +118,56 @@
 			},
 			update: writeOver,
 		},
+		untrack(() => !draft && !!pending),
 	);
+
+	const sendCreate = (id: string, { row: made, sets, at }: GymWorkoutCopy & { at: string }, saveId: string | null = null) =>
+		createGymWorkout({
+			id,
+			save_id: saveId,
+			title: made.title,
+			started_at: startedAt,
+			last_modified_at: at,
+			duration_s: made.duration_s,
+			metadata: made.metadata,
+			sets: [...sets],
+		});
+
+	// Until its first save is answered, nothing but this tab knows the session.
+	function keepForReload() {
+		if (!userId || abandoned || auth.user?.id !== userId) return;
+		keepFirstSave(userId, routine.id, {
+			id: row.id,
+			title: routine.title,
+			duration_s: durationS(),
+			metadata: draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString()),
+			created: trail.created,
+		});
+	}
+
+	/// One taken up after a reload may have been deleted meanwhile, which is said
+	/// before anything is written.
+	async function onAccount(id: string): Promise<boolean> {
+		const there = (await gymEditServer.save(id, null, {}, null)).status !== 'gone';
+		if (takenUp) missing = !there;
+		return there;
+	}
+
+	/// Whether a session the account does not have is to be stored: a set was
+	/// logged here since, it was finished, or the runner chose to keep it.
+	async function wanted(up: GymWorkoutCopy, fields: SessionFields): Promise<boolean> {
+		const { sessionStillWanted } = await import('#lib/gym/gym_workout_save.ts');
+		return !abandoned && (leaveSaving || sessionStillWanted(up, asCopy(fields)));
+	}
+
+	function forgetFirstSave() {
+		if (userId) dropFirstSave(userId, routine.id);
+	}
+
+	async function saveRow(fields: SessionFields) {
+		await row.save(fields);
+		if (!takenUp) forgetFirstSave();
+	}
 
 	function asCopy(
 		fields: (Omit<SessionFields, 'metadata' | 'duration_s'> & Pick<GymWorkout, 'metadata' | 'duration_s'>) | null,
@@ -112,6 +187,7 @@
 	async function writeOver(id: string, fields: SessionFields) {
 		const { saveGymEdit, sessionStillWanted } = await import('#lib/gym/gym_workout_save.ts');
 		const local = asCopy(fields);
+		if (takenUp) keepForReload();
 		const from = lastWritten;
 		const saved = await saveGymEdit(gymEditServer, id, {
 			from,
@@ -119,10 +195,13 @@
 			seen,
 			trail,
 			startedAt: draft?.started_at ?? startedAt,
-			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(from, local)),
+			bringBack: () => (bringingBack = !abandoned && (leaveSaving || sessionStillWanted(takenUp ?? from, local))),
 		});
+		missing = !saved;
 		if (!saved) return;
+		broughtBack ||= bringingBack;
 		seen = saved.stored;
+		takenUp = null;
 		lastWritten = local;
 		if (saved.keptBoth) showToast(t('gym.keptBoth'));
 		if (hasSessionDraft(fields.metadata) && !hasSessionDraft(saved.stored.row.metadata)) {
@@ -145,15 +224,29 @@
 	// Resuming continues from the last durable save rather than billing the time
 	// the tab was gone, matching resumeSession's elapsed semantics on the run side.
 	let startedAt = untrack(() =>
-		draft ? resumedStartedAt(draft.duration_s, Date.now()) : new Date().toISOString(),
+		resumed ? resumedStartedAt(resumed.duration_s, Date.now()) : new Date().toISOString(),
 	);
 
 	// Another device can have added to the row since this session last wrote
 	// it: only what changed here is laid over it (decisions § 3420).
-	let lastWritten = untrack(() => asCopy(draft ? { ...draft, sets: buildSets() } : null));
+	let lastWritten: GymWorkoutCopy = untrack(
+		() => pending?.created[0] ?? asCopy(draft ? { ...draft, sets: buildSets() } : null),
+	);
+	/// What a reload took up, until a save of it is stored. Only a set logged
+	/// after it makes a session deleted elsewhere wanted again, not one the
+	/// first saves lacked.
+	let takenUp: GymWorkoutCopy | null = untrack(() =>
+		pending ? asCopy({ ...pending, sets: buildSets() }) : null,
+	);
 	let seen: StoredGymWorkout | null = null;
-	const trail: GymTrail = { out: null, created: [] };
+	const trail: GymTrail = { out: null, created: untrack(() => [...(pending?.created ?? [])]) };
 	let finishedElsewhere = $state(false);
+	/// The account did not have this session when it was looked for.
+	let missing = $state(false);
+	/// It was deleted elsewhere and a save from here stored it again.
+	let broughtBack = $state(false);
+	/// Outlives a save that fails after the session is back but before its answer.
+	let bringingBack = false;
 
 	const currentStep = $derived(steps[currentIndex] as RoutineStep | undefined);
 	const finished = $derived(currentIndex >= steps.length);
@@ -314,13 +407,20 @@
 	async function writeDraft(turn: WriteTurn): Promise<boolean> {
 		if (abandoned || saving) return true;
 		const sets = buildSets();
-		if (sets.length === 0 && !row.stored()) return true;
+		if (sets.length === 0 && !row.sent()) return true;
 		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
+		const fields = { duration_s: durationS(), metadata, sets };
 		const creating = !row.sent();
 		let created = false;
 		try {
 			try {
-				await row.save({ duration_s: durationS(), metadata, sets });
+				// Taken up after a reload, and not on the account: nothing is written
+				// until it is wanted, and this tab keeps it.
+				if (takenUp && !(await wanted(takenUp, fields)) && !(await onAccount(row.id))) {
+					keepForReload();
+					return true;
+				}
+				await saveRow(fields);
 				created = creating;
 			} finally {
 				if (turn.overtaken()) void settleLateSave(created);
@@ -340,8 +440,8 @@
 	function settleLateSave(created: boolean): Promise<void> {
 		return inTurn(async () => {
 			try {
-				if (finishedWrite) await row.save(finishedWrite);
-				else if (discardedForGood) await deleteGymWorkout(row.id, 'for_good');
+				if (finishedWrite) await saveRow(finishedWrite);
+				else if (discardedForGood) await discardGymSession(row.id, 'for_good');
 				else if (discardedToTrash && created) await removeLiveGymWorkout(row.id);
 			} catch (e) {
 				console.error('gym session late save could not be put right', e);
@@ -350,6 +450,7 @@
 	}
 
 	onMount(() => {
+		if (takenUp) void durableSave();
 		const timer = setInterval(() => void durableSave(), 10_000);
 		return () => clearInterval(timer);
 	});
@@ -359,7 +460,7 @@
 	// the same split decisions.md § 483 made on mobile against DiscardGuard.
 	beforeNavigate((nav) => {
 		if (abandoned || departing || saving || leaveTarget !== null) return;
-		if (buildSets().length === 0 && !row.stored()) return;
+		if (buildSets().length === 0 && !row.sent()) return;
 		nav.cancel();
 		// A 'leave' navigation is the browser's own beforeunload; the tab may go
 		// anyway, so persist first and let the native prompt carry the choice.
@@ -410,6 +511,7 @@
 		if (leaveSaving || abandoned) return;
 		const target = leaveTarget;
 		abandoned = true;
+		forgetFirstSave();
 		await inTurn(async () => {
 			if (!row.sent()) return;
 			try {
@@ -418,7 +520,7 @@
 					showToast(t('gym.session.finishedElsewhere'));
 					return;
 				}
-				if ((await deleteGymWorkout(row.id)) === 'trashed') {
+				if ((await discardGymSession(row.id)) === 'trashed') {
 					discardedToTrash = true;
 					toastMovedToTrash('gym_workout', routine.title);
 				} else discardedForGood = true;
@@ -442,7 +544,7 @@
 			// clears the draft marker — the row stops being resumable because it
 			// is no longer in flight.
 			const fields = { duration_s: durationS(), metadata: buildMetadata(), sets: buildSets() };
-			await inTurn(() => row.save(fields));
+			await inTurn(() => saveRow(fields));
 			finishedWrite = fields;
 			abandoned = true;
 			onfinish(row.id);
@@ -460,6 +562,14 @@
 		{#if finishedElsewhere}
 			<p class="leave-message" data-testid="gym-finished-elsewhere">
 				{t('gym.session.finishedElsewhere')}
+			</p>
+		{:else if missing}
+			<p class="leave-message" data-testid="gym-session-missing">
+				{t('gym.session.missing')}
+			</p>
+		{:else if broughtBack}
+			<p class="leave-message" data-testid="gym-session-brought-back">
+				{t('gym.broughtBack')}
 			</p>
 		{/if}
 	</div>

@@ -1191,6 +1191,65 @@ test("a posted group run fills one button: I'm going until it is answered, else 
 	assert.deepEqual(inPageFills(source, markup, 3), []);
 });
 
+test('the park page keeps a picked course and its map in sight on a small or turned phone (decisions § 3666)', () => {
+	const source = byPath.get('routes/parks/[region]/[park]/+page.svelte');
+	assert.ok(source);
+	const words = source.indexOf('<div class="preview-body">');
+	const note = source.indexOf('data-testid="park-course-preview-start"');
+	const foot = source.indexOf('<div class="preview-actions">');
+	assert.ok(words > 0 && words < note && note < foot, 'the words are in the part of the card that scrolls');
+	const opened = source.slice(words, foot).match(/<div\b/g)?.length ?? 0;
+	const closed = source.slice(words, foot).match(/<\/div>/g)?.length ?? 0;
+	assert.equal(opened, closed, 'the button is outside the part of the card that scrolls');
+	assert.match(source, /\.preview-body \{[^}]*overflow-y: auto;/);
+
+	const query = source.match(/const turned = new MediaQuery\('([^']+)'\);/)?.[1];
+	assert.ok(query, 'the page knows when the phone is turned');
+	const at = source.indexOf(`@media ${query} {`);
+	assert.ok(at > 0, 'a phone on its side has its own layout, on the query the script watches');
+	const turned = source.slice(at, source.indexOf('\n\t}\n', at));
+	assert.match(turned, /\.page:has\(\.side\.picked\) \{\s*margin-inline-start: calc\(\(100vw - var\(--main-offset\)\) \/ 2\);/);
+	assert.match(turned, /\.side\.picked \.preview \{[^}]*inset-inline: var\(--main-offset\) auto;[^}]*width: calc\(\(100vw - var\(--main-offset\)\) \/ 2\);/, 'the card stands beside the rail, not over it');
+
+	const stack = byPath.get(STACK);
+	assert.ok(stack);
+	assert.match(stack, /\.locate,\s*\.round \{[^}]*width: 52px;\s*height: 52px;/, 'the round buttons do not grow with the text');
+	assert.match(stack, /\.controls \{[^}]*flex-flow: column-reverse wrap-reverse;[^}]*max-height: 100%;/);
+	const leaves = [...stack.matchAll(/@container [^{]*\{\s*\.([\w-]+) \{\s*display: none;/g)];
+	assert.deepEqual(
+		leaves.map((l) => l[1]),
+		['round', 'round', 'locate'],
+		'on a map too small for the stack Whole course goes, then locate; the zoom pair goes only with the whole stack',
+	);
+	assert.match(stack, /fits = box\.clientHeight >= pair\.offsetHeight;/, 'by the pair as drawn, never a number that can fall behind it');
+	assert.match(stack, /\.controls\.crowded \{\s*visibility: hidden;/);
+	const upright = source.slice(source.indexOf('@media (max-width: 63.99rem) {'), at);
+	assert.match(upright, /\.preview \{[^}]*inset-inline: var\(--main-offset\) 0;/, 'upright too the card stands beside the rail (decisions § 3673)');
+});
+
+test('the stack is laid out in the map a reader can see, on every map (decisions § 3673)', () => {
+	const stack = byPath.get(STACK) ?? '';
+	const foot = /--seat-foot: calc\(var\(--sheet-cover, 0px\) \+ var\(--credit-clear, 2\.25rem\) \+/;
+	assert.match(stack, foot, 'above the sheet and the credit');
+	assert.match(stack, /height: calc\(100% - var\(--seat-foot\) - var\(--bar-clear, var\(--space-xs\)\)\);\s*container-type: size;/, 'and under the bar');
+	const browse = byPath.get('lib/components/MapBrowsePage.svelte') ?? '';
+	assert.match(browse, /<MapSearchBar bind:cover=\{barHeight\}>/);
+	assert.match(browse, /--bar-clear: calc\(var\(--bar-height\) \+ 2 \* var\(--space-sm\)\);/, 'the template keeps the stack under its search bar');
+
+	for (const [file, source] of byPath) {
+		if (!source.includes('<MapSearchBar') || !source.includes('<MapControlStack')) continue;
+		assert.match(source, /<MapSearchBar bind:cover=/, `${file} draws a bar on its map, so it reads the bar's height`);
+		assert.match(source, /--bar-clear: calc\(/, `${file} keeps the stack under its bar`);
+	}
+
+	const live = byPath.get('routes/live/[id]/+page.svelte') ?? '';
+	const sheet = byPath.get('lib/components/MapSheet.svelte') ?? '';
+	const query = /@media ([^{]+) \{\s*\.sheet\.turns \{/.exec(sheet)?.[1];
+	assert.ok(query, 'the sheet has its own query for a short turned screen');
+	assert.ok(live.includes(`@media ${query} {`), 'the live page lays its columns out on the query its sheet turns on');
+	assert.ok(live.includes(`(min-width: 64rem), ${query}'`), 'and centres the runner on the same one');
+});
+
 test("a picked card on Explore and on the park page has at most two buttons, and its name opens the details (rule 4)", () => {
 	const cards: [string, string, string, string][] = [
 		['routes/explore/+page.svelte', 'data-testid="explore-card-title-link"', 'data-testid="explore-card-open"', '{/snippet}'],

@@ -175,6 +175,7 @@
 	.chip-dropdown {
 		position: relative;
 		display: inline-flex;
+		max-width: 100%;
 	}
 	/* The trigger reuses .chip styling (defined by the host) and adds
 	   only the bits the chip-as-button needs: a caret, a hand cursor,
@@ -186,16 +187,19 @@
 		font: inherit;
 		color: inherit;
 		cursor: pointer;
-		max-width: 18rem;
+		min-width: 0;
+		max-width: min(18rem, 100%);
 	}
 	.chip-select-trigger:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
+	/* One unit while it fits, so the name stays on a line of its own; longer
+	   than the chip, it wraps. */
 	.value {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		display: inline-block;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.prefix {
 		opacity: 0.85;
@@ -217,7 +221,7 @@
 		inset-inline-start: 0;
 		z-index: 60;
 		min-width: 100%;
-		max-width: 22rem;
+		max-width: min(22rem, calc(100cqi - 2 * var(--space-md)));
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -265,6 +269,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	@container (max-width: 30rem) {
+		.opt-label {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
 	}
 	.opt-sub {
 		font-size: var(--font-size-section-label);

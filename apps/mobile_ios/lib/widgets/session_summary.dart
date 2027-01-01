@@ -11,7 +11,7 @@ import 'session_progress_strip.dart';
 /// What a session came to, before it is saved: how many movements were done,
 /// skipped or never reached, the time it took, and every movement to go back
 /// through. A movement done in several rounds or on two sides opens to show
-/// each one.
+/// each one, and one with anything left can be done now.
 class SessionSummary extends StatefulWidget {
   const SessionSummary({
     super.key,
@@ -19,6 +19,7 @@ class SessionSummary extends StatefulWidget {
     required this.activeS,
     required this.plannedS,
     this.checkinScore,
+    required this.onCatchUp,
   });
 
   final SessionProgress progress;
@@ -27,6 +28,7 @@ class SessionSummary extends StatefulWidget {
 
   /// Null unless one was given and the reader's health-data consent is on.
   final int? checkinScore;
+  final void Function(String itemId) onCatchUp;
 
   @override
   State<SessionSummary> createState() => _SessionSummaryState();
@@ -59,6 +61,21 @@ class _SessionSummaryState extends State<SessionSummary> {
         reps: s.reps,
         perSide: false,
       );
+
+  Widget _catchUpButton(AppLocalizations l10n, MovementProgress m) {
+    final label = m.status == MovementStatus.partial
+        ? l10n.sessionRunFinishIt
+        : l10n.sessionRunDoNow;
+    return OutlinedButton(
+      key: ValueKey('session-catch-up-${m.id}'),
+      onPressed: () => widget.onCatchUp(m.id),
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+      child: Text(
+        label,
+        semanticsLabel: l10n.commonSentencePair(label, m.name),
+      ),
+    );
+  }
 
   Widget _movement(
       BuildContext context, AppLocalizations l10n, MovementProgress m) {
@@ -122,6 +139,14 @@ class _SessionSummaryState extends State<SessionSummary> {
           )
         else
           MergeSemantics(child: row),
+        if (m.status != MovementStatus.done)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _catchUpButton(l10n, m),
+            ),
+          ),
         if (open)
           for (final s in m.steps)
             MergeSemantics(

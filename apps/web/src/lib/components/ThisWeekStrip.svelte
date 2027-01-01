@@ -157,7 +157,7 @@
 		}
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.week-strip-row {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}

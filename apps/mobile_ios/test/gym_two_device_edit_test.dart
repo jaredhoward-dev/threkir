@@ -31,6 +31,9 @@ class _Account extends ApiClient {
   bool older = false;
   final stored = <String>{};
 
+  /// The id each first save it read carried.
+  final creates = <String?>[];
+
   /// The save lands and its answer does not.
   bool loseAnswer = false;
 
@@ -147,10 +150,24 @@ class _Account extends ApiClient {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
+    String? saveId,
   }) async {
     _reach();
+    if (older && saveId != null) {
+      throw const PostgrestException(
+          message: 'no such function', code: 'PGRST202');
+    }
+    creates.add(saveId);
     void land() {
-      if (rows.containsKey(id)) return;
+      if (rows.containsKey(id)) {
+        // The old insert finishes one that has no sets.
+        if (saveId == null && this.sets[id]!.isEmpty) {
+          this.sets[id!] = LocalGymStore.gymSetMaps(sets);
+        }
+        return;
+      }
+      if (idsHeld.contains(id)) return;
+      if (saveId != null) stored.add(saveId);
       put(id!, LocalGymStore.gymSetMaps(sets),
           row: {
             'title': title,
@@ -168,6 +185,7 @@ class _Account extends ApiClient {
     }
     land();
     if (loseAnswer) throw const SocketException('answer lost');
+    if (!rows.containsKey(id)) throw GymWorkoutNotSavedException();
     return GymWorkoutRow.fromJson(rows[id]!);
   }
 
@@ -221,6 +239,40 @@ class _Account extends ApiClient {
     _reach();
     deleted.add(id);
     deleteForGood(id);
+  }
+
+  /// Deleted with the id held against a first save still on its way.
+  final discarded = <String>[];
+
+  /// Ids a discard made in the last hour holds: an insert is skipped, and only
+  /// a restore passes.
+  final idsHeld = <String>{};
+  void discardElsewhere(String id) {
+    deleteForGood(id);
+    idsHeld.add(id);
+  }
+
+  /// The signal drops on the row alone, before or after it is stored.
+  ({bool landed})? rowCut;
+
+  @override
+  Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
+    _reach();
+    final cut = rowCut;
+    if (cut != null && !cut.landed) throw const SocketException('never arrived');
+    final id = row['id'] as String;
+    if (trash.contains(id)) throw StateError('gym workout not saved');
+    if (rows.containsKey(id)) return;
+    put(id, [], row: row);
+    rows[id]!['last_modified_at'] = row['last_modified_at'];
+    if (cut != null) throw const SocketException('answer lost');
+  }
+
+  @override
+  Future<void> discardGymSession(String id) async {
+    await deleteGymWorkout(id);
+    discarded.add(id);
+    idsHeld.add(id);
   }
 }
 
@@ -1042,6 +1094,43 @@ void main() {
     });
   }
 
+  test('a first save an older app cut short before its sets gets them, once',
+      () async {
+    final made = await phone.createLocal(
+      mark: phone.accountMark(),
+      startedAt: DateTime.utc(2026, 6, 2),
+      sets: [_in('Squat', 5, 100)],
+    );
+    account.put(made.id, []);
+    account.rows[made.id]!['last_modified_at'] =
+        made.lastModifiedAt.toIso8601String();
+    await phone.syncWithServer(account);
+    expect(repsOf(account.sets[made.id]!), [5]);
+    expect(phone.byId(made.id)!.syncState, SyncState.synced);
+    expect(repsOf(phone.byId(made.id)!.sets), [5]);
+  });
+
+  test('sets another device took away do not come back with a first save',
+      () async {
+    final made = await phone.createLocal(
+      mark: phone.accountMark(),
+      startedAt: DateTime.utc(2026, 6, 2),
+      sets: [_in('Squat', 5, 100)],
+    );
+    account.put(made.id, []);
+    await phone.syncWithServer(account);
+    expect(account.sets[made.id], isEmpty);
+    expect(phone.byId(made.id)!.sets, isEmpty);
+    expect(phone.hasPending, isFalse);
+  });
+
+  test('a finished workout is deleted plainly', () async {
+    await phone.deleteLocal('w');
+    await phone.syncWithServer(account);
+    expect(account.deleted, ['w']);
+    expect(account.discarded, isEmpty);
+  });
+
   test('an older database gets the save without an id, once', () async {
     account
       ..older = true
@@ -1121,6 +1210,63 @@ void main() {
       expect(phone.hasPending, isFalse);
     });
   }
+
+  for (final older in [false, true]) {
+    test('the first save the account names is the one, whatever another device '
+        'wrote on it (older: $older)', () async {
+      account.deleteForGood('w');
+      await phone.dropGone('w');
+      account
+        ..older = older
+        ..drop = true
+        ..delayed = true;
+      final made = await phone.createLocal(
+          mark: phone.accountMark(),
+          startedAt: DateTime.utc(2026, 6, 1),
+          sets: [_in('Squat', 5, 100), _in('Squat', 9, 100)]);
+      await phone.syncWithServer(account);
+      final first = account.takeLate()!;
+      await phone.updateLocal(made.id,
+          sets: [_in('Squat', 5, 100), _in('Squat', 8, 100)]);
+      await phone.syncWithServer(account);
+      account.takeLate();
+      expect(account.creates.toSet(), hasLength(older ? 1 : 2));
+      account
+        ..drop = false
+        ..delayed = false;
+      first();
+      account.put(made.id, squats([5, 9, 7]));
+      phone = await open();
+      await phone.syncWithServer(account);
+      // An older database names none, so the corrected set stays, and it is
+      // said.
+      expect(repsOf(account.sets[made.id]!), older ? [5, 9, 7, 8] : [5, 8, 7]);
+      expect(phone.byId(made.id)!.notice,
+          older ? GymWorkoutNotice.keptBoth : isNull);
+      expect(phone.hasPending, isFalse);
+    });
+  }
+
+  test('a first save goes again with the id it had, and without one to an '
+      'older database', () async {
+    account.deleteForGood('w');
+    await phone.dropGone('w');
+    account.drop = true;
+    final made = await phone.createLocal(
+        mark: phone.accountMark(),
+        startedAt: DateTime.utc(2026, 6, 1), sets: [_in('Squat', 5, 100)]);
+    await phone.syncWithServer(account);
+    phone = await open();
+    await phone.syncWithServer(account);
+    expect(account.creates, [isNotNull, account.creates.first]);
+    account
+      ..drop = false
+      ..older = true;
+    await phone.syncWithServer(account);
+    expect(account.creates.last, isNull);
+    expect(repsOf(account.sets[made.id]!), [5]);
+    expect(phone.byId(made.id)!.syncState, SyncState.synced);
+  });
 
   test('a save taken back before its answer came does not return', () async {
     account.put('w', squats([5]));
@@ -1295,6 +1441,81 @@ void main() {
     });
   }
 
+  test('sets logged after a discard on another device are saved at once',
+      () async {
+    await phone.updateLocal('w', sets: [
+      _in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0), //
+    ]);
+    account.discardElsewhere('w');
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0'],
+        notice: GymWorkoutNotice.broughtBack);
+  });
+
+  for (final edited in [false, true]) {
+    test('a first save with no answer, discarded elsewhere, goes up again only '
+        'for a set logged since (logged: $edited)', () async {
+      await phone.dropGone('w');
+      account
+        ..deleteForGood('w')
+        ..loseAnswer = true;
+      final made = await phone.createLocal(
+          mark: phone.accountMark(),
+          startedAt: DateTime.utc(2026, 6, 1),
+          sets: [_in('Squat', 5, 100)]);
+      await phone.syncWithServer(account);
+      account
+        ..loseAnswer = false
+        ..discardElsewhere(made.id);
+      if (edited) {
+        await phone.updateLocal(made.id,
+            sets: [_in('Squat', 5, 100), _in('Squat', 7, 100)]);
+      }
+      await phone.syncWithServer(account);
+      expect(account.rows.containsKey(made.id), edited);
+      expect(phone.hasPending, !edited);
+      if (!edited) return;
+      expect(repsOf(account.sets[made.id]!), [5, 7]);
+      expect(phone.byId(made.id)!.notice, GymWorkoutNotice.broughtBack);
+    });
+  }
+
+  for (final (what, before, fail) in <(String, bool, void Function(_Account))>[
+    ('its row never arrives', true, (a) => a.rowCut = (landed: false)),
+    ('its row lands with no answer', true, (a) => a.rowCut = (landed: true)),
+    ('the save itself never arrives', false, (a) => a.drop = true),
+  ]) {
+    test('discarded elsewhere, a set logged since still goes up when $what',
+        () async {
+      await phone.dropGone('w');
+      account
+        ..deleteForGood('w')
+        ..drop = true;
+      final made = await phone.createLocal(
+          mark: phone.accountMark(),
+          startedAt: DateTime.utc(2026, 6, 1),
+          sets: [_in('Squat', 5, 100)]);
+      await phone.syncWithServer(account);
+      account.drop = false;
+      if (before) account.discardElsewhere(made.id);
+      await phone.updateLocal(made.id,
+          sets: [_in('Squat', 5, 100), _in('Squat', 7, 100)]);
+      fail(account);
+      await phone.syncWithServer(account);
+      expect(phone.hasPending, isTrue);
+      expect(account.rows.containsKey(made.id),
+          account.rowCut?.landed ?? false);
+      account
+        ..drop = false
+        ..rowCut = null;
+      if (!before) account.discardElsewhere(made.id);
+      phone = await open();
+      await phone.syncWithServer(account);
+      expect(repsOf(account.sets[made.id]!), [5, 7]);
+      expect(phone.hasPending, isFalse);
+    });
+  }
+
   test('deleted elsewhere, one only made public here stays deleted', () async {
     await phone.updateLocal('w', isPublic: true);
     account.bin('w');
@@ -1453,10 +1674,11 @@ void main() {
           notice: GymWorkoutNotice.broughtBack);
     });
 
-    test('discarded while still open everywhere, it goes', () async {
+    test('discarded while still open everywhere, it goes, and its late first '
+        'save is refused', () async {
       await phone.deleteLocal('w');
       await phone.syncWithServer(account);
-      expect(account.deleted, ['w']);
+      expect(account.discarded, ['w']);
       expect(phone.byId('w'), isNull);
     });
 

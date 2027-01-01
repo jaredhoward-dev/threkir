@@ -14,7 +14,6 @@ import 'dart:math' as math;
 import 'run_stats.dart' show haversineMetres;
 import 'widgets/track_decorations.dart' show distanceMarkerRank;
 
-
 typedef CoursePoint = ({double lat, double lng});
 
 /// The line's width at the zoom the whole course is framed at.
@@ -40,6 +39,24 @@ const double kCourseChevronMinGapPx = 24;
 
 /// The least two distance marks may be apart on screen.
 const double kCourseMarkMinGapPx = 48;
+
+/// The height of the room a distance mark has on the line itself. A pill that
+/// needs more, at the reader's larger text, stands beside the line instead.
+const double kCourseMarkOnLineHeightPx = 18;
+
+/// How far from its point on the line a pill beside the line stands: past the
+/// widest casing and a chevron's arrowhead, and further only where the line
+/// bends into every nearer seat.
+const List<double> kCourseMarkBesideGapsPx = [9, 14, 20];
+
+/// The least room between a pill beside the line and any part of the line.
+const double kCourseMarkLineClearPx = 6;
+
+/// The least room between two pills beside the line.
+const double kCourseMarkPillGapPx = 4;
+
+/// The room every course map frames its course with.
+const double kCourseFramePaddingPx = 28;
 
 /// Screen distance between neighbouring checkpoints from which their dots
 /// become numbered tags.
@@ -138,17 +155,55 @@ List<CourseChevron> placeCourseChevrons(
   return out;
 }
 
-/// A distance mark on the line: where, and the whole number of units it
-/// stands for (1, 2, 3 ...).
+/// A distance mark on the line: where, the whole number of units it stands
+/// for (1, 2, 3 ...), and how far on screen its pill's centre is from there:
+/// nothing at ordinary text, where the pill sits on the line.
 class CourseDistanceMark {
   final double lat;
   final double lng;
   final int label;
+  final double dx;
+  final double dy;
   const CourseDistanceMark({
     required this.lat,
     required this.lng,
     required this.label,
+    this.dx = 0,
+    this.dy = 0,
   });
+}
+
+/// The size of a pill on screen.
+typedef CoursePillSize = ({double width, double height});
+
+typedef _Box = ({double left, double top, double right, double bottom});
+
+/// Whether the segment from [a] to [b] passes within [clear] of [box].
+bool _segmentMeetsBox(({double x, double y}) a, ({double x, double y}) b,
+    _Box box, double clear) {
+  final left = box.left - clear;
+  final right = box.right + clear;
+  final top = box.top - clear;
+  final bottom = box.bottom + clear;
+  if (math.max(a.x, b.x) < left ||
+      math.min(a.x, b.x) > right ||
+      math.max(a.y, b.y) < top ||
+      math.min(a.y, b.y) > bottom) {
+    return false;
+  }
+  var from = 0.0;
+  var to = 1.0;
+  for (final (start, delta, low, high) in [
+    (a.x, b.x - a.x, left, right),
+    (a.y, b.y - a.y, top, bottom),
+  ]) {
+    if (delta == 0) continue;
+    final t1 = (low - start) / delta;
+    final t2 = (high - start) / delta;
+    from = math.max(from, math.min(t1, t2));
+    to = math.min(to, math.max(t1, t2));
+  }
+  return from <= to;
 }
 
 /// Distance marks along [line] at [zoom], one every [unitMetres] of the
@@ -165,6 +220,14 @@ class CourseDistanceMark {
 /// and the official distance all of them, so the line stands for a lap's
 /// share; an [outAndBack] line is drawn there and back, so marks stop at the
 /// turn. Every later pass runs the same ground.
+///
+/// [pillSize] measures a mark's pill at the reader's text size. One taller
+/// than [kCourseMarkOnLineHeightPx] would hide the line it marks, so it stands
+/// beside its point: square to it if it can, else at a corner, the side
+/// nearest the middle of the course first, where it covers neither the line
+/// nor a pill already placed and stays on a map framed round the course. The
+/// gap grows with the pill. A mark with no free side is left out until the
+/// reader zooms in, as one too close to its neighbour is.
 List<CourseDistanceMark> placeCourseDistanceMarks(
   List<CoursePoint> line, {
   required double zoom,
@@ -173,6 +236,7 @@ List<CourseDistanceMark> placeCourseDistanceMarks(
   int? laps,
   bool outAndBack = false,
   double minGapPx = kCourseMarkMinGapPx,
+  CoursePillSize Function(int label)? pillSize,
 }) {
   if (line.length < 2 || unitMetres <= 0) return const [];
   var lineM = 0.0;
@@ -220,18 +284,108 @@ List<CourseDistanceMark> placeCourseDistanceMarks(
       return byRank != 0 ? byRank : all[a].label.compareTo(all[b].label);
     });
   final placed = <({double x, double y})>[];
-  final keep = List<bool>.filled(all.length, false);
+  final keep = List<CourseDistanceMark?>.filled(all.length, null);
+  final px = [for (final p in line) projectCoursePoint(p, zoom)];
+  final pills = <_Box>[];
   for (final i in order) {
-    final p = projectCoursePoint((lat: all[i].lat, lng: all[i].lng), zoom);
-    if (placed.every((q) => _distance(p, q) >= minGapPx)) {
+    final mark = all[i];
+    final p = projectCoursePoint((lat: mark.lat, lng: mark.lng), zoom);
+    final size = pillSize?.call(mark.label);
+    final beside = size != null && size.height > kCourseMarkOnLineHeightPx;
+    final gap =
+        beside ? minGapPx * size.height / kCourseMarkOnLineHeightPx : minGapPx;
+    if (placed.any((q) => _distance(p, q) < gap)) continue;
+    if (!beside) {
       placed.add(p);
-      keep[i] = true;
+      keep[i] = mark;
+      continue;
     }
+    final seat = _pillSeat(p, size, px, pills);
+    if (seat == null) continue;
+    placed.add(p);
+    pills.add(_boxAt(p, seat, size));
+    keep[i] = CourseDistanceMark(
+      lat: mark.lat,
+      lng: mark.lng,
+      label: mark.label,
+      dx: seat.x,
+      dy: seat.y,
+    );
   }
-  return [
-    for (var i = 0; i < all.length; i++)
-      if (keep[i]) all[i],
-  ];
+  return keep.nonNulls.toList();
+}
+
+_Box _boxAt(({double x, double y}) p, ({double x, double y}) offset,
+        CoursePillSize size) =>
+    (
+      left: p.x + offset.x - size.width / 2,
+      top: p.y + offset.y - size.height / 2,
+      right: p.x + offset.x + size.width / 2,
+      bottom: p.y + offset.y + size.height / 2,
+    );
+
+/// Where a pill of [size] stands beside [p], as its centre's offset, or null
+/// when every side meets the line [px], one of [pills] or the framed map's edge.
+({double x, double y})? _pillSeat(
+  ({double x, double y}) p,
+  CoursePillSize size,
+  List<({double x, double y})> px,
+  List<_Box> pills,
+) {
+  var minX = double.infinity;
+  var maxX = double.negativeInfinity;
+  var minY = double.infinity;
+  var maxY = double.negativeInfinity;
+  for (final q in px) {
+    minX = math.min(minX, q.x);
+    maxX = math.max(maxX, q.x);
+    minY = math.min(minY, q.y);
+    maxY = math.max(maxY, q.y);
+  }
+  final middle = (x: (minX + maxX) / 2 - p.x, y: (minY + maxY) / 2 - p.y);
+  final reach =
+      math.max(maxX - minX, maxY - minY) / 2 + kCourseFramePaddingPx;
+  final seats = <({double x, double y})>[];
+  for (final gap in kCourseMarkBesideGapsPx) {
+    final x = size.width / 2 + gap;
+    final y = size.height / 2 + gap;
+    seats.addAll([
+      (x: x, y: 0.0),
+      (x: -x, y: 0.0),
+      (x: 0.0, y: -y),
+      (x: 0.0, y: y),
+      (x: x, y: -y),
+      (x: -x, y: -y),
+      (x: x, y: y),
+      (x: -x, y: y),
+    ]);
+  }
+  final order = List<int>.generate(seats.length, (i) => i)
+    ..sort((a, b) {
+      final four = (a ~/ 4).compareTo(b ~/ 4);
+      if (four != 0) return four;
+      final d = _distance(seats[a], middle).compareTo(_distance(seats[b], middle));
+      return d != 0 ? d : a.compareTo(b);
+    });
+  for (final i in order) {
+    if ((seats[i].x - middle.x).abs() + size.width / 2 > reach ||
+        (seats[i].y - middle.y).abs() + size.height / 2 > reach) {
+      continue;
+    }
+    final box = _boxAt(p, seats[i], size);
+    final onPill = pills.any((o) =>
+        box.left < o.right + kCourseMarkPillGapPx &&
+        box.right > o.left - kCourseMarkPillGapPx &&
+        box.top < o.bottom + kCourseMarkPillGapPx &&
+        box.bottom > o.top - kCourseMarkPillGapPx);
+    if (onPill) continue;
+    var onLine = false;
+    for (var k = 1; k < px.length && !onLine; k++) {
+      onLine = _segmentMeetsBox(px[k - 1], px[k], box, kCourseMarkLineClearPx);
+    }
+    if (!onLine) return seats[i];
+  }
+  return null;
 }
 
 /// The zoom from which every pair of [checkpoints] is [minGapPx] apart on

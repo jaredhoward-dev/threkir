@@ -147,11 +147,15 @@ Future<({LocalRunStore runStore, LocalRouteStore routeStore, Preferences prefs})
 /// gets on every weekday.
 List<Run> _makeRuns(int count) {
   final now = DateTime.now();
-  final weekStart = weekStartLocal(now);
+  // The list heads each month, so a batch that spans a month start is split
+  // across two sections just as one that spans a week start is.
+  final monthStart = DateTime(now.year, now.month);
+  final week = weekStartLocal(now);
+  final floor = week.isAfter(monthStart) ? week : monthStart;
   final newest = now.subtract(const Duration(minutes: 5));
-  final base = newest.isBefore(weekStart) ? weekStart : newest;
+  final base = newest.isBefore(floor) ? floor : newest;
   const gap = Duration(minutes: 30);
-  final room = base.difference(weekStart);
+  final room = base.difference(floor);
   final step = count > 1 && room < gap * (count - 1)
       ? Duration(microseconds: room.inMicroseconds ~/ (count - 1))
       : gap;

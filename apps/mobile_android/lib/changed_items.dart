@@ -1,5 +1,4 @@
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show parseIsoStrictValue;
 import 'package:flutter/foundation.dart';
 
 import 'backend_timeout.dart';
@@ -201,38 +200,27 @@ class ChangedItems {
     return true;
   }
 
-  /// An entry is read by when it was eaten, before or after the change. With
-  /// neither known it cannot be read, and the copy here is left and said to be
-  /// out of date.
+  /// Read by id: the entry may have moved again since the answer, and one not
+  /// found on the days the request names is not gone.
   Future<bool> _showFood(
       ApiClient api, ChangeRequest r, bool Function() sameReader) async {
     final store = await _foodStore();
-    final times = {
-      ?parseIsoStrictValue(r.after?['started_at']),
-      ?parseIsoStrictValue(r.before['started_at']),
-      ?r.itemDate,
-    };
-    if (times.isEmpty) return false;
     final mark = store.accountMark();
-    for (final at in times) {
-      final rows = await api.fetchFoodLog(
-          from: at, to: at.add(const Duration(seconds: 1)));
-      if (!sameReader()) return false;
-      for (final row in rows) {
-        if (row.id != r.itemId) continue;
-        final json = row.toJson();
-        await store.installRestored(
-          StoredFood(
-            row: json,
-            syncState: SyncState.synced,
-            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-          ),
-          mark: mark,
-        );
-        return true;
-      }
+    final rows = await api.fetchFoodLogByIds([r.itemId!]);
+    if (!sameReader()) return false;
+    if (rows.isEmpty) {
+      await store.dropGone(r.itemId!);
+      return true;
     }
-    await store.dropGone(r.itemId!);
+    final json = rows.single.toJson();
+    await store.installRestored(
+      StoredFood(
+        row: json,
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+      ),
+      mark: mark,
+    );
     return true;
   }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ReadOrder } from './change_reads';
+import { landRead, ReadOrder } from './change_reads';
 import { LIVE_STALE_AFTER_MS } from './live_freshness';
 import {
 	BoardPace,
@@ -21,7 +21,7 @@ import {
 
 const settle = () => new Promise((r) => setImmediate(r));
 
-function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: number; baseMs?: () => number } = {}) {
+function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: number; lastTries?: number; baseMs?: () => number } = {}) {
 	let now = 1_000_000;
 	let id = 0;
 	const timers = new Map<number, { at: number; fn: () => void }>();
@@ -51,6 +51,7 @@ function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: numb
 			capMs: 4_000,
 			freshAt: opts.freshAt,
 			lastMs: opts.lastMs,
+			lastTries: opts.lastTries,
 			onEnd: () => ends.push(applied.length + failed.length),
 			ask: () => new Promise((resolve, reject) => asks.push({ resolve, reject })),
 			apply: (v) => applied.push(v),
@@ -273,6 +274,55 @@ test('a bounded poll whose last ask fails tells the failure and the end', async 
 	assert.equal(h.timers.size, 0);
 });
 
+test('a last ask that fails is made again, a bounded number of times, and then the end is told', async () => {
+	const h = harness({ lastMs: 500, lastTries: 2 });
+	h.advance(1_000);
+	h.asks[0].reject(new Error('x'));
+	await settle();
+	assert.deepEqual([h.failed, h.ends], [[1], []], 'the failure is told, and the poll goes on');
+	h.advance(1_999);
+	assert.equal(h.asks.length, 1, 'at the backoff of any failed ask');
+	h.advance(1);
+	h.asks[1].reject(new Error('x'));
+	await settle();
+	h.advance(4_000);
+	assert.equal(h.asks.length, 3);
+	assert.deepEqual(h.ends, []);
+	h.asks[2].reject(new Error('x'));
+	await settle();
+	assert.deepEqual([h.failed, h.ends], [[1, 2, 3], [3]]);
+	h.advance(60_000);
+	assert.equal(h.asks.length, 3);
+	assert.equal(h.timers.size + h.listeners.size, 0);
+});
+
+test('a last ask made again and answered ends the poll there', async () => {
+	const h = harness({ lastMs: 500, lastTries: 3 });
+	h.advance(1_000);
+	h.asks[0].reject(new Error('x'));
+	await settle();
+	h.advance(2_000);
+	h.asks[1].resolve('a');
+	await settle();
+	assert.deepEqual([h.applied, h.ends], [['a'], [2]]);
+	h.advance(60_000);
+	assert.equal(h.asks.length, 2);
+});
+
+test('failures before the last ask use none of its tries', async () => {
+	const h = harness({ lastMs: 6_000, lastTries: 1 });
+	for (const [i, ms] of [1_000, 2_000, 4_000].entries()) {
+		h.advance(ms);
+		h.asks[i].reject(new Error('x'));
+		await settle();
+	}
+	assert.deepEqual(h.ends, [], 'the third ask, seven seconds in, is the last');
+	h.advance(4_000);
+	h.asks[3].reject(new Error('x'));
+	await settle();
+	assert.deepEqual(h.ends, [4]);
+});
+
 test('a tab shown again after the limit asks once before the poll ends', async () => {
 	const h = harness({ hidden: true, lastMs: 500 });
 	h.advance(60_000);
@@ -321,7 +371,7 @@ function resultsPage() {
 	let id = 0;
 	const timers = new Map<number, { at: number; fn: () => void }>();
 	const order = new ReadOrder();
-	const page = { rows: 'first', stale: false };
+	const page = { rows: 'first', stale: false, failed: false };
 	const asks: { resolve: (rows: string) => void; reject: (e: unknown) => void }[] = [];
 	const stop = startRacePoll<string>(
 		{
@@ -329,13 +379,14 @@ function resultsPage() {
 			capMs: 4_000,
 			...pollInTurn<string>(order, {
 				ask: () => new Promise((resolve, reject) => asks.push({ resolve, reject })),
-				apply: (rows, lands) => {
-					if (!lands('results')) return;
+				apply: (rows, turn) => {
+					if (!turn.lands('results')) return;
+					if (turn.clears('results')) page.stale = false;
 					page.rows = rows;
-					page.stale = false;
+					page.failed = false;
 				},
-				onFail: (_, __, lands) => {
-					if (lands('results')) page.stale = true;
+				onFail: (_, __, turn) => {
+					if (turn.fails('results')) page.stale = true;
 				}
 			})
 		},
@@ -367,11 +418,15 @@ function resultsPage() {
 		},
 		beginReload() {
 			const turn = order.begin();
-			return (rows: string) => {
-				if (!order.lands('results', turn)) return;
-				page.rows = rows;
-				page.stale = false;
-			};
+			return (rows: string | null) =>
+				landRead(order.at(turn), 'results', rows === null ? null : { value: rows }, {
+					read: (value) => {
+						page.rows = value;
+						page.failed = false;
+					},
+					clear: () => (page.stale = false),
+					failed: () => (page.failed = true)
+				});
 		}
 	};
 }
@@ -384,9 +439,9 @@ test('a reload that began before a failed ask does not clear the failure when it
 	await settle();
 	assert.equal(p.page.stale, true);
 	reloadLands('older');
-	assert.deepEqual(p.page, { rows: 'first', stale: true });
+	assert.deepEqual(p.page, { rows: 'older', stale: true, failed: false }, 'its rows go up under the message');
 	p.beginReload()('newer');
-	assert.deepEqual(p.page, { rows: 'newer', stale: false }, 'a reload begun after the failure clears it');
+	assert.deepEqual(p.page, { rows: 'newer', stale: false, failed: false }, 'a reload begun after the failure clears it');
 	p.stop();
 });
 
@@ -397,7 +452,18 @@ test('a reload that began before an ask does not put its rows back over the answ
 	p.asks[0].resolve('polled');
 	await settle();
 	reloadLands('older');
-	assert.deepEqual(p.page, { rows: 'polled', stale: false });
+	assert.deepEqual(p.page, { rows: 'polled', stale: false, failed: false });
+	p.stop();
+});
+
+test('a reload that failed does not drop the rows of an ask that began before it', async () => {
+	const p = resultsPage();
+	p.advance(1_000);
+	assert.equal(p.beginReload()(null), 'failed');
+	assert.equal(p.page.failed, true);
+	p.asks[0].resolve('polled');
+	await settle();
+	assert.deepEqual(p.page, { rows: 'polled', stale: false, failed: false });
 	p.stop();
 });
 
@@ -407,13 +473,13 @@ test('an ask answered or failed after a later reload landed changes nothing', as
 	p.beginReload()('reloaded');
 	p.asks[0].resolve('polled');
 	await settle();
-	assert.deepEqual(p.page, { rows: 'reloaded', stale: false });
+	assert.deepEqual(p.page, { rows: 'reloaded', stale: false, failed: false });
 
 	p.advance(1_000);
 	p.beginReload()('reloaded again');
 	p.asks[1].reject(new Error('offline'));
 	await settle();
-	assert.deepEqual(p.page, { rows: 'reloaded again', stale: false });
+	assert.deepEqual(p.page, { rows: 'reloaded again', stale: false, failed: false });
 	p.stop();
 });
 
@@ -424,9 +490,9 @@ test('an ask that ran out of time fails in its own turn, and its late answer sti
 	p.advance(RACE_POLL_LIMIT_MS);
 	assert.equal(p.page.stale, true);
 	reloadLands('older');
-	assert.deepEqual(p.page, { rows: 'first', stale: true });
+	assert.deepEqual(p.page, { rows: 'older', stale: true, failed: false });
 	p.asks[0].resolve('late');
 	await settle();
-	assert.deepEqual(p.page, { rows: 'late', stale: false });
+	assert.deepEqual(p.page, { rows: 'late', stale: false, failed: false });
 	p.stop();
 });

@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
-import { browserYear } from '../fixtures/dates';
+import { SEEDED_RUNS_YEAR } from '../fixtures/seeded-data';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -9,7 +9,6 @@ import { USER_A } from '../fixtures/users';
  * toast system, never a blocking native alert(). Pins the alert()→showToast
  * conversion on both the year and month recap surfaces.
  */
-const CURRENT_YEAR = browserYear();
 
 test.describe('/recap — feedback uses toasts, not native alert()', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -35,8 +34,8 @@ test.describe('/recap — feedback uses toasts, not native alert()', () => {
 			await dialog.dismiss();
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_RUNS_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_RUNS_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
@@ -47,7 +46,7 @@ test.describe('/recap — feedback uses toasts, not native alert()', () => {
 
 		expect(dialogs).toHaveLength(0);
 		const clipText = await page.evaluate(() => navigator.clipboard.readText());
-		expect(clipText).toContain(`My ${CURRENT_YEAR} in running`);
+		expect(clipText).toContain(`My ${SEEDED_RUNS_YEAR} in running`);
 	});
 
 	test('a failed publish surfaces an error toast, not a native dialog', async ({ page }) => {
@@ -65,8 +64,8 @@ test.describe('/recap — feedback uses toasts, not native alert()', () => {
 			await dialog.dismiss();
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_RUNS_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_RUNS_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 
@@ -96,7 +95,7 @@ test.describe('/recap — feedback uses toasts, not native alert()', () => {
 			await dialog.dismiss();
 		});
 
-		await page.goto(`/recap/${CURRENT_YEAR}/1`);
+		await page.goto(`/recap/${SEEDED_RUNS_YEAR}/1`);
 		// January may be empty for the seed user; only exercise the share path
 		// when the populated card (and its Share button) actually rendered.
 		const shareButton = page.getByRole('button', { name: 'Share recap' });

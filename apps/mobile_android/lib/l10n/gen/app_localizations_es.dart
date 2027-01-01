@@ -376,6 +376,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta copia de seguridad se hizo con una versión más reciente de la app. Actualiza la app y luego restáurala.';
 
   @override
+  String get importRefusedFileTooLarge =>
+      'Este archivo contiene algo demasiado grande para abrirlo.';
+
+  @override
   String get importStatusRestoringBackup => 'Restaurando copia de seguridad…';
 
   @override
@@ -3224,8 +3228,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get runPreRunMapFailed =>
-      'No se pudo cargar el mapa. La grabación funciona igualmente.';
+  String get runPreRunMapFailedTitle => 'No se pudo cargar el mapa';
+
+  @override
+  String get runPreRunMapFailedBody => 'La grabación funciona igualmente.';
 
   @override
   String get runPreRunMapRetry => 'Reintentar';
@@ -6420,6 +6426,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjustmentReverted(String name) {
+    return '$name decidió mantener la semana original de un plan que asignaste';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$name sugirió un cambio en un plan que asignaste';
   }
@@ -6552,6 +6563,53 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get planChangeRetry => 'Reintentar';
+
+  @override
+  String get planChangeWarnTitle => 'Advertencias si apruebas todo esto:';
+
+  @override
+  String get planChangeWarnTitleRest => 'Advertencias si apruebas el resto:';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      'Algunos de estos días ya están hechos o han pasado y no se pueden cambiar. Desmárcalos para aprobar el resto.';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return 'La semana desde el $date sería al menos 1,5 veces la media de las semanas anteriores, por encima del nivel que Threkir considera seguro.';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return 'La semana desde el $date sería un gran salto: entre 1,3 y 1,5 veces la media de las semanas anteriores.';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'Con esta carrera, la semana desde el $date quedaría muy por encima de la media de las semanas anteriores.';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return 'El $date está en los días más suaves en torno a una carrera, y esto añade volumen ese día.';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'Dos sesiones duras caerían en días seguidos ($first y $second).';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'Hay muy pocas carreras recientes en Threkir para saber si esta cantidad es segura.';
+
+  @override
+  String get planChangeWarnOther =>
+      'Hay una advertencia que esta versión de Threkir no puede mostrar.';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'No se pudo comprobar la carga de entrenamiento de este cambio, así que no se muestran advertencias.';
 
   @override
   String get profileNotifWorkoutReminder =>
@@ -7532,7 +7590,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventResultsTitle => 'Resultados';
 
   @override
-  String get eventRemoveMine => 'Quitar el mío';
+  String get eventRemoveMine => 'Eliminar el mío';
 
   @override
   String get eventRemoveResultTitle => '¿Eliminar tu resultado?';
@@ -13676,7 +13734,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventFormRecurrence => 'Repetición';
 
   @override
-  String get eventFormRecurOneOff => 'Único';
+  String get eventFormRecurOneOff => 'Una vez';
 
   @override
   String get eventRecurrenceOneOff => 'Evento único';
@@ -24056,12 +24114,12 @@ class AppLocalizationsEs extends AppLocalizations {
       other: 'Recuperadas: $restored de $total carreras.',
       one: 'Recuperadas: $restored de 1 carrera.',
     );
-    return '$_temp0 Las demás ya están hechas o han cambiado.';
+    return '$_temp0 Las demás están hechas, saltadas o cambiadas, o su día ya pasó.';
   }
 
   @override
   String get planAdjustKeptNone =>
-      'No se pudo recuperar nada. Esas carreras ya están hechas o han cambiado.';
+      'No se pudo recuperar nada. Esas carreras están hechas, saltadas o cambiadas, o su día ya pasó.';
 
   @override
   String get planAdjustCoachTold =>
@@ -29366,8 +29424,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'Cambiar, añadir ni eliminar nada que no aparezca en «Puede cambiar»';
 
   @override
-  String runNearbyCourseLabel(String name, String distance) {
-    return '$name · $distance';
+  String runNearbyCourseStart(String distance) {
+    return 'Salida a $distance';
   }
 
   @override
@@ -29376,11 +29434,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String runNearbyCourseA11y(String name, String distance) {
     return 'Correr $name. La salida está a $distance.';
-  }
-
-  @override
-  String runGroupRunCourseLabel(String name, String event) {
-    return '$name · $event';
   }
 
   @override
@@ -29629,13 +29682,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sessionRunBackHint => 'Repite el paso anterior.';
 
   @override
-  String get sessionRunEndHint => 'Guarda lo que has hecho o descártalo.';
+  String get sessionRunEndHint => 'Guarda, para por ahora o descarta.';
 
   @override
   String get sessionRunReviewAndSave => 'Revisar y guardar';
 
   @override
   String get sessionRunKeepGoing => 'Seguir';
+
+  @override
+  String get sessionRunDoNow => 'Hacer ahora';
+
+  @override
+  String get sessionRunFinishIt => 'Terminar';
+
+  @override
+  String get sessionRunBackToSummary => 'Volver al resumen';
+
+  @override
+  String get sessionRunBackToSummaryHint => 'Lo que has hecho se conserva.';
+
+  @override
+  String get sessionRunStopForNow => 'Parar por ahora';
+
+  @override
+  String get sessionRunStopBody =>
+      '«Parar por ahora» conserva en este teléfono, durante 12 horas, lo que has hecho y por dónde vas, salvo que empieces otra sesión o salgas de tu cuenta.';
+
+  @override
+  String get sessionRunStopFailed =>
+      'No se pudo guardar en este teléfono por dónde vas, así que la sesión sigue abierta.';
 
   @override
   String get sessionRunNothingDone =>

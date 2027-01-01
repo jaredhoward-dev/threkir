@@ -289,6 +289,7 @@ void main() {
         startedAt: DateTime.utc(2020, 1, 1),
         distanceMetres: 5000,
         duration: const Duration(minutes: 30),
+        source: RunSource.strava,
         externalId: 'strava:1',
       ));
     final service = await run(archive(2), server);
@@ -317,6 +318,7 @@ void main() {
         startedAt: held.startedAt,
         distanceMetres: 400,
         duration: held.duration,
+        source: RunSource.strava,
         externalId: 'strava:900',
       ));
     final service = await run(
@@ -338,6 +340,7 @@ void main() {
         startedAt: DateTime.utc(2020, 1, 1),
         distanceMetres: 400,
         duration: const Duration(seconds: 90),
+        source: RunSource.garmin,
         externalId: 'garmin:1',
       ));
     final service = await run(
@@ -347,6 +350,33 @@ void main() {
         server);
     expect(service.progress.alreadyHere, 1);
     expect(server.sent.map((r) => r.externalId), ['strava:901']);
+  });
+
+  test('a Strava run only the account holds is told from a repeat by Strava\'s '
+      'own rule, and any other by start and distance (decisions § 3657)',
+      () async {
+    for (final (source, added) in [
+      (RunSource.strava, 1),
+      (RunSource.garmin, 0),
+    ]) {
+      final server = _FakeServer()
+        ..identities.add((
+          id: 'held',
+          startedAt: DateTime.utc(2020, 1, 1),
+          distanceMetres: 400,
+          duration: Duration.zero,
+          source: source,
+          externalId: '${source.name}:900',
+        ));
+      final service = await run(
+          archive(0,
+              extra: '901,2020-01-01T00:02:30.000Z,Rep 2,Run,90,0.4,150,\n'),
+          server);
+      expect(service.progress.added, added, reason: source.name);
+      for (final s in store.summaries.toList()) {
+        await store.delete(s.id);
+      }
+    }
   });
 
   test('imported offline over a web copy, the server row wins at upload',

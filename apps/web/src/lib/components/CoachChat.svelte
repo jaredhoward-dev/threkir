@@ -20,11 +20,22 @@
 	import ChipDropdown from '#lib/components/ChipDropdown.svelte';
 	import { TIER_LIMITS } from '#lib/coach/types.ts';
 	import {
+		askedAfter,
+		answerArrived,
+		answeredInView,
+		askedQuestionId,
+		COACH_ANSWER_POLL_MS,
+		COACH_ANSWER_WAIT_MS,
+		COACH_TURN_ANSWERED,
+		isCutQuestion,
 		liveRowIndex,
 		mayHaveSaved,
 		overdueQuestion,
+		repeatedTurnId,
 		savedQuestionId,
 		stillCut,
+		turnInHand,
+		type AskedTurn,
 		type CutAnswer,
 	} from '#lib/coach/coach_turn.ts';
 	import { aiPlanEnabled } from '#lib/training/ai_plan_flag.ts';
@@ -98,6 +109,9 @@
 	/// A question that may still turn out to be saved: the request failed with
 	/// no word on it. Looked up before the same text is sent again.
 	let unsure: { text: string; known: ReadonlySet<string> } | null = null;
+	/// The last ask that got no clear end. The same ask again is a retry and
+	/// goes under the same id, so the server answers it once (decisions § 3653).
+	let unsettled: AskedTurn | null = null;
 	/// Questions that did not go while the composer held something newer.
 	let unsent = $state<string[]>([]);
 	/// Plan-edit proposals render as a card under the reply that links one
@@ -241,6 +255,8 @@
 		}
 		messages = [];
 		cut = null;
+		unsure = null;
+		unsettled = null;
 		viewingArchiveAt = null;
 		await loadArchives();
 	}
@@ -367,6 +383,9 @@
 	let tier = $state<'free' | 'pro' | null>(null);
 	let dailyLimit = $state<number>(TIER_LIMITS.free.dailyLimit);
 	let usedToday = $state(0);
+	/// False until the day's count has been read or the server has given it:
+	/// an unread count is not a full allowance (decisions § 3672).
+	let usageKnown = $state(false);
 	/// True once something authoritative has answered which tier this is —
 	/// the `is_pro` RPC, or the server on a send. Until then `dailyLimit` is
 	/// only the conservative seed above, so it must not be quoted as fact or
@@ -385,8 +404,9 @@
 	interface ContextSummary {
 		planName: string | null;
 		planWeeks: number | null;
-		runCount: number;
-		hrZonesLoaded: boolean;
+		/// Null when the runs or the settings could not be read.
+		runCount: number | null;
+		hrZonesLoaded: boolean | null;
 		weeklyGoalMetres: number | null;
 		/// The plan read failed: the strip says so instead of "No plan".
 		planReadFailed: boolean;
@@ -439,11 +459,10 @@
 		void loadShareCoaches();
 		openFailed = !(await loadThread(session.user.id));
 		await loadArchives();
-		const [usageRes, proRes] = await Promise.all([
-			supabase.rpc('get_coach_usage', { p_user_id: session.user.id }, { get: true }),
+		const [, proRes] = await Promise.all([
+			loadUsage(session.user.id),
 			supabase.rpc('is_pro', undefined, { get: true }),
 		]);
-		if (typeof usageRes.data === 'number') usedToday = usageRes.data;
 		if (proRes.error) {
 			// A failed lookup is not evidence of a free account. Treating it
 			// as one downgraded the badge to Free and, because the seeded
@@ -458,6 +477,16 @@
 
 		await loadContextSummary(session.user.id);
 		return !openFailed;
+	}
+
+	async function loadUsage(userId: string) {
+		const { data, error: err } = await supabase.rpc('get_coach_usage', { p_user_id: userId }, { get: true });
+		if (err || typeof data !== 'number') {
+			console.warn('[coach] usage read failed', err);
+			return;
+		}
+		usedToday = data;
+		usageKnown = true;
 	}
 
 	onMount(async () => {
@@ -541,31 +570,30 @@
 			planReadFailed = true;
 		}
 
-		let runCount = 0;
-		try {
-			const { count } = await supabase
-				.from(TABLES.runs)
-				.select('id', { count: 'exact', head: true })
-				.eq('user_id', userId);
-			runCount = Math.min(count ?? 0, runsLimit);
-		} catch (_) { /* noop */ }
+		const runs = await supabase
+			.from(TABLES.runs)
+			.select('id', { count: 'exact', head: true })
+			.eq('user_id', userId);
+		if (runs.error) console.warn('[coach] run count failed', runs.error);
+		const runCount = runs.error ? null : Math.min(runs.count ?? 0, runsLimit);
 
-		let hrZonesLoaded = false;
+		let hrZonesLoaded: boolean | null = null;
 		let weeklyGoalMetres: number | null = null;
-		try {
-			const { data: row } = await supabase
-				.from('user_settings')
-				.select('prefs')
-				.eq('user_id', userId)
-				.maybeSingle();
+		const { data: row, error: settingsErr } = await supabase
+			.from('user_settings')
+			.select('prefs')
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (settingsErr) {
+			console.warn('[coach] settings read failed', settingsErr);
+		} else {
 			const prefs = (row?.prefs ?? {}) as Record<string, unknown>;
 			const zones = prefs.hr_zones as Record<string, number> | undefined;
-			if (zones && [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5].every((z) => typeof z === 'number' && z > 0)) {
-				hrZonesLoaded = true;
-			}
+			hrZonesLoaded =
+				!!zones && [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5].every((z) => typeof z === 'number' && z > 0);
 			const goal = prefs.weekly_mileage_goal_m;
 			if (typeof goal === 'number' && goal > 0) weeklyGoalMetres = goal;
-		} catch (_) { /* noop */ }
+		}
 
 		contextSummary = { planName, planWeeks, runCount, hrZonesLoaded, weeklyGoalMetres, planReadFailed };
 	}
@@ -629,6 +657,10 @@
 
 	async function ask(text: string) {
 		if (unsure?.text === text && !(await wasNotSaved(unsure))) return;
+		if (isCutQuestion(messages, cut, text)) {
+			await retryAnswer(text);
+			return;
+		}
 		await runTurn({ mode: 'send', userText: text });
 	}
 
@@ -649,8 +681,10 @@
 		const saved = savedQuestionId(rows, q.known, q.text);
 		if (!saved) return true;
 		adoptRows(rows, here);
-		cut = { questionId: saved, partial: '' };
-		if (stillCut(messages, cut)) await runTurn({ mode: 'regenerate' });
+		const turnId = unsettled?.text === q.text ? unsettled.turnId : null;
+		cut = { questionId: saved, partial: '', turnId };
+		if (stillCut(messages, cut)) await runTurn({ mode: 'regenerate', turnId });
+		else unsettled = null;
 		return false;
 	}
 
@@ -661,8 +695,9 @@
 	}
 
 	/// Asks for the answer that stopped. The conversation is read first: the
-	/// server may have finished it after the connection dropped.
-	async function retryAnswer() {
+	/// server may have finished it after the connection dropped. `typed` is the
+	/// question when it was typed again: with the first one gone, it is sent.
+	async function retryAnswer(typed: string | null = null) {
 		const stopped = cut;
 		if (busy || openFailed || !stopped) return;
 		const here = shownIds();
@@ -672,17 +707,29 @@
 		busy = false;
 		if (!rows) {
 			error = t('coachChat.errorTransport');
+			if (typed != null) giveBack(typed);
 			return;
 		}
 		if (!rows.some((r) => r.id === stopped.questionId)) {
+			if (typed != null) {
+				adoptRows(rows, here);
+				cut = null;
+				unsettled = null;
+				await runTurn({ mode: 'send', userText: typed });
+				return;
+			}
 			error = t('coachChat.errorStaleThread');
 			return;
 		}
 		adoptRows(rows, here);
-		if (!stillCut(messages, stopped)) return;
+		if (!stillCut(messages, stopped)) {
+			unsettled = null;
+			if (typed != null && askedAfter(messages, stopped.questionId)) giveBack(typed);
+			return;
+		}
 		const last = messages[messages.length - 1];
-		if (last.role === 'assistant' && last.id) await regenerate(last.id);
-		else await runTurn({ mode: 'regenerate' });
+		if (last.role === 'assistant' && last.id) await regenerate(last.id, stopped.turnId);
+		else await runTurn({ mode: 'regenerate', turnId: stopped.turnId });
 	}
 
 	function shownIds(): Set<string> {
@@ -711,13 +758,13 @@
 		}
 	}
 
-	async function regenerate(assistantId: string) {
+	async function regenerate(assistantId: string, turnId: string | null = null) {
 		if (busy) return;
 		const idx = messages.findIndex((m) => m.id === assistantId);
 		if (idx === -1) return;
 		// Lop off the assistant bubble and any trailing messages locally;
 		// the server will mirror this with a delete and re-stream.
-		await runTurn({ mode: 'regenerate', anchorId: assistantId, keep: messages.slice(0, idx) });
+		await runTurn({ mode: 'regenerate', anchorId: assistantId, keep: messages.slice(0, idx), turnId });
 	}
 
 	function startEdit(userId: string, currentContent: string) {
@@ -750,6 +797,7 @@
 
 	interface Turn {
 		mode: CoachMode;
+		turnId: string;
 		text: string | null;
 		anchorId: string | null;
 		/// The conversation as it was, for a turn the server refused.
@@ -758,6 +806,12 @@
 		replyIdx: number;
 		started: boolean;
 		done: boolean;
+		/// The server has answered this id, so a retry needs another.
+		answered: boolean;
+	}
+
+	function retryId(turn: Turn): string | null {
+		return turn.answered ? null : turn.turnId;
 	}
 
 	/// The server stored nothing, so the conversation is as it was.
@@ -765,7 +819,7 @@
 		messages = [...turn.before, ...messages.slice(turn.replyIdx + 1)];
 		if (turn.text == null) {
 			const last = turn.before[turn.before.length - 1];
-			if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '' };
+			if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '', turnId: retryId(turn) };
 			return;
 		}
 		returnText(turn, turn.text);
@@ -789,7 +843,7 @@
 		if (!rows) {
 			if (live) {
 				messages = messages.filter((_, i) => i !== turn.replyIdx);
-				cut = { questionId: live, partial: '' };
+				cut = { questionId: live, partial: '', turnId: retryId(turn) };
 				return;
 			}
 			if (turn.text != null) unsure = { text: turn.text, known: turn.known };
@@ -798,6 +852,8 @@
 		}
 		const saved = live ?? (turn.text != null ? savedQuestionId(rows, turn.known, turn.text) : null);
 		adoptRows(rows, turn.known);
+		if (turn.answered) cut = null;
+		if (answerArrived(rows, turn.known)) unsettled = null;
 		if (turn.text != null && !saved) {
 			unsure = { text: turn.text, known: turn.known };
 			returnText(turn, turn.text);
@@ -805,18 +861,32 @@
 		}
 		if (saved) {
 			error = null;
-			cut = { questionId: saved, partial: '' };
+			cut = { questionId: saved, partial: '', turnId: retryId(turn) };
 			return;
 		}
 		const last = messages[messages.length - 1];
-		if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '' };
+		if (last?.role === 'user' && last.id) cut = { questionId: last.id, partial: '', turnId: retryId(turn) };
+	}
+
+	/// Another request has this question, so its answer is on its way and is
+	/// waited for. A retry is offered once it is overdue.
+	async function awaitAnswer(turn: Turn) {
+		const until = Date.now() + COACH_ANSWER_WAIT_MS;
+		while (!lifetime.aborted) {
+			const rows = await rereadThread();
+			if ((rows && answerArrived(rows, turn.known)) || Date.now() >= until) return;
+			await new Promise((resolve) => setTimeout(resolve, COACH_ANSWER_POLL_MS));
+		}
 	}
 
 	/// A stream that closed. One that did not finish leaves the question where
 	/// the server has it, or gives it back when the server does not.
 	async function settleStream(turn: Turn) {
 		const reply = messages[turn.replyIdx]?.content ?? '';
-		if (turn.done && reply) return;
+		if (turn.done && reply) {
+			unsettled = null;
+			return;
+		}
 		if (!turn.started) {
 			error = t('coachChat.errorTransport');
 			await recoverTurn(turn);
@@ -825,7 +895,7 @@
 		const question = messages[turn.replyIdx - 1];
 		if (!reply) messages = messages.filter((_, i) => i !== turn.replyIdx);
 		if (question?.role === 'user' && question.id) {
-			cut = { questionId: question.id, partial: reply };
+			cut = { questionId: question.id, partial: reply, turnId: turn.turnId };
 			return;
 		}
 		error = t('coachChat.errorStreamFailed');
@@ -840,6 +910,7 @@
 		userText?: string;
 		anchorId?: string;
 		keep?: Msg[];
+		turnId?: string | null;
 	}) {
 		busy = true;
 		error = null;
@@ -852,16 +923,26 @@
 			{ id: null, role: 'assistant', content: '' },
 		];
 		const assistantIdx = messages.length - 1;
+		const text = opts.userText ?? null;
+		const ask = {
+			text,
+			anchorId: opts.anchorId ?? null,
+			questionId: askedQuestionId(opts.keep ?? before, text),
+			planId,
+		};
 		const turn: Turn = {
 			mode: opts.mode,
-			text: opts.userText ?? null,
-			anchorId: opts.anchorId ?? null,
+			turnId: opts.turnId ?? repeatedTurnId(unsettled, ask) ?? crypto.randomUUID(),
+			text,
+			anchorId: ask.anchorId,
 			before,
 			known: new Set(before.flatMap((m) => (m.id ? [m.id] : []))),
 			replyIdx: assistantIdx,
 			started: false,
 			done: false,
+			answered: false,
 		};
+		unsettled = { ...ask, turnId: turn.turnId };
 		await scrollToBottom({ force: true });
 
 		try {
@@ -883,6 +964,7 @@
 					today: todayISO(),
 					mode: opts.mode,
 					anchor_message_id: opts.anchorId ?? null,
+					turn_id: turn.turnId,
 				});
 				return fetch('/api/coach', {
 					method: 'POST',
@@ -924,6 +1006,18 @@
 			const ct = res.headers.get('content-type') ?? '';
 			if (!res.ok || !ct.includes('event-stream')) {
 				const j = await res.json().catch(() => ({}));
+				if (turnInHand(res.status, j.code)) {
+					turn.answered = j.code === COACH_TURN_ANSWERED;
+					if (turn.answered) unsettled = null;
+					else await awaitAnswer(turn);
+					error = t('coachChat.errorUnavailable');
+					await recoverTurn(turn);
+					const seen = turn.answered
+						? answeredInView(messages, turn.known, turn.text)
+						: answerArrived(messages, turn.known);
+					if (seen) error = null;
+					return;
+				}
 				// Every status maps to catalogue copy: the server's `error` /
 				// `message` fields are English and are for logs, not readers.
 				if (res.status === 401) {
@@ -940,6 +1034,7 @@
 					error = t('coachChat.errorStaleThread');
 				} else if (res.status === 429) {
 					usedToday = j.used ?? dailyLimit;
+					usageKnown = true;
 					if (typeof j.tier === 'string') {
 						tier = j.tier;
 						tierKnown = true;
@@ -957,6 +1052,7 @@
 			usedToday++;
 			await readSse(res, turn);
 			await settleStream(turn);
+			if (!usageKnown && cachedUserId) await loadUsage(cachedUserId);
 		} catch (e) {
 			// Transport-layer failure (DNS, TLS, abort). Map to a
 			// user-actionable string; full detail goes to console for
@@ -1252,6 +1348,8 @@
 						if (draft.trim() === text) draft = '';
 						unsent = unsent.filter((u) => u !== text);
 					}
+					// A question asked after this one is a new one, whatever it says.
+					if (row.role === 'assistant') unsettled = null;
 					const at = liveRowIndex(messages, row);
 					if (at !== -1) {
 						const m = messages[at];
@@ -1442,7 +1540,7 @@
 								>
 									<span class="material-symbols" aria-hidden="true">monitor_heart</span>
 								</a>
-							{:else}
+							{:else if c.hrZonesLoaded === false}
 								<a
 									class="chip chip-muted chip-link"
 									href="/settings/training#heart-rate-zones"
@@ -1719,7 +1817,7 @@
 				{:else if tier === 'free'}
 					<span class="tier-badge tier-free">{t('coachChat.tierFree')}</span>
 				{/if}
-				{#if tierKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'} · {t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
+				{#if tierKnown && usageKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'} · {t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
 			</span>
 			{#if lastCache && (lastCache.read > 0 || lastCache.create > 0)}
 				<span class="cache-note">
@@ -1924,6 +2022,7 @@
 		line-height: 1.4;
 	}
 	.chat {
+		container-type: inline-size;
 		flex: 1;
 		display: flex;
 		flex-direction: column;
@@ -1947,6 +2046,17 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
+	}
+	/* A chat column too narrow for both gives the chips a row of their own;
+	   beside the title they were pushed past the edge and cut off. */
+	@container (max-width: 30rem) {
+		.header-row {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		header h3 {
+			flex-wrap: wrap;
+		}
 	}
 	header .sub {
 		color: var(--color-text-tertiary);

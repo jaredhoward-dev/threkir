@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
 import '../lib/plan_auto_adjust.dart';
+import '../lib/plan_bulk_ops.dart' show shiftIsoDate;
 import '../lib/plan_break.dart';
 
 Map<String, Object?> _state(String date, String kind, Object? metres) => {
@@ -61,12 +62,45 @@ AutoAdjustPause? _pause(Object? pref,
         offerShowing: showing,
         dismissedPref: pref);
 
+/// A plan that began before any pause here.
+const _underWay = PlanStart(
+    startIso: '2026-01-05',
+    todayIso: '2026-03-20',
+    trainingDaysIso: []);
+
+/// A plan of three sessions a week from [startIso], whose first day is a
+/// rest day, read on its first day unless [todayIso] says otherwise.
+PlanStart _startedOver(String startIso,
+    {String? todayIso,
+    List<String>? trainingDaysIso}) {
+  String day(int n) => shiftIsoDate(startIso, n);
+  return PlanStart(
+      startIso: startIso,
+      todayIso: todayIso ?? startIso,
+      trainingDaysIso: trainingDaysIso ?? [day(5), day(1), day(3), day(8)]);
+}
+
+List<String>? _back(PlanStart plan,
+    {AutoAdjustPause? resumed, AutoAdjustPause? kept}) {
+  final pause = planPauseForEngine(
+      dismissalLoaded: true,
+      offerShowing: false,
+      resumed: resumed,
+      answeredBreak: kept,
+      plan: plan);
+  return pause == null ? null : [pause.fromIso, pause.untilIso];
+}
+
+const _days28 = AutoAdjustPause(fromIso: '2026-02-01', untilIso: '2026-03-01');
+const _days27 = AutoAdjustPause(fromIso: '2026-02-02', untilIso: '2026-03-01');
+
 AutoAdjustPause? _enginePause(Object? pref, AutoAdjustPause? resumed) =>
     planPauseForEngine(
         dismissalLoaded: true,
         offerShowing: false,
         resumed: resumed,
-        answeredBreak: _pause(pref));
+        answeredBreak: _pause(pref),
+        plan: _underWay);
 
 void main() {
   final now = DateTime.utc(2026, 3, 20, 9);
@@ -607,7 +641,8 @@ void main() {
             dismissalLoaded: loaded,
             offerShowing: showing,
             resumed: r,
-            answeredBreak: k);
+            answeredBreak: k,
+            plan: _underWay);
     expect(pick(resumed, kept), same(resumed));
     expect(pick(kept, resumed), same(resumed),
         reason: 'a break kept after the resume is the later pause');
@@ -618,5 +653,113 @@ void main() {
     expect(pick(null, null), isNull);
     expect(pick(resumed, kept, showing: true), isNull);
     expect(pick(resumed, kept, loaded: false), isNull);
+  });
+
+  test(
+      'a plan started over after 28 days away is back on its first session', () {
+    for (final start in ['2026-03-01', '2026-03-09', '2026-04-20']) {
+      final back = ['2026-02-01', shiftIsoDate(start, 1)];
+      expect(_back(_startedOver(start), resumed: _days28), back);
+    }
+  });
+
+  test(
+      'a kept break counts for a plan under way, and through the plan row once '
+      'it is started over', () {
+    for (final kept in [_days27, _days28]) {
+      expect(_back(_startedOver('2026-03-01'), kept: kept), isNull);
+    }
+    expect(_back(_startedOver('2026-02-28'), kept: _days27),
+        ['2026-02-02', '2026-03-01']);
+    expect(_back(_startedOver('2026-02-28'), kept: _days28),
+        ['2026-02-01', '2026-03-01']);
+  });
+
+  test('a resume the plan row still holds is kept as it is under 28 days', () {
+    expect(_back(_startedOver('2026-03-01'), resumed: _days27),
+        ['2026-02-02', '2026-03-01']);
+    expect(_back(_startedOver('2026-02-28'), resumed: _days28),
+        ['2026-02-01', '2026-03-01']);
+  });
+
+  test(
+      'the return after a start weeks away waits for the week before its '
+      'first session', () {
+    List<String>? read(String today) =>
+        _back(_startedOver('2026-03-30', todayIso: today), resumed: _days28);
+    const back = ['2026-02-01', '2026-03-31'];
+    expect(read('2026-03-23'), isNull);
+    expect(read('2026-03-24'), back);
+    expect(read('2026-04-02'), back);
+  });
+
+  test(
+      'the server is asked about a pause while its week back is ahead or under '
+      'way', () {
+    expect(pauseInReach(null, '2026-03-01'), isFalse);
+    expect(pauseInReach(_days28, '2026-02-20'), isTrue);
+    expect(pauseInReach(_days28, '2026-03-07'), isTrue);
+    expect(pauseInReach(_days28, '2026-03-08'), isFalse);
+  });
+
+  test('a spent layoff does not cancel a break kept since', () async {
+    const kept = AutoAdjustPause(fromIso: '2026-06-01', untilIso: '2026-06-10');
+    AutoAdjustPause? choose(AutoAdjustPause? resumed) => planPauseForEngine(
+          dismissalLoaded: true,
+          offerShowing: false,
+          resumed: resumed,
+          answeredBreak: kept,
+          plan: const PlanStart(
+            startIso: '2026-03-01',
+            todayIso: '2026-06-10',
+            trainingDaysIso: ['2026-03-01'],
+          ),
+        );
+    final back = await returnForEngine(
+      pause: choose(_days28),
+      pauseIfSpent: choose(null),
+      todayIso: '2026-06-10',
+      ask: () async => const PlanReturnState(spent: true, easedIds: {'w1'}),
+      onError: (e) => fail('$e'),
+    );
+    expect(back.pause?.untilIso, '2026-06-10');
+    expect(back.easeReturn, isTrue);
+    expect(back.easedIds, {'w1'});
+  });
+
+  test('a server that does not answer stops the easing and nothing else',
+      () async {
+    final errors = <Object>[];
+    Future<EngineReturn> on(String today) => returnForEngine(
+          pause: _days28,
+          pauseIfSpent: null,
+          todayIso: today,
+          ask: () async => throw Exception('not deployed'),
+          onError: errors.add,
+        );
+    final back = await on('2026-03-01');
+    expect(back.pause, same(_days28));
+    expect(back.easeReturn, isFalse);
+    expect(errors, hasLength(1));
+    expect((await on('2026-03-08')).easeReturn, isTrue);
+    expect(errors, hasLength(1), reason: 'out of reach is not asked about');
+  });
+
+  test(
+      'a resume and a kept break of one layoff give a plan started over one '
+      'return', () {
+    expect(
+        _back(_startedOver('2026-03-09'),
+            resumed: _days28,
+            kept: const AutoAdjustPause(
+                fromIso: '2026-01-30', untilIso: '2026-03-03')),
+        ['2026-02-01', '2026-03-10']);
+  });
+
+  test('a plan started over with no session left has nothing to ease', () {
+    expect(
+        _back(_startedOver('2026-03-09', trainingDaysIso: ['2026-03-02']),
+            resumed: _days28),
+        isNull);
   });
 }

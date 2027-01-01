@@ -434,6 +434,7 @@ Athlete (web)                     Supabase                              Coach (w
                                                                             PlanChangeRequestCard:
                                                                               before = plan rows now
                                                                               after  = stored change
+                                      plan_change_request_warnings ◄──────── load warnings, graded on the plan as it is
                                       decide_plan_change ◄───────────────── Approve (ticked lines) / Decline + note
                                         approve → private.apply_plan_edit_changes(athlete, …)
                                       notification plan_change_decision

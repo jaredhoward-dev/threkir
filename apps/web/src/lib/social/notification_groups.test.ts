@@ -263,6 +263,26 @@ test('groupNotifications: plan adjustment notices collapse per plan, apart from 
 	);
 });
 
+test('groupNotifications: weeks put back collapse per plan, apart from the adjustments', () => {
+	const groups = groupNotifications(
+		[
+			n({ id: 'r1', kind: 'plan_adjustment_reverted', plan_id: 'p1', created_at: ago(1000) }),
+			n({ id: 'a1', kind: 'plan_adjusted', plan_id: 'p1', created_at: ago(2000) }),
+			n({ id: 'r2', kind: 'plan_adjustment_reverted', plan_id: 'p1', created_at: ago(3000) }),
+			n({ id: 'r3', kind: 'plan_adjustment_reverted', plan_id: 'p2', created_at: ago(4000) }),
+		],
+		NOW,
+	);
+	assert.deepEqual(
+		groups.map((g) => [g.lead.id, g.otherCount]),
+		[
+			['r1', 1],
+			['a1', 0],
+			['r3', 0],
+		],
+	);
+});
+
 test('groupNotifications: join requests collapse per club, edits per event, deleted-event cancels never', () => {
 	const groups = groupNotifications(
 		[

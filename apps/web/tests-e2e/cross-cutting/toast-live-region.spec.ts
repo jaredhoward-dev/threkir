@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
-import { browserDate } from '../fixtures/dates';
+import { SEEDED_RUNS_YEAR } from '../fixtures/seeded-data';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -20,10 +20,6 @@ import { USER_A } from '../fixtures/users';
  * turns every `getByText('<toast text>')` in the suite into a strict-mode
  * violation — so the announcer and the toast are one element, not two.
  */
-
-// The browser is pinned to UTC while the runner is not, so the recap year has
-// to be read off the browser's calendar (decisions § 728).
-const CURRENT_YEAR = browserDate().slice(0, 4);
 
 test.describe('toast live regions', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -54,8 +50,8 @@ test.describe('toast live regions', () => {
 			})
 		);
 
-		await page.goto(`/recap/${CURRENT_YEAR}`);
-		await expect(page.getByText(`My ${CURRENT_YEAR} in running`).first()).toBeVisible({
+		await page.goto(`/recap/${SEEDED_RUNS_YEAR}`);
+		await expect(page.getByText(`My ${SEEDED_RUNS_YEAR} in running`).first()).toBeVisible({
 			timeout: 10_000
 		});
 

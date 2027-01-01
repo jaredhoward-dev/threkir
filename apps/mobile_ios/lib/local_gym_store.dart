@@ -874,7 +874,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   /// What the unsent work in [mine] is an edit of, now that [held] is there.
   /// Null for one of an older app version that kept no record of it.
-  static ({GymWorkoutCopy base, bool unsure})? _baseOf(
+  static ({GymWorkoutCopy? base, bool unsure})? _baseOf(
     StoredGymWorkout mine,
     GymWorkoutCopy held,
   ) {
@@ -1334,12 +1334,28 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       final held = (await api.saveGymWorkoutEdit(first.id, seen: null)).copy;
       if (held != null) return _pushRestored(api, first, held);
     }
-    // Sent before as it stands, or by an app version that kept no record of
-    // what it sent, where this one alone would be taken for the one stored.
-    if (earlier.any((c) => c.version == _stampOf(first)) ||
-        (earlier.isEmpty &&
-            !restoring &&
-            (first.editedSinceSent || first.base != null))) {
+    // Sent before as it stands: the same save again.
+    final again =
+        earlier.where((c) => c.version == _stampOf(first)).firstOrNull;
+    if (again != null) {
+      try {
+        return await _pushCreate(api, first, earlier, saveId: again.saveId);
+      } on PostgrestException catch (e) {
+        if (again.saveId == null || e.code != _noSuchFunction) rethrow;
+        final creates = [
+          for (final c in earlier) identical(c, again) ? c.sentAs(null) : c,
+        ];
+        final noted = await _noteCreates(first, creates);
+        if (noted == null) return;
+        await _pushCreate(api, noted, creates);
+        return markSynced(noted);
+      }
+    }
+    // By an app version that kept no record of what it sent, where this one
+    // alone would be taken for the one stored.
+    if (earlier.isEmpty &&
+        !restoring &&
+        (first.editedSinceSent || first.base != null)) {
       return _pushCreate(api, first, earlier);
     }
     // One sent before has no answer: with no signal this read fails, so no
@@ -1348,11 +1364,34 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       final held = (await api.saveGymWorkoutEdit(first.id, seen: null)).copy;
       if (held != null) return _pushEdit(api, first, first.notice);
     }
-    final noted = await _noteCreate(first);
-    if (noted == null) return;
-    await _pushCreate(api, noted, earlier, restoring: restoring);
-    await markSynced(noted);
+    var mine = first;
+    // A backup's copy may go in by its row alone, which notes no id.
+    for (final saveId in [if (!restoring) OfflineSyncStore.newUuid(), null]) {
+      final noted = await _noteCreates(mine, [
+        ...earlier,
+        GymWorkoutCopy(
+          row: mine.row,
+          sets: mine.sets,
+          version: _stampOf(mine),
+          saveId: saveId,
+        ),
+      ]);
+      if (noted == null) return;
+      mine = noted;
+      try {
+        await _pushCreate(api, mine, earlier,
+            restoring: restoring, saveId: saveId);
+      } on PostgrestException catch (e) {
+        // A database that notes no first save refused this one unread, so it
+        // goes again as one nobody can ask about.
+        if (saveId == null || e.code != _noSuchFunction) rethrow;
+        continue;
+      }
+      return markSynced(mine);
+    }
   }
+
+  static const _noSuchFunction = 'PGRST202';
 
   /// [first] came from a backup and the account has it, as [held]. Its sets go
   /// up only when the account has none at that very version; at a later one they
@@ -1390,17 +1429,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return _settle(first, now, first.notice);
   }
 
-  /// Stores that [mine] is about to go as a first save. An edit made here
-  /// meanwhile stays; null when it was deleted here or the account left.
-  Future<StoredGymWorkout?> _noteCreate(StoredGymWorkout mine) async {
-    final creates = [
-      ...mine.creates,
-      GymWorkoutCopy(
-        row: mine.row,
-        sets: mine.sets,
-        version: _stampOf(mine),
-      ),
-    ];
+  /// Stores that [mine] is about to go as a first save, the last of [creates].
+  /// An edit made here meanwhile stays; null when it was deleted here or the
+  /// account left.
+  Future<StoredGymWorkout?> _noteCreates(
+    StoredGymWorkout mine,
+    List<GymWorkoutCopy> creates,
+  ) async {
     final asSent = mine._with(creates: creates, notice: mine.notice);
     final stored = await changeRow(mine.id, (existing) {
       if (existing == null || existing.isTombstone) return null;
@@ -1421,12 +1456,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     StoredGymWorkout stored,
     List<GymWorkoutCopy> earlier, {
     bool restoring = false,
+    String? saveId,
   }) async {
     final GymWorkoutRow landed;
     try {
       landed = restoring
           ? await _createRestored(api, stored)
-          : await _create(api, stored);
+          : await _create(api, stored, saveId: saveId);
     } on GymWorkoutInTrashException {
       if (!stored.editedSinceSent) {
         // The first save may have been cut short before its sets, which the
@@ -1442,9 +1478,36 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (!await api.restoreTrashedGymWorkout(stored.id)) rethrow;
       return _pushEdit(api, stored, GymWorkoutNotice.broughtBack,
           creates: earlier);
+    } on GymWorkoutNotSavedException {
+      // Discarded elsewhere with no copy kept: only what was logged here since
+      // the first save went out is a reason to bring it back. It stays one when
+      // this version was sent before and the signal dropped.
+      if (restoring ||
+          !stored.editedSinceSent ||
+          (earlier.isNotEmpty &&
+              earlier.first.version == _stampOf(stored))) {
+        rethrow;
+      }
+      return _pushEdit(api, stored, GymWorkoutNotice.broughtBack,
+          creates: earlier);
     }
     final version = landed.lastModifiedAt;
-    if (version.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    if (version.isAtSameMomentAs(stored.lastModifiedAt)) {
+      // An app from before save ids was cut short between the workout and its
+      // sets. One whose sets were taken away since has another version.
+      if (saveId != null && landed.setCount == 0 && stored.sets.isNotEmpty) {
+        final answer = await fillGymSets(api, stored.id,
+            version: _stampOf(stored), sets: stored.sets);
+        return _settle(
+          stored,
+          answer.copy ??
+              (throw StateError(
+                  'gym workout ${stored.id} was deleted meanwhile')),
+          stored.notice,
+        );
+      }
+      return;
+    }
     // Still the version first made here: an edit kept by an app version that
     // did not record it.
     final asMade = parseServerTimestamp(stored.row['created_at']);
@@ -1455,6 +1518,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     await _takeAccountCopy(api, stored);
   }
 
+  /// For a backup's copy, and for an edit of a workout deleted elsewhere.
   /// Refused with nothing in Recently deleted to say why, the row goes the way
   /// a restore made signed in sends it, and the first save then finds it there
   /// and gives it its sets.
@@ -1469,7 +1533,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
   }
 
-  static Future<GymWorkoutRow> _create(ApiClient api, StoredGymWorkout stored) =>
+  static Future<GymWorkoutRow> _create(
+    ApiClient api,
+    StoredGymWorkout stored, {
+    String? saveId,
+  }) =>
       api.createGymWorkout(
         id: stored.id,
         title: stored.row['title'] as String?,
@@ -1480,6 +1548,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         lastModifiedAt: stored.lastModifiedAt,
         metadata: _metadataOf(stored),
         sets: _mapsToSets(stored.sets),
+        saveId: saveId,
       );
 
   @override
@@ -1566,7 +1635,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     for (var tries = 0; tries < 8; tries++) {
       if (held == null) {
         final read = await api.saveGymWorkoutEdit(stored.id,
-            seen: null, unanswered: idsOf(mine.sent));
+            seen: null, unanswered: idsOf([...made, ...mine.sent]));
         held = read.copy;
         landed = read.landed;
         if (held != null) takesIds = landed != null;
@@ -1577,7 +1646,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           }
           notice = GymWorkoutNotice.broughtBack;
           if (await api.restoreTrashedGymWorkout(stored.id)) continue;
-          final made = await _create(api, mine);
+          // Discarded there within the hour, its id refuses a first save: this
+          // edit is wanted all the same.
+          final made = await _createRestored(api, mine);
           return _settle(
             mine,
             GymWorkoutCopy(
@@ -1598,7 +1669,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           made.isNotEmpty ||
           !_sameVersion(base, held)) {
         final before = made.isNotEmpty
-            ? landedGymCreate(sent: made, held: held)
+            ? landedGymCreate(sent: made, held: held, landed: landed)
             : base == null
                 ? null
                 : sentGymBase(
@@ -1634,7 +1705,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         } on PostgrestException catch (e) {
           // A database that notes no ids refused this one unread, so it goes
           // again as a save nobody can ask about.
-          if (saveId == null || e.code != 'PGRST202') rethrow;
+          if (saveId == null || e.code != _noSuchFunction) rethrow;
           takesIds = false;
         }
       }
@@ -1776,12 +1847,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// finished workout: what the runner threw away was the unfinished copy. So
   /// does one remembered over a sign-out ([carryOutDiscards]) and carried on
   /// elsewhere before this reached the account.
+  ///
+  /// One still open goes for good through [ApiClient.discardGymSession], so a
+  /// first save of it still on its way is refused (decisions § 3658).
   @override
   Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
     final owner = OfflineSyncStore.currentUserIdProvider?.call();
-    if (isOpenGymSession(stored.row['metadata'])) {
+    final id = stored.id;
+    final open = isOpenGymSession(stored.row['metadata']);
+    if (open) {
       final held =
-          (await api.saveGymWorkoutEdit(stored.id, seen: null)).copy;
+          (await api.saveGymWorkoutEdit(id, seen: null)).copy;
       final asOf = owner == null
           ? null
           : (await GymDiscardsOwed.load(owner))[stored.id];
@@ -1810,7 +1886,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         DeletedItemKind.gymWorkout,
         stored.id,
         promise: deletePromiseOf(stored.id),
-        permanently: () => api.deleteGymWorkout(stored.id),
+        permanently: () => open ? api.discardGymSession(id) : api.deleteGymWorkout(id),
       ),
     );
     // Now, or one restored from Recently deleted would be deleted again.

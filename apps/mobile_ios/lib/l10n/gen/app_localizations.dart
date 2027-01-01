@@ -587,6 +587,12 @@ abstract class AppLocalizations {
   /// **'This backup was made by a newer version of the app. Update the app, then restore it.'**
   String get importRefusedBackupTooNew;
 
+  /// Error detail inside an import-failed or restore-failed status when a file inside the chosen ZIP or KMZ unpacks to more than the app can read
+  ///
+  /// In en, this message translates to:
+  /// **'Part of this file is too large to open.'**
+  String get importRefusedFileTooLarge;
+
   /// Status while restoring from a full-backup ZIP
   ///
   /// In en, this message translates to:
@@ -4913,11 +4919,17 @@ abstract class AppLocalizations {
   /// **'GPS ready, accurate to within {accuracy}'**
   String runPreRunGpsReadyA11y(String accuracy);
 
-  /// Idle Run page: the map preview's tiles all failed to load; recording does not depend on the map
+  /// Idle Run page, title of the message in the map's place when its tiles cannot be read
   ///
   /// In en, this message translates to:
-  /// **'The map couldn\'t load. Recording still works without it.'**
-  String get runPreRunMapFailed;
+  /// **'The map couldn\'t load'**
+  String get runPreRunMapFailedTitle;
+
+  /// Idle Run page, one line under runPreRunMapFailedTitle: the run records without the map. A Try again button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording still works without it.'**
+  String get runPreRunMapFailedBody;
 
   /// Idle Run page: button that reloads the map preview after it failed
   ///
@@ -9487,6 +9499,12 @@ abstract class AppLocalizations {
   /// **'A plan you assigned to {name} adjusted itself after missed training'**
   String profileNotifPlanAdjusted(String name);
 
+  /// Notification text for a coach when the athlete used Keep the original week on a plan the coach assigned, after the coach had read that the plan adjusted itself. Some workouts may not have gone back, so the text does not say that they all did
+  ///
+  /// In en, this message translates to:
+  /// **'{name} chose to keep the original week on a plan you assigned'**
+  String profileNotifPlanAdjustmentReverted(String name);
+
   /// Notification text for a coach whose athlete suggested a change to a plan the coach assigned
   ///
   /// In en, this message translates to:
@@ -9702,6 +9720,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get planChangeRetry;
+
+  /// Heading over the load warnings a coach reads before approving a suggested plan change
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings if you approve all of this:'**
+  String get planChangeWarnTitle;
+
+  /// Heading over the load warnings when some days of the change are done or past and must be unticked first
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings if you approve the rest:'**
+  String get planChangeWarnTitleRest;
+
+  /// Over the load warnings: some days of a suggested plan change are done or past, so the coach has to untick them
+  ///
+  /// In en, this message translates to:
+  /// **'Some of these days are done or past, so they can\'t change. Untick them to approve the rest.'**
+  String get planChangeWarnLeftOut;
+
+  /// A plan week that would be at least 1.5 times the recent weekly average
+  ///
+  /// In en, this message translates to:
+  /// **'The week from {date} would be at least 1.5 times the average of the weeks before it, above the level Threkir treats as safe.'**
+  String planChangeWarnWeekHigh(String date);
+
+  /// A plan week that would be 1.3 to 1.5 times the recent weekly average
+  ///
+  /// In en, this message translates to:
+  /// **'The week from {date} would be a big step up: 1.3 to 1.5 times the average of the weeks before it.'**
+  String planChangeWarnWeekElevated(String date);
+
+  /// A plan week a race would take well above the recent weekly average
+  ///
+  /// In en, this message translates to:
+  /// **'With this race, the week from {date} would be well above the average of the weeks before it.'**
+  String planChangeWarnRaceWeek(String date);
+
+  /// More running on a day in the easier days before or after a race
+  ///
+  /// In en, this message translates to:
+  /// **'{date} is in the easier days around a race, and this adds running there.'**
+  String planChangeWarnNearRace(String date);
+
+  /// Two hard sessions on consecutive days
+  ///
+  /// In en, this message translates to:
+  /// **'Two hard sessions would land on back-to-back days ({first} and {second}).'**
+  String planChangeWarnHardDays(String first, String second);
+
+  /// Too few recent runs to grade the change
+  ///
+  /// In en, this message translates to:
+  /// **'There is too little recent running in Threkir to say whether this is a safe amount.'**
+  String get planChangeWarnHistoryShort;
+
+  /// A warning whose code this app version does not know
+  ///
+  /// In en, this message translates to:
+  /// **'There is a warning this version of Threkir can\'t show.'**
+  String get planChangeWarnOther;
+
+  /// The load check of a suggested plan change could not be made
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the training load of this change, so no warnings are shown.'**
+  String get planChangeWarnUnchecked;
 
   /// Notification inbox line for the morning reminder that today has a workout on the runner's active training plan
   ///
@@ -36635,13 +36719,13 @@ abstract class AppLocalizations {
   /// Banner after Keep the original week put back only some of the changed runs: how many went back, out of how many the adjustment changed
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are already done or have changed.'**
+  /// **'{total, plural, =1{{restored} of 1 run went back.} other{{restored} of {total} runs went back.}} The others are done, skipped, changed or in the past.'**
   String planAdjustKeptSome(int restored, int total);
 
   /// Banner after Keep the original week found nothing it could put back
   ///
   /// In en, this message translates to:
-  /// **'Nothing could be put back. Those runs are already done or have changed.'**
+  /// **'Nothing could be put back. Those runs are done, skipped, changed or in the past.'**
   String get planAdjustKeptNone;
 
   /// On the plan adjustment card of a plan a coach assigned, while that coach is still linked: the coach is notified of the change and can read it
@@ -44655,29 +44739,23 @@ abstract class AppLocalizations {
   /// **'Change, add or delete anything other than what is listed under “It can change”'**
   String get connectedAppsCannotChange;
 
-  /// Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.
+  /// Idle Run page, the line under a park course's name in the row offering it: how far its start line is from the runner, formatted with its unit. Short.
   ///
   /// In en, this message translates to:
-  /// **'{name} · {distance}'**
-  String runNearbyCourseLabel(String name, String distance);
+  /// **'Starts {distance} from you'**
+  String runNearbyCourseStart(String distance);
 
-  /// Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name.
+  /// Idle Run page, the action at the end of the row offering a course: follows that course for the next run. Very short: it shares the row with the course's name.
   ///
   /// In en, this message translates to:
   /// **'Run it'**
   String get runNearbyCourseRun;
 
-  /// Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.
+  /// Screen reader label of the idle Run page's row offering a course, a button: the course it attaches and how far its start line is.
   ///
   /// In en, this message translates to:
   /// **'Run {name}. Its start is {distance} away.'**
   String runNearbyCourseA11y(String name, String distance);
-
-  /// Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · {event}'**
-  String runGroupRunCourseLabel(String name, String event);
 
   /// Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.
   ///
@@ -44697,19 +44775,19 @@ abstract class AppLocalizations {
   /// **'Choose a course'**
   String get runCourseOffersTitle;
 
-  /// Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.
+  /// Idle Run page, the row above the map when two or more park courses start where the runner stands; it opens a list to choose from.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} course} other{{count} courses}}'**
   String runNearbyCoursesCount(int count);
 
-  /// Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.
+  /// Screen reader label of the idle Run page's row of nearby courses, a button that opens a list of the courses starting where the runner stands.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.'**
   String runNearbyCoursesA11y(int count);
 
-  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip.
+  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's row.
   ///
   /// In en, this message translates to:
   /// **'Courses starting here'**
@@ -44939,7 +45017,7 @@ abstract class AppLocalizations {
   /// Description under End session in the player's menu
   ///
   /// In en, this message translates to:
-  /// **'Save what you have done, or discard it.'**
+  /// **'Save, stop for now, or discard.'**
   String get sessionRunEndHint;
 
   /// Main choice when a session is ended early: opens its summary
@@ -44953,6 +45031,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep going'**
   String get sessionRunKeepGoing;
+
+  /// Button beside a movement on the session summary that was skipped or not reached: do it now, before saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Do it now'**
+  String get sessionRunDoNow;
+
+  /// The same button for a movement partly done (one side, some rounds): do only what is left of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish it'**
+  String get sessionRunFinishIt;
+
+  /// Leaves a movement being done again from the session summary, back to the summary. Button name and menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to summary'**
+  String get sessionRunBackToSummary;
+
+  /// Under the menu item sessionRunBackToSummary: nothing done is lost.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have done is kept.'**
+  String get sessionRunBackToSummaryHint;
+
+  /// Choice in the End session? dialog: close the player and carry on later. Quoted in sessionRunStopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop for now'**
+  String get sessionRunStopForNow;
+
+  /// In the End session? dialog: what Stop for now keeps, where and for how long. Quotes sessionRunStopForNow.
+  ///
+  /// In en, this message translates to:
+  /// **'“Stop for now” keeps what you have done and your place on this phone for 12 hours, unless you start another session or sign out.'**
+  String get sessionRunStopBody;
+
+  /// The phone could not store the session, so Stop for now left it open.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t keep your place on this phone, so the session is still open.'**
+  String get sessionRunStopFailed;
 
   /// Shown when a session is ended before any movement was done
   ///

@@ -24,6 +24,10 @@ import 'pump_until.dart';
 
 const _uid = 'owner-uuid';
 
+const _tempoSteps = {
+  'steady': {'distance_m': 8000, 'pace_sec_per_km': 300},
+};
+
 /// A Wednesday; the long run of the Sunday before was missed.
 final DateTime _today = DateTime(2026, 3, 11);
 final DateTime _start = DateTime(2026, 2, 23);
@@ -102,6 +106,7 @@ class _Training extends TrainingService {
           scheduledDate: DateTime(2026, 3, 12),
           kind: 'tempo',
           targetDistanceM: 8000,
+          structure: _tempoSteps,
           manuallyCompleted: false,
         ),
         PlanWorkoutRow(
@@ -185,6 +190,16 @@ class _Api implements PlanAdjustmentsApi {
   Future<List<PlanAdjustmentRecord>> recent(
           String planId, DateTime? since) async =>
       List.of(rows);
+
+  /// Null is a server that does not answer.
+  PlanReturnState? back = const PlanReturnState(spent: false, easedIds: {});
+  int returnReads = 0;
+
+  @override
+  Future<PlanReturnState> returnState(String planId) async {
+    returnReads++;
+    return back ?? (throw Exception('offline'));
+  }
 
   @override
   Future<String?> apply(String planId, AutoAdjustResult result) async {
@@ -601,7 +616,8 @@ void main() {
         findsNothing);
   });
 
-  testWidgets('the engine is given the handled keys and the answered misses',
+  testWidgets(
+      'the engine is given the handled keys, the answered misses and the steps',
       (tester) async {
     final api = _Api()
       ..rows.add(PlanAdjustmentRecord(
@@ -620,6 +636,7 @@ void main() {
 
     expect(p.inputs.last.handledKeys, {'missed_session:plan-1:w0'});
     expect(p.inputs.last.answeredIds, {'missed'});
+    expect(p.inputs.last.structures['tempo'], _tempoSteps);
   });
 
   testWidgets(
@@ -636,6 +653,57 @@ void main() {
 
     expect(p.inputs.last.pause?.fromIso, '2026-02-24');
     expect(p.inputs.last.pause?.untilIso, '2026-03-05');
+  });
+
+  testWidgets(
+      'a plan that starts after a layoff gives the engine its first session',
+      (tester) async {
+    final api = _Api();
+    final p = await _pump(tester, api, pro: false, lastPause: (
+      startedAt: DateTime(2026, 1, 10, 9),
+      endedAt: DateTime(2026, 2, 20, 18),
+    ));
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.pause?.fromIso, '2026-01-10');
+    expect(p.inputs.last.pause?.untilIso, '2026-03-06');
+  });
+
+  testWidgets(
+      'the server, not the runs on the phone, says a layoff is spent and what '
+      'was eased', (tester) async {
+    final lastPause = (
+      startedAt: DateTime(2026, 1, 10, 9),
+      endedAt: DateTime(2026, 2, 20, 18),
+    );
+    final api = _Api()
+      ..back = const PlanReturnState(spent: true, easedIds: {'easy'});
+    final p = await _pump(tester, api, pro: false, lastPause: lastPause);
+    await pumpUntil(tester, () => p.inputs.isNotEmpty,
+        describe: 'the engine to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.pause, isNull);
+    expect(p.inputs.last.easedIds, {'easy'});
+  });
+
+  testWidgets(
+      'a server that cannot say stops the easing, not the other adjustments',
+      (tester) async {
+    final api = _Api()..back = null;
+    final p = await _pump(tester, api, pro: true, lastPause: (
+      startedAt: DateTime(2026, 1, 10, 9),
+      endedAt: DateTime(2026, 2, 20, 18),
+    ));
+    await pumpUntil(tester, () => api.returnReads > 0,
+        describe: 'the server to be asked');
+    await _settle(tester);
+
+    expect(p.inputs.last.easeReturn, isFalse);
+    expect(p.inputs.last.pause?.untilIso, '2026-03-06');
+    expect(api.applyCalls, greaterThan(0));
   });
 
   testWidgets('a plan never resumed gives the engine no pause', (tester) async {
@@ -728,7 +796,7 @@ void main() {
 
     expect(find.text(p.l10n.planAdjustKeptSome(1, 2)), findsOneWidget);
     expect(p.l10n.planAdjustKeptSome(1, 2),
-        '1 of 2 runs went back. The others are already done or have changed.');
+        '1 of 2 runs went back. The others are done, skipped, changed or in the past.');
     expect(find.text(p.l10n.planAdjustKept), findsNothing);
     await tester.pump(const Duration(seconds: 6));
   });

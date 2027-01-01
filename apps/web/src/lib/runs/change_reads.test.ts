@@ -10,7 +10,8 @@ import {
 	type ChangeReadsOptions,
 	landRead,
 	ReadOrder,
-	readsInTurn
+	readsInTurn,
+	ToldAbout
 } from './change_reads';
 
 /// A clock moved by hand, and a tab that can be hidden.
@@ -200,10 +201,11 @@ function resultsPage() {
 				await new Promise<void>((done, fail) => b.asked.push({ at: 0, answer: done, fail }));
 				if (!order.lands('results', turn)) return;
 				page.rows = answer ?? page.rows;
-				page.stale = page.failed = false;
+				page.failed = false;
+				if (order.clears('results', turn)) page.stale = false;
 			},
-			onFail: (_, lands) => {
-				if (lands('results')) page.stale = true;
+			onFail: (_, turn) => {
+				if (turn.fails('results')) page.stale = true;
 			}
 		})
 	);
@@ -219,15 +221,14 @@ function resultsPage() {
 		beginReload(o: { tellResults?: boolean } = {}) {
 			const turn = order.begin();
 			return (rows: string | null) =>
-				landRead(order.lands('results', turn), rows === null ? null : { value: rows }, {
+				landRead(order.at(turn), 'results', rows === null ? null : { value: rows }, {
 					read: (value) => {
 						page.rows = value;
-						page.stale = page.failed = false;
+						page.failed = false;
 					},
-					failed: () => {
-						page.failed = true;
-						if (o.tellResults) page.stale = true;
-					}
+					clear: () => (page.stale = false),
+					failed: () => (page.failed = true),
+					tell: o.tellResults ? () => (page.stale = true) : undefined
 				});
 		}
 	};
@@ -272,8 +273,10 @@ test('an older success does not clear a newer told failure', async () => {
 	p.asked[0].fail(new Error('offline'));
 	await p.settle();
 	assert.equal(p.page.stale, true);
-	assert.equal(reload('older'), 'late');
-	assert.deepEqual(p.page, { rows: 'first', stale: true, failed: false });
+	assert.equal(reload('older'), 'read');
+	assert.deepEqual(p.page, { rows: 'older', stale: true, failed: false }, 'its rows go up under the message');
+	assert.equal(p.beginReload()('newer'), 'read');
+	assert.deepEqual(p.page, { rows: 'newer', stale: false, failed: false });
 });
 
 test('an older read behind realtime does not clear a newer told failure either', async () => {
@@ -284,7 +287,7 @@ test('an older read behind realtime does not clear a newer told failure either',
 	assert.equal(retry(null), 'failed');
 	p.answerWith('older');
 	await p.settle();
-	assert.deepEqual(p.page, { rows: 'first', stale: true, failed: true });
+	assert.deepEqual(p.page, { rows: 'older', stale: true, failed: false });
 });
 
 test('Retry reports the outcome of its own read only', async () => {
@@ -297,8 +300,8 @@ test('Retry reports the outcome of its own read only', async () => {
 	const readLate = resultsPage();
 	retry = readLate.beginReload({ tellResults: true });
 	assert.equal(readLate.beginReload({ tellResults: true })(null), 'failed');
-	assert.equal(retry('older'), 'late');
-	assert.deepEqual(readLate.page, { rows: 'first', stale: true, failed: true }, 'a success a newer failure has answered');
+	assert.equal(retry('older'), 'read');
+	assert.deepEqual(readLate.page, { rows: 'older', stale: true, failed: false }, 'a newer failure stays told over its rows');
 
 	const own = resultsPage();
 	own.page.failed = true;
@@ -314,4 +317,30 @@ test('a reload that is not a Retry marks its failed read without raising the mes
 	const p = resultsPage();
 	assert.equal(p.beginReload()(null), 'failed');
 	assert.deepEqual(p.page, { rows: 'first', stale: false, failed: true });
+});
+
+test('a failure that is not told leaves an earlier message to the next answer', () => {
+	const p = resultsPage();
+	assert.equal(p.beginReload({ tellResults: true })(null), 'failed');
+	const older = p.beginReload();
+	assert.equal(p.beginReload()(null), 'failed');
+	assert.equal(older('older'), 'read');
+	assert.deepEqual(p.page, { rows: 'older', stale: false, failed: false });
+});
+
+test('an older failure told late does not lower the newest one', () => {
+	const order = new ReadOrder();
+	const [first, second, third] = [order.begin(), order.begin(), order.begin()];
+	assert.equal(order.fails('race', third), true);
+	assert.equal(order.fails('race', first), true);
+	assert.equal(order.lands('race', second), true, 'a failure holds no rows back');
+	assert.equal(order.clears('race', second), false);
+	assert.equal(order.fails('race', first), false, 'a newer read has answered');
+	assert.equal(order.clears('race', third), true);
+});
+
+test('a poll that restarts keeps its message; another date or a Retry does not', () => {
+	const about = new ToldAbout();
+	const seen = ['mon 0', 'mon 0', 'tue 0', 'tue 0', 'tue 1', 'tue 1', 'mon 1'].map((key) => about.is(key));
+	assert.deepEqual(seen, [true, false, true, false, true, false, true]);
 });

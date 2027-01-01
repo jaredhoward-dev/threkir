@@ -31,8 +31,8 @@ export const translation: GuideTranslation = {
 					items: [
 						'Abra o seu clube, vá ao separador **Eventos** e prima **Novo evento**.',
 						'Em **Tipo de evento**, escolha **Aula**. O percurso, a distância, o ritmo e os resultados de prova desaparecem, porque uma aula não precisa deles.',
-						'Preencha a **Disciplina**, por exemplo “Pilates reformer”. É o nome do estilo na listagem.',
-						'Se quiser, defina a **Duração predefinida do treino** em minutos. Com uma disciplina ou uma duração definida, os participantes têm um botão **Registar como treino** na página da aula.',
+						'Preencha a **Modalidade**, por exemplo “Pilates reformer”. É o nome do estilo na listagem.',
+						'Se quiser, defina a **Duração predefinida do treino** em minutos. Com uma modalidade ou uma duração definida, os participantes têm um botão **Registar como treino** na página da aula.',
 						'Se quiser, escolha um **Plano de sessão** para associar a sua sequência cronometrada. Se ficar em **Nenhum**, a aula decorre sem plano.',
 						'Dê-lhe um **Título** e depois a **Data**, a **Hora de início**, a **Duração** e um **Ponto de encontro** que um desconhecido consiga encontrar, como a morada do estúdio.',
 					],
@@ -66,7 +66,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'A disciplina, a hora, o local, o **Preço** e uma linha sobre o cancelamento, como **Cancelamento gratuito até 24 horas antes do início**.',
+						'A modalidade, a hora, o local, o **Preço** e uma linha sobre o cancelamento, como **Cancelamento gratuito até 24 horas antes do início**.',
 						'Um botão com *Inscrever-se · 22,00 US$* (com o seu preço) que os leva ao pagamento. Quando voltam, aparece **Pagamento confirmado — a sua inscrição está feita.**',
 						'**Esgotado** quando os tapetes estão todos ocupados, com **Entrar na lista de espera** enquanto as vendas estão abertas ([[guide:waitlist-and-claim-window|como funciona a lista de espera]]), e **Inscrições encerradas** quando as vendas terminam.',
 						'A sua sequência em **Sequência da sessão**. Podem abri-la e premir **Iniciar sessão** para a seguir em casa.',

@@ -22,6 +22,7 @@ import {
 	type ReplanWorkout,
 } from './plan_replan';
 import { EASY_RUN_FLOOR_KM } from './training';
+import { shorterSession } from './workout_structure';
 
 /// The shortest run of days with no plan workout done that counts as missed
 /// days. `BREAK_MIN_DAYS` or more is a break, which the break offer answers.
@@ -62,10 +63,10 @@ export interface AutoAdjustChange {
 	before: AutoAdjustWorkoutState;
 	after: AutoAdjustWorkoutState;
 	/// The missed key session this day takes over. The server copies that
-	/// session's own paces, heart-rate and effort targets onto the day, and
-	/// its steps and duration too when the day runs its full distance. The
-	/// client names the session and never sends the targets, so it cannot
-	/// ask for a harder one.
+	/// session's own paces, heart-rate and effort targets and its steps onto
+	/// the day, cutting the steps to a shorter day with the rule used here
+	/// (`shorterSession`). The client names the session and never sends the
+	/// targets, so it cannot ask for a harder one.
 	structureFrom?: string;
 }
 
@@ -87,12 +88,21 @@ export interface AutoAdjustInput {
 	todayIso: string;
 	/// The pause the runner has just come back from, if any.
 	pause?: { fromIso: string; untilIso: string } | null;
+	/// False when the week after `pause` must not be eased; its days still do not
+	/// count as missed.
+	easeReturn?: boolean;
 	/// The occurrence keys that already have a `plan_adjustments` row in this
 	/// plan, reverted or not. A rule whose key is here proposes nothing.
 	handledKeys?: readonly string[];
 	/// The missed workouts the runner already answered through the missed
 	/// workout prompt ("Let it go" or "Make it up"). They start nothing.
 	answeredIds?: readonly string[];
+	/// The workouts already eased for this pause (`plan_return_state`). They
+	/// are not eased again: whoever changed one since owns it.
+	easedIds?: readonly string[];
+	/// The stored steps (`plan_workouts.structure`) by workout id. A workout
+	/// not in it has none.
+	structures?: Readonly<Record<string, unknown>>;
 }
 
 /// Type aliases, not interfaces: only an alias gets the implicit index
@@ -130,6 +140,8 @@ interface Frame {
 	pause: { fromIso: string; untilIso: string; days: number } | null;
 	handled: ReadonlySet<string>;
 	answered: ReadonlySet<string>;
+	eased: ReadonlySet<string>;
+	structures: Readonly<Record<string, unknown>>;
 	/// The past days a plan workout was done on.
 	doneDays: string[];
 	firstDay: string;
@@ -273,7 +285,7 @@ function pauseReturn(f: Frame): AutoAdjustResult | null {
 	const changes: AutoAdjustChange[] = [];
 	for (const { week: w, wo } of f.slots) {
 		if (wo.scheduledDate < pause.untilIso || wo.scheduledDate > lastEased) continue;
-		if (!canChange(f, w, wo) || FIXED_KINDS.has(wo.kind)) continue;
+		if (!canChange(f, w, wo) || FIXED_KINDS.has(wo.kind) || f.eased.has(wo.id)) continue;
 		const target = wo.targetDistanceM ?? 0;
 		if (target <= FLOOR_M) continue;
 		const eased = Math.max(FLOOR_M, Math.floor((target * factor) / 100) * 100);
@@ -394,24 +406,20 @@ function missedSession(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 		if (missed === null || wo.scheduledDate > missed.scheduledDate) missed = wo;
 	}
 	if (!missed) return null;
+	const { id, kind, targetDistanceM } = missed;
+	const fit = (wo: ReplanWorkout) => shorterSession(f.structures[id], targetDistanceM, wo.targetDistanceM ?? 0);
 	const day = earliest(
 		cur.workouts,
 		(wo) =>
 			canChange(f, cur, wo) &&
 			wo.kind === 'easy' &&
-			(wo.targetDistanceM ?? 0) > 0 &&
-			!hardNear(f, wo.scheduledDate, new Set<string>()),
+			!hardNear(f, wo.scheduledDate, new Set<string>()) &&
+			fit(wo) !== null,
 	);
-	if (!day) return null;
-	const room = day.targetDistanceM ?? 0;
-	const asked = missed.targetDistanceM ?? 0;
+	const session = day && fit(day);
+	if (!session) return null;
 	return result('missed_session', cur.weekIndex, key, [
-		change(
-			day,
-			'move_key_session',
-			{ kind: missed.kind, targetDistanceM: asked > 0 ? Math.min(asked, room) : room },
-			missed.id,
-		),
+		change(day, 'move_key_session', { kind, targetDistanceM: session.distanceM }, id),
 	]);
 }
 
@@ -448,12 +456,14 @@ export function autoAdjustPlan(input: AutoAdjustInput): AutoAdjustResult | null 
 				: null,
 		handled: new Set(input.handledKeys ?? []),
 		answered: new Set(input.answeredIds ?? []),
+		eased: new Set(input.easedIds ?? []),
+		structures: input.structures ?? {},
 		doneDays: [],
 		firstDay,
 	};
 	for (const { wo } of slots) if (isPast(f, wo) && wo.completed) f.doneDays.push(wo.scheduledDate);
 
-	const back = pauseReturn(f);
+	const back = input.easeReturn === false ? null : pauseReturn(f);
 	if (back) return back;
 
 	const gap = hole(f, f.today);

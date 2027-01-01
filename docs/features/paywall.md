@@ -57,7 +57,12 @@ What the Pro tier changes:
   AND is persisted to `coach_messages` (via the same service-role writer
   the happy path uses) so what the user paid for survives a reload —
   content-persisted ⟺ slot-consumed, never a charged slot with a lost
-  reply (decisions §261, issue #391).
+  reply (decisions §261, issue #391). An edit or regenerate the server
+  refuses because the old turns cannot be removed gives its message back.
+  A question carries an id its client repeats on a retry (`turn_id`), and
+  `start_coach_turn` spends its message in the same transaction that takes
+  the question, so a retry while the first request is still answering costs
+  nothing (decisions § 3653).
 - **Priority processing.** Pro users get a wider processing budget on
   every coach request: a 2048 max-token response (vs 768 for free) for
   longer / more thorough answers, and up to 75 runs of context per
@@ -164,7 +169,9 @@ in `#lib/billing/revenuecat_links.ts`:
 `webCheckoutAvailable()` (`#lib/billing/revenuecat.ts`) fails closed
 through `checkoutBaseProblem()`: unset, unparseable, non-https, a host
 other than `pay.rev.cat`, a bare host, and a placeholder token all answer
-false. The release guard applies the same function, so a link the guard
+false. A sandbox link (`pay.rev.cat/sandbox/<token>`, where a test card buys
+Pro) is accepted only on a dev server against the local Supabase stack
+(`sandboxCheckoutAllowed`); builds and the release guard refuse it. The release guard applies the same function, so a link the guard
 lets ship is a link the page redirects to. `app_only` is how Pro launched
 (owner decision 2026-10-10): Coach on, Pro sold through iPhone In-App
 Purchase, web checkout after live Stripe activation and the tax decision

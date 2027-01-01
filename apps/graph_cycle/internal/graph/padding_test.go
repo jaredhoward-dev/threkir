@@ -615,7 +615,7 @@ func TestALoopThatFitsOnceTrimmedIsServed(t *testing.T) {
 	out, back := searchRadii(target)
 	first, _ := g.strictCandidates(ctx, src, target, out, back, strictMaxCrossings)
 	network := g.quietNetwork(ctx, src, strictMaxCrossings, quietNetworkCapM)
-	all := g.finerCandidates(ctx, src, target, network, g.shorterCandidates(ctx, src, target, network, first))
+	all, _ := g.finerCandidates(ctx, src, target, network, g.shorterCandidates(ctx, src, target, network, first))
 	if _, ok := g.serveStrict(all, target); ok {
 		t.Fatal("fixture: a loop fits untrimmed")
 	}

@@ -45,6 +45,32 @@ const step = (name: string, setIndex = 0): RoutineStep => ({
 });
 const plan = [step('Squat')];
 
+test('a session reloaded before its first save was answered writes to the same row, stored or not', async () => {
+	for (const landed of [true, false]) {
+		const table = new Map<string, number>(landed ? [['w', 1]] : []);
+		const calls: string[] = [];
+		const row = sessionRow<number>(
+			'w',
+			{
+				create: async (id, sets) => {
+					calls.push('create');
+					if (!table.has(id)) table.set(id, sets);
+				},
+				update: async (id, sets) => {
+					calls.push('update');
+					table.set(id, sets);
+				},
+			},
+			true,
+		);
+		assert.ok(row.sent() && !row.stored(), 'a discard has something to look for');
+		await row.save(2);
+		assert.deepEqual([...table], [['w', 2]]);
+		assert.deepEqual(calls, ['create', 'update']);
+		assert.ok(row.stored());
+	}
+});
+
 test('results stop before the current step — the step in hand has no outcome yet', () => {
 	const out = draftResults([logged(5), skipped, undefined], 2);
 	assert.equal(out.length, 2);

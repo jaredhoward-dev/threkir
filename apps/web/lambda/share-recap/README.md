@@ -21,6 +21,10 @@ unfurls correctly because the Lambda fetches the snapshot per request.
 Missing / revoked recaps get a 404 HTML (crawler-honest) and a 200 branded
 fallback PNG (an unfurl must never show a broken image).
 
+A recap that could not be read is neither (decisions § 3672): the HTML is the plain
+shell at 503 with `no-store` and no `noindex`, and the generic card is `no-store`
+too. All five share Lambdas answer through `src/lib/share/share_response.ts`.
+
 ## Build
 
 ```bash

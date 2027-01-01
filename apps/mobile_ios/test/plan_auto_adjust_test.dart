@@ -46,6 +46,7 @@ AutoAdjustInput _plan({
   List<String> untimed = const [],
   List<String> removed = const [],
   List<String> revertedKeys = const [],
+  Map<String, Object?> structures = const {},
 }) {
   final weeks = <ReplanWeek>[];
   for (var i = 0; i < 6; i++) {
@@ -110,6 +111,7 @@ AutoAdjustInput _plan({
       ...revertedKeys,
     },
     answeredIds: answered.toSet(),
+    structures: structures,
   );
 }
 
@@ -320,6 +322,33 @@ void main() {
         ['w1d2', 8000, 'w1d1'],
       ],
     );
+  });
+
+  test('autoAdjustPlan: a session with steps takes the first day enough of it fits on', () {
+    Map<String, Object?> intervals({int rep = 700, int warmup = 1500}) => {
+          'warmup': {'distance_m': warmup, 'pace': 'easy'},
+          'repeats': {
+            'count': 5,
+            'distance_m': rep,
+            'pace_sec_per_km': 240,
+            'recovery_distance_m': 300,
+            'recovery_pace': 'jog',
+          },
+          'cooldown': {'distance_m': 1500, 'pace': 'easy'},
+        };
+    final input = _plan(today: '2031-03-12', missed: ['w1d1'], structures: {'w1d1': intervals()});
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(_summary(result), ['w1d2 move_key_session 2031-03-12 easy 6000 -> 2031-03-12 tempo 6000']);
+
+    final later = _plan(today: '2031-03-12', missed: ['w1d1'], structures: {'w1d1': intervals(rep: 900)});
+    final moved = autoAdjustPlan(later)!;
+    _expectServerRules(later, moved);
+    expect(_summary(moved), ['w1d3 move_key_session 2031-03-13 easy 7000 -> 2031-03-13 tempo 6600']);
+
+    final none = {'w1d1': intervals(rep: 900, warmup: 2500)};
+    expect(autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], structures: none)), isNull);
+    expect(autoAdjustPlan(_plan(today: '2031-03-12', missed: ['w1d1'], untimed: ['w1d1'])), isNull);
   });
 
   test('autoAdjustPlan: a swap, an easy run, a make-up and an eased week name no session', () {
@@ -708,5 +737,59 @@ void main() {
       autoAdjustPlan(_plan(today: '2031-03-19', missed: days, revertedKeys: [swapped.occurrenceKey])),
       isNull,
     );
+  });
+
+  test('autoAdjustPlan: a plan started over after a layoff has its first week halved once', () {
+    const pause = AutoAdjustPause(fromIso: '2031-01-20', untilIso: '2031-03-03');
+    final input = _plan(today: '2031-03-03', pause: pause);
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(result.weekIndex, 0);
+    expect(result.occurrenceKey, 'pause_return:plan-1:w0');
+    expect(_summary(result), [
+      'w0d0 ramp_after_pause 2031-03-03 easy 6000 -> 2031-03-03 easy 3000',
+      'w0d1 ramp_after_pause 2031-03-04 tempo 8000 -> 2031-03-04 tempo 4000',
+      'w0d2 ramp_after_pause 2031-03-05 easy 6000 -> 2031-03-05 easy 3000',
+      'w0d3 ramp_after_pause 2031-03-06 easy 7000 -> 2031-03-06 easy 3500',
+      'w0d5 ramp_after_pause 2031-03-08 easy 5000 -> 2031-03-08 easy 3000',
+      'w0d6 ramp_after_pause 2031-03-09 long 16000 -> 2031-03-09 long 8000',
+    ]);
+    expect(autoAdjustPlan(_plan(today: '2031-03-04', pause: pause, applied: [result])), isNull);
+    expect(autoAdjustPlan(_plan(today: '2031-03-04', pause: pause, revertedKeys: [result.occurrenceKey])), isNull);
+  });
+
+  test('autoAdjustPlan: a workout already eased for the pause is not eased again', () {
+    const pause = AutoAdjustPause(fromIso: '2031-01-20', untilIso: '2031-03-03');
+    AutoAdjustResult? eased(Set<String> ids) {
+      final input = _plan(today: '2031-03-03', pause: pause);
+      return autoAdjustPlan(AutoAdjustInput(
+        planId: input.planId,
+        weeks: input.weeks,
+        todayIso: input.todayIso,
+        pause: input.pause,
+        easedIds: ids,
+      ));
+    }
+
+    expect([for (final c in eased({'w0d1', 'w0d6'})!.changes) c.workoutId], ['w0d0', 'w0d2', 'w0d3', 'w0d5']);
+    expect(eased({'w0d0', 'w0d1', 'w0d2', 'w0d3', 'w0d5', 'w0d6'}), isNull);
+  });
+
+  test('autoAdjustPlan: a return that must not be eased leaves the other rules their turn', () {
+    const pause = AutoAdjustPause(fromIso: '2031-01-20', untilIso: '2031-03-03');
+    final input = _plan(today: '2031-03-03', pause: pause);
+    AutoAdjustResult? run({bool ease = true, Set<String> handled = const {}}) =>
+        autoAdjustPlan(AutoAdjustInput(
+          planId: input.planId,
+          weeks: input.weeks,
+          todayIso: input.todayIso,
+          pause: input.pause,
+          easeReturn: ease,
+          handledKeys: handled,
+        ));
+    final eased = run()!;
+    expect(eased.trigger, AutoAdjustTrigger.pauseReturn);
+    expect(run(ease: false)?.occurrenceKey, run(handled: {eased.occurrenceKey})?.occurrenceKey);
+    expect(run(ease: false)?.trigger, isNot(AutoAdjustTrigger.pauseReturn));
   });
 }

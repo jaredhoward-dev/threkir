@@ -331,6 +331,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'このバックアップは新しいバージョンのアプリで作成されています。アプリを更新してから復元してください。';
 
   @override
+  String get importRefusedFileTooLarge => 'このファイルには、大きすぎて開けないものが入っています。';
+
+  @override
   String get importStatusRestoringBackup => 'バックアップを復元中…';
 
   @override
@@ -3007,7 +3010,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get runPreRunMapFailed => '地図を読み込めませんでした。地図がなくても記録はできます。';
+  String get runPreRunMapFailedTitle => '地図を読み込めませんでした';
+
+  @override
+  String get runPreRunMapFailedBody => '地図がなくても記録はできます。';
 
   @override
   String get runPreRunMapRetry => '再試行';
@@ -5883,6 +5889,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String profileNotifPlanAdjustmentReverted(String name) {
+    return '$nameさんが、あなたが割り当てたプランで、元の週のままにすることを選びました';
+  }
+
+  @override
   String profileNotifPlanChangeRequest(String name) {
     return '$nameさんが、あなたが割り当てたプランの変更を提案しました';
   }
@@ -6009,6 +6020,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planChangeRetry => '再試行';
+
+  @override
+  String get planChangeWarnTitle => 'すべて承認した場合の警告：';
+
+  @override
+  String get planChangeWarnTitleRest => '残りを承認した場合の警告：';
+
+  @override
+  String get planChangeWarnLeftOut =>
+      '完了した日や過ぎた日が含まれており、その日は変更できません。残りを承認するには、その日のチェックを外してください。';
+
+  @override
+  String planChangeWarnWeekHigh(String date) {
+    return '$dateからの週は、それまでの週の平均の1.5倍以上になり、Threkirが安全とみなす水準を超えます。';
+  }
+
+  @override
+  String planChangeWarnWeekElevated(String date) {
+    return '$dateからの週は、それまでの週の平均の1.3〜1.5倍となり、大きな増加になります。';
+  }
+
+  @override
+  String planChangeWarnRaceWeek(String date) {
+    return 'このレースを入れると、$dateからの週はそれまでの週の平均を大きく上回ります。';
+  }
+
+  @override
+  String planChangeWarnNearRace(String date) {
+    return '$dateはレース前後の軽めの期間に入っており、この変更でランニングが増えます。';
+  }
+
+  @override
+  String planChangeWarnHardDays(String first, String second) {
+    return 'きついセッションが連続した日（$firstと$second）に重なります。';
+  }
+
+  @override
+  String get planChangeWarnHistoryShort =>
+      'Threkirに最近のランの記録が少なすぎるため、この量が安全かどうか判断できません。';
+
+  @override
+  String get planChangeWarnOther => 'このバージョンのThrekirでは表示できない警告があります。';
+
+  @override
+  String get planChangeWarnUnchecked =>
+      'この変更のトレーニング負荷を確認できなかったため、警告は表示されていません。';
 
   @override
   String get profileNotifWorkoutReminder => '今日のワークアウトがプランで待っています';
@@ -6659,11 +6716,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventGetDirectionsTo(String label) {
-    return '$labelへの経路';
+    return '$labelまでの経路';
   }
 
   @override
-  String get eventGetDirections => '経路を取得';
+  String get eventGetDirections => '経路を表示';
 
   @override
   String get eventCouldNotOpenMaps => '地図を開けませんでした。';
@@ -6707,7 +6764,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventPhotoUploading => 'アップロード中…';
 
   @override
-  String get eventNoPhotosYet => 'まだ写真はありません。';
+  String get eventNoPhotosYet => 'まだ写真がありません。';
 
   @override
   String get eventNoPhotosAddHint => '最初の1枚を追加しましょう。';
@@ -6901,21 +6958,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRaceCancelConfirmBody => 'レースを中止しますか？全ランナーのイベントが中止されます。';
 
   @override
-  String get eventUpdatePosted => 'クラブフィードに更新を投稿しました。';
+  String get eventUpdatePosted => 'クラブフィードにお知らせを投稿しました。';
 
   @override
   String eventPostUpdateFailed(String error) {
-    return '更新を投稿できませんでした：$error';
+    return 'お知らせを投稿できませんでした：$error';
   }
 
   @override
-  String get eventPostUpdateLabel => '更新を投稿';
+  String get eventPostUpdateLabel => 'お知らせを投稿';
 
   @override
   String get eventUpdateHint => '天候判断？別の集合場所？';
 
   @override
-  String get eventPostUpdate => '更新を投稿';
+  String get eventPostUpdate => 'お知らせを投稿';
 
   @override
   String get eventResultsTitle => '結果';
@@ -12669,7 +12726,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventFormRecurrence => '繰り返し';
 
   @override
-  String get eventFormRecurOneOff => '1回のみ';
+  String get eventFormRecurOneOff => '単発';
 
   @override
   String get eventRecurrenceOneOff => '1回限りのイベント';
@@ -12802,7 +12859,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reportReasonSpam => 'スパム';
 
   @override
-  String get reportReasonHarassment => '嫌がらせまたは虐待';
+  String get reportReasonHarassment => '嫌がらせまたは攻撃的な行為';
 
   @override
   String get reportReasonInappropriate => '不適切なコンテンツ';
@@ -15736,7 +15793,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionRunRound(int round, int total) {
-    return 'ラウンド $round / $total';
+    return '$totalラウンド中$roundラウンド目';
   }
 
   @override
@@ -15746,7 +15803,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionRunNext(String step) {
-    return '次：$step';
+    return '次は$step';
   }
 
   @override
@@ -22294,11 +22351,12 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: '$total件中$restored件のランを元に戻しました。',
     );
-    return '$_temp0ほかのランは実施済みか、変更されています。';
+    return '$_temp0ほかのランは完了、スキップ、変更済みか、日付が過ぎています。';
   }
 
   @override
-  String get planAdjustKeptNone => '元に戻せるものはありませんでした。それらのランは実施済みか、変更されています。';
+  String get planAdjustKeptNone =>
+      '元に戻せるものはありませんでした。該当のランは完了、スキップ、変更済みか、日付が過ぎています。';
 
   @override
   String get planAdjustCoachTold => 'この変更はコーチに通知され、コーチも内容を確認できます。';
@@ -27249,8 +27307,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';
 
   @override
-  String runNearbyCourseLabel(String name, String distance) {
-    return '$name · $distance';
+  String runNearbyCourseStart(String distance) {
+    return 'スタートまで$distance';
   }
 
   @override
@@ -27259,11 +27317,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String runNearbyCourseA11y(String name, String distance) {
     return '$nameを走る。スタートまで$distance。';
-  }
-
-  @override
-  String runGroupRunCourseLabel(String name, String event) {
-    return '$name · $event';
   }
 
   @override
@@ -27479,13 +27532,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunBackHint => '前のステップをもう一度行います。';
 
   @override
-  String get sessionRunEndHint => 'ここまでの内容を保存するか破棄します。';
+  String get sessionRunEndHint => '保存、いったん中断、または破棄します。';
 
   @override
   String get sessionRunReviewAndSave => '確認して保存';
 
   @override
   String get sessionRunKeepGoing => '続ける';
+
+  @override
+  String get sessionRunDoNow => '今すぐ行う';
+
+  @override
+  String get sessionRunFinishIt => '残りを行う';
+
+  @override
+  String get sessionRunBackToSummary => 'まとめに戻る';
+
+  @override
+  String get sessionRunBackToSummaryHint => 'ここまでの内容はそのまま残ります。';
+
+  @override
+  String get sessionRunStopForNow => 'いったん中断';
+
+  @override
+  String get sessionRunStopBody =>
+      '「いったん中断」を選ぶと、ここまでの内容とどこまで進んだかがこのスマートフォンに12時間残ります。別のセッションを始めるかサインアウトすると消えます。';
+
+  @override
+  String get sessionRunStopFailed =>
+      'どこまで進んだかをこのスマートフォンに保存できなかったため、セッションは開いたままです。';
 
   @override
   String get sessionRunNothingDone => 'まだ何も完了していないので、保存するものはありません。';

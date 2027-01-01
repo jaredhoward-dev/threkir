@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import { page } from '$app/state';
@@ -98,6 +99,10 @@
 	// `user_follows` query that intersects the loaded list with the
 	// viewer's outbound edges — no per-row round-trip.
 	let viewerFollows = $state<Set<string>>(new Set());
+	// The rows that query has answered for. A row outside it gets no Follow
+	// button, because which of the two it should say is not known.
+	let viewerFollowsKnown = $state<Set<string>>(new Set());
+	let viewerFollowsFailed = $state(false);
 	let rowBusy = $state<Set<string>>(new Set());
 	let showReportDialog = $state(false);
 	// Block state — see migration 20261012_001_user_blocks.sql. We
@@ -169,6 +174,10 @@
 
 	// Resolves with the summary alone: it is what the page's Retry waits on.
 	function load(): Promise<void> {
+		followsGen++;
+		viewerFollows = new Set();
+		viewerFollowsKnown = new Set();
+		viewerFollowsFailed = false;
 		const summary = loadSummary();
 		loadRuns();
 		loadFollowers();
@@ -237,7 +246,6 @@
 			followers = fr.rows;
 			followersNext = fr.next;
 			followersHasMore = fr.next !== null;
-			hydrateViewerFollows();
 		} catch (e) {
 			followersError = errorCopy(e, m, 'u/[id]: followersError');
 		} finally {
@@ -253,7 +261,6 @@
 			following = fg.rows;
 			followingNext = fg.next;
 			followingHasMore = fg.next !== null;
-			hydrateViewerFollows();
 		} catch (e) {
 			followingError = errorCopy(e, m, 'u/[id]: followingError');
 		} finally {
@@ -276,7 +283,6 @@
 			followers = appendPage(followers, more.rows, (p) => p.id);
 			followersNext = more.next;
 			followersHasMore = more.next !== null;
-			hydrateViewerFollows();
 		} catch (e) {
 			showToast(m('profile.loadMoreFollowersError', { error: errorCopy(e, m, 'profile.loadMoreFollowersError') }), 'error');
 		} finally {
@@ -296,7 +302,6 @@
 			following = appendPage(following, more.rows, (p) => p.id);
 			followingNext = more.next;
 			followingHasMore = more.next !== null;
-			hydrateViewerFollows();
 		} catch (e) {
 			showToast(m('profile.loadMoreError', { error: errorCopy(e, m, 'profile.loadMoreError') }), 'error');
 		} finally {
@@ -304,28 +309,50 @@
 		}
 	}
 
-	// Single-query batch lookup of viewer→target edges over the union of
-	// Followers + Following row IDs (minus self, which is never followed
-	// anyway). Loaded after `load()` so it never blocks first paint.
+	// Bumped by every load, so an answer for the profile just left cannot land
+	// on the one now shown.
+	let followsGen = 0;
+
+	const FOLLOWS_FOCUS = ['[data-testid="profile-follows-unknown"] button', '.people-list .person-main'];
+
+	const unreadFollows = (people: PublicProfile[]) =>
+		people.filter((p) => p.id !== auth.user?.id && !viewerFollowsKnown.has(p.id));
+
+	// One batched lookup of viewer→target edges over the loaded rows it has not
+	// answered for yet (minus self, which is never followed anyway), so a row
+	// the viewer has since toggled is not read over. Never blocks first paint.
 	async function hydrateViewerFollows() {
 		const viewerId = auth.user?.id;
 		if (!viewerId) return;
-		const ids = new Set<string>();
-		for (const p of followers) if (p.id !== viewerId) ids.add(p.id);
-		for (const p of following) if (p.id !== viewerId) ids.add(p.id);
-		if (ids.size === 0) return;
+		const gen = followsGen;
+		const ids = [...new Set(unreadFollows([...followers, ...following]).map((p) => p.id))];
+		if (ids.length === 0) return;
 		// Followers + Following both page in on demand, so the union outgrows
 		// one `in` filter (decisions § 653) — read it in bounded chunks.
-		const { data, error } = await queryChunked([...ids], (part) =>
+		const { data, error } = await queryChunked(ids, (part) =>
 			supabase
 				.from('user_follows')
 				.select('followee_id')
 				.eq('follower_id', viewerId)
 				.in('followee_id', part)
 		);
-		if (error || !data) return;
-		viewerFollows = new Set(data.map((r) => r.followee_id as string));
+		if (gen !== followsGen) return;
+		if (error) {
+			console.warn('profile follow check failed', error);
+		} else {
+			// A row another read answered meanwhile may have been toggled since.
+			const fresh = new Set(ids.filter((id) => !viewerFollowsKnown.has(id)));
+			const followed = (data ?? []).map((r) => r.followee_id as string).filter((id) => fresh.has(id));
+			viewerFollows = new Set([...viewerFollows, ...followed]);
+			viewerFollowsKnown = new Set([...viewerFollowsKnown, ...fresh]);
+		}
+		const left = unreadFollows([...followers, ...following]).length > 0;
+		viewerFollowsFailed = left && (error !== null || viewerFollowsFailed);
 	}
+
+	$effect(() => {
+		if (auth.user && followers.length + following.length > 0) untrack(hydrateViewerFollows);
+	});
 
 	$effect(() => {
 		if (userId) load();
@@ -593,6 +620,19 @@
 	</div>
 {/snippet}
 
+{#snippet followsUnknown(people: PublicProfile[])}
+	<div class="live-region" role="status">
+		{#if viewerFollowsFailed && unreadFollows(people).length > 0}
+			<p class="check-failed" data-testid="profile-follows-unknown">
+				{m('profile.followCheckFailed')}
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(hydrateViewerFollows, FOLLOWS_FOCUS)}>
+					{m('profile.retry')}
+				</button>
+			</p>
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet sectionLoading()}
 	<div class="section-loading" aria-hidden="true">
 		<SkeletonBlock height="0.85rem" width="60%" />
@@ -761,7 +801,7 @@
 
 		<!-- An alert: it arrives with the profile (decisions § 736). -->
 		{#if blockCheckFailed}
-			<p class="block-unknown" role="alert" data-testid="profile-block-unknown">
+			<p class="check-failed" role="alert" data-testid="profile-block-unknown">
 				{m('profile.blockCheckFailed')}
 				<button
 					type="button"
@@ -957,16 +997,16 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
+				{@render followsUnknown(followers)}
 				<div class="people-list">
 					{#each followers as p (p.id)}
-						{const isViewer = $derived(p.id === auth.user?.id)}
 						{const viewerFollowsRow = $derived(viewerFollows.has(p.id))}
 						<div class="person-row">
 							<a href="/u/{p.id}" class="person-main">
 								<Avatar url={p.avatar_url} name={p.display_name} size="2rem" font="0.85rem" />
 								<span class="person-name">{p.display_name ?? m('profile.runnerFallback')}</span>
 							</a>
-							{#if auth.loggedIn && !isViewer}
+							{#if viewerFollowsKnown.has(p.id)}
 								<button
 									type="button"
 									class="btn btn-sm {viewerFollowsRow ? 'btn-outline' : 'btn-primary'} person-toggle"
@@ -1018,16 +1058,16 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
+				{@render followsUnknown(following)}
 				<div class="people-list">
 					{#each following as p (p.id)}
-						{const isViewer = $derived(p.id === auth.user?.id)}
 						{const viewerFollowsRow = $derived(viewerFollows.has(p.id))}
 						<div class="person-row">
 							<a href="/u/{p.id}" class="person-main">
 								<Avatar url={p.avatar_url} name={p.display_name} size="2rem" font="0.85rem" />
 								<span class="person-name">{p.display_name ?? m('profile.runnerFallback')}</span>
 							</a>
-							{#if auth.loggedIn && !isViewer}
+							{#if viewerFollowsKnown.has(p.id)}
 								<button
 									type="button"
 									class="btn btn-sm {viewerFollowsRow ? 'btn-outline' : 'btn-primary'} person-toggle"
@@ -1090,7 +1130,7 @@
 />
 
 <style>
-	.block-unknown {
+	.check-failed {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

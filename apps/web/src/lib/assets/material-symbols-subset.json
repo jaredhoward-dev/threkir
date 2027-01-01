@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 76144,
-		"sha256": "9d5ec23379e3134659eb0ba93f7998cd88c2ece0f48d820aa87088dca0a577ef",
-		"glyphs": 349,
-		"ligatures": 469
+		"bytes": 76576,
+		"sha256": "7b6d0663c5d376e073240e6391bd84cc874794bb3654d212c15f20949488a198",
+		"glyphs": 351,
+		"ligatures": 471
 	},
 	"icons": [
 		"10k",
@@ -371,6 +371,8 @@
 		"view_week",
 		"visibility",
 		"visibility_off",
+		"volume_off",
+		"volume_up",
 		"warning",
 		"watch",
 		"water",

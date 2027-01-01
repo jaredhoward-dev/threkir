@@ -47,7 +47,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); the to-go chip and "Timing started: {course}" name the course; and a run that chose no course gets none of this: the courses starting within 400 m (`fetchParkCoursesStartingIn`) are followed in silence so the finished summary can know a time offline, and nothing reaches the screen, the voice or the haptics (issue #1661, decisions § 3096, reversing the adoption this row shipped with). See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge (where the nearby course chip offered it, decisions § 3131), frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -1944,26 +1944,27 @@ because a course is something you go and do, not a stretch you happen to run.
 - **Segment page**: a catalogue segment a park course is built on links to
   that course (`fetchParkCourseForSegment` on both platforms, one read that
   also carries the course credit; no migration).
-- **The idle Run page's course chip** (mobile, issues #1661 and #1662,
-  decisions § 3131): with nothing chosen and a current fix in a course's
+- **The idle Run page's course row** (mobile, issues #1661 and #1662,
+  decisions § 3131, above the map since § 3668): with nothing chosen and a current fix in a course's
   start box or within 100 m of its start line, the map preview draws that
-  course's start box and offers it by its short name with **Run it**; two or
+  course's start box and a row above the map offers it by its short name,
+  how far its start is and **Run it**; two or
   more read "2 courses" and open a picker (name, distance, laps, how far),
   and every offered course's start box is on the map (#1661 § 1, decisions
   § 3145). A finish box standing apart from its start is drawn only for the
   course the runner picks.
-  A tap follows the course's route as Run this course does (the chip shows
+  A tap follows the course's route as Run this course does (the row shows
   it loading; a run started meanwhile follows it when it lands), so the run
   has chosen the course and is timed,
-  guided and boarded as one that did; ignoring the chip leaves a plain run,
+  guided and boarded as one that did; ignoring the row leaves a plain run,
   which is followed in silence as before. The read is `readNearbyCourses`
   in `lib/nearby_courses.dart`, shared with the Look around map below and
   with the recording's silent lookup (`_lookForNearbyCourse`). The
-  same chip offers the course of a group run the runner is going to, named
+  same row offers the course of a group run the runner is going to, named
   with the run's title in place of the distance, from 2 hours before its
   start until 2 hours after and wherever they stand (issue #1627, decisions
   § 3145; `eventCourseOfferedOnIdleRun`, `preRunCourseOffers`); with a
-  course starting here as well the chip reads "2 courses" and the picker's
+  course starting here as well the row reads "2 courses" and the picker's
   title becomes "Choose a course". See
   [run_recording.md § Before the run](run_recording.md#before-the-run-the-idle-pages-gps-status).
 - **The Run page's Look around map** (mobile, issue #1630, decisions
@@ -2179,8 +2180,11 @@ platforms:
   decisions § 2919, § 2920), the map frames it alone (eased, or at once with less
   motion asked for; above the sheet on the phone), its start says **Start
   here**, and a card (web: floating, fixed to the bottom below 64rem, under
-  the sticky map from 64rem; phone: the sheet, which rises to half the map
-  and holds the card alone) gives the full name, distance, climb, laps,
+  the sticky map from 64rem; phone: the sheet, which goes to half the map
+  and no higher while a course is picked, a longer card scrolling inside it,
+  and holds the card alone, its buttons before the facts above 1.3x text;
+  on a phone on its side, web and phone, the start half of the screen beside
+  the map, decisions § 3666) gives the full name, distance, climb, laps,
   shape, this season's fastest time, the start sentence on web, and its actions
   (decisions § 2889): **Run this course** on mobile (the course page's
   loader, `loadParkCourseIntoRecorder`, decisions § 2604; only where the
@@ -2272,18 +2276,24 @@ platforms:
     walk; decisions § 2937) and **Course details** (decisions § 2889; See the route is on the course
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
-    of the screen, the list staying where it was, and the page keeps its
+    of the screen beside the nav rail (decisions § 3673), the list staying where it was, and the page keeps its
     height clear at the end. The floating panel never covers the map it
     describes (decisions § 2934): the drawn map is two fifths of the screen
     with a floor of 224 px, in px because a map does not grow with the
-    reader's text size, the panel is at most the screen less the map (never
-    under half the screen, which only a screen shorter than 448 px reaches)
-    and scrolls inside past that, and a picked course, from a card, from a
+    reader's text size, the panel is at most the screen less the map; past
+    that its words scroll and its Directions button stays under them
+    (decisions § 3666). A phone on its side (at least 480 px wide, at most
+    448 px tall) gives the panel the start half of what the nav rail leaves (`--main-offset`
+    is what the rail takes) and the page the other half, so neither the map
+    nor the rail's links are under it. Turning the phone with a course picked
+    brings the map back into view; a plain resize does not. A picked course, from a card, from a
     line on the map or from a `?course=` link, scrolls the map into the
     space above the panel whenever any of it is outside that space
     (`revealMap`). The consent notice in the map's place is text and grows
     with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
-    360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
+    360 × 640, at 100% to 200% text, and measures the panel, the map and every
+    button of its stack there, at 390 × 844 and at 568 × 320, 640 × 360, 667 × 375 and
+    844 × 390. Focus moves to the panel's heading and back to the card
     when it closes; the card's button carries `aria-pressed`. While the panel
     floats, the document's `scroll-padding-bottom` is the panel's measured
     height (`--park-preview-space` on the root, read by a rule that applies
@@ -2664,7 +2674,11 @@ request:
   unit (`activeDistanceUnit`), dropped where they would sit within 48 dp of
   one (`placeCourseChevrons`, `placeCourseDistanceMarks`). Both are measured
   in screen pixels at the camera's zoom, so they never crowd at any zoom and
-  are recomputed on every camera change. The marks cover one pass of the
+  are recomputed on every camera change. A pill taller than 18 dp, at the
+  reader's larger text, takes the size it needs and stands beside the line,
+  9 to 20 dp off its point on a side where it covers neither the line nor another
+  pill, and the gap between marks grows with it; one with no free side is
+  left out until the reader zooms in (decisions § 3673). The marks cover one pass of the
   course as the web course page's badges do: one lap of a lapped course, the
   way out of an out-and-back. The maths lives in
   `lib/course_line_geometry.dart` with no Flutter; the web draws its line
@@ -4468,7 +4482,10 @@ These gate going live, not the code:
   tap on another course's line picking it, back closing the card, the whole
   trip from a pick to a loaded run at 1x and 1.5x text with the directions
   checked against the picked course's start, Run this course from the picked
-  card, and 320 x 640 at 2x with a course picked through the sheet;
+  card, and 320 x 640 at 2x with a course picked through the sheet, and with
+  a course picked at five sizes, two of them on the side, at 1x, 1.5x and 2x
+  text (the sheet over at most half the map, the line and the stack in what is
+  left, both buttons reached) and through a turn of the phone;
   worst-case harness runs for the map, the sheet and the list page.
   `park_picked_course_directions_test.dart` pins where the picked card's
   directions go (decisions § 2937): the car park and its label, the trail

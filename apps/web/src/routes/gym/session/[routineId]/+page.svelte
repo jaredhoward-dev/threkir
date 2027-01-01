@@ -10,6 +10,7 @@
 		fetchGymSessionDraft,
 		fetchGymWorkoutWithSets,
 		closeGymDraft,
+		gymEditServer,
 		fetchExerciseSetHistoryBatch,
 		type GymRoutineDetail,
 		type GymWorkout,
@@ -23,18 +24,25 @@
 		draftSteps,
 		routineChangedSince,
 	} from '#lib/gym/gym_session_draft.ts';
+	import { dropFirstSave, keptFirstSave, type PendingFirstSave } from '#lib/gym/pending_first_save.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+
+	/// How long a kept session waits for the account before it is shown.
+	const KEPT_WAIT_MS = 3_000;
 
 	const routineId = $derived(page.params.routineId ?? '');
 
 	let routine = $state<{ id: string; title: string } | null>(null);
 	let steps = $state<RoutineStep[]>([]);
 	let draft = $state<GymWorkout | null>(null);
+	/// Read once a load: this tab's session whose first save had no answer yet.
+	let pending = $state.raw<PendingFirstSave | null>(null);
 	/// A draft logged against the routine as it was before an edit. Resuming it
 	/// would move its sets to other exercises, so it is offered as it stands.
 	let outdatedDraft = $state<GymWorkout | null>(null);
@@ -46,14 +54,42 @@
 	/// a retry can still change them.
 	let historyFailed = $state(false);
 
+	/// Null too when it was finished in another tab or on another device since.
+	/// With no answer, or none soon, it is taken up: its sets are only here, and
+	/// the runner asks again before it writes.
+	async function keptSession(userId: string): Promise<PendingFirstSave | null> {
+		const kept = keptFirstSave(userId, routineId);
+		if (!kept) return null;
+		try {
+			const { keptSessionOpen } = await import('#lib/gym/gym_workout_save.ts');
+			if (await readWithin(keptSessionOpen(gymEditServer, kept), KEPT_WAIT_MS)) return kept;
+			dropFirstSave(userId, routineId);
+			return null;
+		} catch (e) {
+			console.error('gym session: could not ask about the kept session', e);
+			return kept;
+		}
+	}
+
 	async function load() {
 		loading = true;
 		loadError = null;
 		historyFailed = false;
 		routine = null;
 		draft = null;
+		pending = null;
 		outdatedDraft = null;
 		try {
+			// Before the account's drafts: this session may be one of them by now,
+			// and this tab has what was logged in it since.
+			const kept = auth.user ? await keptSession(auth.user.id) : null;
+			const keptSteps = kept ? draftSteps(kept.metadata) : null;
+			if (kept && keptSteps) {
+				steps = keptSteps;
+				pending = kept;
+				routine = { id: routineId, title: kept.title ?? '' };
+				return;
+			}
 			// A refresh lands back on this URL, so an in-flight draft for this
 			// routine is resumed rather than started over, which also stops a
 			// second draft row forking off the first (decisions.md § 483). It runs
@@ -272,7 +308,7 @@
 		</div>
 	{:else}
 		<PageHeader kicker={t('gym.session.title')} title={routine.title} />
-		<GymSessionRunner {routine} {steps} {draft} {onfinish} {oncancel} />
+		<GymSessionRunner {routine} {steps} {draft} {pending} {onfinish} {oncancel} />
 	{/if}
 </div>
 

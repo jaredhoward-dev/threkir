@@ -441,7 +441,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       expect(social.replyReads, 1);
-      expect(find.text('Something went wrong. Please try again.'),
+      expect(find.text("Couldn't load this conversation."),
           findsOneWidget);
       expect(find.text('See you there.'), findsNothing);
       expect(find.text('Show replies'), findsOneWidget);
@@ -458,14 +458,14 @@ void main() {
 
   group('reply threads', () {
     realtimeWidgetTest(
-        'Retry on the failed-read banner leaves open a thread a second tap '
-        'already opened', (tester) async {
+        'a second tap that reads the thread takes the failed-read line and '
+        'its Retry away, and the thread stays open', (tester) async {
       final social = _Social(posts: [_post(null)])..repliesFail = true;
       await _open(tester, social);
       await tester.tap(find.text('Show replies'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Something went wrong. Please try again.'),
+      expect(find.text("Couldn't load this conversation."),
           findsOneWidget);
 
       social.repliesFail = false;
@@ -474,11 +474,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('See you there.'), findsOneWidget);
 
-      await tester.tap(find.text('Retry'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('See you there.'), findsOneWidget);
+      expect(find.text("Couldn't load this conversation."), findsNothing);
+      expect(find.text('Retry'), findsNothing);
       await tester.pump(const Duration(seconds: 7));
+      expect(find.text('See you there.'), findsOneWidget);
     });
 
     realtimeWidgetTest(
@@ -501,7 +500,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(social.postsCreated, 1);
       expect(find.textContaining('Could not post reply'), findsNothing);
-      expect(find.text('Something went wrong. Please try again.'),
+      expect(find.text("Couldn't load this conversation."),
           findsOneWidget);
       expect(find.text('On my way.'), findsNothing);
       await tester.pump(const Duration(seconds: 7));

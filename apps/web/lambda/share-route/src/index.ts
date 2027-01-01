@@ -23,15 +23,17 @@
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda';
 
 import { lookupSharedRoute } from '../../../src/lib/share/share_route_lookup';
-import {
-	buildShareRouteHead,
-	type ShareRouteHead,
-} from '../../../src/lib/share/share_route_meta';
+import { buildShareRouteHead } from '../../../src/lib/share/share_route_meta';
 import { injectShareRouteMeta } from '../../../src/lib/share/share_route_spa_shell';
 import { renderRouteOgPng } from '../../../src/lib/share/og_route_png';
 import { siteOrigin } from '../../../src/lib/core/site_url';
 import { shareMethodRefusal } from '../../../src/lib/share/share_method_gate';
-import { notFoundShell } from '../../../src/lib/share/entity_spa_shell';
+import {
+	SHARE_CACHE_CONTROL,
+	SHARE_NO_STORE,
+	shareImageResponse,
+	sharePageResponse,
+} from '../../../src/lib/share/share_response';
 import { reportException } from '../../../src/lib/core/lambda_sentry';
 
 // SPA-shell HTML embedded at build time by lambda/share-route/build.mjs.
@@ -41,20 +43,6 @@ import { reportException } from '../../../src/lib/core/lambda_sentry';
 // the Lambda artifact so the embedded shell stays in lockstep with
 // the deployed bundle.
 declare const __SPA_SHELL_HTML__: string;
-
-// 5-min CloudFront cache + 60s stale-while-revalidate. Matches the
-// share-run Lambda's TTL: a public→private flip must propagate to the
-// OG unfurl within minutes, not the previous hours-long window. The
-// CloudFront cache policy's default_ttl/max_ttl are pinned to 300 to
-// match — either ceiling clamps the stale window.
-const CACHE_CONTROL =
-	'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
-
-// A 503 here is an unexpected throw, and it is the ONE response on these
-// behaviours that must not carry the window above. Cached for five minutes at
-// the edge, a transient failure becomes a five-minute outage for every viewer
-// who shares a cache node with the request that tripped it (decisions § 969).
-const NO_STORE = 'no-store';
 
 const HTML_PATH_RE = /^\/share\/route\/([^/]+)\/?$/;
 const PNG_PATH_RE = /^\/og\/route\/([^/]+)\.png$/;
@@ -93,7 +81,7 @@ export const handler = async (
 		// Anything else routed to this Lambda is a misconfiguration
 		// (CloudFront behaviour should never send us paths other than
 		// the patterns above). Return a 404 rather than guess.
-		return jsonResponse(404, { error: 'not found' }, CACHE_CONTROL);
+		return jsonResponse(404, { error: 'not found' }, SHARE_CACHE_CONTROL);
 	} catch (err) {
 		console.error('[share-route lambda] unhandled_error', {
 			path: event.rawPath,
@@ -101,7 +89,7 @@ export const handler = async (
 			stack: err instanceof Error ? err.stack : undefined,
 		});
 		await reportException('share-route', err, { path: event.rawPath });
-		return jsonResponse(503, { error: 'temporarily unavailable' }, NO_STORE);
+		return jsonResponse(503, { error: 'temporarily unavailable' }, SHARE_NO_STORE);
 	}
 };
 
@@ -122,35 +110,13 @@ async function handleHtml(
 		{ supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey },
 		{ withTrack: false },
 	);
-	// 404 for routes that don't exist or aren't public. A human who
-	// follows the link gets the not-found shell; crawlers get a clean
-	// signal. Same short TTL as the 200 path — a route flipping public
-	// must un-404 within the same propagation window as a public→private
-	// flip stales the existing unfurl.
-	if (!lookup.route) {
-		return {
-			statusCode: 404,
-			headers: {
-				'content-type': 'text/html; charset=utf-8',
-				'cache-control': CACHE_CONTROL,
-			},
-			body: notFoundShell(__SPA_SHELL_HTML__, 'Route not found — Threkir'),
-		};
-	}
-	const head: ShareRouteHead = buildShareRouteHead({
-		id,
-		route: lookup.route,
-		siteUrl: config.siteUrl,
-	});
-	const body = injectShareRouteMeta(__SPA_SHELL_HTML__, head);
-	return {
-		statusCode: 200,
-		headers: {
-			'content-type': 'text/html; charset=utf-8',
-			'cache-control': CACHE_CONTROL,
-		},
-		body,
-	};
+	return sharePageResponse(__SPA_SHELL_HTML__, lookup, 'Route not found — Threkir', ({ route }) =>
+		route &&
+		injectShareRouteMeta(
+			__SPA_SHELL_HTML__,
+			buildShareRouteHead({ id, route, siteUrl: config.siteUrl }),
+		),
+	);
 }
 
 async function handlePng(
@@ -161,7 +127,7 @@ async function handlePng(
 	// can't be loaded (private / deleted / never existed), so this
 	// always resolves to a valid PNG and we return 200 — a social
 	// unfurl must never break with a 404 image.
-	const png = await renderRouteOgPng(
+	const image = await renderRouteOgPng(
 		id,
 		config.supabaseUrl && config.supabaseAnonKey
 			? {
@@ -170,16 +136,7 @@ async function handlePng(
 				}
 			: null,
 	);
-	return {
-		statusCode: 200,
-		headers: {
-			'content-type': 'image/png',
-			'cache-control': CACHE_CONTROL,
-		},
-		// Function URL binary responses must be base64-encoded.
-		isBase64Encoded: true,
-		body: png.toString('base64'),
-	};
+	return shareImageResponse(image);
 }
 
 function jsonResponse(
@@ -193,5 +150,3 @@ function jsonResponse(
 		body: JSON.stringify(body),
 	};
 }
-
-

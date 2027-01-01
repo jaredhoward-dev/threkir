@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
+import { brokenIcons, openAtTextSize } from '../fixtures/large-text';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -61,6 +62,17 @@ test.describe('icon ligatures shape into glyphs', () => {
 				unshaped,
 				`These icons rendered their ligature name instead of a glyph. Something is setting letter-spacing or text-transform on a .material-symbols span — the reset in app.css is being overridden, not missing.`,
 			).toEqual([]);
+		});
+	}
+
+	for (const { name, path } of PAGES_THAT_CARRIED_THE_DEFECT) {
+		test(`no icon is squeezed or broken at 320 px and 200 % text on ${name}`, async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 640 });
+			await openAtTextSize(page, path, 32);
+			await page.evaluate(() => document.fonts.ready);
+			await expect(page.locator('.material-symbols').first()).toBeAttached({ timeout: 10_000 });
+
+			expect(await brokenIcons(page)).toEqual([]);
 		});
 	}
 });

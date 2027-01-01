@@ -2500,7 +2500,7 @@
 		.item-facts { flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); }
 	}
 
-	@media (max-width: 15rem) {
+	@media (max-width: 17rem) {
 		.day-label {
 			min-width: 0;
 		}

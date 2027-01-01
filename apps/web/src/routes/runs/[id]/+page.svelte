@@ -160,7 +160,7 @@
 		ACTIVITY_KCAL_PER_KG_PER_KM,
 		type CalorieGender,
 	} from '#lib/runs/calories.ts';
-	import { ageGradeForRun, formatAgeGradePercent } from '#lib/runs/age_grade.ts';
+	import { ageGradeForRun, ageGradeUnread, formatAgeGradePercent } from '#lib/runs/age_grade.ts';
 	import { hrCoveragePercent } from '#lib/runs/hr_coverage.ts';
 	import {
 		canRecomputeDistance,
@@ -342,6 +342,9 @@
 	// + training-pace calibration use). Null when unset → calorie
 	// estimate uses the unmodified male-derived curve. ADR §77.
 	let viewerGender = $state<CalorieGender>(null);
+	/// Set by a read that failed, never while one is on its way.
+	let dobUnread = $state(false);
+	let sexUnread = $state(false);
 	/// Map-matched track + status from run_matched_tracks. Populated on
 	/// mount in parallel with the main run fetch. Failure here is L4
 	/// (auxiliary) per docs/architecture/conventions.md § Layered resilience — the
@@ -433,65 +436,63 @@
 				/* silent — review section just hides the workout-name row */
 			}
 		}
-		// Best-effort: pull the user's HR zones from the settings bag
-		// so zone breakdowns on this run use the runner's own
-		// thresholds rather than defaults. Silent on failure.
-		try {
-			const uid = auth.user?.id;
-			if (uid) {
-				const { loadSettings, effective } = await import('#lib/settings/settings.ts');
-				const settings = await loadSettings(uid);
-				const zones = effective<Record<string, number>>(settings, 'hr_zones');
-				if (zones) {
-					const z1 = zones.z1, z2 = zones.z2, z3 = zones.z3, z4 = zones.z4, z5 = zones.z5;
-					if ([z1, z2, z3, z4, z5].every((z) => typeof z === 'number' && z > 0)) {
-						zoneCutoffs = [z1, z2, z3, z4, z5];
-					}
-				}
-				// Fallback inputs for when `hr_zones` is unset: an explicit
-				// max-HR override, then age (Tanaka 208 − 0.7×age) derived
-				// from the universal `date_of_birth` pref. Older #8 —
-				// otherwise everyone defaulted to a 190-bpm ceiling.
-				const mhr = effective<number>(settings, 'max_hr_bpm');
-				if (typeof mhr === 'number' && mhr > 0) maxHrBpm = mhr;
-				const dob = effective<string>(settings, 'date_of_birth');
-				if (typeof dob === 'string') {
-					viewerDobIso = dob;
-					// Parse by calendar components — new Date('YYYY-MM-DD') is UTC
-					// midnight, and reading it back through local getters shifts the
-					// birthday a day early in negative-UTC offsets, skewing the Tanaka
-					// HR-max fallback used for the HR-zone breakdown.
-					const age = ageFromDob(dob, Date.now());
-					if (age !== null) viewerAgeYears = age;
-				}
-				ownerZones = zonesFrom(settings);
-				const bw = effective<number>(settings, 'body_weight_kg');
-				if (typeof bw === 'number' && bw > 0) bodyWeightKg = bw;
-				showCalories = effective<boolean>(settings, 'show_calories', true) !== false;
-				showMascot = effective<boolean>(settings, 'show_mascot', true) !== false;
-				mascotKnown = true;
-			}
-			// Read viewer gender for the calorie cross-formula
-			// calibration (persona-hunt Round 3 finding Woman #5).
-			// Same column the training-pace calibration reads — see
-			// PlanEditor.svelte. L4 best-effort: if the row read fails
-			// the estimate just falls back to the unmodified curve.
-			try {
-				// Self-read via get_my_profile(): `gender` is deny-by-default
-				// for direct authenticated SELECTs (column lockdown,
-				// 20260707_001). uid is the viewer's own id here.
-				const { data: prof } = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
-				const g = (prof as { gender?: string | null } | null)?.gender;
-				if (g === 'male' || g === 'female' || g === 'prefer_not_to_say') {
-					viewerGender = g;
-				}
-			} catch (_) {
-				/* L4 — fall back to null */
-			}
-		} catch (_) {
-			/* noop */
-		}
+		await loadViewerInputs();
 	});
+
+	/// The runner's settings and profile, for the zone breakdown, the calorie
+	/// estimate and the age grade. Every reading of the run stands without
+	/// them; only a missing age grade says why (decisions § 3672).
+	async function loadViewerInputs() {
+		const uid = auth.user?.id;
+		if (!uid) return;
+		try {
+			const { loadSettings, effective } = await import('#lib/settings/settings.ts');
+			const settings = await loadSettings(uid);
+			const zones = effective<Record<string, number>>(settings, 'hr_zones');
+			if (zones) {
+				const z1 = zones.z1, z2 = zones.z2, z3 = zones.z3, z4 = zones.z4, z5 = zones.z5;
+				if ([z1, z2, z3, z4, z5].every((z) => typeof z === 'number' && z > 0)) {
+					zoneCutoffs = [z1, z2, z3, z4, z5];
+				}
+			}
+			// Fallback inputs for when `hr_zones` is unset: an explicit
+			// max-HR override, then age (Tanaka 208 − 0.7×age) derived
+			// from the universal `date_of_birth` pref. Older #8 —
+			// otherwise everyone defaulted to a 190-bpm ceiling.
+			const mhr = effective<number>(settings, 'max_hr_bpm');
+			if (typeof mhr === 'number' && mhr > 0) maxHrBpm = mhr;
+			const dob = effective<string>(settings, 'date_of_birth');
+			if (typeof dob === 'string') {
+				viewerDobIso = dob;
+				// Parse by calendar components — new Date('YYYY-MM-DD') is UTC
+				// midnight, and reading it back through local getters shifts the
+				// birthday a day early in negative-UTC offsets, skewing the Tanaka
+				// HR-max fallback used for the HR-zone breakdown.
+				const age = ageFromDob(dob, Date.now());
+				if (age !== null) viewerAgeYears = age;
+			}
+			dobUnread = settings.universalUnknown === true;
+			ownerZones = zonesFrom(settings);
+			const bw = effective<number>(settings, 'body_weight_kg');
+			if (typeof bw === 'number' && bw > 0) bodyWeightKg = bw;
+			showCalories = effective<boolean>(settings, 'show_calories', true) !== false;
+			showMascot = effective<boolean>(settings, 'show_mascot', true) !== false;
+			mascotKnown = true;
+		} catch (e) {
+			console.warn('[runs/id] settings read failed', e);
+			dobUnread = viewerDobIso === null;
+		}
+		// Self-read via get_my_profile(): `gender` is deny-by-default for
+		// direct authenticated SELECTs (column lockdown, 20260707_001).
+		const { data: prof, error } = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
+		sexUnread = error !== null;
+		if (error) {
+			console.warn('[runs/id] profile read failed', error);
+			return;
+		}
+		const g = (prof as { gender?: string | null } | null)?.gender;
+		viewerGender = g === 'male' || g === 'female' || g === 'prefer_not_to_say' ? g : null;
+	}
 
 	/// The saved routes this unlinked run fits, by the route coverage measure
 	/// (decisions § 3011). One is offered as a one-tap link; with two or more
@@ -1606,6 +1607,8 @@
 	 *  read it. See `docs/backend/metadata.md` + decisions § 1088. */
 	let hrCoveragePct = $derived(hrCoveragePercent(run?.metadata?.[METADATA_KEYS.hr_coverage]));
 
+	let viewerSex = $derived(viewerGender === 'male' || viewerGender === 'female' ? viewerGender : null);
+
 	/** Age grade shown on the key-stat tile. Prefers the parkrun importer's
 	 *  scraped `metadata.age_grade` string; otherwise computes it for any
 	 *  standard-distance race from the runner's DOB + sex + distance + duration
@@ -1615,16 +1618,31 @@
 		const v = run?.metadata?.[METADATA_KEYS.age_grade];
 		if (typeof v === 'string' && v.trim()) return v.trim();
 		if (!run) return null;
-		const sex = viewerGender === 'male' || viewerGender === 'female' ? viewerGender : null;
 		const computed = ageGradeForRun({
+			activityType: run.activity_type,
 			distanceM: run.distance_m,
 			durationSec: run.duration_s,
 			dobIso: viewerDobIso,
 			runStartIso: run.started_at,
-			sex,
+			sex: viewerSex,
 		});
 		return computed ? formatAgeGradePercent(computed.percent) : null;
 	});
+
+	let ageGradeFailed = $derived(
+		run !== null &&
+			ageGrade === null &&
+			ageGradeUnread({
+				activityType: run.activity_type,
+				distanceM: run.distance_m,
+				durationSec: run.duration_s,
+				dobIso: viewerDobIso,
+				dobUnread,
+				runStartIso: run.started_at,
+				sex: viewerSex,
+				sexUnread,
+			}),
+	);
 
 	/// The key-stats grid, as the cells it actually renders. A stat is in this
 	/// list when its datum exists, so a measurement nobody took is absent
@@ -2580,6 +2598,17 @@
 				</div>
 			{/if}
 		</div>
+		{#if ageGradeFailed}
+			<div class="age-grade-error" role="alert" data-testid="run-age-grade-error">
+				<span>{m('dash.ageGradesLoadFailed')}</span>
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					onclick={handsFocus(loadViewerInputs, ['[data-testid="run-age-grade-retry"]', '.detail-header h1'])}
+					data-testid="run-age-grade-retry"
+				>{m('runDetail.retry')}</button>
+			</div>
+		{/if}
 		{#if originalDistanceM != null || roadMatchedDistanceM != null || showRecomputeDistance}
 			<div class="distance-recompute" data-testid="distance-recompute">
 				{#if originalDistanceM != null}
@@ -4166,6 +4195,15 @@
 		overflow: hidden;
 	}
 
+	.age-grade-error {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		margin: var(--space-sm) 0;
+		font-size: 0.85rem;
+		color: var(--color-text-secondary);
+	}
 	.distance-recompute {
 		display: flex;
 		flex-wrap: wrap;

@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
 import 'deleted_items.dart';
+import 'diary_day.dart' show DiaryWindow;
 import 'local_activities.dart' show kActivityTimelineLimit;
 import 'offline_sync_store.dart';
 
@@ -426,22 +427,10 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         if (page.length < kActivityTimelineLimit) {
           return (page: page, asked: null);
         }
-        final inPage = {for (final row in page) row['id']};
-        final start = _startOf(page);
         return (
           page: page,
-          asked: await askAbout(
-            [
-              for (final f in rowsById.values)
-                if (f.syncState == SyncState.synced &&
-                    !inPage.contains(f.id) &&
-                    !outsideFetchWindow(f.startedAt, start, null))
-                  f.id,
-            ],
-            (ids) async => [
-              for (final r in await api.fetchFoodLogByIds(ids)) r.toJson(),
-            ],
-          ),
+          asked: await _askAboutMissing(
+              page, _startOf(page), null, api.fetchFoodLogByIds),
         );
       },
       (fresh) => replaceFromServer(
@@ -452,17 +441,66 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     );
   }
 
-  /// Where a full [page] of the newest entries stops speaking for the rest. A
-  /// saved meal's items share one time, so the page can end partway through
-  /// them: rows at the bound itself may be past the page too.
-  static DateTime? _startOf(List<Map<String, dynamic>> page) {
-    DateTime? oldest;
-    for (final row in page) {
-      final ts = parseServerTimestamp(row['started_at']);
-      if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
-    }
-    return oldest?.add(const Duration(microseconds: 1));
+  /// Refresh from a [read] of the entries dated in its window. One held here
+  /// that the window no longer has may only have moved to another day, so it is
+  /// asked about by id before it goes (decisions § 3659). Nothing is asked or
+  /// taken once [stale] says the answer is no longer wanted. Answers the window
+  /// read, or null when a sign-out emptied the store meanwhile.
+  Future<DiaryWindow?> refreshDays(
+    ApiClient api,
+    Future<({List<FoodLogRow> rows, DiaryWindow window})> Function() read, {
+    required bool Function() stale,
+  }) async {
+    final taken = await refreshWith(
+      () async {
+        final (:rows, :window) = await read();
+        final page = [for (final row in rows) row.toJson()];
+        return (
+          page: page,
+          window: window,
+          asked: stale()
+              ? (ids: <String>{}, rows: <Map<String, dynamic>>[])
+              : await _askAboutMissing(
+                  page, window.start, window.end, api.fetchFoodLogByIds),
+        );
+      },
+      (fresh) async {
+        if (stale()) return;
+        await replaceFromServer(
+          fresh.page,
+          windowStart: fresh.window.start,
+          windowEnd: fresh.window.end,
+          asked: fresh.asked,
+        );
+      },
+      partial: true,
+    );
+    return taken?.window;
   }
+
+  /// Asks about the synced entries dated in `[start, end)` that [page], the
+  /// server's answer for those dates, does not hold.
+  Future<AskedRows<Map<String, dynamic>>> _askAboutMissing(
+    List<Map<String, dynamic>> page,
+    DateTime? start,
+    DateTime? end,
+    Future<List<FoodLogRow>> Function(List<String> ids) ask,
+  ) {
+    final inPage = {for (final row in page) row['id']};
+    return askAbout(
+      [
+        for (final f in rowsById.values)
+          if (f.syncState == SyncState.synced &&
+              !inPage.contains(f.id) &&
+              !outsideFetchWindow(f.startedAt, start, end))
+            f.id,
+      ],
+      (ids) async => [for (final r in await ask(ids)) r.toJson()],
+    );
+  }
+
+  static DateTime? _startOf(List<Map<String, dynamic>> page) => startOfFullPage(
+      [for (final row in page) parseServerTimestamp(row['started_at'])]);
 
   /// Replace the in-memory state from a fresh `food_log` fetch. Pending-*
   /// entries are preserved as-is — only `synced` rows are overwritten so
@@ -479,8 +517,9 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// window (both null) this is a full replace: every absent synced row is
   /// pruned, the right behaviour only when the caller fetched the COMPLETE set.
   ///
-  /// [asked] is what the server said of the rows a full page left out: only one
-  /// it was asked about and no longer has goes (decisions § 3545).
+  /// [asked] is what the server said of the rows a full page or a window left
+  /// out: only one it was asked about and no longer has goes (decisions § 3545,
+  /// § 3659).
   Future<void> replaceFromServer(
     List<Map<String, dynamic>> serverRows, {
     DateTime? windowStart,
@@ -521,6 +560,9 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         syncedLocal[entry.key] = entry.value;
       }
     }
+    // Not where the copy here is dated, so its date is wrong whatever its clock
+    // says: that is this phone's own, and may run ahead of the server's.
+    final elsewhere = {for (final row in asked?.rows ?? const []) row['id']};
     final next = <String, StoredFood>{};
     for (final row in [...serverRows, ...?asked?.rows]) {
       final id = row['id'] as String;
@@ -536,6 +578,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       final serverTs = parseServerTimestamp(row['last_modified_at']);
       if (local != null &&
           serverTs != null &&
+          !elsewhere.contains(id) &&
           local.lastModifiedAt.isAfter(serverTs)) {
         next[id] = local;
       } else {

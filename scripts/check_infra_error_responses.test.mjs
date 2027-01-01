@@ -7,6 +7,7 @@ import {
   LAMBDA_DIR,
   MODULE_FILE,
   REQUIRED_MAPPING,
+  SHARE_RESPONSE_FILE,
   answersNotFoundWithShell,
   checkErrorResponses,
   parseErrorResponses,
@@ -89,6 +90,7 @@ test('the shipped tree passes', () => {
   const { errors } = checkErrorResponses(
     parseErrorResponses(readFileSync(MODULE_FILE, 'utf-8')),
     readShareHandlers(LAMBDA_DIR),
+    readFileSync(SHARE_RESPONSE_FILE, 'utf-8'),
   );
   assert.deepEqual(errors, []);
 });
@@ -174,6 +176,34 @@ test('a handler that stops returning the shell fails, because the mapping is gon
   assert.equal(errors.length, 1);
   assert.match(errors[0], /share-badge/);
   assert.match(errors[0], /unstyled English sentence/);
+});
+
+test('the shared answer counts only while it carries the shell at 404 itself', () => {
+  const mapping = [{ errorCode: '403', responseCode: '200', page: SHELL }];
+  const handler = [{ name: 'share-run', source: "return sharePageResponse(SHELL, lookup, 'x', page);" }];
+  assert.deepEqual(checkErrorResponses(mapping, handler, SHELL_404_HELPER).errors, []);
+  assert.equal(checkErrorResponses(mapping, handler, "return html(404, '<p>gone</p>');").errors.length, 1);
+  assert.equal(
+    checkErrorResponses(
+      mapping,
+      [{ name: 'share-run', source: "import { sharePageResponse } from './share_response';" }],
+      SHELL_404_HELPER,
+    ).errors.length,
+    1,
+    'importing it is not returning it',
+  );
+});
+
+test('a 503 mapping fails: the share Lambdas own that answer', () => {
+  const { errors } = checkErrorResponses(
+    [
+      { errorCode: '403', responseCode: '200', page: SHELL },
+      { errorCode: '503', responseCode: '200', page: SHELL },
+    ],
+    handlers(SHELL_404_OBJECT),
+  );
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /error_code = 503/);
 });
 
 test('an empty handler set is reported, not read as clean', () => {
