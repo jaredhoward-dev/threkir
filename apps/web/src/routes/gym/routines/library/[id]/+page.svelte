@@ -139,8 +139,13 @@
 <div class="preview">
 	<a class="back" href="/gym/routines/library">{t('gymLibrary.backToLibrary')}</a>
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="state">{t('gymLibrary.loading')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="state" role="status">{t('gymLibrary.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="state error" role="alert">
 			<p>{t('gymLibrary.loadError')}</p>

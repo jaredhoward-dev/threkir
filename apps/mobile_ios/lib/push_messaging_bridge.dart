@@ -165,7 +165,10 @@ class PushMessagingBridge {
     void retry(void _) => unawaited(_retryOwed());
     void failed(Object e) =>
         debugPrint('PushMessagingBridge: retry stream error: $e');
-    _reconnectSub = _reconnects?.call().listen(retry, onError: failed);
+    // A message proves the registered token still works; a reconnect does not.
+    _reconnectSub = _reconnects?.call().listen(
+        (_) => unawaited(_retryOwed(tokenUnproven: true)),
+        onError: failed);
     _foregroundSub =
         _messaging.onForegroundMessage.listen(retry, onError: failed);
 
@@ -300,12 +303,27 @@ class PushMessagingBridge {
 
   /// Delete the last account's token if that is still owed, and register the
   /// one who has signed in since, or whose registration failed.
-  Future<void> _retryOwed() => _inTurn(() async {
+  Future<void> _retryOwed({bool tokenUnproven = false}) => _inTurn(() async {
         final owed = await PushTokenDebt.owed();
-        if (!owed && !_unregistered) return;
+        if (!owed && !_unregistered) {
+          if (tokenUnproven) await _replaceDeletedToken();
+          return;
+        }
         if (_api.userId != null) return _register();
         if (owed) await PushTokenDebt.settle(_messaging.deleteToken);
       });
+
+  /// A deletion the background task began can land after that task's isolate
+  /// has ended, with nothing left to say so (decisions § 3540). The platform
+  /// then holds another token than the one registered here, which no message
+  /// will ever reach.
+  Future<void> _replaceDeletedToken() async {
+    final registered = _currentToken;
+    if (registered == null || _api.userId == null) return;
+    final token = await _messaging.getToken().timeout(_callTimeout);
+    if (token == null || token.isEmpty || token == registered) return;
+    await _registerToken(token);
+  }
 
   @visibleForTesting
   Future<void> handleSignedOut() async {

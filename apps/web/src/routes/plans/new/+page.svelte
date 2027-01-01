@@ -529,9 +529,11 @@
 					onchange={alignStarterStart}
 					aria-describedby="starter-start-date-hint"
 				/>
-				{#if startSnapped}
-					<span class="field-note" role="status">{m('planEditor.movedToNextSunday')}</span>
-				{/if}
+				<span class="live-region" role="status">
+					{#if startSnapped}
+						<span class="field-note">{m('planEditor.movedToNextSunday')}</span>
+					{/if}
+				</span>
 			</label>
 			<button
 				class="btn btn-primary"

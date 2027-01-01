@@ -150,7 +150,7 @@ test.describe('surface smoke — anon', () => {
 
 	test('/login renders the email form', async ({ page }) => {
 		await page.goto('/login');
-		await expect(page.getByPlaceholder('Email address'))
+		await expect(page.getByLabel('Email address'))
 			.toBeVisible({ timeout: 10_000 });
 	});
 
@@ -203,8 +203,8 @@ test.describe('surface smoke — cross-user (alex)', () => {
 
 	test('signing in via /login gets to /dashboard', async ({ page }) => {
 		await page.goto('/login');
-		await page.getByPlaceholder('Email address').fill(USER_A.email);
-		await page.getByPlaceholder('Password').fill(USER_A.password);
+		await page.getByLabel('Email address').fill(USER_A.email);
+		await page.getByLabel('Password', { exact: true }).fill(USER_A.password);
 		await page.getByRole('button', { name: 'Sign In' }).click();
 		await page.waitForURL(/\/dashboard/, { timeout: 15_000 });
 	});

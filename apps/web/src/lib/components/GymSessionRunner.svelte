@@ -456,11 +456,13 @@
 </script>
 
 <div class="runner" data-testid="gym-session-runner">
-	{#if finishedElsewhere}
-		<p class="leave-message" role="status" data-testid="gym-finished-elsewhere">
-			{t('gym.session.finishedElsewhere')}
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if finishedElsewhere}
+			<p class="leave-message" data-testid="gym-finished-elsewhere">
+				{t('gym.session.finishedElsewhere')}
+			</p>
+		{/if}
+	</div>
 	{#if resting}
 		<RestTimer seconds={restSeconds} ondone={onRestDone} onskip={onRestSkip} />
 	{:else if !finished && currentStep}

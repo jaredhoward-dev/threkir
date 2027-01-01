@@ -1608,7 +1608,11 @@ course from the run* below).
   event page and the posted group run's page, says "Runs <course>" with a
   link to the course page, the park's name, the course's length when the
   event gives no distance, and "Course times from this run" for the
-  occurrence on screen, each time linking to its run. Until the reader
+  occurrence on screen, each time linking to its run. When that read
+  fails the block says so and offers Retry, which reads only the times
+  again (the link, the length and the closure stay), as the phone block
+  does; the note sits in a live region that is on the page before it has
+  anything to say (decisions § 736, § 3639). Until the reader
   picks another occurrence that is the one that started in the last 24
   hours, else the next, else the last (`courseTimesOccurrence`), so a
   weekly run's times do not give way to next week's empty list the moment
@@ -1634,11 +1638,17 @@ course from the run* below).
   `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
   the pure part is the `course_group_runs` parity pair). The event screen
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
-  over `event_course_times`, names through `fetchGroupProfiles`, a nameless
-  runner as their `Runner #XXXX` handle, each row opening the run), for the
-  occurrence `courseTimesPickedOccurrence` picks, as web does. A failed
-  read of the times is announced to a screen reader (a live region on the
-  failure line, web's `role="alert"`); the loading and empty lines are not.
+  over `event_course_times`, names and photos through `fetchGroupProfiles`,
+  a nameless runner as their `Runner #XXXX` handle, each row opening the
+  run), for the occurrence `courseTimesPickedOccurrence` picks, as web
+  does. Each row leads with the runner's avatar (`IdentityAvatar`, the
+  widget the attendee rows use): the photo the profile read returned, else
+  the initial, with no read added for it. A failed read of the times is the
+  page's inline failure row (`AppErrorState.inline`, as the going check and
+  the course list beside it) with Retry, which reads the times again; it is
+  never drawn as the empty line, and it is announced to a screen reader (a
+  live region on the message, web's `role="alert"`); the loading and empty
+  lines are not. Web's failure line has no retry of its own.
   The club
   event form, creating and editing (an organiser's Edit event on the event
   screen, decisions § 3072), and the posted run form (posting and editing)
@@ -2188,8 +2198,10 @@ platforms:
   moves a screen reader's focus to the picked card's heading and Close returns
   it to the course card picked from, on web and on the phone (WCAG 2.4.3); the
   phone sends `FocusSemanticEvent` after the frame, to the heading from a card
-  or a line on the map, and back to the card when the list has built it
-  (`park_courses_screen_test.dart`). The web choice stays in
+  or a line on the map, and back to the card. The list builds its cards as
+  they near the screen and comes back at its top, so on a long park list the
+  page first steps the list down until that card exists and brings it into
+  view, then sends the event (`park_courses_screen_test.dart`). The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card used to cover the
   map's lower part and took MapLibre's default bottom-right credit with it
@@ -3027,6 +3039,13 @@ reply; a rights-holder request must leave one.
   report is on legal hold. A signed-in reporter's own reports, email included,
   are in their data export (`reports.json`). Threkir sends a reporter no email:
   the acknowledgement is the operator's hand reply.
+- **The hand reply.** The contact email is unverified and may be somebody
+  else's, so the operator replies only from the report on `/admin/reports`, to
+  that one address, with an acknowledgement and the outcome and nothing about
+  any account, other report or other person, and never puts the address on a
+  list. The rule, step by step, is
+  [deployment.md § Replying to a park course report](../ops/deployment.md#replying-to-a-park-course-report)
+  (decisions § 3631).
 
 **NPS alerts.** Phase 6 (decisions § 2454). `park-closures-sweep`, a daily
 pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active
@@ -3450,7 +3469,10 @@ committed manifest. Each course of a rechecked park is one of three things:
   entry for a park whose folder is gone cannot be rebuilt and has no course
   left to fail: the run removes it from the record, which is a change, so it
   reaches the default branch in the run's pull request, and the summary
-  names the park under **Not visited**.
+  names the park under **Not visited**. A run narrowed with `park` does the
+  same for every such entry, whichever park it names: the narrowing decides
+  which parks are rebuilt, and an entry of another park that still exists is
+  left as it is.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the

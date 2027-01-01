@@ -104,10 +104,10 @@ Driven by frontmatter `cta.feature`, mapped to a route + i18n label in `categori
 | `ai-coach` | `/messages/coach` | shipped |
 | `clubs` | `/social?tab=clubs` | shipped |
 | `racing` | `/races` | shipped |
-| `explore` | `/routes?tab=explore` | shipped |
-| `parks` | `/parks` | shipped |
+| `explore` | `/explore?show=routes` | shipped |
+| `parks` | `/explore?show=parks` | shipped |
 
-All targets but `/parks` (which a signed-out reader can browse) are auth-gated app routes; an anon reader who clicks one is sent through the layout auth guard to `/login?return_to=...`, the intended acquisition funnel. Every guide also shows a "Create a free account" → `/login?signup=1` button.
+The two Explore targets (`explore` and `parks`) open for a signed-out reader: `isAnonAllowed` in `lib/core/public_paths.ts` admits `/explore`, so the map of public routes or parks is browsed without an account. Every other target is an auth-gated app route; an anon reader who clicks one is sent through the layout auth guard to `/login?return_to=...`, the intended acquisition funnel. Every guide also shows a "Create a free account" → `/login?signup=1` button.
 
 Every route in that table is resolved against the SvelteKit route tree on disk by `categories.test.ts`, so a CTA pointing at a page that does not exist fails CI. A prose promise to repoint a CTA "when X ships" cannot fail, which is how `racing` outlived its own caveat.
 

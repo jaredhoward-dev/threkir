@@ -70,6 +70,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   // Zones are edited in memory and only persisted on Save; a swipe/back
   // before Save silently dropped drawn zones, so guard the exit.
   bool _dirty = false;
+  // The last save is queued on this phone: the server still clips by the
+  // zones it had before.
+  bool _onPhoneOnly = false;
+  // Why the last save did not store the list on screen, until the next save.
+  String? _saveFailure;
 
   final _searchCtl = TextEditingController();
   List<PlaceResult> _searchResults = const [];
@@ -102,11 +107,22 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   void initState() {
     super.initState();
     _loadZones();
+    _onPhoneOnly = _zonesQueued();
+    widget.settingsSync.addListener(_onSync);
     unawaited(_backgroundLocate());
+  }
+
+  bool _zonesQueued() =>
+      widget.settingsSync.service?.isUniversalQueued(privacyZonesKey) ?? false;
+
+  void _onSync() {
+    if (!mounted || !_onPhoneOnly || _saving || _zonesQueued()) return;
+    setState(() => _onPhoneOnly = false);
   }
 
   @override
   void dispose() {
+    widget.settingsSync.removeListener(_onSync);
     _searchDebounce?.cancel();
     _searchCtl.dispose();
     super.dispose();
@@ -136,24 +152,33 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final s = widget.settingsSync.service;
     if (s == null) return;
-    // Every edit replaces the list, so a later one is a different object.
-    final sent = _zones;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailure = null;
+    });
+    var earlierListStored = false;
     try {
-      await s.updateUniversal({
-        privacyZonesKey: sent.map((z) => z.toJson()).toList(),
-      });
-      if (!mounted) return;
-      if (!identical(_zones, sent)) return;
+      while (true) {
+        // Every edit replaces the list, so a later one is a different object.
+        final sent = _zones;
+        await s.updateUniversal({
+          privacyZonesKey: sent.map((z) => z.toJson()).toList(),
+        });
+        if (!mounted) return;
+        if (identical(_zones, sent)) break;
+        earlierListStored = true;
+      }
       _dirty = false;
-      showTopBanner(context, l10n.privacyZonesSaved);
+      _onPhoneOnly = s.isUniversalQueued(privacyZonesKey);
+      // Queued is said by the line under Save, which stays.
+      if (!_onPhoneOnly) showTopBanner(context, l10n.privacyZonesSaved);
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
-      showTopBanner(
-        context,
-        l10n.privacyZonesSaveFailed(friendlyError(l10n, e)),
-      );
+      final why = friendlyError(l10n, e);
+      _saveFailure = earlierListStored
+          ? l10n.privacyZonesLatestChangeNotSaved(why)
+          : l10n.privacyZonesSaveFailed(why);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -316,6 +341,15 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final darkBasemap = currentBasemapIsDark(context);
+    final saveFailure = _saveFailure;
+    final status = _saving
+        ? null
+        : saveFailure ??
+            (_dirty
+                ? l10n.privacyZonesUnsaved
+                : _onPhoneOnly
+                    ? l10n.privacyZonesSavedOnPhone
+                    : null);
     final initial = _zones.isNotEmpty
         ? LatLng(_zones.first.lat, _zones.first.lng)
         : (_userLatLng ??
@@ -323,6 +357,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
 
     return DiscardGuard(
       isDirty: () => _dirty,
+      isBusy: () => _saving,
       confirmBody: l10n.privacyZonesDiscardBody,
       // Locate me is a map control above the zone count, not a Scaffold FAB:
       // as one it sat on the footer and covered Clear all (issue #1374 IK-3).
@@ -552,11 +587,27 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          semanticsLabel: l10n.editProfileSaving,
+                          semanticsLabel: l10n.privacyZonesSaving,
                         ),
                       )
                     : Text(l10n.privacyZonesSave),
               ),
+              if (status != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      status,
+                      key: const Key('privacy-zones-status'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: saveFailure != null
+                            ? theme.colorScheme.error
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
               if (_locateProblem case final problem?)
                 // Its button under the note, not beside it: at a large
                 // text size its label alone is wider than a narrow phone.

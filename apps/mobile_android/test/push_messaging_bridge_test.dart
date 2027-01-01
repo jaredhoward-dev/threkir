@@ -4,12 +4,39 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../lib/delivered_notifications.dart';
 import '../lib/main.dart' show pendingPushTarget, routePushOpen;
 import '../lib/push_messaging_bridge.dart';
 import '../lib/push_target.dart';
 import '../lib/push_token_debt.dart';
+
+/// A disk whose write lands only when [held] is completed.
+class _SlowWrites extends InMemorySharedPreferencesStore {
+  _SlowWrites() : super.empty();
+
+  Completer<void>? held;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await (held = Completer<void>()).future;
+    return super.setValue(valueType, key, value);
+  }
+}
+
+/// A disk whose answer is older than what is written while it travels.
+class _SlowReads extends InMemorySharedPreferencesStore {
+  _SlowReads() : super.empty();
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    final read = Map.of(await super.getAll());
+    await pumpEventQueue();
+    return read;
+  }
+}
 
 class _FakeApi extends ApiClient {
   @override
@@ -100,10 +127,14 @@ class _FakeMessaging implements PushMessaging {
   @override
   Future<bool> deleteToken() async {
     log.add('delete');
+    await slow?.future;
     if (offline) return false;
     token = 'tok-${++_minted}';
     return deleted = true;
   }
+
+  /// A deletion waits for this before it ends.
+  Completer<void>? slow;
 
   /// Every call that touches the token, in order.
   final log = <String>[];
@@ -289,6 +320,38 @@ void main() {
       expect(api.registrations.last['token'], 'tok-3');
     });
 
+    test('a token the background task deleted after its isolate had ended '
+        'is replaced on reconnecting, and a live one is left alone', () async {
+      await PushTokenDebt.owe();
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      messaging.offline = false;
+      api.userId = 'next';
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-2');
+      final registrations = api.registrations.length;
+
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(api.registrations, hasLength(registrations));
+
+      // The deletion lands with nobody to tell the app.
+      await messaging.deleteToken();
+      expect(bridge.currentToken, 'tok-2');
+      messaging.emitForeground();
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-2',
+          reason: 'a message is not a reason to ask the platform');
+
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(bridge.currentToken, 'tok-3');
+      expect(api.registrations.last['token'], 'tok-3');
+      expect(api.registrations, hasLength(registrations + 1));
+    });
+
     test('a registration that failed is made on reconnecting, once', () async {
       messaging.offline = false;
       api
@@ -315,6 +378,134 @@ void main() {
       expect(await PushTokenDebt.settle(() async => throw Exception('x')),
           isFalse);
       expect(await PushTokenDebt.owed(), isTrue);
+    });
+
+    test('a deletion that fails is still owed at the next start', () async {
+      await PushTokenDebt.owe();
+      expect(await PushTokenDebt.settle(() async => false), isFalse);
+      PushTokenDebt.forgetForTest();
+      expect(await PushTokenDebt.owed(), isTrue);
+    });
+
+    test('a sign-out during the background task\'s deletion for an earlier '
+        'one is still owed after it (decisions § 3622)', () async {
+      await PushTokenDebt.owe();
+      // The task is another isolate: it knows only what is on disk.
+      PushTokenDebt.forgetForTest();
+      final deleted = Completer<bool>();
+      final background = PushTokenDebt.settleInBackground(() => deleted.future);
+      await pumpEventQueue();
+
+      await PushTokenDebt.owe();
+      deleted.complete(true);
+      final settled = await background;
+
+      PushTokenDebt.forgetForTest();
+      expect(await PushTokenDebt.owed(), isTrue);
+      expect(settled, isFalse);
+      expect(await PushTokenDebt.settle(() async => true), isTrue);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('a second sign-out during the first one\'s deletion gets a deletion '
+        'of its own (decisions § 3622)', () async {
+      messaging
+        ..offline = false
+        ..slow = Completer<void>();
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      final first = bridge.handleSignedOut();
+      await pumpEventQueue();
+      expect(messaging.log, ['delete']);
+
+      final second = bridge.handleSignedOut();
+      await pumpEventQueue();
+      messaging.slow!.complete();
+      await first;
+      await second;
+      expect(messaging.log, ['delete', 'delete']);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('a note the background task has cleared on disk is not settled '
+        'again by the app', () async {
+      await PushTokenDebt.owe();
+      // The app is one isolate with the note in its cache; the task is
+      // another, and clears it on disk.
+      PushTokenDebt.forgetForTest();
+      final disk = SharedPreferencesStorePlatform.instance;
+      for (final key in (await disk.getAll()).keys.toList()) {
+        await disk.remove(key);
+      }
+
+      expect(await PushTokenDebt.owed(), isFalse);
+      var deletions = 0;
+      expect(
+          await PushTokenDebt.settle(() async {
+            deletions++;
+            return true;
+          }),
+          isTrue);
+      expect(deletions, 0);
+    });
+
+    test('a note written since the last read is settled by the background '
+        'task', () async {
+      expect(await PushTokenDebt.owed(), isFalse);
+      await SharedPreferencesStorePlatform.instance.setValue(
+          'Bool', 'flutter.push_token_deletion_owed.1.2', true);
+
+      expect(await PushTokenDebt.owed(fromDisk: true), isTrue);
+      expect(await PushTokenDebt.settle(() async => true), isTrue);
+      expect(await SharedPreferencesStorePlatform.instance.getAll(), isEmpty);
+    });
+
+    test('asking with no note cached leaves another store\'s write in the '
+        'cache', () async {
+      SharedPreferencesStorePlatform.instance = _SlowReads();
+      SharedPreferences.resetStatic();
+      final prefs = await SharedPreferences.getInstance();
+
+      final asking = PushTokenDebt.owed();
+      await Future<void>.delayed(Duration.zero);
+      await prefs.setString('another_store', 'new');
+      expect(await asking, isFalse);
+      expect(prefs.getString('another_store'), 'new');
+    });
+
+    test('a deletion that ends before a sign-out\'s note has landed leaves '
+        'no note for the next start', () async {
+      final disk = _SlowWrites();
+      SharedPreferencesStorePlatform.instance = disk;
+      final noting = PushTokenDebt.owe();
+      await pumpEventQueue();
+      expect(disk.held, isNotNull);
+
+      expect(await PushTokenDebt.settle(() async => true), isTrue);
+      disk.held!.complete();
+      await noting;
+
+      PushTokenDebt.forgetForTest();
+      expect(await disk.getAll(), isEmpty);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('a note written before sign-outs had one each is still honoured',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'push_token_deletion_owed': true});
+      expect(await PushTokenDebt.owed(), isTrue);
+      expect(await PushTokenDebt.settle(() async => false), isFalse);
+      expect(await PushTokenDebt.owed(), isTrue);
+
+      messaging.offline = false;
+      final bridge = started();
+      addTearDown(bridge.detach);
+      await pumpEventQueue();
+      expect(messaging.log, ['delete']);
+      expect(await PushTokenDebt.owed(), isFalse);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     });
   });
 

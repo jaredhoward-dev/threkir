@@ -204,8 +204,8 @@ test.describe('anonymous walls', () => {
 
 		// Now sign in via the form — the safeReturnTo() helper should
 		// route the user back to /runs/<id>, not the dashboard.
-		await page.getByPlaceholder('Email address').fill(USER_A.email);
-		await page.getByPlaceholder('Password').fill(USER_A.password);
+		await page.getByLabel('Email address').fill(USER_A.email);
+		await page.getByLabel('Password', { exact: true }).fill(USER_A.password);
 		await page.getByRole('button', { name: 'Sign In' }).click();
 		await expect(page).toHaveURL(new RegExp(escapeRegex(target) + '$'), {
 			timeout: 15_000
@@ -222,8 +222,8 @@ test.describe('anonymous walls', () => {
 		// safeReturnTo() in lib/core/safe_redirect must reject it and
 		// fall back to /dashboard.
 		await page.goto('/login?return_to=//evil.com/phish');
-		await page.getByPlaceholder('Email address').fill(USER_A.email);
-		await page.getByPlaceholder('Password').fill(USER_A.password);
+		await page.getByLabel('Email address').fill(USER_A.email);
+		await page.getByLabel('Password', { exact: true }).fill(USER_A.password);
 		await page.getByRole('button', { name: 'Sign In' }).click();
 		// Must land same-origin on /dashboard, never navigate to evil.com.
 		await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });

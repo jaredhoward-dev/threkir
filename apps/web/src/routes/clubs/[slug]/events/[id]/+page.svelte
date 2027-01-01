@@ -178,6 +178,7 @@
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
 	import { raceDirectorPrimary, registerButtonDrawn } from '#lib/social/event_primary.ts';
 	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { unreadEventReads } from '#lib/social/event_unread.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildFinisherCertificateSvg, CERT_WIDTH, CERT_HEIGHT } from '#lib/runs/finisher_certificate.ts';
@@ -377,6 +378,13 @@
 	// False when they could not be read. The page still shows, but nothing on
 	// it acts on the occurrence as being on (decisions § 3176).
 	let cancellationsKnown = $state(true);
+	// The viewer's answer is read per date by the summary, whose failure the
+	// instance banner tells; only the count and the called-off dates are told here.
+	let unread = $derived(
+		event
+			? unreadEventReads(event, { signedIn: false, cancellationsKnown })
+			: { count: false, answer: false, calledOff: false }
+	);
 	let showCancelInstance = $state(false);
 	let cancelReason = $state('');
 	let showCancelSeries = $state(false);
@@ -2914,6 +2922,9 @@
 	/// buyer's own order for up to ~5s (the <5s pattern from /settings/upgrade
 	/// + paywall.md) before degrading to "processing, refresh shortly". Never
 	/// a false-failure toast — the money may already be taken.
+	///
+	/// Every reload here is in place: the skeleton would take the register box's
+	/// live regions with it, and they would come back already holding the text.
 	async function pollForPaidOrder() {
 		if (!event || !activeInstance) return;
 		const { id } = event;
@@ -2925,20 +2936,20 @@
 			// The money arrived and bought no place: the reload says why.
 			if (order?.refund_owed_at) {
 				paymentState = 'idle';
-				await load();
+				await load({ inPlace: true });
 				return;
 			}
 			if (order?.status === 'paid' && order.seated_at) {
 				paymentState = 'confirmed';
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
-				await load();
+				await load({ inPlace: true });
 				return;
 			}
 			await new Promise((r) => setTimeout(r, 500));
 		}
 		paymentState = 'slow';
 		// Refresh once more so a late webhook is reflected without a manual reload.
-		await load();
+		await load({ inPlace: true });
 	}
 
 	/// Buyer self-cancel of their own registration (P2). The events-cancel EF
@@ -3383,7 +3394,7 @@
 					{/if}
 					<div class="metric">
 						<span class="label">{rsvpStatusLabel('going')}</span>
-						<span class="value">
+						<span class="value" data-testid="club-event-going-count">
 							{event.attendee_count ?? '—'}{event.capacity ? ` / ${event.capacity}` : ''}
 						</span>
 						{#if rsvpCounts.waitlisted > 0}
@@ -3450,6 +3461,28 @@
 						>
 					</div>
 				{/if}
+				{#if unread.count}
+					<div class="error-banner instance-error" role="alert" data-testid="club-event-going-unread">
+						<span class="material-symbols" aria-hidden="true">error</span>
+						<div>{m('clubHome.goingUnread')}</div>
+						<button
+							class="btn btn-outline"
+							onclick={handsFocus(() => load({ inPlace: true }), ['[data-testid="club-event-going-unread"] button', '#main-content h1'])}
+							>{m('clubEvent.retry')}</button
+						>
+					</div>
+				{/if}
+				{#if unread.calledOff && !isPast}
+					<div class="error-banner instance-error" role="alert" data-testid="club-event-cancellations-unread">
+						<span class="material-symbols" aria-hidden="true">error</span>
+						<div>{m('clubHome.cancellationsUnread')}</div>
+						<button
+							class="btn btn-outline"
+							onclick={handsFocus(() => load({ inPlace: true }), ['[data-testid="club-event-cancellations-unread"] button', '#main-content h1'])}
+							>{m('clubEvent.retry')}</button
+						>
+					</div>
+				{/if}
 				{#if instanceError !== null || detailsError !== null || changeUnread !== null}
 					<div class="error-banner instance-error" role="alert" data-testid="club-event-instance-error">
 						<span class="material-symbols" aria-hidden="true">error</span>
@@ -3488,50 +3521,58 @@
 						</p>
 					{/if}
 				{/snippet}
-				{#snippet paidPlace()}
-					<div class="register-status registered" role="status">
+				{#snippet registeredLine()}
+					<div class="register-status registered">
 						<span class="material-symbols" aria-hidden="true">check_circle</span>
 						{m('clubEvent.registered')}
 					</div>
-					{#if refundPending}
-						<p class="register-status processing" role="status">
-							<span class="material-symbols" aria-hidden="true">hourglass_top</span>
-							{m('clubEvent.refundPending')}
-						</p>
-					{/if}
 				{/snippet}
-				{#if returnedPayment && pricingKnown && !refundFailed}
-					<div class="cancelled-banner" role="status" data-testid="returned-payment">
-						<span class="material-symbols" aria-hidden="true">payments</span>
-						<div>{m(RETURNED_COPY[returnedPayment.reason] ?? 'clubEvent.returnedCalledOff', {
-							price: formatPrice(fromMinorUnits(returnedPayment.amount_cents, returnedPayment.currency), {
-								currency: returnedPayment.currency.toUpperCase()
-							})
-						})}</div>
-					</div>
-				{/if}
-				{#if seriesCancelled && !activeException}
-					<div class="cancelled-banner" role="status" data-testid="series-cancelled">
-						<span class="material-symbols" aria-hidden="true">event_busy</span>
-						<div>
-							<strong>{m('clubEvent.seriesWasCancelled')}</strong>
+				{#snippet refundPendingLine()}
+					<p class="register-status processing">
+						<span class="material-symbols" aria-hidden="true">hourglass_top</span>
+						{m('clubEvent.refundPending')}
+					</p>
+				{/snippet}
+				<div class="live-region" role="status">
+					{#if returnedPayment && pricingKnown && !refundFailed}
+						<div class="cancelled-banner" data-testid="returned-payment">
+							<span class="material-symbols" aria-hidden="true">payments</span>
+							<div>{m(RETURNED_COPY[returnedPayment.reason] ?? 'clubEvent.returnedCalledOff', {
+								price: formatPrice(fromMinorUnits(returnedPayment.amount_cents, returnedPayment.currency), {
+									currency: returnedPayment.currency.toUpperCase()
+								})
+							})}</div>
 						</div>
-					</div>
-				{/if}
+					{/if}
+				</div>
+				<div class="live-region" role="status">
+					{#if seriesCancelled && !activeException}
+						<div class="cancelled-banner" data-testid="series-cancelled">
+							<span class="material-symbols" aria-hidden="true">event_busy</span>
+							<div>
+								<strong>{m('clubEvent.seriesWasCancelled')}</strong>
+							</div>
+						</div>
+					{/if}
+				</div>
+				<div class="live-region" role="status">
+					{#if activeException}
+						<div class="cancelled-banner">
+							<span class="material-symbols" aria-hidden="true">event_busy</span>
+							<div>
+								<strong>
+									{event.recurrence_freq
+										? m('clubEvent.occurrenceCancelled')
+										: m('clubEvent.eventCancelled')}
+								</strong>
+								{#if activeException.reason}
+									<span class="cancel-reason">{activeException.reason}</span>
+								{/if}
+							</div>
+						</div>
+					{/if}
+				</div>
 				{#if activeException}
-					<div class="cancelled-banner" role="status">
-						<span class="material-symbols" aria-hidden="true">event_busy</span>
-						<div>
-							<strong>
-								{event.recurrence_freq
-									? m('clubEvent.occurrenceCancelled')
-									: m('clubEvent.eventCancelled')}
-							</strong>
-							{#if activeException.reason}
-								<span class="cancel-reason">{activeException.reason}</span>
-							{/if}
-						</div>
-					</div>
 					{#if isEventOrganiser}
 						<button
 							type="button"
@@ -3552,17 +3593,56 @@
 							<span class="register-price-amount">{priceFormatted}</span>
 						</div>
 						{@render refundPolicyLine()}
-						{#if paymentState === 'processing'}
-							<p class="register-status processing" role="status">
-								<span class="material-symbols" aria-hidden="true">hourglass_top</span>
-								{m('clubEvent.paymentProcessing')}
-							</p>
-						{:else if paymentState === 'slow'}
-							<p class="register-status processing" role="status">
-								<span class="material-symbols" aria-hidden="true">schedule</span>
-								{m('clubEvent.paymentProcessingSlow')}
-							</p>
-						{/if}
+						<div class="live-region" role="status">
+							{#if paymentState === 'processing'}
+								<p class="register-status processing">
+									<span class="material-symbols" aria-hidden="true">hourglass_top</span>
+									{m('clubEvent.paymentProcessing')}
+								</p>
+							{:else if paymentState === 'slow'}
+								<p class="register-status processing">
+									<span class="material-symbols" aria-hidden="true">schedule</span>
+									{m('clubEvent.paymentProcessingSlow')}
+								</p>
+							{/if}
+						</div>
+						<div class="live-region" role="status">
+							{#if !auth.user || regState === 'unknown'}
+								<!-- Told below. -->
+							{:else if regState === 'already_registered' && viewerHasFreePlace}
+								<div class="register-status registered" data-testid="free-place">
+									<span class="material-symbols" aria-hidden="true">check_circle</span>
+									{rsvpStatusLabel('going')}
+								</div>
+							{:else if regState === 'already_registered'}
+								{@render registeredLine()}
+							{:else if offerState.kind === 'offered'}
+								<div class="register-status offered" data-testid="waitlist-offer">
+									<span class="material-symbols" aria-hidden="true">hourglass_top</span>
+									{m('clubEvent.waitlistOfferHeld', { time: fmtDate(offerState.deadline) })}
+								</div>
+							{:else if regState === 'sold_out'}
+								<div class="register-status closed">
+									<span class="material-symbols" aria-hidden="true">block</span>
+									{m('clubEvent.registerSoldOut')}
+								</div>
+							{:else if regState === 'sales_closed'}
+								<div class="register-status closed">
+									<span class="material-symbols" aria-hidden="true">lock_clock</span>
+									{m('clubEvent.registerSalesClosed')}
+								</div>
+							{/if}
+						</div>
+						<div class="live-region" role="status">
+							{#if auth.user && regState === 'already_registered' && !viewerHasFreePlace && refundPending}
+								{@render refundPendingLine()}
+							{:else if auth.user && regState === 'sold_out' && offerState.kind === 'waiting'}
+								<p class="register-status processing" data-testid="waitlist-waiting">
+									<span class="material-symbols" aria-hidden="true">schedule</span>
+									{m('clubEvent.waitlistJoined')}
+								</p>
+							{/if}
+						</div>
 						{#if !auth.user}
 							<a class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta" href={`/login?next=${encodeURIComponent(page.url.pathname)}`}>
 								{m('clubEvent.registerSignInFirst')}
@@ -3580,18 +3660,9 @@
 							>
 								{m('clubEvent.retry')}
 							</button>
-						{:else if regState === 'already_registered' && viewerHasFreePlace}
-							<div class="register-status registered" role="status" data-testid="free-place">
-								<span class="material-symbols" aria-hidden="true">check_circle</span>
-								{rsvpStatusLabel('going')}
-							</div>
 						{:else if regState === 'already_registered'}
-							{@render paidPlace()}
+							<!-- Said in the live region above. -->
 						{:else if offerState.kind === 'offered'}
-							<div class="register-status offered" role="status" data-testid="waitlist-offer">
-								<span class="material-symbols" aria-hidden="true">hourglass_top</span>
-								{m('clubEvent.waitlistOfferHeld', { time: fmtDate(offerState.deadline) })}
-							</div>
 							<button
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
@@ -3604,15 +3675,8 @@
 									: m('clubEvent.claimForPrice', { price: priceFormatted })}
 							</button>
 						{:else if regState === 'sold_out'}
-							<div class="register-status closed" role="status">
-								<span class="material-symbols" aria-hidden="true">block</span>
-								{m('clubEvent.registerSoldOut')}
-							</div>
 							{#if offerState.kind === 'waiting'}
-								<p class="register-status processing" role="status" data-testid="waitlist-waiting">
-									<span class="material-symbols" aria-hidden="true">schedule</span>
-									{m('clubEvent.waitlistJoined')}
-								</p>
+								<!-- Said in the live region above. -->
 							{:else if offerState.kind === 'none' && salesOpen}
 								<button
 									type="button"
@@ -3625,10 +3689,7 @@
 								</button>
 							{/if}
 						{:else if regState === 'sales_closed'}
-							<div class="register-status closed" role="status">
-								<span class="material-symbols" aria-hidden="true">lock_clock</span>
-								{m('clubEvent.registerSalesClosed')}
-							</div>
+							<!-- Said in the live region above. -->
 						{:else}
 							<button
 								type="button"
@@ -3646,7 +3707,11 @@
 				{:else if !isPast && pricingKnown && viewerHasPaidSlot}
 					<div class="register-box" data-testid="register-box">
 						{@render refundPolicyLine()}
-						{@render paidPlace()}
+						<!-- What this box is for, not a change in it, so no live region. -->
+						{@render registeredLine()}
+						<div class="live-region" role="status">
+							{#if refundPending}{@render refundPendingLine()}{/if}
+						</div>
 					</div>
 				{:else if !isPast && auth.user && pricingKnown}
 					{#if courses.length > 1}

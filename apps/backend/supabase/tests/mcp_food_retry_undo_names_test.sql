@@ -160,14 +160,14 @@ select is((select array(select r ->> 'id' from jsonb_array_elements(v) r) from s
 select pg_temp.act_as('revoked');
 set local role mcp_connector;
 select is((select count(*)::int from mcp_list_food_log(now() - interval '5 days', now(), 1000)), 0,
-  'a revoked session reads nothing: the food_log policies are the gate');
+  'a revoked session reads nothing: the function checks the session itself');
 reset role;
 select ok(
-  not (select p.prosecdef from pg_proc p where p.oid = 'public.mcp_list_food_log(timestamptz, timestamptz, integer)'::regprocedure)
+  (select p.prosecdef from pg_proc p where p.oid = 'public.mcp_list_food_log(timestamptz, timestamptz, integer)'::regprocedure)
   and not has_function_privilege('authenticated', 'public.mcp_list_food_log(timestamptz, timestamptz, integer)', 'execute')
   and not has_function_privilege('anon', 'public.mcp_list_food_log(timestamptz, timestamptz, integer)', 'execute')
   and has_function_privilege('mcp_connector', 'public.mcp_list_food_log(timestamptz, timestamptz, integer)', 'execute'),
-  'it runs as the caller, and only the connector''s role may call it');
+  'it runs as its owner like the other connector reads, and only the connector''s role may call it');
 
 select * from finish();
 rollback;

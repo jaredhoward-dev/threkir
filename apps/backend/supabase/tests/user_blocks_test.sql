@@ -2,7 +2,7 @@
 -- Persona-hunt Round 3 finding Woman #1.
 
 begin;
-select plan(12);
+select plan(14);
 
 do $$
 declare
@@ -97,9 +97,9 @@ select lives_ok(
   'Alice can unblock Bob via the RPC'
 );
 
--- The row itself is gone. `is_blocked_either_way` below is a SECURITY
--- DEFINER predicate, so it would answer false for a block that had
--- never existed just as readily as for one that was deleted; step 4's
+-- The row itself is gone. `is_blocked_either_way` below (SECURITY INVOKER,
+-- over the definer `private.blocked_either_way`) says only that no row
+-- matches, and would say so of a block that had never existed; step 4's
 -- read of `user_blocks` runs BEFORE the unblock and cannot witness it.
 -- Alice is the blocker, so the owner-read policy shows her exactly the
 -- rows an unblock that deleted nothing would have left behind.
@@ -151,6 +151,20 @@ select is(
            and followee_id = '88888888-8888-8888-8888-888888aaaaaa'::uuid)),
   0::bigint,
   'block subsumes unfollow on both sides — pre-existing follow rows are deleted'
+);
+
+-- 11. A pair the caller is not part of is refused, not answered
+-- (20280810100400); the caller's own pair still is.
+select throws_ok(
+  $$ select is_blocked_either_way('88888888-8888-8888-8888-888888bbbbbb'::uuid,
+                                  '88888888-8888-8888-8888-888888cccccc'::uuid) $$,
+  '42501', 'only a pair you are part of can be checked',
+  'a signed-in runner cannot ask about a block between two other people'
+);
+select ok(
+  is_blocked_either_way('88888888-8888-8888-8888-888888cccccc'::uuid,
+                        '88888888-8888-8888-8888-888888aaaaaa'::uuid),
+  'and is still answered about their own, in either order'
 );
 
 rollback;

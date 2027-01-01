@@ -311,7 +311,7 @@ test.describe('/messages — photos and links', () => {
 	});
 
 	/** A photo message from `sender`, as the send leaves it: the image row pending and linked. */
-	async function seedPhotoMessage(sender: SagaUser, viewer: SagaUser, caption: string) {
+	async function seedPhotoMessage(sender: SagaUser, viewer: SagaUser, caption: string, createdAt?: string) {
 		const admin = getAdminClient();
 		const id = crypto.randomUUID();
 		const { error: imageError } = await admin.from('direct_message_images').insert({
@@ -323,7 +323,13 @@ test.describe('/messages — photos and links', () => {
 		if (imageError) throw new Error(`image seed failed: ${imageError.message}`);
 		const { data, error } = await admin
 			.from('direct_messages')
-			.insert({ sender_id: sender.id, recipient_id: viewer.id, body: caption, image_id: id })
+			.insert({
+				sender_id: sender.id,
+				recipient_id: viewer.id,
+				body: caption,
+				image_id: id,
+				...(createdAt ? { created_at: createdAt } : {})
+			})
 			.select('id')
 			.single();
 		if (error || !data) throw new Error(`message seed failed: ${error?.message}`);
@@ -414,6 +420,62 @@ test.describe('/messages — photos and links', () => {
 				exp: number;
 			};
 			expect(claims.exp - claims.iat).toBe(120);
+		} finally {
+			await v.close();
+		}
+	});
+
+	test('a photo far up a long thread asks for no bytes until it is scrolled to', async ({ browser, mockRoute }) => {
+		const stamp = Date.now().toString(36);
+		const { sender, viewer } = await pair(stamp);
+		const baseMs = Date.now() - 60 * 60_000;
+		const { imageId } = await seedPhotoMessage(sender, viewer, `far up ${stamp}`, new Date(baseMs).toISOString());
+		await standInReencode({ id: imageId, storage_path: `${sender.id}/${imageId}.jpg` }, png(40, 30), 40, 30);
+		// Forty tall messages after it: the thread opens at its newest, so the
+		// photo sits well over the 600 px margin above the scroller.
+		const filler = (k: number) => `later ${stamp} #${String(k).padStart(2, '0')} ${'one more line of the thread. '.repeat(8)}`;
+		const rows = Array.from({ length: 40 }, (_, k) => ({
+			sender_id: sender.id,
+			recipient_id: viewer.id,
+			body: filler(k + 1),
+			created_at: new Date(baseMs + (k + 1) * 60_000).toISOString()
+		}));
+		const { error } = await getAdminClient().from('direct_messages').insert(rows);
+		if (error) throw new Error(`thread seed failed: ${error.message}`);
+
+		const v = await openAs(browser, viewer);
+		try {
+			let signs = 0;
+			let gets = 0;
+			await mockRoute(v.page, '**/storage/v1/object/sign/dm-images/**', async (route) => {
+				if (route.request().method() === 'POST') signs += 1;
+				else gets += 1;
+				await route.continue();
+			});
+			await v.page.goto(`/messages/${sender.id}`);
+			const link = v.page.getByTestId('dm-photo');
+			const img = link.locator('img');
+			await expect(v.page.getByTestId('dm-bubble').filter({ hasText: `later ${stamp} #40` })).toBeInViewport({
+				timeout: 10_000
+			});
+			await expect(link).toHaveAttribute('href', /\/object\/sign\/dm-images\//, { timeout: 10_000 });
+			await expect(link).not.toBeInViewport();
+			expect(signs).toBeGreaterThanOrEqual(1);
+
+			// A request a stray timer started needs real time to reach the route.
+			const from = Date.now();
+			await expect.poll(() => Date.now() - from, { timeout: 5_000 }).toBeGreaterThan(1_100);
+			await expect(img).toHaveCount(0);
+			expect(gets, 'a photo far from the screen downloads nothing').toBe(0);
+
+			await link.scrollIntoViewIfNeeded();
+			await expect
+				.poll(() => img.evaluate((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0), {
+					timeout: 20_000
+				})
+				.toBe(true);
+			await expect(img).toHaveAttribute('src', /\/object\/sign\/dm-images\//);
+			expect(gets).toBe(1);
 		} finally {
 			await v.close();
 		}

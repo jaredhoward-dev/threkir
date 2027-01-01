@@ -3,7 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { USER_C_PRO } from '../fixtures/users';
-import { chooseEverything } from '../fixtures/download-my-data';
+import { chooseEverything, chooseRunsList, openOtherFormats } from '../fixtures/download-my-data';
 
 /**
  * /settings/account/data — the QUEUED Art 20 export rail, end to end against
@@ -173,6 +173,164 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		// One filled button: Save. Download steps back to an outline.
 		await expect(save).toHaveClass(/btn-primary/);
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
+	});
+
+	test('a list of my runs that fails beside a ready download stays as a line under it', async ({
+		page,
+		mockRoute
+	}) => {
+		const url = `${HUB_URL}/signed/threkir-everything.zip`;
+		await latestExportIs(page, () => ({
+			status: 'ready',
+			format: 'backup',
+			job_id: 'job-1',
+			url,
+			expires_in: 600,
+			count: 3,
+			total: 3,
+			complete: true,
+			finished_at: '2026-12-01T10:00:00Z'
+		}));
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/runs*', async (route) => {
+			if (failing && route.request().method() === 'GET') {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated runs read failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+		await page.goto('/settings/account/data');
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		const live = page.getByTestId('download-live');
+		await expect(live).toHaveAttribute('aria-live', 'polite');
+		await chooseRunsList(page);
+
+		// The ready download keeps its card and its one filled button; the line
+		// arrives inside the live region that was already there.
+		const line = live.getByTestId('list-export-failed');
+		await expect(line).toContainText(/Export failed:/);
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		await expect(page.getByTestId('export-job-download')).toHaveAttribute('href', url);
+		await expect(page.locator('.toast-error')).toHaveCount(0);
+
+		// Its own Try again repeats the list, and is not a second filled button.
+		const retry = line.getByTestId('download-failure-retry');
+		await expect(retry).toHaveText('Try again');
+		await expect(retry).toHaveClass(/btn-outline/);
+		await retry.click();
+		await expect(line).toContainText(/Export failed:/);
+		await expect(retry).toBeFocused();
+
+		failing = false;
+		const downloadPromise = page.waitForEvent('download');
+		await retry.click();
+		const download = await downloadPromise;
+		expect(download.suggestedFilename()).toMatch(/^threkir-runs-\d{4}-\d{2}-\d{2}\.csv$/);
+		await expect(line).toHaveCount(0);
+		await expect(state).toHaveAttribute('data-state', 'ready');
+	});
+
+	test('Make a new one refused beside a ready download stays as a line with Try again', async ({
+		page,
+		mockRoute
+	}) => {
+		const url = `${HUB_URL}/signed/threkir-everything.zip`;
+		let status = 'ready';
+		await latestExportIs(page, () =>
+			status === 'ready'
+				? {
+						status,
+						format: 'backup',
+						job_id: 'job-1',
+						url,
+						expires_in: 600,
+						count: 3,
+						total: 3,
+						complete: true,
+						finished_at: '2026-12-01T10:00:00Z'
+					}
+				: { status, format: 'backup', job_id: 'job-2' }
+		);
+		let limited = true;
+		const asked: unknown[] = [];
+		await mockRoute(page, `${HUB_URL}/v1/export/jobs`, async (route) => {
+			if (route.request().method() !== 'POST') {
+				await answer(route, 204, {});
+				return;
+			}
+			asked.push(route.request().postDataJSON());
+			if (limited) {
+				await answer(route, 429, {});
+				return;
+			}
+			status = 'queued';
+			await answer(route, 202, { status: 'queued', format: 'backup', job_id: 'job-2' });
+		});
+		await page.goto('/settings/account/data');
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		await page.getByTestId('export-job-fresh').click();
+
+		const line = page.getByTestId('download-live').getByTestId('export-refused');
+		await expect(line).toContainText(/Export failed: .*export limit/);
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		await expect(page.getByTestId('export-job-download')).toHaveAttribute('href', url);
+		await expect(page.locator('.toast-error')).toHaveCount(0);
+
+		limited = false;
+		await line.getByTestId('download-failure-retry').click();
+		await expect(state).toHaveAttribute('data-state', 'gettingReady');
+		await expect(line).toHaveCount(0);
+		expect(asked).toEqual([
+			{ format: 'backup', fresh: true },
+			{ format: 'backup', fresh: true }
+		]);
+	});
+
+	test('a JSON file that fails under Other formats stays there with Try again', async ({
+		page,
+		mockRoute
+	}) => {
+		await latestExportIs(page, () => ({ status: 'none' }));
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/runs*', async (route) => {
+			if (failing && route.request().method() === 'GET') {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated runs read failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+		await page.goto('/settings/account/data');
+		await openOtherFormats(page);
+		const live = page.getByTestId('other-formats-live');
+		await expect(live).toHaveAttribute('aria-live', 'polite');
+
+		await page.getByTestId('other-formats').getByRole('button', { name: /JSON/ }).click();
+
+		const line = live.getByTestId('other-format-failed');
+		await expect(line).toContainText(/Export failed:/);
+		await expect(line).toHaveAttribute('data-format', 'json');
+		// The main card is not turned into a failed one by another format.
+		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
+		await expect(page.locator('.toast-error')).toHaveCount(0);
+
+		failing = false;
+		const downloadPromise = page.waitForEvent('download');
+		await line.getByTestId('other-format-retry').click();
+		const download = await downloadPromise;
+		expect(download.suggestedFilename()).toMatch(/\.json$/);
+		await expect(line).toHaveCount(0);
 	});
 
 	test('a failed download says so, and Try again asks for a new one', async ({

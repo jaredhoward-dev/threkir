@@ -727,7 +727,7 @@
 <svelte:head><title>{m('races.pageTitle')}</title></svelte:head>
 
 {#snippet nearError()}
-	<p class="near-error" role="status">
+	<p class="near-error">
 		<span>{geoError}</span>
 		{#if nearLookupFailed}
 			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retryNearPlace, ['[data-testid="races-near-retry"]', '[data-testid="races-near"]', '[data-testid="races-near-clear"]'])} data-testid="races-near-retry">
@@ -796,9 +796,11 @@
 			</button>
 		</div>
 		<p class="filter-hint" id="races-near-hint">{m('races.nearPlaceHint')}</p>
-		{#if geoError}
-			{@render nearError()}
-		{/if}
+		<div class="live-region" role="status">
+			{#if geoError}
+				{@render nearError()}
+			{/if}
+		</div>
 	</section>
 
 	<section class="sheet-field" aria-labelledby="races-when-heading">
@@ -982,9 +984,11 @@
 			activeFilterCount={activeCount}
 			bind:filtersOpen
 		/>
-		{#if geoError && !filtersOpen && show !== 'courses'}
-			{@render nearError()}
-		{/if}
+		<div class="live-region" role="status">
+			{#if geoError && !filtersOpen && show !== 'courses'}
+				{@render nearError()}
+			{/if}
+		</div>
 		{#if suggestionsToReview > 0}
 			<a class="review-link" href="/races/course-suggestions" data-testid="race-course-queue-link">
 				{m('raceCourse.queueLink', { n: suggestionsToReview })}
@@ -1082,9 +1086,11 @@
 							{m('discover.useMyLocation')}
 						</button>
 					</div>
-					{#if geoError}
-						{@render nearError()}
-					{/if}
+					<div class="live-region" role="status">
+						{#if geoError}
+							{@render nearError()}
+						{/if}
+					</div>
 				</div>
 				<p class="visually-hidden" role="status" data-testid="races-course-search-status">{courseSearchStatus}</p>
 			{/if}
@@ -1156,12 +1162,14 @@
 				{#if orderedCourses.length > 0}
 					<SectionHeader label={m('races.showCourses')} id="races-any-time-courses-heading" level={3} class="races-any-time-head" />
 				{/if}
-				{#if recordsFailed && orderedCourses.length > 0}
-					<p class="records-failed" role="status" data-testid="races-any-time-records-failed">
-						{m('races.anyTimeFastestFailed')}
-						<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="races-any-time-records-failed"] button', '#races-any-time-courses-heading'])}>{m('parks.retry')}</button>
-					</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if recordsFailed && orderedCourses.length > 0}
+						<p class="records-failed" data-testid="races-any-time-records-failed">
+							{m('races.anyTimeFastestFailed')}
+							<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="races-any-time-records-failed"] button', '#races-any-time-courses-heading'])}>{m('parks.retry')}</button>
+						</p>
+					{/if}
+				</div>
 				{#if orderedCourses.length > 0}
 				<ul class="course-list" aria-labelledby="races-any-time-courses-heading" data-testid="races-any-time-list">
 					{#each orderedCourses as { course, awayM } (course.id)}

@@ -75,6 +75,7 @@ class _RunSocialSectionState extends State<RunSocialSection> {
   int _mentionStart = 0;
   int _mentionCaret = 0;
   List<PeopleSuggestion> _mentionPeople = const [];
+  bool _mentionSearchFailed = false;
   int _mentionSeq = 0;
 
   final _draftCtrl = TextEditingController();
@@ -238,10 +239,12 @@ class _RunSocialSectionState extends State<RunSocialSection> {
   }
 
   void _closeMentions() {
+    _mentionSeq++;
     if (_mentionCtrl == null && _mentionPeople.isEmpty) return;
     setState(() {
       _mentionCtrl = null;
       _mentionPeople = const [];
+      _mentionSearchFailed = false;
     });
   }
 
@@ -265,9 +268,16 @@ class _RunSocialSectionState extends State<RunSocialSection> {
         _mentionStart = q.start;
         _mentionCaret = caret;
         _mentionPeople = [for (final p in found) if (p.handle != null) p];
+        _mentionSearchFailed = false;
       });
     } catch (e) {
       debugPrint('run social mention search error: $e');
+      if (!mounted || seq != _mentionSeq) return;
+      setState(() {
+        _mentionCtrl = ctrl;
+        _mentionPeople = const [];
+        _mentionSearchFailed = true;
+      });
     }
   }
 
@@ -284,7 +294,11 @@ class _RunSocialSectionState extends State<RunSocialSection> {
   }
 
   Widget? _mentionPickerFor(TextEditingController ctrl) {
-    if (_mentionCtrl != ctrl || _mentionPeople.isEmpty) return null;
+    if (_mentionCtrl != ctrl) return null;
+    if (_mentionSearchFailed) {
+      return _MentionSearchFailed(onRetry: () => _onComposerChanged(ctrl));
+    }
+    if (_mentionPeople.isEmpty) return null;
     return _MentionPicker(people: _mentionPeople, onPick: _pickMention);
   }
 
@@ -998,6 +1012,45 @@ class _MentionText extends StatelessWidget {
             else
               TextSpan(text: seg.text),
         ],
+      ),
+    );
+  }
+}
+
+class _MentionSearchFailed extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _MentionSearchFailed({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // semantics-children: a group name, read once before the controls inside it
+    return Semantics(
+      container: true,
+      label: l10n.runSocialMentionSuggestions,
+      child: ListCard.flush(
+        key: const Key('mention-search-failed'),
+        margin: const EdgeInsets.only(top: AppSpace.xs),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.md),
+          // A Wrap, so at a large text size Retry drops under the line.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(l10n.runSocialMentionSearchFailed),
+              ),
+              TextButton(
+                key: const Key('mention-search-retry'),
+                onPressed: onRetry,
+                child: Text(l10n.errorStateRetry),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

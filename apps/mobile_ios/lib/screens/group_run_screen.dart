@@ -63,6 +63,7 @@ EventView _withoutMyAnswer(EventView e) => EventView(
       row: e.row,
       byday: e.byday,
       attendeeCount: e.attendeeCount > 0 ? e.attendeeCount - 1 : 0,
+      attendeeCountKnown: e.attendeeCountKnown,
       viewerRsvp: null,
       nextInstanceStart: e.nextInstanceStart,
       hasLiveOccurrence: e.hasLiveOccurrence,
@@ -81,10 +82,13 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   /// (decisions § 3480). What is on screen stays, and its writes are off.
   bool _gone = false;
   bool _rsvpBusy = false;
+  bool _rereadingAnswers = false;
   bool _deleting = false;
   ApiClient? _api;
-  List<({EventCourseTime time, String? name})>? _courseTimes;
+  List<({EventCourseTime time, String? name, String? avatarUrl})>?
+      _courseTimes;
   bool _courseTimesFailed = false;
+  int _courseTimesSeq = 0;
   bool _loadingCourseRun = false;
   DateTime? _startedOccurrence;
   bool _goingStarted = false;
@@ -152,7 +156,9 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   Future<void> _load() async {
     if (_event == null) setState(() => _phase = _Phase.loading);
     try {
-      final ref = await widget.social.fetchEventClubRef(widget.eventId);
+      final ref = await widget.social
+          .fetchEventClubRef(widget.eventId)
+          .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       if (ref == null) {
         _runMissing();
@@ -176,7 +182,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
       final (event, point) = await (
         widget.social.fetchEventById(widget.eventId),
         widget.social.fetchEventMeetPoint(widget.eventId),
-      ).wait;
+      ).wait.timeout(kBackendLoadTimeout);
       if (!mounted) return;
       if (event == null) {
         _runMissing();
@@ -235,13 +241,14 @@ class _GroupRunScreenState extends State<GroupRunScreen>
     });
   }
 
-  /// An auxiliary read: a failure is a quiet line inside the course block.
+  /// An auxiliary read: a failure is a line with Retry inside the course block.
   Future<void> _loadCourseTimes(EventView e) async {
     final instance = courseTimesOccurrence(
       e.toRecurrence(),
       e.hasLiveOccurrence ? e.nextInstanceStart : null,
       DateTime.now(),
     );
+    final seq = ++_courseTimesSeq;
     setState(() {
       _courseTimes = null;
       _courseTimesFailed = false;
@@ -255,13 +262,18 @@ class _GroupRunScreenState extends State<GroupRunScreen>
           : await _client
               .fetchGroupProfiles([for (final t in times) t.userId])
               .timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || seq != _courseTimesSeq) return;
       setState(() => _courseTimes = [
-            for (final t in times) (time: t, name: names[t.userId]?.name),
+            for (final t in times) (
+              time: t,
+              name: names[t.userId]?.name,
+              avatarUrl: names[t.userId]?.avatarUrl,
+            ),
           ]);
     } catch (err) {
       debugPrint('group run course times: read failed: $err');
-      if (mounted) setState(() => _courseTimesFailed = true);
+      if (!mounted || seq != _courseTimesSeq) return;
+      setState(() => _courseTimesFailed = true);
     }
   }
 
@@ -293,14 +305,21 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   }
 
   Future<void> _toggleGoing(EventView e) async {
-    if (_rsvpBusy || _gone || !e.hasLiveOccurrence) return;
+    // The press drops out or joins by the answer on screen, so one that was
+    // not read sends nothing (decisions § 3634).
+    if (_rsvpBusy || _gone || !e.hasLiveOccurrence || !e.viewerRsvpKnown) {
+      return;
+    }
     setState(() => _rsvpBusy = true);
     var calledOff = false;
     var dateGone = false;
     final dropped = e.viewerRsvp == 'going';
+    var wrote = false;
+    String? stored;
     try {
       if (dropped) {
         await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
+        wrote = true;
       } else {
         calledOff = !e.cancellationsKnown &&
             await widget.social
@@ -308,8 +327,10 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                 .timeout(kBackendLoadTimeout);
         if (!calledOff) {
           try {
-            await widget.social
-                .rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
+            stored = await widget.social
+                    .rsvpEvent(e.row.id, 'going', e.nextInstanceStart) ??
+                'going';
+            wrote = true;
           } catch (err) {
             calledOff = isCalledOffRefusal(err);
             dateGone = isDateGoneRefusal(err);
@@ -325,7 +346,26 @@ class _GroupRunScreenState extends State<GroupRunScreen>
           );
         }
       }
-      final fresh = await widget.social.fetchEventById(e.row.id);
+      EventView? fresh;
+      var reread = true;
+      try {
+        fresh = await widget.social
+            .fetchEventById(e.row.id)
+            .timeout(kBackendLoadTimeout);
+      } catch (err) {
+        if (!wrote) rethrow;
+        debugPrint('GroupRunScreen read after rsvp failed: $err');
+        reread = false;
+      }
+      // The write answered, so the answer is known whatever the read after it
+      // could learn; that read only adds the count.
+      if (wrote && (fresh == null ? !reread : !fresh.viewerRsvpKnown)) {
+        fresh = (fresh ?? e).withAnswers(
+          goingCount: fresh?.goingCount,
+          viewerRsvp: stored,
+          viewerRsvpKnown: true,
+        );
+      }
       if (mounted) {
         _landedSeq++;
         setState(() {
@@ -353,6 +393,22 @@ class _GroupRunScreenState extends State<GroupRunScreen>
       }
     } finally {
       if (mounted) setState(() => _rsvpBusy = false);
+    }
+  }
+
+  /// Reads the going count and the viewer's answer again, and nothing else.
+  Future<void> _rereadAnswers(EventView e) async {
+    if (_rereadingAnswers) return;
+    _rereadingAnswers = true;
+    final landed = _landedSeq;
+    try {
+      final fresh = await widget.social.rereadEventAnswers(e);
+      if (!mounted || landed != _landedSeq) return;
+      setState(() => _event = fresh);
+    } catch (err) {
+      debugPrint('GroupRunScreen answers reread failed: $err');
+    } finally {
+      _rereadingAnswers = false;
     }
   }
 
@@ -561,13 +617,33 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                       icon: going ? Icons.check_circle : Icons.directions_run,
                       outlined: going || courseRunOffered,
                       busy: _rsvpBusy,
-                      onPressed: _gone ? null : () => _toggleGoing(e),
+                      onPressed: _gone || !e.viewerRsvpKnown
+                          ? null
+                          : () => _toggleGoing(e),
                     )
                   : null,
-              status: Text(
-                l10n.groupRunGoingCount(e.attendeeCount),
-                key: const ValueKey('group-run-going-count'),
-                style: muted,
+              status: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (e.goingCount case final n?)
+                    Text(
+                      l10n.groupRunGoingCount(n),
+                      key: const ValueKey('group-run-going-count'),
+                      style: muted,
+                    ),
+                  if (!e.attendeeCountKnown || !e.viewerRsvpKnown)
+                    AppErrorState.inline(
+                      key: const ValueKey('group-run-going-unread'),
+                      message: l10n.clubDetailGoingUnread,
+                      onRetry: () => _rereadAnswers(e),
+                    ),
+                  if (!e.cancellationsKnown && e.hasLiveOccurrence && !_gone)
+                    AppErrorState.inline(
+                      key: const ValueKey('group-run-dates-unread'),
+                      message: l10n.clubDetailCancellationsUnread,
+                      onRetry: _load,
+                    ),
+                ],
               ),
             ),
             if (e.parkCourse case final course?) ...[
@@ -589,6 +665,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
                 runBusy: _loadingCourseRun,
                 times: _courseTimes,
                 timesFailed: _courseTimesFailed,
+                onRetryTimes: () => _loadCourseTimes(e),
                 onOpenRun: (runId) => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     settings: ScreenName.publicRun.settings,

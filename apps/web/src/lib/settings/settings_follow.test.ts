@@ -19,7 +19,7 @@ test('every saved setting is announced, after the save', () => {
 	const settings = read('src/lib/settings/settings.ts');
 	for (const name of ['updateUniversal', 'updateDevice']) {
 		const body = fnBody(settings, name);
-		const saved = body.indexOf('await pushOrQueue(');
+		const saved = body.search(/await inOrder\(userId, async \(\) => \{[\s\S]*?await pushOrQueue\(/);
 		const told = body.indexOf('settingsPing.announce();');
 		assert.ok(saved !== -1 && told > saved, `${name} announces once the change is sent or queued`);
 	}

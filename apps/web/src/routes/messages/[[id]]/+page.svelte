@@ -987,23 +987,25 @@
 			{/each}
 		{/if}
 	</div>
-	{#if blockCheckFailed && activePartnerId && !deleted}
-		<p class="muted closed" role="status" data-testid="dm-block-unknown">
-			{tr('profile.blockCheckFailed')}
-			<button
-				type="button"
-				class="btn btn-secondary btn-sm"
-				onclick={handsFocus(() => activePartnerId && loadBlockState(activePartnerId), [
-					'[data-testid="dm-block-unknown"] button',
-					'.composer textarea',
-					'[data-testid="dm-blocked-notice"] button',
-					'[data-testid="dm-actions-trigger"]'
-				])}
-			>
-				{tr('messages.retry')}
-			</button>
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if blockCheckFailed && activePartnerId && !deleted}
+			<p class="muted closed" data-testid="dm-block-unknown">
+				{tr('profile.blockCheckFailed')}
+				<button
+					type="button"
+					class="btn btn-secondary btn-sm"
+					onclick={handsFocus(() => activePartnerId && loadBlockState(activePartnerId), [
+						'[data-testid="dm-block-unknown"] button',
+						'.composer textarea',
+						'[data-testid="dm-blocked-notice"] button',
+						'[data-testid="dm-actions-trigger"]'
+					])}
+				>
+					{tr('messages.retry')}
+				</button>
+			</p>
+		{/if}
+	</div>
 	{#if actionError}<p class="send-error" role="alert">{actionError}</p>{/if}
 	{#if sendError}<p class="send-error" role="alert">{sendError}</p>{/if}
 	{#if deleted}

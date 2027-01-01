@@ -37,12 +37,13 @@ async function failUntilReleased(
 	mockRoute: MockRoute,
 	page: Page,
 	path: string,
-	marker = ''
+	marker = '',
+	method = 'GET'
 ): Promise<() => void> {
 	let fail = true;
 	await mockRoute(page, `**/rest/v1/${path}*`, async (route) => {
 		const req = route.request();
-		if (!fail || req.method() !== 'GET' || !req.url().includes(marker)) {
+		if (!fail || req.method() !== method || !req.url().includes(marker)) {
 			await route.fallback();
 			return;
 		}
@@ -227,6 +228,70 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await expect(unread).toHaveCount(0);
 	});
 
+	test('a club says so when it could not check whether a date was called off, on the feed and on Events', async ({ page, mockRoute }) => {
+		const { title } = await addEvent('run');
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/event_exceptions*', (route) =>
+			fail && route.request().method() === 'GET'
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback()
+		);
+		await page.goto('/clubs/richmond-run-club');
+		const unread = page.getByTestId('club-cancellations-unread');
+		await expect(unread).toBeVisible({ timeout: 10_000 });
+		await expect(unread).toContainText("Couldn't check whether any date was called off.");
+
+		await page.getByRole('tab', { name: /^Events/ }).click();
+		// The run is still listed: hiding a live one is worse.
+		await expect(page.locator('.event-row', { hasText: title })).toBeVisible({ timeout: 10_000 });
+		await expect(unread).toBeVisible();
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('.event-row', { hasText: title })).toBeVisible();
+	});
+
+	test('the event page prints no going count it could not read, and Retry reads it', async ({ page, mockRoute }) => {
+		const { id, title } = await addEvent('run');
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/event_next_instance_going_counts*', (route) =>
+			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' }) : route.fallback()
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 15_000 });
+		const unread = page.getByTestId('club-event-going-unread');
+		await expect(unread).toBeVisible();
+		await expect(unread).toContainText('Couldn’t check who’s going.');
+		const count = page.getByTestId('club-event-going-count');
+		await expect(count).toHaveText('—');
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+		await expect(count).toHaveText('0');
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+	});
+
+	test('the event page says so when it could not check whether its date was called off', async ({ page, mockRoute }) => {
+		const { id, title } = await addEvent('run');
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/event_exceptions*', (route) =>
+			fail && route.request().method() === 'GET'
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
+				: route.fallback()
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 15_000 });
+		const unread = page.getByTestId('club-event-cancellations-unread');
+		await expect(unread).toBeVisible();
+		await expect(unread).toContainText("Couldn't check whether any date was called off.");
+
+		fail = false;
+		await unread.getByRole('button', { name: 'Retry' }).click();
+		await expect(unread).toHaveCount(0, { timeout: 10_000 });
+	});
+
 	test('an unread invite link offers no new one', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'rpc/get_club_invite_token');
 		await page.goto('/clubs/richmond-run-club');
@@ -271,6 +336,21 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await search.fill('Alex');
 		const error = page.getByTestId('people-search-error');
 		await expect(error).toBeVisible({ timeout: 10_000 });
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.locator('.person-row', { hasText: 'Alex Chen' })).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a people search shows no one while the block list could not be read', async ({ page, mockRoute }) => {
+		await page.goto('/social?tab=people');
+		const search = page.getByPlaceholder('Search runners by name');
+		await expect(search).toBeVisible({ timeout: 10_000 });
+		const release = await failUntilReleased(mockRoute, page, 'rpc/visible_people', '', 'POST');
+		await search.fill('Alex');
+		const error = page.getByTestId('people-search-error');
+		await expect(error).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator('.person-row')).toHaveCount(0);
 
 		release();
 		await error.getByRole('button', { name: 'Retry' }).click();

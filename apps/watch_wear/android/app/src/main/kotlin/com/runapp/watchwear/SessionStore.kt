@@ -50,6 +50,27 @@ data class StoredSession(
     }
 }
 
+/// The stored session with the tokens of [refreshed], or null when they must
+/// not be written: a renewal can be answered after its account signed out, or
+/// after another signed in or a later renewal replaced it, and saving it then
+/// would sign the old account back in, or keep a spent token, at the next
+/// start (decisions § 3649). [authedUserId] and [heldAccessToken] are what
+/// `SupabaseClient` holds now.
+internal fun renewedSessionToSave(
+    stored: StoredSession?,
+    authedUserId: String?,
+    heldAccessToken: String?,
+    refreshed: SupabaseClient.RefreshedSession,
+): StoredSession? {
+    if (stored == null || authedUserId != stored.userId) return null
+    if (heldAccessToken != refreshed.accessToken) return null
+    return stored.copy(
+        accessToken = refreshed.accessToken,
+        refreshToken = refreshed.refreshToken,
+        expiresAtMs = refreshed.expiresAtMs,
+    )
+}
+
 // Legacy plaintext DataStore — the pre-encryption home of the session.
 // Retained only so `migrateLegacy` can lift an existing session into the
 // encrypted store and then wipe the plaintext copy off disk. Safe to

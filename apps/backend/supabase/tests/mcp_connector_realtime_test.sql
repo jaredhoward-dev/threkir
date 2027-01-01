@@ -14,7 +14,9 @@
 -- Private channels are checked by realtime.authorize() reading and writing
 -- realtime.messages as the role.
 --
---   1. None of the tables the connector reads is in supabase_realtime.
+--   1. None of the tables the connector's data comes from is in
+--      supabase_realtime, the plan tables it reads only through functions
+--      included.
 --   2. mcp_connector holds SELECT on no non-key column of a published table.
 --   3. It holds SELECT on every key column of every published table
 --      (notifications and the user-keyed club_members named as well).
@@ -38,7 +40,7 @@ select is(
      order by 1
   ),
   '{}'::text[],
-  'no table the connector reads is in the supabase_realtime publication'
+  'no table the connector''s data comes from is in the supabase_realtime publication'
 );
 
 select is(

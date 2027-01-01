@@ -4835,10 +4835,10 @@ abstract class AppLocalizations {
   /// **'Searching for GPS…'**
   String get runPreRunSearching;
 
-  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix
+  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured GPS track (the line being recorded, not a saved route) and distance begin at the first fix
   ///
   /// In en, this message translates to:
-  /// **'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.'**
+  /// **'A clear view of the sky gets a fix faster. You can start now: the GPS track and distance begin at the first fix.'**
   String get runPreRunSearchingHint;
 
   /// Idle Run page map chip while location is on and no current GPS fix has arrived: Start is safe to press, the run begins and GPS joins when it finds the runner
@@ -10572,6 +10572,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} reply} other{{count} replies}}'**
   String clubDetailShowReplies(int count);
+
+  /// Toggle to show a reply thread when the number of replies could not be read, so no number is shown
+  ///
+  /// In en, this message translates to:
+  /// **'Show replies'**
+  String get clubDetailShowRepliesUnknown;
+
+  /// Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check who\'s going.'**
+  String get clubDetailGoingUnread;
+
+  /// Club page, Events tab and Next event card: the events are listed but whether any of their dates was called off could not be read, so a date shown may not be going ahead; Retry follows on the Events tab
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether any date was called off.'**
+  String get clubDetailCancellationsUnread;
 
   /// Author and relative-time line on a reply
   ///
@@ -17826,6 +17844,30 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String privacyZonesSaveFailed(Object error);
 
+  /// Banner on the privacy zones page when an earlier save went through but the save of a change made while it ran failed
+  ///
+  /// In en, this message translates to:
+  /// **'Your latest change was not saved: {error}'**
+  String privacyZonesLatestChangeNotSaved(Object error);
+
+  /// Lasting line under Save on the privacy zones page when the save could not reach the server and waits on the phone to sync
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone only. It syncs when you are back online; until then your earlier zones still apply.'**
+  String get privacyZonesSavedOnPhone;
+
+  /// Lasting line under Save on the privacy zones page while the zones on screen differ from the ones last saved
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes.'**
+  String get privacyZonesUnsaved;
+
+  /// Screen reader label of the spinner on the privacy zones Save button while a save runs
+  ///
+  /// In en, this message translates to:
+  /// **'Saving privacy zones…'**
+  String get privacyZonesSaving;
+
   /// Save button in the AppBar
   ///
   /// In en, this message translates to:
@@ -19645,6 +19687,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'People to mention'**
   String get runSocialMentionSuggestions;
+
+  /// One line inside the @mention picker under a comment box when the people search failed, beside a Retry button
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search for people.'**
+  String get runSocialMentionSearchFailed;
 
   /// Loading state for the run photo gallery
   ///
@@ -44742,26 +44790,26 @@ abstract class AppLocalizations {
   /// Under a movement on the saved plan: how many times it is done
   ///
   /// In en, this message translates to:
-  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}'**
-  String sessionItemRepeats(int repeats);
+  /// **'{n, plural, one{{n} time} other{{n} times}}'**
+  String sessionRepeatTimes(int n);
 
   /// Under a movement on the saved plan: how many times it is done and the rest between
   ///
   /// In en, this message translates to:
-  /// **'{repeats, plural, one{{repeats} time} other{{repeats} times}}, resting {seconds} s in between'**
-  String sessionItemRepeatsRest(int repeats, int seconds);
+  /// **'{n, plural, one{{n} time} other{{n} times}}, {seconds} s rest'**
+  String sessionRepeatTimesRest(int n, int seconds);
 
-  /// Under a repeated movement with two sides: left, right, left, right
+  /// After the repeats of a movement with two sides, lower case because it follows them on one line: left, right, left, right
   ///
   /// In en, this message translates to:
-  /// **'Switch sides each time'**
-  String get sessionItemSidesAlternate;
+  /// **'left then right each time'**
+  String get sessionRepeatAlternate;
 
-  /// Under a repeated movement with two sides: every repeat on the left, then every repeat on the right
+  /// After the repeats of a movement with two sides, lower case because it follows them on one line: every repeat on the left, then every repeat on the right
   ///
   /// In en, this message translates to:
-  /// **'One side first, then the other'**
-  String get sessionItemSidesHalfway;
+  /// **'all left, then all right'**
+  String get sessionRepeatHalfway;
 
   /// Estimated minutes one block of a session plan takes
   ///

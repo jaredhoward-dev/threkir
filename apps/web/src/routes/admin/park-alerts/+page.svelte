@@ -180,8 +180,13 @@
 			{/each}
 		</div>
 
+		<div class="live-region" role="status">
+			{#if retrying}
+				<p class="muted">{t('admin.reports.loading')}</p>
+			{/if}
+		</div>
 		{#if retrying}
-			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if loadError}
 			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="park-alerts-load-error">
 				{#snippet actions()}

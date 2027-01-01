@@ -151,8 +151,9 @@ select ok(not private.mcp_mentions_heart_rate(n), 'let through: ' || n)
 
 select ok(
   not has_function_privilege('authenticated', 'private.mcp_mentions_heart_rate(text)', 'execute')
-  and not has_function_privilege('anon', 'private.mcp_mentions_heart_rate(text)', 'execute'),
-  'and no app role may run it');
+  and not has_function_privilege('anon', 'private.mcp_mentions_heart_rate(text)', 'execute')
+  and not has_function_privilege('mcp_connector', 'private.mcp_mentions_heart_rate(text)', 'execute'),
+  'and no app role may run it, nor the connector''s since its food log read runs as its owner');
 
 select * from finish();
 rollback;

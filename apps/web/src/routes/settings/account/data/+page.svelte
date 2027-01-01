@@ -34,7 +34,15 @@
 		formatExportSize,
 		STRAVA_FILES_PER_UPLOAD,
 	} from '#lib/backup/download_my_data.ts';
-	import { downloadAgainFormat, downloadPrimary, downloadScreen, refusalShownOnScreen } from '#lib/backup/download_screen.ts';
+	import { downloadAgainFormat, downloadPrimary, downloadScreen } from '#lib/backup/download_screen.ts';
+	import {
+		cardRefusal,
+		cardRetryRequest,
+		type DownloadFailureNote,
+		type DownloadRequest,
+		failurePlace,
+		retryRequest,
+	} from '#lib/backup/download_failures.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { activeFormatLocale, formatDate } from '#lib/format/time.ts';
 	import { rateLimitWait } from '#lib/i18n/rate_limit_message.ts';
@@ -53,9 +61,11 @@
 	let size = $state<number | null>(null);
 	let pollTimer: ReturnType<typeof setTimeout> | null = null;
 	let pollFailures = 0;
-	let refused = $state<{ format: CloudExportFormat; reason: string } | null>(null);
+	let failed = $state<DownloadFailureNote | null>(null);
 	const building = $derived(job !== null && isCloudExportJobActive(job.status));
-	const screen = $derived(downloadScreen(job, refused !== null));
+	const refusal = $derived(cardRefusal(failed));
+	const failedAt = $derived(failed === null ? null : failurePlace(job, failed));
+	const screen = $derived(downloadScreen(job, refusal !== null));
 	const primary = $derived(downloadPrimary(screen));
 	const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -99,9 +109,13 @@
 	}
 
 	/// One row per run, read whole: `fetchAllRunRows` throws on a read that
-	/// failed or stopped short, so a part never downloads as the whole.
+	/// failed or stopped short, so a part never downloads as the whole. A
+	/// failure stays on the page like a refused Everything: in the failed card,
+	/// or on a line of its own beside a download that is building or ready.
 	async function handleExportCsv() {
+		if (starting) return;
 		starting = true;
+		failed = null;
 		try {
 			const rows = await fetchAllRunRows();
 			const csv = buildRunsCsv(rows, {
@@ -110,7 +124,7 @@
 			});
 			downloadFile(CSV_BYTE_ORDER_MARK + csv, exportFileName('runs', 'csv'), 'text/csv');
 		} catch (e) {
-			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
+			failed = { request: { kind: 'list' }, reason: errorCopy(e, m, 'settingsAccount.exportFailed') };
 		} finally {
 			starting = false;
 		}
@@ -119,7 +133,7 @@
 	async function requestExport(format: CloudExportFormat, fresh = false) {
 		starting = format === 'backup';
 		exportingGpx = format === 'gpx';
-		refused = null;
+		failed = null;
 		try {
 			const started = await startCloudExport(format, fresh);
 			if (started.kind === 'ready') {
@@ -148,8 +162,7 @@
 								wait: rateLimitWait(m, e instanceof CloudExportError ? e.retryAfterS : null),
 							})
 						: errorCopy(e, m, 'settingsAccount.exportFailed', 'settingsAccount.exportReasonServer');
-			if (refusalShownOnScreen(job)) refused = { format, reason };
-			else showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
+			failed = { request: { kind: 'server', format }, reason };
 		} finally {
 			starting = false;
 			exportingGpx = false;
@@ -242,11 +255,12 @@
 	async function handleExportJson() {
 		if (busy) return;
 		exportingJson = true;
+		failed = null;
 		try {
 			const runs = (await fetchAllRunRows()).map(({ user_id: _uid, ...rest }) => rest);
 			downloadFile(JSON.stringify(runs, null, 2), exportFileName('runs', 'json'), 'application/json');
 		} catch (e) {
-			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
+			failed = { request: { kind: 'json' }, reason: errorCopy(e, m, 'settingsAccount.exportFailed') };
 		} finally {
 			exportingJson = false;
 		}
@@ -255,6 +269,7 @@
 	async function handleBackup() {
 		if (busy) return;
 		backingUp = true;
+		failed = null;
 		backupProgress = null;
 		backupShortfall = null;
 		try {
@@ -271,7 +286,7 @@
 			a.remove();
 			URL.revokeObjectURL(url);
 		} catch (e) {
-			showToast(m('settingsAccount.backupFailed', { error: errorCopy(e, m, 'settingsAccount.backupFailed') }), 'error');
+			failed = { request: { kind: 'backup' }, reason: errorCopy(e, m, 'settingsAccount.backupFailed') };
 		} finally {
 			backingUp = false;
 			backupProgress = null;
@@ -281,14 +296,36 @@
 	const keptUntil = $derived(job?.status === 'ready' ? exportKeptUntil(job.finished_at) : null);
 
 	function askAgain() {
-		return requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
+		const refusedFormat = failed?.request.kind === 'server' ? failed.request.format : null;
+		return requestExport(downloadAgainFormat(job, refusedFormat), true);
+	}
+
+	function run(request: DownloadRequest) {
+		if (request.kind === 'list') return handleExportCsv();
+		if (request.kind === 'json') return handleExportJson();
+		if (request.kind === 'backup') return handleBackup();
+		return requestExport(request.format, true);
+	}
+
+	function tryAgain() {
+		if (busy) return;
+		const again = retryRequest(failed, job, busy);
+		if (again) return run(again);
+	}
+
+	function tryAgainOnCard() {
+		if (busy) return;
+		const again = cardRetryRequest(failed, job, busy);
+		if (again) return run(again);
 	}
 
 	const AFTER_ASKING = [
+		'[data-testid="download-failure-retry"]',
 		'[data-testid="export-job-retry"]',
 		'[data-testid="export-job-state"]',
 		'[data-testid="download-my-data-button"]',
 	];
+	const AFTER_OTHER_FORMAT = ['[data-testid="other-format-retry"]', '[data-testid="other-formats"] summary'];
 </script>
 
 <div class="page">
@@ -326,8 +363,11 @@
 		</button>
 	</section>
 
+	<!-- Mounted before any message: a live region that arrives with its first
+	     message announces nothing (decisions § 736). -->
+	<div aria-live="polite" data-testid="download-live">
 	{#if screen.kind !== 'idle'}
-		<section class="card" role="status" data-testid="export-job-state" data-state={screen.kind}>
+		<section class="card" data-testid="export-job-state" data-state={screen.kind}>
 			{#if screen.kind === 'gettingReady'}
 				<SectionHeader id="download-preparing" label={runCount === null
 					? m('dataDownload.gettingReadyUncounted')
@@ -379,30 +419,39 @@
 				<button class="btn btn-outline" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
 			{:else}
 				<p class="desc" data-testid="export-job-failed">
-					{screen.why === 'not_started' && refused
-						? m('settingsAccount.exportFailed', { error: refused.reason })
+					{screen.why === 'not_started' && refusal !== null
+						? m('settingsAccount.exportFailed', { error: refusal })
 						: screen.why === 'too_large'
 							? m('settingsAccount.exportTooLargeNotice')
 							: screen.why === 'stalled'
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(tryAgainOnCard, AFTER_ASKING)} aria-disabled={busy} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}
 		</section>
 	{/if}
+	{#if failed !== null && failedAt === 'line'}
+		<div class="warn-text notice-row" data-testid={failed.request.kind === 'list' ? 'list-export-failed' : 'export-refused'}>
+			<span>{m('settingsAccount.exportFailed', { error: failed.reason })}</span>
+			<button class="btn btn-outline btn-sm" onclick={handsFocus(tryAgain, AFTER_ASKING)} aria-disabled={busy} data-testid="download-failure-retry">
+				{m('dataDownload.tryAgain')}
+			</button>
+		</div>
+	{/if}
 	{#if shortfall}
-		<p class="warn-text" role="status" data-testid="export-shortfall">
+		<p class="warn-text" data-testid="export-shortfall">
 			{shortfall.count < shortfall.total
 				? m('settingsAccount.exportPartialNotice', { count: shortfall.count, total: shortfall.total })
 				: m('settingsAccount.exportMissingFilesNotice')}
 		</p>
 	{/if}
 	{#if statusUnreadable}
-		<p class="warn-text" role="status" data-testid="export-status-unreadable">{m('settingsAccount.exportStatusUnavailable')}</p>
+		<p class="warn-text" data-testid="export-status-unreadable">{m('settingsAccount.exportStatusUnavailable')}</p>
 	{/if}
+	</div>
 
 	<details class="card other-formats" data-testid="other-formats">
 		<summary>{m('dataDownload.otherFormats')}</summary>
@@ -426,8 +475,21 @@
 				{exportingGpx || (building && job?.format === 'gpx') ? m('settingsAccount.buildingZip') : m('settingsAccount.cloudExport')}
 			</button>
 		</div>
+		<div aria-live="polite" data-testid="other-formats-live">
+		{#if failed !== null && failedAt === 'otherFormats'}
+			<div class="warn-text notice-row" data-testid="other-format-failed" data-format={failed.request.kind}>
+				<span>
+					{failed.request.kind === 'backup'
+						? m('settingsAccount.backupFailed', { error: failed.reason })
+						: m('settingsAccount.exportFailed', { error: failed.reason })}
+				</span>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(tryAgain, AFTER_OTHER_FORMAT)} aria-disabled={busy} data-testid="other-format-retry">
+					{m('dataDownload.tryAgain')}
+				</button>
+			</div>
+		{/if}
 		{#if backupShortfall}
-			<p class="warn-text" role="status" data-testid="backup-shortfall">
+			<p class="warn-text" data-testid="backup-shortfall">
 				{#if backupShortfall.missingTracks > 0}
 					{m('settingsAccount.backupPartialNotice', { missing: backupShortfall.missingTracks, wanted: backupShortfall.wantedTracks })}
 				{/if}
@@ -436,12 +498,13 @@
 				{/if}
 			</p>
 		{/if}
+		</div>
 	</details>
 </div>
 
 <style>
 	.card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-lg); margin-bottom: var(--space-xl); }
-	.page { max-width: 720px; }
+	.page { padding: var(--page-padding-y) var(--page-padding-x); max-width: calc(720px + 2 * var(--page-padding-x)); }
 	.choices { border: 0; padding: 0; margin: 0 0 var(--space-md); display: grid; gap: var(--space-sm); }
 	.choice {
 		display: flex;
@@ -464,4 +527,11 @@
 	.inside summary { cursor: pointer; text-decoration: underline; }
 	.other-formats summary { cursor: pointer; font-weight: 600; margin-bottom: var(--space-sm); }
 	.warn-text { color: var(--color-warning-text); font-size: 0.85rem; margin-top: var(--space-sm); }
+	.notice-row { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
+	@media (max-width: 20rem) {
+		.card { padding: var(--space-md); }
+		.card .btn { max-width: 100%; padding-inline: var(--space-sm); }
+		.choices { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+		.choice { padding: var(--space-sm); }
+	}
 </style>

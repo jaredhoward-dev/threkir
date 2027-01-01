@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -870,8 +871,63 @@ class _ParkScreenState extends State<ParkScreen> {
 
   void _unpick() {
     if (_picked == null) return;
+    final heading = _pickedHeading.currentContext;
+    final list = heading == null ? null : Scrollable.maybeOf(heading)?.position;
     setState(() => _picked = null);
-    _moveReaderFocus(_pickedFrom);
+    _returnReaderFocus(list, 0);
+  }
+
+  /// The card picked from may be far from where the list stands, in either
+  /// direction, and the list builds its cards as they near the screen, so the
+  /// list is stepped toward that card until it exists, the card is brought
+  /// into view, and only then is focus sent.
+  void _returnReaderFocus(ScrollPosition? list, int steps) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _picked != null) return;
+      final card = _pickedFrom.currentContext;
+      if (card != null) {
+        unawaited(Scrollable.ensureVisible(card, alignment: 0.5));
+        _moveReaderFocus(_pickedFrom);
+        WidgetsBinding.instance.scheduleFrame();
+        return;
+      }
+      if (list == null || !list.hasContentDimensions || steps >= 200) return;
+      final target = _pickedFromIndex;
+      final built = _firstBuiltCard(list);
+      final above = list.pixels > list.minScrollExtent
+          ? math.max(list.pixels - list.viewportDimension, list.minScrollExtent)
+          : null;
+      final below = list.pixels < list.maxScrollExtent
+          ? math.min(list.pixels + list.viewportDimension, list.maxScrollExtent)
+          : null;
+      // The cards read here were built before any jump made this frame, so
+      // at an end of the list the only way left is taken.
+      final up = target != null && built != null && built > target;
+      final to = up ? above ?? below : below ?? above;
+      if (to == null) return;
+      list.jumpTo(to);
+      _returnReaderFocus(list, steps + 1);
+      WidgetsBinding.instance.scheduleFrame();
+    });
+  }
+
+  /// The index of the first course card [list] has built, which says whether
+  /// a card it has not built lies above or below.
+  int? _firstBuiltCard(ScrollPosition list) {
+    int? index;
+    void visit(Element e) {
+      if (index != null) return;
+      final w = e.widget;
+      if (w is _ParkCourseCard) {
+        final at = _courses.indexOf(w.course);
+        if (at >= 0) index = at;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    list.context.storageContext.visitChildElements(visit);
+    return index;
   }
 
   /// After the frame, so the target is built and has its semantics node.

@@ -180,8 +180,13 @@
 			{/if}
 		</PageHeader>
 
+		<div class="live-region" role="status">
+			{#if retrying}
+				<p class="muted">{t('admin.reports.loading')}</p>
+			{/if}
+		</div>
 		{#if retrying}
-			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if loadError}
 			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="signal-quality-load-error">
 				{#snippet actions()}
@@ -202,7 +207,7 @@
 				<h2 id="signal-quality-summary-heading" tabindex="-1" bind:this={summaryHeading}>{t('admin.signalQuality.summaryHeading')}</h2>
 				<p class="muted hint">{t('admin.signalQuality.summaryHint')}</p>
 				{#if thresholds === null}
-					<p class="hint unknown" role="status" data-testid="signal-quality-thresholds-unknown">
+					<p class="hint unknown" data-testid="signal-quality-thresholds-unknown">
 						{t('admin.signalQuality.thresholdsUnknown', { version })}
 					</p>
 				{/if}

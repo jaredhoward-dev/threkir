@@ -132,7 +132,7 @@
 				</div>
 			{/if}
 			{#if course.status === 'closed'}
-				<p class="closed-banner" role="status" data-testid="share-course-closed">
+				<p class="closed-banner" data-testid="share-course-closed">
 					{m('parks.closedBanner')}
 				</p>
 			{/if}

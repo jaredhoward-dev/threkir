@@ -1379,34 +1379,38 @@
 			bind:cover={sheetCover}
 			peekMax="45%"
 		>
-		{#if locateNote}
-			<p class="locate-note" role="status" data-testid="live-locate-note">{locateNote}</p>
-		{/if}
-		{#if signalLost || noPosition || status === 'share-ended'}
-			<section class="quiet-card" data-testid="quiet-card" role="status">
-				<span class="material-symbols" aria-hidden="true">warning</span>
-				<div>
-					{#if signalLost && lastPingAtMs != null}
-						<h2>{m('live.signalLostTitle')}</h2>
-						<p>{m('live.lastPositionAt', { time: formatMomentWithZone(lastPingAtMs) })}</p>
-						<p>{m('live.signalLostBody')}</p>
-					{:else if noPosition && startedAtMs != null}
-						<h2>{m('live.noPositionTitle')}</h2>
-						<p>{m('live.sharingSince', { time: formatMomentWithZone(startedAtMs) })}</p>
-						<p>{m('live.noPositionBody')}</p>
-					{:else}
-						<h2>{m('live.sharingEndedTitle')}</h2>
-						{#if lastPingAtMs != null}
+		<div class="live-region" role="status">
+			{#if locateNote}
+				<p class="locate-note" data-testid="live-locate-note">{locateNote}</p>
+			{/if}
+		</div>
+		<div class="live-region" role="status">
+			{#if signalLost || noPosition || status === 'share-ended'}
+				<section class="quiet-card" data-testid="quiet-card">
+					<span class="material-symbols" aria-hidden="true">warning</span>
+					<div>
+						{#if signalLost && lastPingAtMs != null}
+							<h2>{m('live.signalLostTitle')}</h2>
 							<p>{m('live.lastPositionAt', { time: formatMomentWithZone(lastPingAtMs) })}</p>
+							<p>{m('live.signalLostBody')}</p>
+						{:else if noPosition && startedAtMs != null}
+							<h2>{m('live.noPositionTitle')}</h2>
+							<p>{m('live.sharingSince', { time: formatMomentWithZone(startedAtMs) })}</p>
+							<p>{m('live.noPositionBody')}</p>
+						{:else}
+							<h2>{m('live.sharingEndedTitle')}</h2>
+							{#if lastPingAtMs != null}
+								<p>{m('live.lastPositionAt', { time: formatMomentWithZone(lastPingAtMs) })}</p>
+							{/if}
+							<p>{m('live.sharingEndedBody')}</p>
 						{/if}
-						<p>{m('live.sharingEndedBody')}</p>
-					{/if}
-					{#if feedUnchecked && status !== 'share-ended'}
-						<p data-testid="quiet-unchecked">{m('live.quietUnchecked')}</p>
-					{/if}
-				</div>
-			</section>
-		{/if}
+						{#if feedUnchecked && status !== 'share-ended'}
+							<p data-testid="quiet-unchecked">{m('live.quietUnchecked')}</p>
+						{/if}
+					</div>
+				</section>
+			{/if}
+		</div>
 		<div class="live-strip">
 			<div class="live-runner">
 				<span class="avatar" aria-hidden="true">{initials(runnerName ?? 'R')}</span>
@@ -1503,12 +1507,14 @@
 					>
 				</div>
 			{/if}
-			{#if offRouteM != null}
-				<p class="motion-chip off-route" data-testid="off-route" role="status">
-					<span class="material-symbols" aria-hidden="true">warning</span>
-					{m('live.offRoute', { d: formatDistance(offRouteM) })}
-				</p>
-			{/if}
+			<div class="live-region" role="status">
+				{#if offRouteM != null}
+					<p class="motion-chip off-route" data-testid="off-route">
+						<span class="material-symbols" aria-hidden="true">warning</span>
+						{m('live.offRoute', { d: formatDistance(offRouteM) })}
+					</p>
+				{/if}
+			</div>
 		</div>
 
 			{#if status === 'finished'}

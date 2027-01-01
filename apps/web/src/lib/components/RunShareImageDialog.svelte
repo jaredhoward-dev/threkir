@@ -734,7 +734,14 @@
 		{#if style === 'versus' && headToHead}
 			<HeadToHeadPanel kind={headToHead.kind} targetId={headToHead.targetId} activityType={run.activity_type ?? 'run'} />
 		{:else}
-		<div class={['preview', { checker: style === 'sticker' }]} aria-busy={rendering}>
+		<!-- Busy only while a drawn picture is redrawn: a busy box keeps the
+		     region inside it from being announced. -->
+		<div class={['preview', { checker: style === 'sticker' }]} aria-busy={rendering && preview !== null}>
+			<span class="live-region" role="status">
+				{#if hasImage && !renderError && !preview}
+					<span class="preparing">{m('runShare.preparing')}</span>
+				{/if}
+			</span>
 			{#if !hasImage}
 				<button type="button" class="btn btn-secondary" onclick={choosePhoto} aria-disabled={picking}>
 					<span class="material-symbols" aria-hidden="true">add_photo_alternate</span>
@@ -803,8 +810,6 @@
 					class={{ dim: rendering }}
 					data-testid="share-image-preview"
 				/>
-			{:else}
-				<span class="preparing" role="status">{m('runShare.preparing')}</span>
 			{/if}
 		</div>
 		<input

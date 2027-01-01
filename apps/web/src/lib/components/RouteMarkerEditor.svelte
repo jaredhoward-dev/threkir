@@ -712,13 +712,15 @@
 					/>
 					<span class="field-hint">{m('routeMarker.distanceAlongHint')}</span>
 				</label>
-				{#if distanceClamped}
-					<p class="field-hint clamped" role="status">
-						{m('routeMarker.distanceAlongClamped', {
-							distance: formatDistance(routeLengthM)
-						})}
-					</p>
-				{/if}
+				<div class="live-region" role="status">
+					{#if distanceClamped}
+						<p class="field-hint clamped">
+							{m('routeMarker.distanceAlongClamped', {
+								distance: formatDistance(routeLengthM)
+							})}
+						</p>
+					{/if}
+				</div>
 			{/if}
 			<label>
 				{m('routeMarker.kindLabel')}

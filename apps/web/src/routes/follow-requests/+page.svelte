@@ -67,8 +67,13 @@
 <div class="page">
 	<PageHeader title={m('followRequests.title')} subtitle={m('followRequests.tagline')} />
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="muted">{m('profile.loadingShort')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="muted" role="status">{m('profile.loadingShort')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="error-banner" role="alert" data-testid="follow-requests-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>

@@ -56,8 +56,10 @@ insert into t select 'wrap', r.entry from mcp_log_food($j${"request_id":"req-wra
 select is((select v ->> 'is_estimate' from t where k = 'wrap'), 'true', 'an estimate comes back as one');
 select is((select array[v ->> 'fiber_g', v ->> 'sugar_g', v ->> 'sodium_mg', v ->> 'saturated_fat_g', v ->> 'cholesterol_mg'] from t where k = 'wrap'),
   array['5.0', '4.0', '900.0', '5.0', '60.0'], 'the extended nutrients are stored and returned');
+reset role;
 select is((select count(*)::int from food_log where is_estimate and logged_by_connector and fiber_g = 5.0), 1,
-  'the role can read the new columns of its own rows');
+  'the new columns are on the stored row');
+set local role mcp_connector;
 select ok(not (select v ? 'external_id' or v ? 'user_id' or v ? 'is_public' from t where k = 'wrap'),
   'a returned row carries no external_id, user_id or is_public');
 select throws_ok($$ select mcp_log_food('{"request_id":"t023-request","entries":[{"item_name":"A","is_estimate":"yes"}]}'::jsonb) $$,
@@ -89,7 +91,9 @@ select throws_like($$ select mcp_log_food('{"request_id":"req-wrap-01","entries"
 select throws_like($$ select mcp_log_food($j${"request_id":"req-wrap-01","meal_slot":"dinner","entries":[
   {"item_name":"Wrap","calories":450,"protein_g":28,"carbs_g":45,"fat_g":16,"fiber_g":5.04,"sugar_g":4,"sodium_mg":900,"saturated_fat_g":5,"cholesterol_mg":60,"is_estimate":true}]}$j$::jsonb) $$,
   'this request_id already logged a different meal%', 'a different meal slot alone is different content');
+reset role;
 select is((select count(*)::int from food_log where item_name = 'Pizza'), 0, 'the refused meal wrote nothing');
+set local role mcp_connector;
 
 -- ── 4. Change and delete ──
 insert into t select 'upd', mcp_update_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'),
@@ -102,7 +106,9 @@ select is((select array_agg(r.repeated::text || '/' || (r.entry ->> 'calories'))
   array['true/520.0'], 'the same meal sent again after a correction is a repeat, not a conflict');
 select lives_ok($$ select mcp_update_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'), (select (v -> 'previous') - 'id' - 'logged_by_connector' from t where k = 'upd')) $$,
   'sending the previous row back is accepted');
+reset role;
 select is((select calories || '/' || sugar_g || '/' || is_estimate from food_log where item_name = 'Wrap'), '450.0/4.0/true', 'and undoes the change');
+set local role mcp_connector;
 select throws_ok($$ select mcp_update_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'), '{}'::jsonb) $$,
   'MCPV1', 'send at least one field to change', 'an empty change is refused');
 select throws_ok($$ select mcp_update_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'), '{"user_id":"3f000000-0000-4000-8000-0000000000b2","logged_by_connector":false}'::jsonb) $$,
@@ -130,7 +136,9 @@ select throws_like($$ select mcp_delete_food_entry('3f000000-0000-4000-8000-0000
 insert into t select 'del', mcp_delete_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'));
 select is((select array[v ->> 'item_name', v ->> 'calories', v ->> 'is_estimate'] from t where k = 'del'), array['Wrap', '450.0', 'true'],
   'a delete returns the whole row');
+reset role;
 select is((select count(*)::int from food_log where item_name = 'Wrap'), 0, 'and the row is gone');
+set local role mcp_connector;
 insert into t select 'del-again', mcp_delete_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'));
 select is((select v - 'repeated' from t where k = 'del-again'), (select v - 'repeated' from t where k = 'del'),
   'a delete retried after a lost reply returns the same entry');

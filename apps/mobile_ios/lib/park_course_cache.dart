@@ -38,12 +38,19 @@ class ParkCourseCache {
 
   /// Every read and write runs in order on this chain, so a save racing a
   /// read never sees half a file and two saves never drop each other.
-  Future<void> _queue = Future.value();
+  ///
+  /// The chain lives in the root zone, not the caller's: the one cache
+  /// outlives any zone that calls it, and a link parked in a zone that has
+  /// stopped turning (a finished widget test's fake clock) would hold every
+  /// later read behind it for good.
+  Future<void> _queue = Zone.root.run(Future<void>.value);
 
   Future<T> _serial<T>(Future<T> Function() op) {
-    final next = _queue.then((_) => op());
-    _queue = next.then((_) {}, onError: (_) {});
-    return next;
+    return Zone.root.run(() {
+      final next = _queue.then((_) => op());
+      _queue = next.then((_) {}, onError: (_) {});
+      return next;
+    });
   }
 
   Future<File> _file() async => File('${(await _directory()).path}/$fileName');

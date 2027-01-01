@@ -56,8 +56,13 @@
 <div class="page">
 	<PageHeader title={m('shares.heading')} subtitle={m('shares.tagline')} />
 
+	<div class="live-region" role="status">
+		{#if view.kind === 'loading'}
+			<p class="state">{m('shares.loading')}</p>
+		{/if}
+	</div>
 	{#if view.kind === 'loading'}
-		<p class="state" role="status">{m('shares.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if view.kind === 'off'}
 		<p class="state" data-testid="shares-off">{m('shares.unavailable')}</p>
 	{:else if view.kind === 'failed'}

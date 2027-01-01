@@ -19,6 +19,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
+import '../lib/park_course_cache.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -31,6 +32,7 @@ import '../lib/start_planned_workout.dart';
 import '../lib/training.dart' show toIsoDate;
 import '../lib/training_service.dart';
 import '../lib/widgets/idle_setup_chip.dart';
+import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/loaded_workout_card.dart';
 import '../lib/widgets/todays_workout_card.dart';
 import '../lib/widgets/top_banner.dart' show kTopBannerMaxDuration;
@@ -141,6 +143,12 @@ class _CourseApi extends _LiveApi {
   /// Holds the route read open until completed, as a slow network would.
   Completer<void>? routeGate;
 
+  /// The route read fails, as it does with no signal.
+  bool routeFails = false;
+
+  /// Whether the route's course can be read for live timing.
+  bool timed = false;
+
   @override
   Future<List<cm.ParkCourseListing>> fetchParkCoursesStartingIn({
     required double minLat,
@@ -148,7 +156,13 @@ class _CourseApi extends _LiveApi {
     required double maxLat,
     required double maxLng,
   }) async =>
-      [
+      [_listing];
+
+  @override
+  Future<cm.ParkCourseListing?> fetchParkCourseForRoute(String routeId) async =>
+      timed && routeId == _loop.id ? _listing : null;
+
+  static final _listing =
         cm.ParkCourseListing(
           course: cm.ParkCourseRow.fromJson({
             'id': 'c1',
@@ -184,14 +198,14 @@ class _CourseApi extends _LiveApi {
             'end_gate_bearing_deg': 0,
             'end_gate_half_width_m': 15,
           }),
-        ),
-      ];
+        );
 
   @override
   Future<({cm.Route? route, String? ownerId})> fetchRouteById(
       String routeId) async {
     routeReads.add(routeId);
     await routeGate?.future;
+    if (routeFails) throw StateError('no signal');
     return (route: _loop, ownerId: userId);
   }
 }
@@ -302,6 +316,22 @@ Position _pos({required double metresEast, required int secondsFromStart}) {
     heading: 90,
     headingAccuracy: 5,
     speed: 6,
+    speedAccuracy: 1,
+  );
+}
+
+/// A fix [metresNorth] of the nearby course's start line, on its line.
+Position _posNorth({required double metresNorth, required int secondsFromStart}) {
+  return Position(
+    longitude: 8.54,
+    latitude: 47.3703 + metresNorth / 111320,
+    timestamp: DateTime(2026, 4, 10, 10, 0, secondsFromStart),
+    accuracy: 5,
+    altitude: 400,
+    altitudeAccuracy: 2,
+    heading: 0,
+    headingAccuracy: 5,
+    speed: 4,
     speedAccuracy: 1,
   );
 }
@@ -419,6 +449,7 @@ void main() {
     Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow,
     Future<cm.TrainingPlanRow?> Function()? planRead,
     Future<ActivePlanOverview?> Function()? savedPlan,
+    RaceController? race,
   }) async {
     _overviewReads = 0;
     SharedPreferences.setMockInitialValues({});
@@ -439,7 +470,7 @@ void main() {
         preferences: prefs,
         audioCues: AudioCues(),
         social: social,
-        raceController: RaceController(social),
+        raceController: race ?? RaceController(social),
         training: _IdleTraining(
             today: todayWorkout, workoutNow: workoutNow, planRead: planRead)
           ..saved = savedPlan,
@@ -1444,6 +1475,396 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await finishRecording(tester, store);
       expect(store.captured.last.routeId, _loop.id);
+      await unmount(tester);
+    });
+
+    const failed =
+        "Couldn't load this course. Check your connection and try again.";
+
+    // A failed read falls back to the copy kept on the phone, which each of
+    // these cases keeps in a folder of its own, empty, so no case reads a
+    // course an earlier one saved.
+    late Directory courseCacheDir;
+    late ParkCourseCache sharedCourseCache;
+
+    setUp(() {
+      sharedCourseCache = ParkCourseCache.instance;
+      courseCacheDir =
+          Directory.systemTemp.createTempSync('run_screen_idle_courses_');
+      ParkCourseCache.instance =
+          ParkCourseCache(directory: () async => courseCacheDir);
+    });
+
+    tearDown(() {
+      ParkCourseCache.instance = sharedCourseCache;
+      if (courseCacheDir.existsSync()) {
+        courseCacheDir.deleteSync(recursive: true);
+      }
+    });
+
+    String? runNotice(WidgetTester tester) {
+      final f = find.descendant(
+          of: find.byKey(const ValueKey('run-notice')),
+          matching: find.byType(Text));
+      return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+    }
+
+    /// One fix a second, 4 m apart, north along the course's line from
+    /// [fromM] to [toM] past its start line.
+    var clock = 0;
+    Future<void> runNorth(WidgetTester tester, double fromM, double toM) async {
+      for (var m = fromM; m <= toM; m += 4) {
+        geolocator
+            .emit(_posNorth(metresNorth: m, secondsFromStart: clock++));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+    }
+
+    Future<void> stopAndSave(
+        WidgetTester tester, _CapturingRunStore store) async {
+      await tester.runAsync(() async => runStopRequests.request());
+      await pumpUntil(tester, () => store.captured.isNotEmpty,
+          describe: 'the stop to save the run');
+      await pumpUntil(tester, () => runSummaryShowing.value,
+          describe: 'the finished summary');
+    }
+
+    testWidgets('a course that cannot be read says so with Retry, and Retry '
+        'follows it', (tester) async {
+      final api = _CourseApi()..routeFails = true;
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await pumpUntil(tester, () => find.text(failed).evaluate().isNotEmpty,
+          describe: 'the failed-load banner');
+      expect(followedName(tester), isNull);
+      expect(find.byKey(chip), findsOneWidget,
+          reason: 'the course is still on offer');
+
+      api.routeFails = false;
+      await tester.tap(find.text('Retry'));
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed on the retry');
+      expect(api.routeReads, [_loop.id, _loop.id]);
+      expect(followedName(tester), 'River loop');
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('a course that fails to load after Start says so in the '
+        'run\'s notice, and the run goes on with no route', (tester) async {
+      clock = 0;
+      final api = _CourseApi()
+        ..routeGate = Completer<void>()
+        ..routeFails = true;
+      final store = await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await reachRecording(tester);
+      expect(runNotice(tester), isNull);
+
+      api.routeGate!.complete();
+      await pumpUntil(tester, () => runNotice(tester) != null,
+          describe: 'the run notice');
+      expect(runNotice(tester), failed);
+      expect(find.text('Retry'), findsNothing,
+          reason: 'a recording gets the passing notice, not a banner');
+      expect(followedName(tester), isNull);
+
+      await runNorth(tester, -30, 30);
+      await stopAndSave(tester, store);
+      expect(store.captured.single.routeId, isNull);
+      await unmount(tester);
+    });
+
+    for (final paused in [false, true]) {
+      testWidgets(
+          'a course that lands ${paused ? 'while the run is paused' : 'mid-recording'} '
+          'is named in the run\'s notice, and its timing starts when the '
+          'runner leaves its start box', (tester) async {
+        clock = 0;
+        final api = _CourseApi()
+          ..routeGate = Completer<void>()
+          ..timed = true;
+        final store = await pumpRunScreen(tester, api: api);
+        await showChip(tester);
+
+        await tester.tap(find.byKey(chip));
+        await tester.pump();
+        await reachRecording(tester);
+        // Behind the start line, where the chip was offered.
+        await runNorth(tester, -30, -22);
+        if (paused) {
+          await tester.tap(find.bySemanticsLabel('Pause run'));
+          await tester.pump();
+          expect(find.bySemanticsLabel('Resume run'), findsOneWidget);
+        }
+        expect(find.textContaining('Timing started'), findsNothing);
+
+        api.routeGate!.complete();
+        await pumpUntil(tester, () => runNotice(tester) != null,
+            describe: 'the run notice');
+        expect(runNotice(tester), 'Following River loop');
+        expect(find.textContaining('Timing started'), findsNothing,
+            reason: 'the runner has not left the start box');
+
+        if (paused) {
+          await tester.tap(find.bySemanticsLabel('Resume run'));
+          await tester.pump();
+        }
+        await runNorth(tester, -18, 60);
+        expect(find.text('Timing started: River 5K'), findsOneWidget);
+
+        await stopAndSave(tester, store);
+        final saved = store.captured.single;
+        expect(saved.routeId, _loop.id);
+        expect(saved.metadata?[cm.MetadataKeys.courseTiming], 'started');
+        await unmount(tester);
+      });
+    }
+  });
+
+  // Issue #1662: the indoor choice is for a plain run, and for the Start
+  // pressed over its line.
+  group('the indoor choice', () {
+    final link = find.byKey(const ValueKey('pre-run-indoors'));
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    Future<void> armIndoor(WidgetTester tester) async {
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      await pumpUntil(tester, () => armedLine.evaluate().isNotEmpty,
+          describe: 'the indoor line');
+    }
+
+    testWidgets('a workout loaded while armed drops the line and the link, '
+        'and its run is a GPS run', (tester) async {
+      final store = await pumpRunScreen(tester, todayWorkout: _workout);
+      await pumpUntil(tester, () => _overviewReads > 0,
+          describe: 'the plan read');
+      await tester.pump();
+      await armIndoor(tester);
+
+      await openRunOptions(tester);
+      await tester.tap(find.text("Today's workout"));
+      await pumpUntil(tester,
+          () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+          describe: 'the workout to load');
+      expect(armedLine, findsNothing);
+      expect(link, findsNothing,
+          reason: 'a run with a workout on it is not offered as indoor');
+
+      await reachSummary(tester, store);
+      final saved = store.captured.single;
+      expect(saved.metadata?[cm.MetadataKeys.planWorkoutId], _workout.id);
+      expect(saved.track, isNotEmpty,
+          reason: 'an indoor run would have discarded every fix');
+      expect(saved.distanceMetres, greaterThan(0));
+      expect(saved.metadata?[cm.MetadataKeys.indoor], isNull);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('a race that goes live while armed is not started as an '
+        'indoor run', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      await pumpRunScreen(tester, race: race);
+      await armIndoor(tester);
+
+      race.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: DateTime.utc(2026, 10, 13, 9),
+        status: 'running',
+        startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        eventTitle: 'Club 5K',
+      ));
+      await tester.pump();
+
+      await reachRecording(tester);
+      expect(find.text('Start without GPS?'), findsNothing);
+      expect(find.text('Indoor run: no map or GPS distance'), findsNothing);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).indoor, isFalse,
+          reason: 'a race is run on its course, with GPS');
+      await unmount(tester);
+    });
+
+    testWidgets('a race that goes live while armed takes the indoor line off '
+        'the page, and the choice does not come back when the race goes',
+        (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      await pumpRunScreen(tester, race: race);
+      await armIndoor(tester);
+
+      race.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: DateTime.utc(2026, 10, 13, 9),
+        status: 'running',
+        startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        eventTitle: 'Club 5K',
+      ));
+      await tester.pump();
+      expect(armedLine, findsNothing);
+      expect(link, findsNothing,
+          reason: 'a race run is not offered as indoor');
+
+      race.setActiveForTest(null);
+      await tester.pump();
+      expect(armedLine, findsNothing,
+          reason: 'the race dropped the choice, so it is asked again');
+      expect(link, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('a race that goes live takes the Running indoors? link off '
+        'the page', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      await pumpRunScreen(tester, race: race);
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+
+      race.setActiveForTest(ActiveRace(
+        eventId: 'event-1',
+        instanceStart: DateTime.utc(2026, 10, 13, 9),
+        status: 'running',
+        startedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        eventTitle: 'Club 5K',
+      ));
+      await tester.pump();
+      expect(link, findsNothing);
+      await unmount(tester);
+    });
+
+    ActiveRace armedRace() => ActiveRace(
+          eventId: 'event-1',
+          instanceStart: DateTime.utc(2026, 10, 13, 9),
+          status: 'armed',
+          startedAt: null,
+          eventTitle: 'Club 5K',
+        );
+
+    testWidgets('a race armed during a recording and gone after it brings '
+        'the Running indoors? link back to the idle page', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      final store = await pumpRunScreen(tester, race: race);
+      await reachRecording(tester);
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      await finishRecording(tester, store);
+      runSummaryDismissRequests.request();
+      await tester.pump();
+      expect(runIdleShowing.value, isTrue);
+      expect(link, findsNothing, reason: 'a race is on the next run');
+
+      race.setActiveForTest(null);
+      await tester.pump();
+      expect(link, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('a race gone during a recording and armed again after it '
+        'takes the Running indoors? link off the idle page', (tester) async {
+      final race = RaceController(SocialService())
+        ..courseLoader = ((_, _) async => null)
+        ..pingWriter = ((_) async {})
+        ..userIdReader = (() => 'user-1');
+      final store = await pumpRunScreen(tester, race: race);
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      race.setActiveForTest(null);
+      await tester.pump();
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      expect(link, findsNothing);
+      await reachRecording(tester);
+      race.setActiveForTest(null);
+      await tester.pump();
+      await finishRecording(tester, store);
+      runSummaryDismissRequests.request();
+      await tester.pump();
+      expect(runIdleShowing.value, isTrue);
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+
+      race.setActiveForTest(armedRace());
+      await tester.pump();
+      expect(link, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('a workout loaded while armed and then removed leaves the '
+        'link, not the indoor line', (tester) async {
+      await pumpRunScreen(tester, todayWorkout: _workout);
+      await pumpUntil(tester, () => _overviewReads > 0,
+          describe: 'the plan read');
+      await tester.pump();
+      await armIndoor(tester);
+
+      await openRunOptions(tester);
+      await tester.tap(find.text("Today's workout"));
+      await pumpUntil(tester,
+          () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+          describe: 'the workout to load');
+      final unload = find.byKey(const Key('runUnloadWorkout'));
+      await tester.ensureVisible(unload);
+      await tester.pump();
+      await tester.tap(unload);
+      await pumpUntil(tester, () => link.evaluate().isNotEmpty,
+          describe: 'the Running indoors? link');
+      expect(armedLine, findsNothing,
+          reason: 'loading the workout dropped the choice');
+      await unmount(tester);
+    });
+
+    testWidgets('an indoor ride, start to saved: time only, no track, no '
+        'step distance and no question at Stop', (tester) async {
+      final store = await pumpRunScreen(tester);
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity-cycle')));
+      await tester.pumpAndSettle();
+      await armIndoor(tester);
+      expect(
+          find.descendant(
+              of: armedLine, matching: find.text('Indoor: no map, time only')),
+          findsOneWidget);
+
+      await reachRecording(tester);
+      expect(find.text('Start without GPS?'), findsNothing);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).indoor, isTrue);
+      await tester.pump(const Duration(seconds: 2));
+
+      // The fixes it sends are a window's, and none is kept.
+      await finishRecording(tester, store);
+      expect(find.text('No distance recorded'), findsNothing,
+          reason: 'the ride was chosen as indoor before Start');
+      final saved = store.captured.single;
+      expect(saved.metadata?[cm.MetadataKeys.activityType], 'cycle');
+      expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      expect(saved.metadata?[cm.MetadataKeys.distanceSource], isNull,
+          reason: 'a ride has no stride, so no step distance to claim');
+      expect(saved.metadata?[cm.MetadataKeys.indoorEstimated], isNull);
+      expect(saved.distanceMetres, 0);
+      expect(saved.track, isEmpty);
       await unmount(tester);
     });
   });

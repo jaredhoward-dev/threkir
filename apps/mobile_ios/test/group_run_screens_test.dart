@@ -2,6 +2,8 @@
 // posting form's public-place gate and its refusal sentences, the run's own
 // page for its host and for a stranger, and the Near you rows and entry
 // point. Web twin: apps/web/tests-e2e/social/group-runs.spec.ts.
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
@@ -10,6 +12,7 @@ import 'package:flutter_map/flutter_map.dart' show FlutterMap;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:ui_kit/ui_kit.dart' show IdentityAvatar;
 
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -55,10 +58,31 @@ class _Social extends SocialService {
   Future<_Ref?> fetchEventClubRef(String eventId) async => ref;
 
   @override
-  Future<EventView?> fetchEventById(String eventId) async =>
-      eventReadFails ? throw StateError('event unreadable') : event;
+  Future<EventView?> fetchEventById(String eventId) async {
+    await eventHold?.future;
+    return eventReadFails ? throw StateError('event unreadable') : _countRead();
+  }
+
+  Completer<void>? eventHold;
+
+  EventView? _countRead() {
+    eventReads++;
+    return event;
+  }
 
   bool eventReadFails = false;
+
+  /// What Retry beside an unread count or answer brings; null changes nothing.
+  EventView? reread;
+  int rereads = 0;
+  int eventReads = 0;
+  int cleared = 0;
+
+  @override
+  Future<EventView> rereadEventAnswers(EventView e) async {
+    rereads++;
+    return reread ?? e;
+  }
 
   /// What the check on the way back answers; null makes it throw.
   bool? there = true;
@@ -94,6 +118,7 @@ class _Social extends SocialService {
 
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
+    cleared++;
     final refusal = rsvpRefusal;
     if (refusal != null) throw refusal;
     if (goneOnceCleared) event = null;
@@ -119,10 +144,22 @@ class _Social extends SocialService {
   Future<List<EventCourseTime>> fetchEventCourseTimes(
     String eventId,
     DateTime instance,
-  ) async =>
-      courseTimesFail ? throw StateError('times unreadable') : const [];
+  ) {
+    final held = heldCourseTimes;
+    if (held != null) {
+      final read = Completer<List<EventCourseTime>>();
+      held.add(read);
+      return read.future;
+    }
+    return courseTimesFail
+        ? Future.error(StateError('times unreadable'))
+        : Future.value(courseTimes);
+  }
 
+  /// When set, each read of the course times waits here to be answered.
+  List<Completer<List<EventCourseTime>>>? heldCourseTimes;
   bool courseTimesFail = false;
+  List<EventCourseTime> courseTimes = const [];
 
   @override
   Future<({double lat, double lng})?> fetchEventMeetPoint(
@@ -464,6 +501,182 @@ void main() {
       expect(find.text('Delete run'), findsNothing);
     });
 
+    group('a going count and answer that could not be read', () {
+      final row = find.byKey(const ValueKey('group-run-going-unread'));
+      final count = find.byKey(const ValueKey('group-run-going-count'));
+      final going = find.byKey(const ValueKey('group-run-going'));
+      EventView unread() => _run().withAnswers(
+          goingCount: null, viewerRsvp: null, viewerRsvpKnown: false);
+
+      Future<_Social> open(WidgetTester tester) async {
+        final social = page(viewer: 'stranger-1')..event = unread();
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        return social;
+      }
+
+      testWidgets('the page opens with no number, says so, and sends nothing',
+          (tester) async {
+        final social = await open(tester);
+
+        expect(find.byKey(const ValueKey('group-run-load-error')), findsNothing);
+        expect(find.text('Hosted by Sam'), findsOneWidget);
+        expect(row, findsOneWidget);
+        expect(find.text("Couldn't check who's going."), findsOneWidget);
+        expect(count, findsNothing);
+        expect(find.textContaining('0 going'), findsNothing);
+
+        await tester.tap(going, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(social.going, isEmpty);
+        expect(social.cleared, 0);
+      });
+
+      testWidgets('an unread count alone leaves the answer and its button',
+          (tester) async {
+        final social = page(viewer: 'stranger-1')
+          ..event = _run().withAnswers(
+              goingCount: null, viewerRsvp: null, viewerRsvpKnown: true);
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+        expect(count, findsNothing);
+
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+        expect(social.going, hasLength(1));
+      });
+
+      testWidgets('Retry reads only those, and draws what it brings',
+          (tester) async {
+        final social = await open(tester);
+        final pageReads = social.eventReads;
+        social.reread = _run().withAnswers(
+            goingCount: 3, viewerRsvp: 'going', viewerRsvpKnown: true);
+
+        await tester
+            .tap(find.descendant(of: row, matching: find.text('Retry')));
+        await tester.pumpAndSettle();
+
+        expect(social.rereads, 1);
+        expect(social.eventReads, pageReads);
+        expect(row, findsNothing);
+        expect(find.text('3 going'), findsOneWidget);
+        expect(
+          find.descendant(of: going, matching: find.byIcon(Icons.check_circle)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('a Retry that fails again keeps the row', (tester) async {
+        final social = await open(tester);
+
+        await tester
+            .tap(find.descendant(of: row, matching: find.text('Retry')));
+        await tester.pumpAndSettle();
+
+        expect(social.rereads, 1);
+        expect(row, findsOneWidget);
+        expect(count, findsNothing);
+        await tester.tap(going, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(social.going, isEmpty);
+      });
+    });
+
+    group('called-off dates that could not be read', () {
+      final row = find.byKey(const ValueKey('group-run-dates-unread'));
+
+      testWidgets('the page says so under the date, and Retry reads it again',
+          (tester) async {
+        final social = page(viewer: 'stranger-1')
+          ..event = _run(cancellationsKnown: false);
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+        expect(find.text("Couldn't check whether any date was called off."),
+            findsOneWidget);
+
+        social.event = _run();
+        final reads = social.eventReads;
+        await tester
+            .tap(find.descendant(of: row, matching: find.text('Retry')));
+        await tester.pumpAndSettle();
+        expect(social.eventReads, reads + 1);
+        expect(row, findsNothing);
+      });
+
+      testWidgets('read dates say nothing', (tester) async {
+        final social = page(viewer: 'stranger-1');
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        expect(row, findsNothing);
+      });
+
+      testWidgets('a run that never answers is the load error at the page '
+          'limit, not a skeleton for good', (tester) async {
+        final social = page(viewer: 'stranger-1')
+          ..eventHold = Completer<void>();
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pump(const Duration(seconds: 16));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('group-run-load-error')),
+            findsOneWidget);
+      });
+    });
+
+    group('straight after an answer lands', () {
+      final unreadRow = find.byKey(const ValueKey('group-run-going-unread'));
+      final going = find.byKey(const ValueKey('group-run-going'));
+      final sent = find.descendant(
+          of: going, matching: find.byIcon(Icons.check_circle));
+
+      Future<_Social> open(WidgetTester tester) async {
+        final social = page(viewer: 'stranger-1');
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        return social;
+      }
+
+      testWidgets('an answer the read after it cannot learn is drawn as sent, '
+          'and the read adds the count', (tester) async {
+        final social = await open(tester);
+        social.event = _run().withAnswers(
+            goingCount: 2, viewerRsvp: null, viewerRsvpKnown: false);
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+
+        expect(social.going, hasLength(1));
+        expect(sent, findsOneWidget);
+        expect(unreadRow, findsNothing);
+        expect(find.text('2 going'), findsOneWidget);
+
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+        expect(social.cleared, 1);
+      });
+
+      testWidgets('a read after it that fails keeps the answer, with the '
+          'count unread and no failed-RSVP banner', (tester) async {
+        final social = await open(tester);
+        social.eventReadFails = true;
+        await tester.tap(going);
+        await tester.pumpAndSettle();
+
+        expect(social.going, hasLength(1));
+        expect(sent, findsOneWidget);
+        expect(unreadRow, findsOneWidget);
+        expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+        expect(find.textContaining('0 going'), findsNothing);
+      });
+    });
+
     testWidgets('the host gets Edit and Delete, not Report', (tester) async {
       final social = page(viewer: 'host-1');
       await tester.pumpWidget(
@@ -763,6 +976,104 @@ void main() {
       expect(find.byKey(const Key('event-course-times-empty')), findsNothing);
     });
 
+    testWidgets('Retry on a failed read of the course times reads them again '
+        'and lists each runner with their photo', (tester) async {
+      final social = page(viewer: 'stranger-1')
+        ..courseTimesFail = true
+        ..courseTimes = [
+          EventCourseTime(
+            effortId: 'e1',
+            runId: 'run-e1',
+            userId: 'u1',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1320,
+          ),
+          EventCourseTime(
+            effortId: 'e2',
+            runId: 'run-e2',
+            userId: 'abcd1234-0000-0000-0000-000000000000',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1500,
+          ),
+        ]
+        ..event = _run(
+          parkCourse: course('open'),
+          oneOffAt: DateTime.now().toUtc().add(const Duration(days: 2)),
+        );
+      await tester.pumpWidget(_app(
+          GroupRunScreen(social: social, eventId: 'e1', api: _ProfilesApi())));
+      await tester.pumpAndSettle();
+      final failed = find.byKey(const Key('event-course-times-failed'));
+      expect(failed, findsOneWidget);
+
+      social.courseTimesFail = false;
+      await tester.ensureVisible(failed);
+      await tester.tap(
+          find.descendant(of: failed, matching: find.text('Retry')));
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      expect(find.text('Ana Runner'), findsOneWidget);
+      IdentityAvatar avatar(String effort) => tester.widget<IdentityAvatar>(
+            find.descendant(
+              of: find.byKey(ValueKey('event-course-time-$effort')),
+              matching: find.byType(IdentityAvatar),
+            ),
+          );
+      expect(avatar('e1').imageUrl, 'https://cdn.example/ana.jpg');
+      expect(avatar('e2').imageUrl, isNull);
+    });
+
+    testWidgets('an older read of the course times that lands after a newer '
+        'one does not replace it', (tester) async {
+      EventCourseTime time(String effort) => EventCourseTime(
+            effortId: effort,
+            runId: 'run-$effort',
+            userId: 'u1',
+            startedAt: DateTime.utc(2027, 3, 6, 8),
+            seconds: 1320,
+          );
+      final held = <Completer<List<EventCourseTime>>>[];
+      final social = page(viewer: 'stranger-1')
+        ..heldCourseTimes = held
+        ..event = _run(
+          parkCourse: course('open'),
+          oneOffAt: DateTime.now().toUtc().add(const Duration(days: 2)),
+        );
+      await tester.pumpWidget(_app(
+          GroupRunScreen(social: social, eventId: 'e1', api: _ProfilesApi())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(held, hasLength(1));
+
+      Future<void> comeBack() async {
+        tester.binding
+            .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      social.there = false;
+      await comeBack();
+      social.there = true;
+      await comeBack();
+      expect(held, hasLength(2),
+          reason: 'a run that is readable again is read again');
+
+      held[1].complete([time('newer')]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      const newer = ValueKey('event-course-time-newer');
+      expect(find.byKey(newer), findsOneWidget);
+
+      held[0].complete([time('older')]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(newer), findsOneWidget);
+      expect(find.byKey(const ValueKey('event-course-time-older')),
+          findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
     testWidgets('a runner who is not going sees the course without the run '
         'action', (tester) async {
       await pumpRun(tester, status: 'open');
@@ -1047,4 +1358,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// Answers the profile read the course times name their runners through: one
+/// runner with a name and a photo, the other unknown to the reader.
+class _ProfilesApi extends ApiClient {
+  @override
+  Future<Map<String, ({String? name, String? avatarUrl})>> fetchGroupProfiles(
+    List<String> userIds,
+  ) async =>
+      {
+        'u1': (name: 'Ana Runner', avatarUrl: 'https://cdn.example/ana.jpg'),
+      };
 }

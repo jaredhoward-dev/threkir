@@ -3173,7 +3173,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Con una vista despejada del cielo, el GPS obtiene la posición antes. Ya puedes empezar: la ruta y la distancia comienzan con la primera posición.';
+      'Con una vista despejada del cielo, el GPS obtiene la posición antes. Ya puedes empezar: la traza GPS y la distancia comienzan con la primera posición.';
 
   @override
   String get runPreRunSearchingCanStart => 'Buscando GPS · ya puedes empezar';
@@ -7085,6 +7085,16 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get clubDetailShowRepliesUnknown => 'Mostrar respuestas';
+
+  @override
+  String get clubDetailGoingUnread => 'No se pudo comprobar quién asiste.';
+
+  @override
+  String get clubDetailCancellationsUnread =>
+      'No se pudo comprobar si se canceló alguna fecha.';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {
@@ -12020,6 +12030,21 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'Tu último cambio no se guardó: $error';
+  }
+
+  @override
+  String get privacyZonesSavedOnPhone =>
+      'Guardado solo en este teléfono. Se sincronizará cuando vuelvas a tener conexión; hasta entonces se aplican tus zonas anteriores.';
+
+  @override
+  String get privacyZonesUnsaved => 'Tienes cambios sin guardar.';
+
+  @override
+  String get privacyZonesSaving => 'Guardando zonas de privacidad…';
+
+  @override
   String get privacyZonesSave => 'Guardar';
 
   @override
@@ -13138,6 +13163,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'Personas para mencionar';
+
+  @override
+  String get runSocialMentionSearchFailed => 'No se pudieron buscar personas.';
 
   @override
   String get runPhotosLoading => 'Cargando fotos…';
@@ -29478,32 +29506,33 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats veces',
-      one: '$repeats vez',
+      other: '$n veces',
+      one: '$n vez',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats veces',
-      one: '$repeats vez',
+      other: '$n veces',
+      one: '$n vez',
     );
-    return '$_temp0, con $seconds s de descanso entre cada una';
+    return '$_temp0, $seconds s de descanso';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Cambia de lado cada vez';
+  String get sessionRepeatAlternate => 'izquierda y luego derecha cada vez';
 
   @override
-  String get sessionItemSidesHalfway => 'Primero un lado, luego el otro';
+  String get sessionRepeatHalfway =>
+      'todas a la izquierda, luego todas a la derecha';
 
   @override
   String sessionBlockMinutes(int minutes) {

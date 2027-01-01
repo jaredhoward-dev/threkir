@@ -62,6 +62,13 @@
 
 <section class="card barcode-card" data-testid="parkrun-barcode-card">
 	<h2>{m('parkrunBarcode.title')}</h2>
+	<div class="live-region" role="status">
+		{#if !number && stored.length > 0}
+			<p class="card-sub" data-testid="parkrun-barcode-invalid">
+				{m('parkrunBarcode.invalid')}
+			</p>
+		{/if}
+	</div>
 	{#if number}
 		<p class="card-sub">{m('parkrunBarcode.description')}</p>
 		<div class="barcode-frame">
@@ -80,9 +87,6 @@
 		</div>
 		<p class="note">{m('parkrunBarcode.paperNote')}</p>
 	{:else if stored.length > 0}
-		<p class="card-sub" role="status" data-testid="parkrun-barcode-invalid">
-			{m('parkrunBarcode.invalid')}
-		</p>
 		<a class="btn btn-outline btn-sm" href="/settings/account">{m('parkrunBarcode.editNumber')}</a>
 	{:else}
 		<p class="card-sub" data-testid="parkrun-barcode-empty">{m('parkrunBarcode.empty')}</p>

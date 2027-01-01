@@ -3182,7 +3182,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Com o céu à vista, o GPS obtém sinal mais depressa. Já pode começar: o percurso e a distância começam no primeiro sinal.';
+      'Com o céu à vista, o GPS obtém sinal mais depressa. Já pode começar: o trajeto de GPS e a distância começam no primeiro sinal.';
 
   @override
   String get runPreRunSearchingCanStart => 'A procurar GPS · já pode começar';
@@ -6575,7 +6575,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileNotifEventCancel =>
-      'Uma ocorrência de um evento que confirmaste foi cancelada';
+      'Uma ocorrência de um evento que confirmou foi cancelada';
 
   @override
   String profileNotifClubJoinRequest(String name) {
@@ -7096,6 +7096,16 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get clubDetailShowRepliesUnknown => 'Mostrar respostas';
+
+  @override
+  String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
+
+  @override
+  String get clubDetailCancellationsUnread =>
+      'Não foi possível verificar se alguma data foi cancelada.';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {
@@ -12043,6 +12053,21 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'A sua última alteração não foi guardada: $error';
+  }
+
+  @override
+  String get privacyZonesSavedOnPhone =>
+      'Guardado apenas neste telemóvel. É sincronizado quando voltar a estar online; até lá, aplicam-se as suas zonas anteriores.';
+
+  @override
+  String get privacyZonesUnsaved => 'Tem alterações não guardadas.';
+
+  @override
+  String get privacyZonesSaving => 'A guardar zonas de privacidade…';
+
+  @override
   String get privacyZonesSave => 'Guardar';
 
   @override
@@ -13161,6 +13186,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'Pessoas a mencionar';
+
+  @override
+  String get runSocialMentionSearchFailed =>
+      'Não foi possível pesquisar pessoas.';
 
   @override
   String get runPhotosLoading => 'A carregar fotografias…';
@@ -20434,9 +20463,9 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count alterações guardadas neste dispositivo — serão sincronizadas quando estiver on-line',
+          '$count alterações guardadas neste dispositivo — serão sincronizadas quando estiver online',
       one:
-          '$count alteração guardada neste dispositivo — será sincronizada quando estiver on-line',
+          '$count alteração guardada neste dispositivo — será sincronizada quando estiver online',
     );
     return '$_temp0';
   }
@@ -28690,14 +28719,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventCoursePickerSearchPlaceholder =>
-      'Procurar por nome do percurso ou do parque';
+      'Pesquisar por nome do percurso ou do parque';
 
   @override
   String get eventCoursePickerHint =>
       'Escreva pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica ligado ao evento, por isso os seus encerramentos e as regras do parque aparecem com ele.';
 
   @override
-  String get eventCoursePickerSearching => 'A procurar…';
+  String get eventCoursePickerSearching => 'A pesquisar…';
 
   @override
   String get eventCoursePickerNoMatches =>
@@ -28705,7 +28734,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventCoursePickerSearchFailed =>
-      'Não foi possível procurar os percursos de parque. Verifique a ligação e tente novamente.';
+      'Não foi possível pesquisar os percursos de parque. Verifique a ligação e tente novamente.';
 
   @override
   String get eventCoursePickerLoading => 'A carregar o percurso…';
@@ -29507,32 +29536,33 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
-    return '$_temp0, com $seconds s de descanso entre elas';
+    return '$_temp0, $seconds s de descanso';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+  String get sessionRepeatAlternate => 'esquerdo e depois direito de cada vez';
 
   @override
-  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+  String get sessionRepeatHalfway =>
+      'todas do lado esquerdo, depois todas do direito';
 
   @override
   String sessionBlockMinutes(int minutes) {
@@ -30601,9 +30631,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+          '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e online.',
       one:
-          '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+          '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e online.',
     );
     return '$_temp0';
   }
@@ -33193,7 +33223,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runPreRunSearchingHint =>
-      'Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto e a distância começam no primeiro sinal.';
+      'Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto de GPS e a distância começam no primeiro sinal.';
 
   @override
   String get runPreRunSearchingCanStart =>
@@ -37107,6 +37137,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String get clubDetailShowRepliesUnknown => 'Mostrar respostas';
+
+  @override
+  String get clubDetailGoingUnread => 'Não foi possível verificar quem vai.';
+
+  @override
+  String get clubDetailCancellationsUnread =>
+      'Não foi possível verificar se alguma data foi cancelada.';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {
@@ -42046,6 +42086,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return 'Sua última alteração não foi salva: $error';
+  }
+
+  @override
+  String get privacyZonesSavedOnPhone =>
+      'Salvo apenas neste celular. A sincronização acontece quando você voltar a ficar online; até lá, valem suas zonas anteriores.';
+
+  @override
+  String get privacyZonesUnsaved => 'Você tem alterações não salvas.';
+
+  @override
+  String get privacyZonesSaving => 'Salvando zonas de privacidade…';
+
+  @override
   String get privacyZonesSave => 'Salvar';
 
   @override
@@ -43163,6 +43218,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runSocialMentionSuggestions => 'Pessoas para mencionar';
+
+  @override
+  String get runSocialMentionSearchFailed => 'Não foi possível buscar pessoas.';
 
   @override
   String get runPhotosLoading => 'Carregando fotos…';
@@ -50432,9 +50490,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count alterações salvas neste dispositivo — serão sincronizadas quando você estiver on-line',
+          '$count alterações salvas neste dispositivo — serão sincronizadas quando você estiver online',
       one:
-          '$count alteração salva neste dispositivo — será sincronizada quando você estiver on-line',
+          '$count alteração salva neste dispositivo — será sincronizada quando você estiver online',
     );
     return '$_temp0';
   }
@@ -59502,32 +59560,33 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
+  String sessionRepeatTimes(int n) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
+  String sessionRepeatTimesRest(int n, int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
-      repeats,
+      n,
       locale: localeName,
-      other: '$repeats vezes',
-      one: '$repeats vez',
+      other: '$n vezes',
+      one: '$n vez',
     );
-    return '$_temp0, com $seconds s de descanso entre elas';
+    return '$_temp0, $seconds s de descanso';
   }
 
   @override
-  String get sessionItemSidesAlternate => 'Troque de lado a cada vez';
+  String get sessionRepeatAlternate => 'esquerdo e depois direito a cada vez';
 
   @override
-  String get sessionItemSidesHalfway => 'Primeiro um lado, depois o outro';
+  String get sessionRepeatHalfway =>
+      'todas do lado esquerdo, depois todas do direito';
 
   @override
   String sessionBlockMinutes(int minutes) {

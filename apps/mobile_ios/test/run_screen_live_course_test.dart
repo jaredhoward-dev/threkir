@@ -816,7 +816,8 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
-    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    // Start line at 0 m, finish at 200 m, 4 m/s: fifty seconds on the board.
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
     expect(find.textContaining('Finished! '), findsNothing);
     await unmount(tester);
   });
@@ -917,7 +918,13 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
-    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    // The start line is crossed halfway between the fixes at 4 s and 5 s and
+    // the last fix is at 54 s: 49.5 s, which a float's breadth either side of
+    // the half rounds to 0:49 or 0:50.
+    expect(
+        find.textContaining(
+            RegExp(r'^You also ran Lake loop in 0:(49|50)$')),
+        findsOneWidget);
     await unmount(tester);
   });
 
@@ -939,7 +946,7 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(find.textContaining('You also ran Lake loop'), findsNothing);
-    expect(find.textContaining('You also ran Pond loop in '), findsOneWidget);
+    expect(find.text('You also ran Pond loop in 0:50'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -1748,6 +1755,166 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(s.runStore.captured.single.distanceMetres, greaterThan(300));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run whose nearby-course reads failed asks once more as it stops, '
+      'and its summary says which course it ran', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async {
+        looks++;
+        if (looks <= 2) throw const SocketException('offline');
+        return [LiveCourseCandidate(name: 'Lake loop', segment: _course)];
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(looks, 2);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 3, reason: 'the stop asked again');
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that still fails as the run stops leaves the '
+      'run saved and the summary without a course', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async {
+        looks++;
+        throw const SocketException('offline');
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 3);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.textContaining('You also ran'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that never answers as the run stops does not '
+      'hold the save', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks <= 2
+            ? Future.error(const SocketException('offline'))
+            : Completer<List<LiveCourseCandidate>>().future;
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    expect(looks, 3);
+    expect(s.runStore.captured, hasLength(1));
+    await tester.pump(kBackendLoadTimeout);
+    expect(find.textContaining('You also ran'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read still out when the run stops is asked again, and '
+      'its late answer changes nothing', (tester) async {
+    var looks = 0;
+    final late = Completer<List<LiveCourseCandidate>>();
+    await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks == 1
+            ? late.future
+            : Future.value(
+                [LiveCourseCandidate(name: 'Lake loop', segment: _course)]);
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(looks, 1);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 2);
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
+
+    late.complete(
+        [LiveCourseCandidate(name: 'Pond loop', segment: _course)]);
+    await tester.pump();
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget);
+    expect(find.textContaining('Pond loop'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that answers after Stop, before the stop\'s own '
+      'read, does not take that read\'s place', (tester) async {
+    var looks = 0;
+    final late = Completer<List<LiveCourseCandidate>>();
+    final atStop = Completer<List<LiveCourseCandidate>>();
+    await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks == 1 ? late.future : atStop.future;
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(looks, 1);
+
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 2);
+
+    late.complete([LiveCourseCandidate(name: 'Lake loop', segment: _course)]);
+    await tester.pump();
+    atStop.complete([LiveCourseCandidate(name: 'Lake loop', segment: _course)]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('You also ran Lake loop in 0:50'), findsOneWidget,
+        reason: 'the stop\'s read replays the whole line; the late one does '
+            'not, and would have left the summary with no course');
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run whose nearby-course read found no course does not ask again as '
+      'it stops', (tester) async {
+    var looks = 0;
+    await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async {
+        looks++;
+        return const [];
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    await holdFinish(tester);
+    await tester.pump();
+    expect(looks, 2);
     await unmount(tester);
   });
 

@@ -25,6 +25,36 @@ import { localStore } from '../core/browser_storage';
 export interface PendingChange {
 	isDevice: boolean;
 	changes: PrefsBag;
+	/// Names this entry so exactly it can be removed once it lands. Absent on
+	/// an entry stored before changes were queued ahead of being sent.
+	id?: string;
+}
+
+export type QueueChange = (queue: PendingChange[]) => readonly PendingChange[];
+
+/// The record is read only by a tab that still holds the change in memory, so
+/// it has to outlast the changes waiting at once, not the session.
+export const SENT_RECORD_MAX = 200;
+
+function withSent(held: readonly string[], ids: readonly string[]): string[] {
+	const added = new Set(ids);
+	return [...held.filter((id) => !added.has(id)), ...added].slice(-SENT_RECORD_MAX);
+}
+
+function decodeIds(raw: string | null): string[] {
+	if (!raw) return [];
+	try {
+		const decoded: unknown = JSON.parse(raw);
+		return Array.isArray(decoded) ? decoded.filter((id): id is string => typeof id === 'string') : [];
+	} catch {
+		return [];
+	}
+}
+
+function stored(change: PendingChange): PendingChange {
+	const copy: PendingChange = { isDevice: change.isDevice, changes: { ...change.changes } };
+	if (typeof change.id === 'string' && change.id !== '') copy.id = change.id;
+	return copy;
 }
 
 /// Sync-read async-write interface so the SSR / test fallback can be
@@ -38,12 +68,24 @@ export interface PrefsCache {
 	readPending(userId: string, deviceId: string): PendingChange[];
 	appendPending(userId: string, deviceId: string, change: PendingChange): void;
 	clearPending(userId: string, deviceId: string): void;
+	/// Replace the queue with `change` of it, in one write. `change` runs again
+	/// when another tab appended in the meantime, so it must not have effects.
+	updatePending(userId: string, deviceId: string, change: QueueChange): void;
+	/// Ids of changes that need no send any more: the server stored them, or a
+	/// newer stored change replaced every key they held. Oldest first.
+	readSent(userId: string, deviceId: string): string[];
+	markSent(userId: string, deviceId: string, ids: readonly string[]): void;
 	dropUser(userId: string): void;
 }
 
 const K_UNIVERSAL = 'settings_cache_universal_';
 const K_DEVICE = 'settings_cache_device_';
 const K_PENDING = 'settings_cache_pending_';
+const K_SENT = 'settings_cache_sent_';
+
+/// How often a rewrite starts over because another tab wrote the queue while
+/// it was being computed, before it writes anyway.
+const REWRITE_TRIES = 5;
 
 function universalKey(userId: string): string {
 	return `${K_UNIVERSAL}${userId}`;
@@ -55,6 +97,10 @@ function deviceKey(userId: string, deviceId: string): string {
 
 function pendingKey(userId: string, deviceId: string): string {
 	return `${K_PENDING}${userId}_${deviceId}`;
+}
+
+function sentKey(userId: string, deviceId: string): string {
+	return `${K_SENT}${userId}_${deviceId}`;
 }
 
 function decodeMap(raw: string | null): PrefsBag | null {
@@ -81,7 +127,7 @@ function decodeQueue(raw: string | null): PendingChange[] {
 				(e): e is PendingChange =>
 					!!e && typeof e === 'object' && typeof e.isDevice === 'boolean' && !!e.changes,
 			)
-			.map((e) => ({ isDevice: e.isDevice, changes: { ...e.changes } }));
+			.map(stored);
 	} catch {
 		return [];
 	}
@@ -139,7 +185,7 @@ export class LocalStoragePrefsCache implements PrefsCache {
 	appendPending(userId: string, deviceId: string, change: PendingChange): void {
 		try {
 			const queue = this.readPending(userId, deviceId);
-			queue.push({ isDevice: change.isDevice, changes: { ...change.changes } });
+			queue.push(stored(change));
 			this.store?.setItem(pendingKey(userId, deviceId), JSON.stringify(queue));
 		} catch {
 			// silent
@@ -154,6 +200,46 @@ export class LocalStoragePrefsCache implements PrefsCache {
 		}
 	}
 
+	updatePending(userId: string, deviceId: string, change: QueueChange): void {
+		const store = this.store;
+		if (!store) return;
+		const key = pendingKey(userId, deviceId);
+		try {
+			let raw = store.getItem(key);
+			for (let tries = 1; ; tries++) {
+				const next = JSON.stringify(change(decodeQueue(raw)).map(stored));
+				const now = store.getItem(key);
+				if (now !== raw && tries < REWRITE_TRIES) {
+					raw = now;
+					continue;
+				}
+				if (next === '[]') store.removeItem(key);
+				else if (next !== now) store.setItem(key, next);
+				return;
+			}
+		} catch {
+			// silent
+		}
+	}
+
+	readSent(userId: string, deviceId: string): string[] {
+		try {
+			return decodeIds(this.store?.getItem(sentKey(userId, deviceId)) ?? null);
+		} catch {
+			return [];
+		}
+	}
+
+	markSent(userId: string, deviceId: string, ids: readonly string[]): void {
+		if (ids.length === 0) return;
+		try {
+			const next = withSent(this.readSent(userId, deviceId), ids);
+			this.store?.setItem(sentKey(userId, deviceId), JSON.stringify(next));
+		} catch {
+			// silent
+		}
+	}
+
 	dropUser(userId: string): void {
 		const store = this.store;
 		if (!store) return;
@@ -162,16 +248,17 @@ export class LocalStoragePrefsCache implements PrefsCache {
 			// Boundary match matters: a `startsWith` sweep against
 			// `settings_cache_universal_a` would also catch
 			// `settings_cache_universal_ab`. Universal is a single
-			// key per user, so match exactly; device + pending always
+			// key per user, so match exactly; device, pending + sent always
 			// carry a `_<deviceId>` suffix, so anchor on the trailing
 			// underscore.
 			const exactUniversal = `${K_UNIVERSAL}${userId}`;
 			const devicePrefix = `${K_DEVICE}${userId}_`;
 			const pendingPrefix = `${K_PENDING}${userId}_`;
+			const sentPrefix = `${K_SENT}${userId}_`;
 			for (let i = 0; i < store.length; i++) {
 				const k = store.key(i);
 				if (!k) continue;
-				if (k === exactUniversal || k.startsWith(devicePrefix) || k.startsWith(pendingPrefix)) {
+				if (k === exactUniversal || [devicePrefix, pendingPrefix, sentPrefix].some((p) => k.startsWith(p))) {
 					stale.push(k);
 				}
 			}
@@ -189,6 +276,7 @@ export class InMemoryPrefsCache implements PrefsCache {
 	private universal = new Map<string, PrefsBag>();
 	private device = new Map<string, PrefsBag>();
 	private pending = new Map<string, PendingChange[]>();
+	private sent = new Map<string, string[]>();
 
 	readUniversal(userId: string): PrefsBag | null {
 		const v = this.universal.get(userId);
@@ -210,13 +298,13 @@ export class InMemoryPrefsCache implements PrefsCache {
 
 	readPending(userId: string, deviceId: string): PendingChange[] {
 		const q = this.pending.get(pendingKey(userId, deviceId));
-		return q ? q.map((c) => ({ isDevice: c.isDevice, changes: { ...c.changes } })) : [];
+		return q ? q.map(stored) : [];
 	}
 
 	appendPending(userId: string, deviceId: string, change: PendingChange): void {
 		const key = pendingKey(userId, deviceId);
 		const q = this.pending.get(key) ?? [];
-		q.push({ isDevice: change.isDevice, changes: { ...change.changes } });
+		q.push(stored(change));
 		this.pending.set(key, q);
 	}
 
@@ -224,9 +312,21 @@ export class InMemoryPrefsCache implements PrefsCache {
 		this.pending.delete(pendingKey(userId, deviceId));
 	}
 
+	updatePending(userId: string, deviceId: string, change: QueueChange): void {
+		this.pending.set(pendingKey(userId, deviceId), change(this.readPending(userId, deviceId)).map(stored));
+	}
+
+	readSent(userId: string, deviceId: string): string[] {
+		return [...(this.sent.get(sentKey(userId, deviceId)) ?? [])];
+	}
+
+	markSent(userId: string, deviceId: string, ids: readonly string[]): void {
+		this.sent.set(sentKey(userId, deviceId), withSent(this.readSent(userId, deviceId), ids));
+	}
+
 	dropUser(userId: string): void {
 		this.universal.delete(userId);
-		// Device + pending maps are keyed by the full
+		// Device, pending + sent maps are keyed by the full
 		// `<K_DEVICE>${userId}_${deviceId}` / `<K_PENDING>...` strings
 		// produced by `deviceKey` / `pendingKey`. Anchor on the trailing
 		// underscore so a sibling user whose id happens to be a prefix
@@ -238,6 +338,10 @@ export class InMemoryPrefsCache implements PrefsCache {
 		}
 		for (const k of Array.from(this.pending.keys())) {
 			if (k.startsWith(pendingPrefix)) this.pending.delete(k);
+		}
+		const sentPrefix = `${K_SENT}${userId}_`;
+		for (const k of Array.from(this.sent.keys())) {
+			if (k.startsWith(sentPrefix)) this.sent.delete(k);
 		}
 	}
 }
@@ -349,6 +453,13 @@ export function fenceWrites(inner: PrefsCache, live: () => boolean): PrefsCache 
 		},
 		clearPending: (userId, deviceId) => {
 			if (live()) inner.clearPending(userId, deviceId);
+		},
+		updatePending: (userId, deviceId, change) => {
+			if (live()) inner.updatePending(userId, deviceId, change);
+		},
+		readSent: (userId, deviceId) => inner.readSent(userId, deviceId),
+		markSent: (userId, deviceId, ids) => {
+			if (live()) inner.markSent(userId, deviceId, ids);
 		},
 		dropUser: (userId) => inner.dropUser(userId),
 	};

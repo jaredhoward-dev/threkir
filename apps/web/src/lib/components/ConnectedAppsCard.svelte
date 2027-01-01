@@ -170,8 +170,13 @@
 	<h2>{m('connectedApps.heading')}</h2>
 	<p class="section-desc">{m('connectedApps.description')}</p>
 
+	<div class="live-region" role="status">
+		{#if loading}
+			<p class="section-hint">{m('connectedApps.loading')}</p>
+		{/if}
+	</div>
 	{#if loading}
-		<p class="section-hint" role="status">{m('connectedApps.loading')}</p>
+		<!-- Said in the live region above. -->
 	{:else if loadFailed}
 		<p class="error" role="alert" data-testid="connected-apps-load-error">{m('connectedApps.loadFailed')}</p>
 		<button

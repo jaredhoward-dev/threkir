@@ -451,6 +451,7 @@ class SupabaseClient(
     private suspend fun refreshAccessTokenOnce(): RefreshedSession {
         val refresh = refreshToken
             ?: throw IllegalStateException("no refresh token cached")
+        val uid = userId
 
         // Wire shape lives in `SupabaseUrlBuilders.kt` so the URL +
         // body keys can be unit-tested (see `SupabaseUrlBuildersTest`).
@@ -469,6 +470,9 @@ class SupabaseClient(
         val newRefresh = parsed["refresh_token"]?.toString()?.trim('"') ?: refresh
         val expiresInSec = (parsed["expires_in"]?.toString()?.toLongOrNull())
 
+        // A sign-out does not wait for this answer, and the next account must
+        // not be given it (decisions § 3649).
+        if (userId != uid) throw IllegalStateException("session ended during the token refresh")
         accessToken = newAccess
         refreshToken = newRefresh
         val expiresAtMs = computeRefreshExpiryMs(System.currentTimeMillis(), expiresInSec)
@@ -609,6 +613,23 @@ class SupabaseClient(
             return null
         }
         return parseUniversalSettings(body)
+    }
+
+    /// Whether the server has deleted [runId] (decisions § 3621). Throws on a
+    /// failed read, and answers [RunOnServer.Unknown] signed out or on a body
+    /// it cannot read: the caller removes nothing on either.
+    internal suspend fun runOnServer(runId: String): RunOnServer {
+        val token = accessToken ?: return RunOnServer.Unknown
+        val uid = userId ?: return RunOnServer.Unknown
+        fun get(url: String): Request = Request.Builder()
+            .url(url)
+            .header("apikey", anonKey)
+            .header("Authorization", "Bearer $token")
+            .get()
+            .build()
+        return runOnServerFrom(hasRows(execute(get(buildRunDeletionUrl(baseUrl, uid, runId))))) {
+            hasRows(execute(get(buildRunPresenceUrl(baseUrl, uid, runId))))
+        }
     }
 
     /// Upload a run: gzip the track file into the `runs` bucket at

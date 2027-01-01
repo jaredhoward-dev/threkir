@@ -80,7 +80,7 @@ test('a session finished on another device is said, and its sets still saved', (
 		!/finishedElsewhere/.test(body('writeDraft') + body('durableSave') + body('finish') + body('leaveKeepingDraft')),
 		'every later save still writes: a set logged after it is not dropped (decisions § 3420)',
 	);
-	assert.match(src, /\{#if finishedElsewhere\}\s*<p[^>]*role="status"/);
+	assert.match(src, /<div class="live-region" role="status">\s*\{#if finishedElsewhere\}\s*<p/);
 	assert.match(src, /\{#if !finishedElsewhere\}\s*<button[^>]*?class="btn btn-danger"/, 'nothing offers to discard it');
 });
 

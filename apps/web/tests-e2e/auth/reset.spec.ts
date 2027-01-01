@@ -50,7 +50,7 @@ test.describe('/auth/reset', () => {
 			await page.goto('/login?reset=1');
 			await expect(page.getByRole('heading', { name: 'Reset your password' }))
 				.toBeVisible({ timeout: 5_000 });
-			await page.getByPlaceholder('Email address').fill(USER_A.email);
+			await page.getByLabel('Email address').fill(USER_A.email);
 			await page.getByRole('button', { name: 'Send reset link' }).click();
 			await expect(page.getByText(/sent a password reset link/))
 				.toBeVisible({ timeout: 10_000 });
@@ -74,8 +74,8 @@ test.describe('/auth/reset', () => {
 			await expect(resetPage.getByRole('heading', { name: 'Set a new password' }))
 				.toBeVisible({ timeout: 10_000 });
 
-			await resetPage.getByPlaceholder('New password', { exact: true }).fill(newPassword);
-			await resetPage.getByPlaceholder('Confirm new password').fill(newPassword);
+			await resetPage.getByLabel('New password', { exact: true }).fill(newPassword);
+			await resetPage.getByLabel('Confirm new password', { exact: true }).fill(newPassword);
 			await resetPage.getByRole('button', { name: 'Update password' }).click();
 			await resetPage.waitForURL(/\/dashboard/, { timeout: 15_000 });
 			await mailReader.close();
@@ -84,8 +84,8 @@ test.describe('/auth/reset', () => {
 			const verifyPage = await fresh.newPage();
 			await acceptCookieConsent(verifyPage);
 			await verifyPage.goto('/login');
-			await verifyPage.getByPlaceholder('Email address').fill(USER_A.email);
-			await verifyPage.getByPlaceholder('Password').fill(newPassword);
+			await verifyPage.getByLabel('Email address').fill(USER_A.email);
+			await verifyPage.getByLabel('Password', { exact: true }).fill(newPassword);
 			await verifyPage.getByRole('button', { name: 'Sign In' }).click();
 			await verifyPage.waitForURL(/\/dashboard/, { timeout: 15_000 });
 			await fresh.close();
@@ -166,7 +166,7 @@ test.describe('/auth/reset', () => {
 			await acceptCookieConsent(page);
 
 			await page.goto('/login?reset=1');
-			await page.getByPlaceholder('Email address').fill(USER_A.email);
+			await page.getByLabel('Email address').fill(USER_A.email);
 			await page.getByRole('button', { name: 'Send reset link' }).click();
 			await expect(page.getByText(/sent a password reset link/))
 				.toBeVisible({ timeout: 10_000 });
@@ -184,8 +184,8 @@ test.describe('/auth/reset', () => {
 			// form-validation step blocks the submit before the JS
 			// handler runs. The URL must NOT navigate to /dashboard and
 			// the form must stay on /auth/reset.
-			await resetPage.getByPlaceholder('New password', { exact: true }).fill('shrt');
-			await resetPage.getByPlaceholder('Confirm new password').fill('shrt');
+			await resetPage.getByLabel('New password', { exact: true }).fill('shrt');
+			await resetPage.getByLabel('Confirm new password', { exact: true }).fill('shrt');
 			await resetPage.getByRole('button', { name: 'Update password' }).click();
 			await resetPage.waitForTimeout(500);
 			expect(resetPage.url()).toContain('/auth/reset');

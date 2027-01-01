@@ -138,8 +138,13 @@
 			</p>
 		</PageHeader>
 
+		<div class="live-region" role="status">
+			{#if olderLoading}
+				<p class="muted" data-testid="home-metrics-loading">{t('admin.reports.loading')}</p>
+			{/if}
+		</div>
 		{#if olderLoading}
-			<p class="muted" role="status" data-testid="home-metrics-loading">{t('admin.reports.loading')}</p>
+			<!-- Said in the live region above. -->
 		{:else if loadError}
 			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="home-metrics-load-error">
 				{#snippet actions()}
@@ -269,8 +274,13 @@
 			<h2 id="home-metrics-activation-heading" tabindex="-1" bind:this={activationHeading}>{t('admin.homeMetrics.activationHeading')}</h2>
 			<p class="muted hint">{t('admin.homeMetrics.activationHint')}</p>
 			<p class="muted hint">{t('admin.homeMetrics.activationOpenNote')}</p>
+			<div class="live-region" role="status">
+				{#if activationLoading}
+					<p class="muted" data-testid="home-metrics-activation-loading">{t('admin.reports.loading')}</p>
+				{/if}
+			</div>
 			{#if activationLoading}
-				<p class="muted" role="status" data-testid="home-metrics-activation-loading">{t('admin.reports.loading')}</p>
+				<!-- Said in the live region above. -->
 			{:else if activationError}
 				<EmptyState
 					icon="error"

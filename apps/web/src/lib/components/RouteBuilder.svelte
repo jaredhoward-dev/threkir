@@ -12,6 +12,14 @@
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV, PUBLIC_TILE_STYLE_URL } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 	import { osrmProxyFetch } from '#lib/routes/routing.ts';
+	import {
+		type BuiltSegment,
+		fetchRoutingAnswer,
+		segmentFromAnswer,
+		snappedLineFromAnswer,
+		stitchSegments,
+		straightSegment,
+	} from '#lib/routes/routing_answer.ts';
 	import { SegmentCache, segmentCacheKey } from '#lib/routes/segment_cache.ts';
 	import {
 		DEFAULT_SCALE_FACTOR,
@@ -830,7 +838,7 @@
 			}
 			const segKeys = segments.map((s) => segmentCacheKey(s.from, s.to));
 
-			async function fetchSegment(from: TrackPoint, to: TrackPoint, retries = 2): Promise<unknown> {
+			function fetchSegment(from: TrackPoint, to: TrackPoint, retries = 2): Promise<unknown> {
 				const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
 				// `radiuses=` caps how far OSRM can reach to find a road for
 				// each waypoint. Default OSRM is "unlimited" — that's how a
@@ -841,30 +849,14 @@
 				// that as a normal segment failure (counted in okSegments).
 				const radius = OSRM_SNAP_RADIUS_M;
 				const path = `/route/v1/foot/${coords}?overview=full&geometries=geojson&radiuses=${radius};${radius}`;
-				for (let attempt = 0; attempt <= retries; attempt++) {
-					// Honor cancellation between retries. Without this check,
-					// a cancelGeneration() call mid-batch had to wait for all
-					// 3 retries × FETCH_TIMEOUT_MS per segment to drain
-					// before the batch-loop check upstream could fire (up to
-					// ~25s of dead-end work per segment). Checking here
-					// short-circuits inside the slow path too.
-					if (currentVersion !== routeVersion) return { code: 'Error' };
-					try {
-						const res = await osrmProxyFetch(path, {
-							signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-						});
-						// Same check after the await — the cancel might've
-						// landed while the fetch was in flight.
-						if (currentVersion !== routeVersion) return { code: 'Error' };
-						if (res.ok) return res.json();
-						if (attempt < retries) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-					} catch {
-						// Timeouts land here as AbortError; network errors too.
-						if (currentVersion !== routeVersion) return { code: 'Error' };
-						if (attempt < retries) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-					}
-				}
-				return { code: 'Error' };
+				// Cancellation is honoured between and inside retries, so a
+				// cancelGeneration() mid-batch does not wait for every retry
+				// and timeout of every segment to drain.
+				return fetchRoutingAnswer({
+					ask: () => osrmProxyFetch(path, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+					cancelled: () => currentVersion !== routeVersion,
+					retries,
+				});
 			}
 
 			// Build per-segment results, falling back to a straight line
@@ -880,22 +872,7 @@
 			// or a successful fetch upgrades it to ok=true. Only the
 			// uncached ("miss") segments hit OSRM, so re-routing after a
 			// single new waypoint costs one round-trip, not N.
-			const perSegment: {
-				ok: boolean;
-				from: TrackPoint;
-				to: TrackPoint;
-				polyline: [number, number][];
-				distanceM: number;
-			}[] = segments.map((s) => ({
-				ok: false,
-				from: s.from,
-				to: s.to,
-				polyline: [
-					[s.from.lng, s.from.lat],
-					[s.to.lng, s.to.lat],
-				],
-				distanceM: routingHaversineM(s.from, s.to),
-			}));
+			const perSegment: BuiltSegment[] = segments.map((s) => straightSegment(s.from, s.to));
 
 			const missIdx: number[] = [];
 			for (let i = 0; i < segments.length; i++) {
@@ -924,18 +901,13 @@
 				);
 				for (let j = 0; j < batchIdx.length; j++) {
 					const i = batchIdx[j];
-					const data = batchResults[j] as {
-						code: string;
-						routes?: { geometry: { coordinates: [number, number][] }; distance?: number }[];
-					};
-					if (data.code === 'Ok' && data.routes?.[0]) {
-						const polyline = data.routes[0].geometry.coordinates;
-						const distanceM = data.routes[0].distance ?? 0;
-						perSegment[i] = { ok: true, from: segments[i].from, to: segments[i].to, polyline, distanceM };
-						// Cache successes only — a straight-line fallback from
-						// a transient hiccup must re-try next pass, not stick.
-						segmentCache.set(segKeys[i], { polyline, distanceM });
-					}
+					// A malformed answer is that one segment's straight line,
+					// never a throw that clears the segments already drawn.
+					const built = segmentFromAnswer(segments[i].from, segments[i].to, batchResults[j]);
+					perSegment[i] = built;
+					// Cache successes only — a straight-line fallback from
+					// a transient hiccup must re-try next pass, not stick.
+					if (built.ok) segmentCache.set(segKeys[i], { polyline: built.polyline, distanceM: built.distanceM });
 				}
 
 				if (b + BATCH_SIZE < missIdx.length) {
@@ -946,14 +918,7 @@
 			if (currentVersion !== routeVersion) return false;
 
 			const okSegments = perSegment.filter((s) => s.ok).length;
-			const allCoords: [number, number][] = [];
-			for (const s of perSegment) {
-				if (allCoords.length > 0 && s.polyline.length > 0) {
-					allCoords.push(...s.polyline.slice(1));
-				} else {
-					allCoords.push(...s.polyline);
-				}
-			}
+			const allCoords = stitchSegments(perSegment);
 
 			// A total snap failure is an engine outage, not a dead end: a
 			// deploy with no OSRM_URL answers 501 on every segment, and
@@ -1322,16 +1287,16 @@
 					}
 					break;
 				}
-				let data: { code?: string; routes?: { geometry?: { coordinates?: LngLat[] } }[] };
+				let data: { code?: string; routes?: { geometry?: { coordinates?: LngLat[] } }[] } | null;
 				try {
 					data = await res.json();
 				} catch {
 					reason = 'unavailable';
 					break;
 				}
-				const line = data.routes?.[0]?.geometry?.coordinates;
-				if (data.code === 'Ok' && line && line.length >= 2) return { ok: true, line };
-				reason = data.code === 'NoSegment' || data.code === 'NoRoute' ? 'no_roads' : 'unavailable';
+				const line = snappedLineFromAnswer(data)?.polyline;
+				if (line) return { ok: true, line };
+				reason = data?.code === 'NoSegment' || data?.code === 'NoRoute' ? 'no_roads' : 'unavailable';
 				break;
 			}
 			if (reason === 'unavailable') break;
@@ -2776,9 +2741,9 @@
 				placeholder={t('routeBuilder.searchPlaceholder')}
 				label={t('routeBuilder.searchAriaLabel')}
 			/>
-			{#if showResults}
-				{#if searchUnavailable}
-					<div class="search-status" role="status" data-testid="builder-search-unavailable">
+			<div aria-live="polite" data-testid="builder-search-live">
+				{#if showResults && searchUnavailable}
+					<div class="search-status" data-testid="builder-search-unavailable">
 						<span>{t('placeSearch.unavailable')}</span>
 						<button
 							type="button"
@@ -2789,21 +2754,22 @@
 							{t('placeSearch.retry')}
 						</button>
 					</div>
-				{:else if searchResults.length === 0}
-					<div class="search-status" role="status" data-testid="builder-search-empty">
+				{:else if showResults && searchResults.length === 0}
+					<div class="search-status" data-testid="builder-search-empty">
 						{t('placeSearch.noResults')}
 					</div>
-				{:else}
-					<ul class="search-results">
-						{#each searchResults as result}
-							<li>
-								<button onmousedown={() => selectSearchResult(result)}>
-									{result.name}
-								</button>
-							</li>
-						{/each}
-					</ul>
 				{/if}
+			</div>
+			{#if showResults && !searchUnavailable && searchResults.length > 0}
+				<ul class="search-results">
+					{#each searchResults as result}
+						<li>
+							<button onmousedown={() => selectSearchResult(result)}>
+								{result.name}
+							</button>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</div>
 	</MapSearchBar>

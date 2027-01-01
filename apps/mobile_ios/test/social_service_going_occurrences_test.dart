@@ -114,6 +114,7 @@ void main() {
     expect([for (final e in found) e.row.id], ['e1', 'e2']);
     expect(found.first.nextInstanceStart.toUtc(), soon);
     expect(found.first.viewerRsvp, 'going');
+    expect(found.first.goingCount, isNull);
     expect(found.first.cancellationsKnown, isTrue);
     expect(exceptionReads, 1);
 

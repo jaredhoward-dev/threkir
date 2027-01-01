@@ -13,6 +13,7 @@
 	} from '#lib/social/event_course_times.ts';
 	import { eventCourseClosure, eventParkCourseHref, type EventParkCourse } from '#lib/social/event_park_course.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// The park course a group run says it runs (issue #1627): the link, the
 	// course's length when the event gives no distance, its closure, and the
@@ -53,29 +54,38 @@
 		};
 	});
 
-	$effect(() => {
-		const id = eventId;
-		const instance = instanceStart;
-		let stale = false;
+	let timesRead = 0;
+
+	async function loadTimes(id: string, instance: string | null) {
+		const read = ++timesRead;
 		times = [];
 		if (!instance) {
 			timesState = 'ready';
 			return;
 		}
 		timesState = 'loading';
-		fetchEventCourseTimes(supabase, fetchGroupProfiles, id, instance)
-			.then((rows) => {
-				if (stale) return;
-				times = rows;
-				timesState = 'ready';
-			})
-			.catch(() => {
-				if (!stale) timesState = 'failed';
-			});
+		try {
+			const rows = await fetchEventCourseTimes(supabase, fetchGroupProfiles, id, instance);
+			if (read !== timesRead) return;
+			times = rows;
+			timesState = 'ready';
+		} catch {
+			if (read === timesRead) timesState = 'failed';
+		}
+	}
+
+	$effect(() => {
+		void loadTimes(eventId, instanceStart);
 		return () => {
-			stale = true;
+			timesRead += 1;
 		};
 	});
+
+	const AFTER_TIMES_RETRY = [
+		'[data-testid="event-course-times"]',
+		'[data-testid="event-course-times-retry"]',
+		'[data-testid="event-course-times-status"]',
+	];
 
 	function shownName(name: string | null, userId: string): string {
 		return (
@@ -104,7 +114,7 @@
 		{/if}
 	</p>
 	{#if closure}
-		<p class="closure" role="status" data-testid="event-park-course-closure">
+		<p class="closure" data-testid="event-park-course-closure">
 			<span class="material-symbols" aria-hidden="true">block</span>
 			{#if closure.kind === 'closed'}
 				{m('eventCourse.page.closed')}
@@ -117,13 +127,25 @@
 	{/if}
 
 	<h4 id="event-course-times-heading-{eventId}">{m('eventCourse.page.timesTitle')}</h4>
-	{#if timesState === 'loading'}
-		<p class="note" aria-busy="true">{m('eventCourse.page.timesLoading')}</p>
-	{:else if timesState === 'failed'}
-		<p class="note" role="alert" data-testid="event-course-times-failed">{m('eventCourse.page.timesFailed')}</p>
-	{:else if times.length === 0}
-		<p class="note" data-testid="event-course-times-empty">{m('eventCourse.page.timesEmpty')}</p>
-	{:else}
+	<!-- On the page before it has anything to say, so a failure is a change
+	     inside it and is announced (decisions § 736). -->
+	<div aria-live="polite" data-testid="event-course-times-status">
+		{#if timesState === 'loading'}
+			<p class="note" aria-busy="true">{m('eventCourse.page.timesLoading')}</p>
+		{:else if timesState === 'failed'}
+			<p class="note" data-testid="event-course-times-failed">{m('eventCourse.page.timesFailed')}</p>
+			<button
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(() => loadTimes(eventId, instanceStart), AFTER_TIMES_RETRY)}
+				data-testid="event-course-times-retry"
+			>
+				{m('eventCourse.page.timesRetry')}
+			</button>
+		{:else if times.length === 0}
+			<p class="note" data-testid="event-course-times-empty">{m('eventCourse.page.timesEmpty')}</p>
+		{/if}
+	</div>
+	{#if timesState === 'ready' && times.length > 0}
 		<ol class="times" data-testid="event-course-times" aria-labelledby="event-course-times-heading-{eventId}">
 			{#each times as t (t.effortId)}
 				{const name = $derived(shownName(t.name, t.userId))}

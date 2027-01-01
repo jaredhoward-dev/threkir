@@ -155,14 +155,15 @@
 		<div aria-live="polite">
 			{#if phase === 'searching'}
 				<p class="status">{m('eventCourse.picker.searching')}</p>
-			{:else if phase === 'failed'}
-				<p class="status failed" role="alert" data-testid="event-park-course-search-failed">
-					{m('eventCourse.picker.searchFailed')}
-				</p>
 			{:else if phase === 'done' && results.length === 0}
 				<p class="status" data-testid="event-park-course-empty">{m('eventCourse.picker.noMatches')}</p>
 			{/if}
 		</div>
+		{#if phase === 'failed'}
+			<p class="status failed" role="alert" data-testid="event-park-course-search-failed">
+				{m('eventCourse.picker.searchFailed')}
+			</p>
+		{/if}
 		{#if results.length > 0}
 			<ul class="results" data-testid="event-park-course-results">
 				{#each results as option (option.id)}

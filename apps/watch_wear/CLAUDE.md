@@ -78,6 +78,8 @@ apps/watch_wear/
             │   ├── workout/                 # today's workout: `PushedWorkout.kt` (fail-closed decode + day check), `WorkoutRunner.kt` (port of the phone's step runner, held to `fixtures/watch_workout_payload.json`), `WorkoutCues.kt` (one haptic per feed), `WorkoutSpeech.kt` (which feed is spoken under the synced voice prefs + the phone's sentence for it); see docs/features/workout_execution.md § On the wrist
             │   ├── SessionStore.kt          # EncryptedSharedPreferences cache of the auth session (tokens encrypted at rest)
             │   ├── SingleFlight.kt          # coalesces concurrent token refreshes (rotating refresh token)
+            │   ├── OneAtATime.kt            # one job at a time, cancellable: the deleted-run check
+            │   ├── PostRunDeletedRun.kt     # pure: the summary a run deleted elsewhere leaves behind
             │   ├── RaceSessionClient.kt     # race-mode REST client: armed/running poll, chosen course, pings, `event_results` upsert
             │   ├── RaceFinish.kt            # finish detector, Kotlin half of the `race_finish` parity pair (30 m zone, 90 % gate, closest approach) + `ServerClockOffset`
             │   ├── RaceRun.kt               # pure race-mode model + transitions RunViewModel acts on (Stop, Finish race, bind, host End, device-clock fix stamp, late start, the result row with its crossings)
@@ -127,7 +129,8 @@ apps/watch_wear/
             │   ├── complications/
             │   │   ├── ActiveRunComplicationService.kt  # watch-face complication data source
             │   │   ├── RunComplicationContent.kt        # pure: what the slot shows + push cadence
-            │   │   └── LastRunStore.kt                  # last run kept for the idle slot (DataStore)
+            │   │   ├── LastRunStore.kt                  # last run kept for the idle slot (DataStore)
+            │   │   └── LastRunDeletion.kt               # drops it when the server says the run was deleted elsewhere
             │   └── generated/DbRows.kt      # GENERATED — do not edit
             └── res/mipmap-*/ic_launcher.png
 ```
@@ -190,6 +193,16 @@ session in `SessionStore` so it's indistinguishable from a
 phone-handed-over session for the rest of the lifecycle. Typing an email
 on a 46mm screen is awful; the docs say so explicitly. Use it only when
 you don't have a paired Android phone.
+
+**One writer for the session.** The credentials `SupabaseClient` holds and the
+copy in `SessionStore` change together under `RunViewModel.sessionMutex`:
+`adoptSession` (sign-in, a session from the phone), the restore at start, the
+wipe in `tearDownSession`, and `saveRenewedSession`, the only way a renewed
+token is saved. It saves nothing when the renewal's account has left or its
+tokens are no longer the ones held (`renewedSessionToSave`), because that
+would sign the old account back in at the next start. Never call
+`sessionStore.save` directly, and never make a request under that lock
+([decisions § 3649](../../docs/architecture/decisions.md)).
 
 **Sign-out lifecycle.** `RunViewModel.tearDownSession()` is the single
 point where every per-user cache on the watch is wiped (it runs for both
@@ -557,9 +570,9 @@ Manifest: `<service android:name=".tiles.ActiveRunTileService">` with `permissio
 
 - **Recording** — elapsed time as a count-up `TimeDifferenceComplicationText` the face ticks every second itself, plus distance; the long form adds pace ("5.12 km · 5:30/km").
 - **Paused** — the frozen elapsed time and distance, labelled PAUSED.
-- **Idle** — the last run this watch recorded ("Last" / "5.21 km"), or a start prompt. `LastRunStore` holds it: written in `handleFinishedRun` after the queue write, cleared by that run's discard and by sign-out (a watch face is on show to anyone). Weekly distance was rejected because the watch keeps no run history and never sees phone-recorded runs, which is also why there is no `RANGED_VALUE`.
+- **Idle** — the last run this watch recorded ("Last" / "5.21 km"), or a start prompt. `LastRunStore` holds it: written in `handleFinishedRun` after the queue write, cleared by that run's discard and by sign-out (a watch face is on show to anyone), and when the run was deleted on the web or the phone. The watch learns that from the server: after the drain at a session restore (app open, a session pushed by the phone) and at the Sync chip, `RunViewModel.checkLastRunDeletedElsewhere` starts a job of its own (`OneAtATime`: never two at once, cancelled by a sign-out, so neither the session-event collector nor a sign-out waits on its reads) in which `forgetLastRunIfDeletedElsewhere` asks `SupabaseClient.runOnServer` whether `run_deletions` holds the run's id and, if it does, whether `runs` still has it. At the Sync chip an expired token is renewed first, because a drain with nothing queued renews none; not under `drainMutex`, since cancelling the check does not stop a request already waiting and the next sign-in waits for a drain. When the run is gone the PostRun summary of that run is cleared too (`UiState.withoutDeletedRun`): the stage does not move, so the runner keeps the screen and its Next button. The stored `runId` is the server's `runs.id`. Only a record plus an absent run clears the entry (`forgetLastRunIfDeleted` in `LastRunDeletion.kt`); a failed, signed-out or unreadable read and a run still in the upload queue leave it. No timer and no read from the complication or tile service, so a deletion shows on the face the next time the app is opened or synced ([decisions § 3621, § 3649](../../docs/architecture/decisions.md)). Weekly distance was rejected because the watch keeps no run history and never sees phone-recorded runs, which is also why there is no `RANGED_VALUE`.
 
-Updates: `RunRecordingService` calls `ActiveRunComplicationService.requestUpdate(this)` beside every tile push and once a minute while recording (`isComplicationPushTick`, 120 ticker ticks); `RunViewModel` pushes when the last-run entry changes. `UPDATE_PERIOD_SECONDS = 3600` is only a safety net. `requestUpdate` is guarded and bound through the application context, like the tile's. Tapping opens `MainActivity`. The icon is `res/drawable/ic_complication_mark.xml`, the thorn mark from `apps/web/src/lib/assets/brand/logo-mark.svg`. Tests: `RunComplicationContentTest`, `LastRunStoreTest`, `ComplicationWiringTest`; the `ComplicationData` mapping is compile-only. See [decisions § 1895](../../docs/architecture/decisions.md).
+Updates: `RunRecordingService` calls `ActiveRunComplicationService.requestUpdate(this)` beside every tile push and once a minute while recording (`isComplicationPushTick`, 120 ticker ticks); `RunViewModel` pushes when the last-run entry changes. `UPDATE_PERIOD_SECONDS = 3600` is only a safety net. `requestUpdate` is guarded and bound through the application context, like the tile's. Tapping opens `MainActivity`. The icon is `res/drawable/ic_complication_mark.xml`, the thorn mark from `apps/web/src/lib/assets/brand/logo-mark.svg`. Tests: `RunComplicationContentTest`, `LastRunStoreTest`, `LastRunDeletionTest`, `RunOnServerTest`, `ComplicationWiringTest`; the `ComplicationData` mapping is compile-only. See [decisions § 1895](../../docs/architecture/decisions.md).
 
 ## Recording UX — what's shipped on the Running screen
 

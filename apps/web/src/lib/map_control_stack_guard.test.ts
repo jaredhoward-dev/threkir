@@ -592,7 +592,7 @@ test('a course map page has Where I am on the stack and says a refused location 
 		assert.match(tag, /\sbind:locateNote(?=[\s/>])/, `${path}: nothing reads the map's refused or failed location`);
 		assert.match(
 			source,
-			/\{#if locateNote\}\s*<p\b[^>]*\brole="status"[^>]*>\s*\{locateNote\}\s*<\/p>/,
+			/\brole="status">\s*\{#if locateNote\}\s*<p\b[^>]*>\s*\{locateNote\}\s*<\/p>/,
 			`${path}: the refused or failed location is not said on the page as a status note`,
 		);
 	}

@@ -2959,7 +2959,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。ルートと距離は最初の測位から記録されます。';
+      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。GPSトラックと距離は最初の測位から記録されます。';
 
   @override
   String get runPreRunSearchingCanStart => 'GPSを検索中 · 今すぐスタートできます';
@@ -6503,6 +6503,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String clubDetailShowReplies(int count) {
     return '$count件の返信';
   }
+
+  @override
+  String get clubDetailShowRepliesUnknown => '返信を表示';
+
+  @override
+  String get clubDetailGoingUnread => '参加者を確認できませんでした。';
+
+  @override
+  String get clubDetailCancellationsUnread => 'キャンセルされた回があるかどうかを確認できませんでした。';
 
   @override
   String clubDetailReplyAuthorLine(String name, String time) {
@@ -11082,6 +11091,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String privacyZonesLatestChangeNotSaved(Object error) {
+    return '最新の変更は保存されませんでした：$error';
+  }
+
+  @override
+  String get privacyZonesSavedOnPhone =>
+      'このスマートフォンにのみ保存されました。オンラインに戻ると同期されます。それまでは以前のゾーンが適用されます。';
+
+  @override
+  String get privacyZonesUnsaved => '保存されていない変更があります。';
+
+  @override
+  String get privacyZonesSaving => 'プライバシーゾーンを保存中…';
+
+  @override
   String get privacyZonesSave => '保存';
 
   @override
@@ -12147,6 +12171,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runSocialMentionSuggestions => 'メンションする人';
+
+  @override
+  String get runSocialMentionSearchFailed => 'ユーザーを検索できませんでした。';
 
   @override
   String get runPhotosLoading => '写真を読み込み中…';
@@ -27351,30 +27378,22 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String sessionItemRepeats(int repeats) {
-    String _temp0 = intl.Intl.pluralLogic(
-      repeats,
-      locale: localeName,
-      other: '$repeats回',
-    );
+  String sessionRepeatTimes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n回');
     return '$_temp0';
   }
 
   @override
-  String sessionItemRepeatsRest(int repeats, int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      repeats,
-      locale: localeName,
-      other: '$repeats回',
-    );
-    return '$_temp0（間に$seconds秒休憩）';
+  String sessionRepeatTimesRest(int n, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n回');
+    return '$_temp0、休憩$seconds秒';
   }
 
   @override
-  String get sessionItemSidesAlternate => '毎回反対側に切り替え';
+  String get sessionRepeatAlternate => '毎回、左のあと右';
 
   @override
-  String get sessionItemSidesHalfway => '片側を終えてから反対側';
+  String get sessionRepeatHalfway => '左をすべて行ってから右';
 
   @override
   String sessionBlockMinutes(int minutes) {
