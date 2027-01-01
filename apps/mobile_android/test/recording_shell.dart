@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -129,9 +130,12 @@ class _RaceSocial extends SocialService {
 
 /// Signed out by default, with one cut-off 400 m along the followed route.
 class _CutoffApi extends ApiClient {
-  _CutoffApi(this.limitS, {this.userId});
+  _CutoffApi(this.limitS, {this.userId, this.timed = false});
 
   final int limitS;
+
+  /// Whether [_turningRoute] is a park course's, timed live.
+  final bool timed;
 
   @override
   final String? userId;
@@ -159,6 +163,10 @@ class _CutoffApi extends ApiClient {
 
   @override
   Future<void> concludeLiveBroadcast(String runId) async {}
+
+  @override
+  Future<cm.ParkCourseListing?> fetchParkCourseForRoute(String routeId) async =>
+      timed ? _timedCourse : null;
 
   @override
   Future<List<cm.RouteMarkerRow>> fetchRouteMarkers(String routeId) async => [
@@ -519,6 +527,132 @@ Iterable<(String, WidgetTesterCallback)> nextTurnCases(
         await run(10, north: -12);
         await _everySetting(tester, phone,
             (setting) => look('off the route at $setting', required: true));
+        expect(faults, isEmpty);
+      },
+    );
+  }
+}
+
+Map<String, dynamic> _at(double east, double north) => {
+      'lat': 47.37 + north / _metrePerDegLat,
+      'lng': 8.54 + east / _metrePerDegLng,
+    };
+
+/// A park course along [_turningRoute], its first checkpoint 300 m in.
+final _timedCourse = cm.ParkCourseListing(
+  course: cm.ParkCourseRow.fromJson({
+    'id': 'c1',
+    'park_id': 'p1',
+    'global_segment_id': 's1',
+    'route_id': 'turning',
+    'slug': 'river',
+    'short_name': 'River 5K',
+    'course_shape': 'point_to_point',
+    'status': 'open',
+    'geometry_source': 'osm',
+    'seasonal_closures': const <dynamic>[],
+    'checkpoints': [_at(300, 0), _at(400, 200)],
+    'created_at': '2026-11-20T00:00:00Z',
+  }),
+  segment: cm.GlobalSegmentRow.fromJson({
+    'id': 's1',
+    'name': 'River Park',
+    'waypoints': [_at(20, 0), _at(400, 0), _at(400, 400)],
+    'distance_m': 780,
+    'surface': 'trail',
+    'is_active': true,
+    'created_at': '2026-11-20T00:00:00Z',
+    'start_gate_lat': 47.37,
+    'start_gate_lng': 8.54 + 20 / _metrePerDegLng,
+    'start_gate_bearing_deg': 90,
+    'start_gate_half_width_m': 15,
+    'end_gate_lat': 47.37 + 400 / _metrePerDegLat,
+    'end_gate_lng': 8.54 + 400 / _metrePerDegLng,
+    'end_gate_bearing_deg': 0,
+    'end_gate_half_width_m': 15,
+  }),
+);
+
+enum _Held { offRoute, offCourse, undo, treadmill }
+
+/// The states whose warning or card competes with the live share, each with a
+/// live location being shared.
+Iterable<(String, WidgetTesterCallback)> heldShareCases(
+    List<Size> phones) sync* {
+  for (final held in _Held.values) {
+    yield (
+      '${held.name}: the live share takes a tap and what it stands beside is '
+          'whole and can be read, at every text size, in English and German',
+      (tester) async {
+        final undo = held == _Held.undo;
+        final stores =
+            await makeShellStores(social: undo ? _RaceSocial() : null);
+        if (undo) _armRace(stores);
+        if (held == _Held.treadmill) {
+          final device = await SharedPreferences.getInstance();
+          await device.setString('treadmill_device_id', 'AA:BB:CC:DD:EE:FF');
+          await device.setString('treadmill_device_name', 'NordicTrack T9');
+        }
+        await _record(tester, stores,
+            api: _CutoffApi(3600,
+                userId: 'u1', timed: held == _Held.offCourse),
+            route: held == _Held.offRoute || held == _Held.offCourse
+                ? _turningRoute()
+                : null,
+            share: true);
+        final lead = switch (held) {
+          _Held.offRoute => find.byKey(const ValueKey('next-turn-pill-off-route')),
+          _Held.offCourse => find.byKey(const ValueKey('course-off-course')),
+          _Held.undo => find.byKey(const ValueKey('race-undo-resume')),
+          _Held.treadmill => find.byType(SwitchListTile),
+        };
+        for (var i = 0; i < (undo ? 10 : 24) && !tester.any(lead); i++) {
+          _geolocator.emit(math.min(i, 14) * 12.0, i * 2,
+              metresNorth: math.max(0, i - 13) * -12);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(seconds: 10));
+        final share = find.byType(LiveShareIndicator);
+        final chip = find.byKey(const ValueKey('run-top-chip'));
+        final faults = <String>[];
+        for (final phone in phones) {
+          for (final scale in _topBandScales) {
+            for (final locale in _locales) {
+              _usePhone(tester, phone, scale, 24, locale);
+              await _settle(tester);
+              void fault(String what) => faults
+                  .add('${_named(phone)} at ${scale}x in $locale: $what');
+              if (tester.takeException() case final Object e) fault('$e');
+              if (!tester.any(share)) {
+                fault('no live share');
+                continue;
+              }
+              _missedTaps(tester, share).forEach(fault);
+              if (!tester.any(lead)) {
+                fault('no ${held.name}');
+                continue;
+              }
+              final shared = tester.getRect(share);
+              final rect = tester.getRect(lead);
+              if (rect.overlaps(shared)) fault('$rect is on the share $shared');
+              final box = tester.renderObject<RenderBox>(lead);
+              final drawn = rect.height / box.size.height;
+              // A phone on its side has 110 dp for both.
+              final least = phone.width > phone.height ? 0.55 : 0.8;
+              if (drawn < least) fault('$rect is drawn at $drawn');
+              if (undo || held == _Held.treadmill) {
+                _missedTaps(tester, lead).forEach(fault);
+              }
+              if (tester.any(chip)) {
+                final band = tester
+                    .getRect(find.byKey(const ValueKey('run-top-overlay')));
+                final at = tester.getRect(chip);
+                if (at.bottom > band.bottom + 0.5) fault('the chip $at is cut');
+                if (at.width < 100) fault('the chip $at is crushed');
+              }
+            }
+          }
+        }
         expect(faults, isEmpty);
       },
     );
