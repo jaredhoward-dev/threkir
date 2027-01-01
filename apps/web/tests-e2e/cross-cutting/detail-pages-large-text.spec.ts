@@ -169,4 +169,18 @@ test.describe('a route and a run at large text on a phone', () => {
 			await admin.from('gear').delete().eq('id', gear.data.id);
 		}
 	});
+
+	test("the dashboard's nutrition heading stays clear of what is left to eat", async ({ page }) => {
+		await openAtTextSize(page, '/dashboard', 32);
+		const left = page.getByTestId('dash-nutrition-budget');
+		await expect(left).toBeVisible({ timeout: 15_000 });
+		const chip = (await left.boundingBox())!;
+		const words = await page.locator('.nutrition-rings-ident .today-label').evaluate((el) => {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			const box = range.getBoundingClientRect();
+			return { right: box.right, bottom: box.bottom };
+		});
+		expect(chip.x >= words.right || chip.y >= words.bottom).toBe(true);
+	});
 });
