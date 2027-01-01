@@ -878,14 +878,14 @@ class StravaArchiveReader {
       final _ActivityFile file;
       switch (format) {
         case 'gpx':
-          final xml = utf8.decode(bytes);
+          final gpx = RouteParser.recordingFromGpx(utf8.decode(bytes));
           file = (
-            route: RouteParser.fromGpx(xml),
+            route: gpx.route,
             distancesMetres: null,
             totalMetres: null,
             indoor: false,
             heartRate: const [],
-            exportedRunId: RouteParser.exportedRunId(xml),
+            exportedRunId: gpx.exportedRunId,
           );
         case 'tcx':
           final xml = utf8.decode(bytes);
