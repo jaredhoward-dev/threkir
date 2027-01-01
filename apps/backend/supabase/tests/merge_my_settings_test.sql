@@ -12,10 +12,13 @@
 --   * the write is auth.uid()-scoped.
 --   * a non-object delta is refused rather than written.
 --   * anon has no execute grant.
+--   * a change applies in the order it was made, not the order it arrived
+--     (20280818100000): for every key, every goal, a removal and a device bag,
+--     whoever wrote the newer value, and whatever the device's clock says.
 
 begin;
 
-select plan(24);
+select plan(66);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -167,12 +170,184 @@ select is(
   (select prefs ->> 'weekly_mileage_goal_m' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
   '30000', 'a malformed request changes nothing');
 
--- 24. anon has no execute grant.
+-- ── In the order they were made (20280818100000) ────────────────────────────
+
+reset role;
+-- `p_ago` seconds ago on the server's clock, as a client that knows it sends it.
+create function pg_temp.in_order(p_changes jsonb, p_ago numeric, p_id text default 'c', p_sent_ago numeric default 0)
+returns jsonb language sql as $$
+  select merge_my_settings_in_order(p_changes, p_id,
+    settings_clock_us() - (p_ago * 1000000)::bigint, settings_clock_us() - (p_sent_ago * 1000000)::bigint);
+$$;
+create function pg_temp.pref(p_key text) returns jsonb language sql as $$
+  select prefs -> p_key from user_settings where user_id = auth.uid();
+$$;
+grant execute on all functions in schema pg_temp to authenticated;
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values ('dddddddd-dddd-dddd-dddd-dddddddddd03', 'authenticated', 'authenticated', 'order@mms.local', '', now(), now());
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"dddddddd-dddd-dddd-dddd-dddddddddd03","role":"authenticated"}';
+
+select is(
+  (pg_temp.in_order('{"privacy_default": "private", "locale": "fr"}', 10)) -> 'prefs',
+  '{"privacy_default": "private", "locale": "fr"}'::jsonb, 'a change sent with its time is stored');
+select is(
+  (pg_temp.in_order('{"privacy_default": "public", "map_style": "dark"}', 60)) -> 'prefs',
+  '{"privacy_default": "private", "locale": "fr", "map_style": "dark"}'::jsonb,
+  'an older "public" that arrives late leaves "private", and its other key is stored');
+select pg_temp.in_order('{"privacy_default": "followers"}', 5);
+select is(pg_temp.pref('privacy_default'), '"followers"'::jsonb, 'a newer change replaces an older one');
+select pg_temp.in_order('{"locale": null}', 4);
+select pg_temp.in_order('{"locale": "de"}', 8);
+select is(pg_temp.pref('locale'), null, 'a late change cannot bring back a key removed since');
+select pg_temp.in_order('{"never_held": null}', 4);
+select pg_temp.in_order('{"never_held": 1}', 8);
+select is(pg_temp.pref('never_held'), null, 'nor one whose removal arrived first');
+
+-- Clocks.
+select ok(
+  abs((pg_temp.in_order('{}', 0) ->> 'clock_us')::bigint - extract(epoch from clock_timestamp()) * 1000000) < 5000000,
+  'every answer carries the clock');
+select is(
+  (pg_temp.in_order('{"theme": "dark"}', 0, 'c', 86400)) ? 'prefs', false,
+  'a request sent on a clock a day behind is answered with the clock alone');
+select is(
+  (pg_temp.in_order('{"theme": "dark"}', -86400, 'c', -86400)) ? 'prefs', false, 'and so is one a day ahead');
+select is(
+  merge_my_settings_in_order('{"theme": "dark"}', 'c', settings_clock_us(), null) ? 'prefs', false,
+  'and one that gives no time of sending');
+select is(
+  merge_my_settings_in_order('{"theme": "dark"}', 'c', null, settings_clock_us()) ? 'prefs', false,
+  'or no time of change');
+select is(
+  merge_my_settings_in_order('{"theme": "dark"}', 'c', 9223372036854775807, -9223372036854775808) ? 'prefs', false,
+  'the largest times are answered, not an error');
+select is(pg_temp.pref('theme'), null, 'none of them stored anything');
+select pg_temp.in_order('{"theme": "dark"}', -86400);
+select pg_temp.in_order('{"theme": "light"}', 0);
+select is(pg_temp.pref('theme'), '"light"'::jsonb, 'a change dated tomorrow counts as made now, so it locks nothing');
+
+-- Released clients send no time: theirs counts as made when it arrives.
+select merge_my_settings('{"theme": "auto"}');
+select is(pg_temp.pref('theme'), '"auto"'::jsonb, 'a change without a time applies over one with a time');
+select pg_temp.in_order('{"theme": "dark"}', 30);
+select is(pg_temp.pref('theme'), '"auto"'::jsonb, 'and a late older one does not replace it');
+select pg_temp.in_order('{"theme": "dark"}', 0);
+select is(pg_temp.pref('theme'), '"dark"'::jsonb, 'and it locks nobody out');
+
+-- Retries.
+select pg_temp.in_order('{"theme": "light"}', 0);
+select pg_temp.in_order('{"undo_window": 5}', 20, 'retry');
+select pg_temp.in_order('{"undo_window": 9}', 10, 'newer');
+select pg_temp.in_order('{"undo_window": 5}', 20, 'retry');
+select is(pg_temp.pref('undo_window'), '9'::jsonb, 'a retry does not replace what was changed after it');
+
+-- Goals.
+select pg_temp.in_order('{"run_goals": {"a": {"period": "week", "run_count": 1}, "b": {"period": "week", "run_count": 2}}}', 20);
+select pg_temp.in_order('{"run_goals": {"a": {"period": "week", "run_count": 9}}}', 10);
+select pg_temp.in_order('{"run_goals": {"a": {"period": "week", "run_count": 5}, "b": null}}', 15);
+select is(pg_temp.pref('run_goals'), '{"a": {"period": "week", "run_count": 9}}'::jsonb,
+  'a late change loses the goal changed since and keeps its say over the other');
+select pg_temp.in_order('{"run_goals": {"b": {"period": "week", "run_count": 2}}}', 18);
+select is(pg_temp.pref('run_goals') ? 'b', false, 'a removed goal stays removed');
+select pg_temp.in_order('{"run_goals": null}', 12);
+select is(pg_temp.pref('run_goals'), '{"a": {"period": "week", "run_count": 9}}'::jsonb,
+  'clearing every goal leaves one changed after the clear was made');
+select pg_temp.in_order('{"run_goals": {"c": {"period": "week", "run_count": 3}}}', 14);
+select is(pg_temp.pref('run_goals') ? 'c', false, 'and a goal made before the clear does not come back');
+select pg_temp.in_order('{"run_goals": null}', 0);
+select is(pg_temp.pref('run_goals'), null, 'a newer clear removes them all');
+
+-- The weekly question.
+create function pg_temp.ask(p_id text, p_m integer, p_ago numeric, p_change text) returns jsonb language sql as $$
+  select pg_temp.in_order(jsonb_build_object('new_weekly_goal', jsonb_build_object(
+    'id', p_id, 'distance_m', p_m, 'moved_id', p_id || 'm', 'if_taken', 'keep',
+    'entry', jsonb_build_object('period', 'week', 'distance_m', p_m), 'extras', null)), p_ago, p_change);
+$$;
+select pg_temp.ask('w1', 30000, 0, 'ask-1');
+select pg_temp.ask('w1', 30000, 0, 'ask-1');
+select is(pg_temp.pref('weekly_mileage_goal_m'), '30000'::jsonb, 'a new weekly goal fills the figure');
+select is(pg_temp.pref('run_goals'), '{}'::jsonb, 'and a retry does not file it a second time');
+select pg_temp.in_order('{"weekly_mileage_goal_m": null}', 0);
+select pg_temp.ask('w1', 30000, 0, 'ask-1');
+select is(pg_temp.pref('weekly_mileage_goal_m'), null, 'nor bring it back once it was removed');
+select pg_temp.ask('w2', 41000, 50, 'ask-2');
+select is(pg_temp.pref('weekly_mileage_goal_m'), null, 'one made before the figure was cleared does not fill it');
+select pg_temp.ask('w3', 42000, 0, 'ask-3');
+select pg_temp.in_order('{"run_goals": {"w4": null}}', 0);
+select pg_temp.ask('w4', 43000, 50, 'ask-4');
+select is(pg_temp.pref('weekly_mileage_goal_m')::text || (pg_temp.pref('run_goals') ? 'w4')::text, '42000false',
+  'one whose goal was removed since is dropped');
+
+-- The device bag.
+select merge_my_device_settings_in_order('dev-o', '{"theme": "dark", "run_goals": {"x": null}}', 'web', 'c',
+  settings_clock_us() - 10000000, settings_clock_us());
+select merge_my_device_settings_in_order('dev-o', '{"theme": "light", "map_style": "dark"}', 'web', 'c',
+  settings_clock_us() - 20000000, settings_clock_us());
+select is((select prefs from user_device_settings where user_id = auth.uid() and device_id = 'dev-o'),
+  '{"theme": "dark", "map_style": "dark", "run_goals": {"x": null}}'::jsonb,
+  'a device bag keeps the newer value too, and has no goal rules');
+select is(pg_temp.pref('theme'), '"light"'::jsonb, 'apart from the universal one');
+select merge_my_device_settings('dev-o', '{"theme": "auto"}', 'web');
+select is((select prefs ->> 'theme' from user_device_settings where user_id = auth.uid() and device_id = 'dev-o'),
+  'auto', 'a released client still writes it');
+select is(merge_my_device_settings_in_order('dev-o', '{"theme": "x"}', 'web', 'c', 1, 1) ? 'prefs', false,
+  'a wrong clock stores nothing there either');
+select throws_ok(
+  $$ select merge_my_settings_in_order('[1]', 'c', settings_clock_us(), settings_clock_us()) $$,
+  '22023', null, 'a non-object delta is refused in order too');
+
+-- Every other writer of the bag.
+update user_settings set prefs = prefs || '{"preferred_unit": "mi"}' where user_id = auth.uid();
+select pg_temp.in_order('{"preferred_unit": "km"}', 30);
+select is(pg_temp.pref('preferred_unit'), '"mi"'::jsonb, 'a value written straight to the row is timed as well');
+update user_settings set prefs = prefs - 'preferred_unit' where user_id = auth.uid();
+select pg_temp.in_order('{"preferred_unit": "km"}', 30);
+select is(pg_temp.pref('preferred_unit'), null, 'and so is a removal');
+
+reset role;
+select set_config('app.consent_write', 'on', true);
+insert into user_profiles (id, health_data_consent_at) values ('dddddddd-dddd-dddd-dddd-dddddddddd03', now())
+  on conflict (id) do update set health_data_consent_at = now();
+set local role authenticated;
+select pg_temp.in_order('{"body_weight_kg": 70}', 0);
+select withdraw_health_data_consent();
+reset role;
+select set_config('app.consent_write', 'on', true);
+update user_profiles set health_data_consent_at = now() where id = 'dddddddd-dddd-dddd-dddd-dddddddddd03';
+set local role authenticated;
+select pg_temp.in_order('{"body_weight_kg": 71, "cycle_length_days": 30}', 20);
+select is(pg_temp.pref('body_weight_kg')::text, null, 'a weight from before a withdrawal is not stored after it');
+select is(pg_temp.pref('cycle_length_days')::text, null, 'nor a gated value the bag never held');
+
+-- Out of reach, and gone with the account.
+select throws_ok($$ select * from private.settings_change_times $$, '42501', null, 'a runner cannot read the times');
+select throws_ok(
+  $$ select private.merge_settings_in_order('dddddddd-dddd-dddd-dddd-dddddddddd01', null, '{}', null, null, null, null) $$,
+  '42501', null, 'nor merge into another account');
+reset role;
+select is(
+  (select count(*) from jsonb_object_keys(private.settings_times_with('{}',
+     (select array_agg('k' || i) from generate_series(1, 1500) i), 1))),
+  1000::bigint, 'the times kept are bounded');
+delete from user_device_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03' and device_id = 'dev-o';
+select is(
+  (select string_agg(bag, ',') from private.settings_change_times where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03'),
+  'universal', 'removing a device removes its times');
+delete from auth.users where id = 'dddddddd-dddd-dddd-dddd-dddddddddd03';
+select is(
+  (select count(*) from private.settings_change_times where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd03'),
+  0::bigint, 'deleting the account removes them all');
+
+-- anon has no execute grant.
 set local role anon;
 set local "request.jwt.claims" = '{"role":"anon"}';
 select throws_ok(
   $$ select merge_my_settings('{}'::jsonb) $$,
   '42501', null, 'anon cannot execute merge_my_settings');
+select throws_ok(
+  $$ select merge_my_settings_in_order('{}'::jsonb, 'c', 1, 1) $$,
+  '42501', null, 'nor merge_my_settings_in_order');
 
 select * from finish();
 
