@@ -2539,8 +2539,12 @@ platforms:
   the way to the walk plus the walk from there, never less than the straight
   line), and go back to the straight line past 60 m, so jitter at the edge
   does not flick between the two. It follows the runner from fix to fix, so a
-  walk that comes back beside itself is counted round and not skipped; where
-  two stretches are equally near on the first fix the earlier is believed.
+  walk that comes back beside itself is counted round and not skipped. The
+  page before Start and the recording share one follower, so Start keeps the
+  runner's place, and a resumed run walks its recorded line through it first.
+  A first fix joins the nearest stretch; where two far apart along the walk
+  are within 10 m of equally near (5 m of GPS error, against legs never
+  nearer than 24 m) it says the straight line until one is plainly nearer.
   A runner in the car park but over 40 m from where the walk begins still
   reads the straight line: the lot's stored point can be nearer the start
   than the trailhead is, so a wider reach would overstate some starts. Both
@@ -2548,7 +2552,7 @@ platforms:
   on it, "Walk to the start" (`CourseWalkTag`), since they carry no key. The
   tag is not a button; it stands where it is whole and clear of the start
   tag, the checkpoints, the route's pins, the runner's dot and the map
-  controls, and is left
+  controls and the cards over them, and is left
   off when the map has no such place or the walk is too short on screen.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;

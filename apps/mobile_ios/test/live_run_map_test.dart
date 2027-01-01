@@ -1491,6 +1491,35 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('each number is measured once, and again when its text changes',
+        (tester) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      Future<void> fix(int i) => _pump(
+            tester,
+            theme: AppTheme.light,
+            track: [_w(51.5, -0.1), _w(51.5005 + i * 0.00005, -0.1)],
+            currentPosition: _w(51.5005 + i * 0.00005, -0.1),
+            liveCheckpoints: [
+              const LiveCheckpointMark(
+                  lat: 51.5, lng: -0.1, number: 1, passed: true),
+              LiveCheckpointMark(
+                  lat: 51.5012, lng: -0.1, number: 12, passed: i > 2),
+            ],
+          );
+      LiveCheckpointMarker.measured = 0;
+      for (var i = 0; i < 5; i++) {
+        await fix(i);
+      }
+      expect(LiveCheckpointMarker.measured, 4,
+          reason: 'two numbers, plain and at the reader\'s size');
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      expect(LiveCheckpointMarker.measured, 8);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('a checkpoint that cannot be placed costs only itself',
         (tester) async {
       await _pump(

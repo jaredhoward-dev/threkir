@@ -169,15 +169,46 @@ class _CourseWalkTagState extends State<CourseWalkTag> {
     return px;
   }
 
-  Rect? _place(MapCamera camera, Size size) {
+  List<LatLng>? _boundsOf;
+  LatLngBounds? _bounds;
+
+  /// Whether the box round the walk comes inside [view]: four corners to
+  /// place, however long the walk is.
+  bool _near(MapCamera camera, Rect view) {
+    if (!identical(widget.walk, _boundsOf)) {
+      _bounds = LatLngBounds.fromPoints(widget.walk);
+      _boundsOf = widget.walk;
+    }
+    final bounds = _bounds!;
+    final corners = [
+      for (final p in [
+        bounds.northWest,
+        bounds.northEast,
+        bounds.southEast,
+        bounds.southWest,
+      ])
+        camera.latLngToScreenOffset(p),
+    ];
+    return Rect.fromPoints(corners[0], corners[2])
+        .expandToInclude(Rect.fromPoints(corners[1], corners[3]))
+        .inflate(1)
+        .overlaps(view);
+  }
+
+  Rect? _place(BuildContext context, MapCamera camera) {
     final view =
         widget.clear(camera).deflateRect(Offset.zero & camera.nonRotatedSize);
+    if (!_near(camera, view)) return null;
     final walk = [for (final p in widget.walk) camera.latLngToScreenOffset(p)];
     var bounds = Rect.fromPoints(walk.first, walk.first);
     for (final p in walk) {
       bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
     }
     if (bounds.longestSide < _minWalkPx) return null;
+    final seen = _seen(walk, view);
+    if (seen.isEmpty) return null;
+    final size =
+        _sizeOf(context, camera.nonRotatedSize.width * _maxWidthFraction);
     final avoid = widget.avoid(camera);
     Rect? whole(_Seat seat) {
       final rect = _rectAt(_along(walk, seat.fraction), seat.side, size);
@@ -197,7 +228,7 @@ class _CourseWalkTagState extends State<CourseWalkTag> {
       if (rect != null) return rect;
     }
     final lines = [
-      ..._seen(walk, view),
+      ...seen,
       ..._seen([
         for (final p in widget.course) camera.latLngToScreenOffset(p),
       ], view),
@@ -227,9 +258,7 @@ class _CourseWalkTagState extends State<CourseWalkTag> {
   Widget build(BuildContext context) {
     try {
       final camera = MapCamera.of(context);
-      final size =
-          _sizeOf(context, camera.nonRotatedSize.width * _maxWidthFraction);
-      final rect = _place(camera, size);
+      final rect = _place(context, camera);
       if (rect == null) return const SizedBox.shrink();
       return IgnorePointer(
         child: Stack(

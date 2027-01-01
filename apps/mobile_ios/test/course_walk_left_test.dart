@@ -113,14 +113,56 @@ void main() {
     final w = _walk(_hairpin);
     // 10 m of sideways wander puts half the fixes nearer the other leg.
     final read = _walkAlong(w, [(-24, 0), (-24, 60)],
-        jitterE: (i) => i.isEven ? 14 : 0);
+        jitterE: (i) => i.isOdd ? 14 : 0);
     for (var i = 0; i < read.length; i++) {
       expect(read[i], greaterThan(224 - 2.0 * i - 2), reason: 'fix $i');
     }
   });
 
-  test('between the two legs on the first fix, the earlier is believed', () {
-    expect(_walk(_hairpin).toStartM(_at(-10, 20)), closeTo(14 + 204, 1));
+  test('a first fix on the way back is on the way back', () {
+    // 5 m off the return leg and 19 m off the other.
+    expect(_walk(_hairpin).toStartM(_at(-5, 40)), closeTo(5 + 40, 1));
+    expect(_walk(_hairpin).toStartM(_at(-5, 15)), closeTo(5 + 15, 1));
+    expect(_walk(_hairpin).toStartM(_at(5, 15)), closeTo(5 + 15, 1));
+  });
+
+  test('a first fix on the way out is on the way out', () {
+    expect(_walk(_hairpin).toStartM(_at(-19, 40)), closeTo(5 + 184, 1));
+  });
+
+  test('a first fix between two legs reads straight until one is nearer', () {
+    final w = _walk(_hairpin);
+    for (final e in const <double>[-12, -9, -15, -12]) {
+      final at = _at(e, 40);
+      expect(w.toStartM(at), at.metres, reason: '$e m');
+    }
+    expect(w.toStartM(_at(-3, 38)), closeTo(3 + 38, 1));
+    expect(w.toStartM(_at(-12, 36)), closeTo(12 + 36, 1));
+  });
+
+  test('between two legs, a runner followed there stays on theirs', () {
+    final out = _walk(_hairpin);
+    _walkAlong(out, [(-24, 0), (-24, 40)]);
+    expect(out.toStartM(_at(-12, 40)), closeTo(12 + 184, 1));
+
+    final back = _walk(_hairpin);
+    _walkAlong(back, [(-24, 0), (-24, 100), (0, 100), (0, 40)]);
+    expect(back.toStartM(_at(-12, 40)), closeTo(12 + 40, 1));
+  });
+
+  test('ground already covered says which leg the runner is on', () {
+    final way = [
+      for (var n = 0.0; n <= 60; n += 4) _p(-24, n),
+      _p(-10, 62),
+    ];
+    final w = _walk(_hairpin)..retrace(way);
+    expect(w.toStartM(_at(-10, 62)), closeTo(14 + 224 - 62, 1));
+    w.retrace([_p(0, 62), (lat: double.nan, lng: 0), _p(-10, 60)]);
+    expect(w.toStartM(_at(-10, 60)), closeTo(10 + 60, 1),
+        reason: 'it starts over');
+    w.retrace(const []);
+    final at = _at(-12, 40);
+    expect(w.toStartM(at), at.metres);
   });
 
   test('a walk that crosses itself is counted round its loop', () {
@@ -131,19 +173,19 @@ void main() {
       _p(50, 100),
       _p(50, 0),
       _p(-100, 0),
-      _p(-100, -60),
-      _p(0, -60),
+      _p(-100, -74),
+      _p(0, -74),
       _p(0, 0),
     ]);
-    const total = 150.0 + 100 + 100 + 150 + 60 + 100 + 60;
+    const total = 150.0 + 100 + 100 + 150 + 74 + 100 + 74;
     final read = _walkAlong(w, [
       (-50, -50),
       (-50, 100),
       (50, 100),
       (50, 0),
       (-100, 0),
-      (-100, -60),
-      (0, -60),
+      (-100, -74),
+      (0, -74),
       (0, 0),
     ]);
     for (var i = 0; i < read.length; i++) {

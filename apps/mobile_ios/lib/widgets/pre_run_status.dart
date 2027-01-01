@@ -76,6 +76,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.offlinePackRouteId,
     this.courseBoxes,
     this.courseWalkIn,
+    this.courseWalkLeft,
     this.glanceCourses,
     this.nearbyCourses,
     this.groupRunCourse,
@@ -113,6 +114,10 @@ class PreRunStatusSliver extends StatefulWidget {
   /// The followed course's stored walk to its start line, drawn in place of
   /// the straight pointer to the start box.
   final List<({double lat, double lng})>? courseWalkIn;
+
+  /// Follows the runner along [courseWalkIn]. The host's, so the recording
+  /// goes on from the place this page knew; null reads the straight line.
+  final CourseWalkLeft? courseWalkLeft;
 
   /// The park courses near the runner for the Look around map (issue
   /// #1630); null opens it without them.
@@ -202,9 +207,6 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   bool _courseLoading = false;
   ({NearbyCourseStart course, String title, DateTime startsAt})? _groupRun;
   bool _groupRunReading = false;
-
-  List<({double lat, double lng})>? _walkLeftFor;
-  CourseWalkLeft? _walkLeft;
 
   BasemapHealth _tiles = BasemapHealth();
   int _mapGeneration = 0;
@@ -960,12 +962,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   /// it. L4: a walk that cannot be measured reads as the straight line.
   double _toStartM(CourseToStart at) {
     try {
-      final walk = widget.courseWalkIn;
-      if (!listEquals(walk, _walkLeftFor)) {
-        _walkLeftFor = walk;
-        _walkLeft = CourseWalkLeft.of(walk);
-      }
-      return _walkLeft?.toStartM(at) ?? at.metres;
+      return widget.courseWalkLeft?.toStartM(at) ?? at.metres;
     } catch (e) {
       debugPrint('pre-run course walk distance failed: $e');
       return at.metres;
