@@ -219,10 +219,13 @@
 			// than riding along.
 			const stored = (zones: PrivacyZone[]) =>
 				zones.map((z) => ({ lat: z.lat, lng: z.lng, radius_m: effectiveZoneRadius(z) }));
-			await updateUniversal(auth.user.id, {
-				[PRIVACY_ZONES_KEY]: stored(next),
-				[ZONES_FROM_KEY]: stored(privacyZones),
-			});
+			let queued = false;
+			await updateUniversal(
+				auth.user.id,
+				{ [PRIVACY_ZONES_KEY]: stored(next), [ZONES_FROM_KEY]: stored(privacyZones) },
+				() => (queued = true),
+			);
+			if (queued) showToast(m('prefs.zonesSavedOnBrowser'), 'info', 8000);
 			privacyZones = effective<PrivacyZone[]>(peekCachedSettings(auth.user.id), PRIVACY_ZONES_KEY) ?? next;
 		} catch (e) {
 			if (e instanceof SettingsNotAppliedError && auth.user) {

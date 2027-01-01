@@ -113,18 +113,3 @@ export const mockPersonalRecords = [
 // user's `preferred_unit` setting reactively. Re-exported here to avoid
 // breaking the many existing importers from `#lib/core/mock-data`.
 export { formatPace, formatSpeed, formatDistance, formatPaceNoSuffix } from '../format/units.svelte';
-
-export function sourceLabel(source: RunSource): string {
-	const labels: Record<RunSource, string> = {
-		app: 'Recorded',
-		watch: 'Watch',
-		healthkit: 'Apple Health',
-		healthconnect: 'Health Connect',
-		strava: 'Strava',
-		garmin: 'Garmin',
-		parkrun: 'parkrun',
-		race: 'Race',
-	};
-	return labels[source];
-}
-

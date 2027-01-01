@@ -31,6 +31,7 @@
 		type AudienceColumns,
 		type AudienceLevel
 	} from '#lib/social/run_visibility.ts';
+	import { AUDIENCE_HINT } from '#lib/social/audience_hint.ts';
 
 	interface Props {
 		open: boolean;
@@ -66,7 +67,9 @@
 	let picked = $state<AudienceLevel | null>(null);
 
 	const stored = $derived(audienceOf({ is_public: isPublic, followers_only: followersOnly }, shares.length));
-	const level = $derived(picked ?? stored);
+	/// A row with no wider level is "Only me" only once the named people are read.
+	const sharesUnread = $derived(sharesLoading || sharesFailed);
+	const level = $derived(picked ?? (stored === 'private' && sharesUnread ? null : stored));
 	const sharedIds = $derived(new Set(shares.map((s) => s.recipientId)));
 	const shown = $derived(filterDmRecipients(candidates, query));
 
@@ -126,7 +129,7 @@
 			onrequestpublic();
 			return;
 		}
-		if (next === 'private' && shares.length > 0) {
+		if (next === 'private' && (shares.length > 0 || sharesUnread)) {
 			confirmRevokeAll = true;
 			return;
 		}
@@ -206,12 +209,6 @@
 		specific: 'person_add',
 		public: 'public'
 	};
-	const HINT: Record<AudienceLevel, MessageKey> = {
-		private: 'audience.levelPrivateHint',
-		followers: 'audience.levelFollowersHint',
-		specific: 'audience.levelSpecificHint',
-		public: 'audience.levelPublicHint'
-	};
 </script>
 
 <Modal {open} {onclose} title={tr('audience.title')} narrow data-testid="audience-dialog">
@@ -228,7 +225,7 @@
 				<span class="material-symbols" aria-hidden="true">{ICON[option]}</span>
 				<span class="level-text">
 					<strong>{tr(LABEL[option])}</strong>
-					<span class="hint">{tr(HINT[option])}</span>
+					<span class="hint">{tr(AUDIENCE_HINT[option])}</span>
 				</span>
 			</button>
 		{/each}
@@ -432,7 +429,7 @@
 		white-space: nowrap;
 	}
 	.cta {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		flex: 0 0 auto;
 	}

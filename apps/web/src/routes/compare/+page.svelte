@@ -215,23 +215,13 @@
 	.cell-partial { color: var(--color-warning-text); }
 	.cell-no { color: var(--color-text-tertiary); }
 	.cell.ours { background: color-mix(in srgb, var(--color-success) 5%, transparent); }
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		border: 0;
-	}
 	.cmp-footer {
 		text-align: center;
 		color: var(--color-text-secondary);
 		font-size: 0.9rem;
 		padding: var(--space-xl) 0;
 	}
-	.cmp-footer a { color: var(--color-primary); }
+	.cmp-footer a { color: var(--color-primary-text); }
 	.cmp-links { margin-top: var(--space-sm); font-size: 0.85rem; }
 	.cmp-links .sep { margin: 0 0.3rem; color: var(--color-text-tertiary); }
 

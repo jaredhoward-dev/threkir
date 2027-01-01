@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
@@ -175,7 +176,14 @@
 		const url = new URL(page.url.href);
 		if (value == null || value === '') url.searchParams.delete(key);
 		else url.searchParams.set(key, value);
-		goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
+		goto(`${url.pathname}${url.search}`, { replace: true, reset: false, state: page.state, persistState: true });
+	}
+
+	// The links back to the route go back in history when the route page is the
+	// entry behind this one: a second copy of it would lose its own back link.
+	const back = referrerBack({ href: `/routes/${page.params.id}`, place: 'previous' });
+	function onRouteClick(e: MouseEvent) {
+		if (back.href.split('?')[0] === `/routes/${data.id}`) back.handle(e);
 	}
 
 	// ---- roadbook computation ----
@@ -451,7 +459,7 @@
 	{:else}
 		<header class="rb-header">
 			<div>
-				<a class="back" href={`/routes/${route.id}${reversed ? '?dir=reverse' : ''}`}>← {shownName}</a>
+				<a class="back" href={`/routes/${route.id}${reversed ? '?dir=reverse' : ''}`} onclick={onRouteClick}>← {shownName}</a>
 				<h1>{m('roadbook.heading')}</h1>
 			</div>
 			<div class="rb-actions no-print">
@@ -570,7 +578,7 @@
 		</section>
 
 		{#if markers.length === 0}
-			<p class="muted empty">{m('roadbook.noMarkers')} <a href={`/routes/${route.id}`}>{m('roadbook.addMarkers')}</a></p>
+			<p class="muted empty">{m('roadbook.noMarkers')} <a href={`/routes/${route.id}`} onclick={reversed ? undefined : onRouteClick}>{m('roadbook.addMarkers')}</a></p>
 		{:else}
 			<p class="rb-summary">
 				{m('roadbook.summary', {
@@ -744,7 +752,7 @@
 	}
 	.model-toggle button.active {
 		background: var(--color-primary);
-		color: #fff;
+		color: var(--color-on-primary);
 	}
 	.rb-summary {
 		color: var(--color-text-secondary);
@@ -753,7 +761,7 @@
 	.link-btn {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		cursor: pointer;
 		padding: 0 0 0 8px;
 		font: inherit;

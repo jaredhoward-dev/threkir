@@ -6,6 +6,7 @@ import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A, USER_B, USER_C_PRO, type SeededUser } from '../fixtures/users';
 import { readMaybeRow, readRow, readRows } from '../fixtures/db-read';
 import { openRouteActions } from '../fixtures/route-actions';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * Audience sharing (decisions § 1874): a run or route can be shared with
@@ -95,7 +96,7 @@ test.describe('audience sharing — runs', () => {
 		});
 
 		await page.goto(`/runs/${runId}`);
-		await page.getByTestId('run-audience-btn').click();
+		await pickRunAction(page, 'run-audience-btn');
 		const dialog = page.getByTestId('audience-dialog');
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByTestId('audience-level-specific').click();
@@ -154,7 +155,7 @@ test.describe('audience sharing — runs', () => {
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
 		await page.goto(`/runs/${runId}`);
-		await page.getByTestId('run-audience-btn').click();
+		await pickRunAction(page, 'run-audience-btn');
 		const dialog = page.getByTestId('audience-dialog');
 		await dialog.getByTestId('audience-level-followers').click();
 		await expect(dialog.getByTestId('audience-level-followers')).toHaveAttribute('aria-pressed', 'true', {
@@ -164,7 +165,7 @@ test.describe('audience sharing — runs', () => {
 		await expect(page.getByTestId('run-visibility-chip')).toContainText('Followers');
 
 		// Share hands out the in-app link; it must not open the public flip.
-		await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+		await pickRunAction(page, 'run-share-btn');
 		await expect(page.locator('.toast', { hasText: /Link copied/ })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('share-confirm-dialog')).toBeHidden();
 

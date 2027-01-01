@@ -5,6 +5,7 @@ import { setUserSetting } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { expectStackSeat } from '../fixtures/map-seat';
+import { expectFilled, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 
 const PRIVACY_ZONES_KEY = 'privacy_zones';
 const SEEDED_ZONE = { lat: -37.8136, lng: 144.9631, radius_m: 200, label: 'home' };
@@ -47,6 +48,8 @@ test.describe('/settings/privacy — PrivacyZonePicker (MapLibre modal)', () => 
 		await page.goto('/settings/privacy');
 
 		await expect(page.getByText('No privacy zones yet.')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('streamer-overlay-create').or(page.getByTestId('streamer-overlay-copy'))).toBeVisible();
+		await expectFilled(page, [/Add a zone/], 'the privacy page');
 
 		await page.getByRole('button', { name: /Add a zone/ }).click();
 
@@ -64,6 +67,8 @@ test.describe('/settings/privacy — PrivacyZonePicker (MapLibre modal)', () => 
 
 		await expect(modal.getByTestId('privacy-zone-locate')).toBeVisible();
 		await expectStackSeat(modal.getByTestId('privacy-zone-controls'));
+		await expectOnlyStackOverMap(modal.getByTestId('privacy-zone-controls'));
+		await expect(modal.locator('.btn-primary:visible')).toHaveCount(1);
 
 		await modal.getByRole('button', { name: 'Cancel' }).click();
 		await expect(modal).toHaveCount(0);

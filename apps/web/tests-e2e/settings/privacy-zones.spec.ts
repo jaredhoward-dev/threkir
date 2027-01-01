@@ -116,6 +116,20 @@ test.describe('/settings/privacy — privacy zones', () => {
 		}
 	});
 
+	test('a zone change that could not be sent says the earlier zones still apply', async ({ page, mockRoute }) => {
+		await setUserPrivacyZones([{ lat: -33.8688, lng: 151.2093, radius_m: 250 }]);
+		try {
+			await mockRoute(page, '**/rest/v1/rpc/merge_my_settings**', (route) => route.abort());
+			await page.goto('/settings/privacy');
+			await page.locator('.zone-list .zone-row').first().getByRole('button', { name: 'Remove' }).click();
+			await page.locator('.modal', { hasText: 'Remove privacy zone?' }).getByRole('button', { name: 'Remove' }).click();
+			await expect(page.locator('.toast', { hasText: 'your earlier zones still apply' })).toBeVisible({ timeout: 10_000 });
+			expect(await getUserPrivacyZones()).toHaveLength(1);
+		} finally {
+			await setUserPrivacyZones([{ lat: -37.8136, lng: 144.9631, radius_m: 200, label: 'home' }]);
+		}
+	});
+
 	test('removing a zone from a list read earlier keeps a zone added elsewhere since', async ({ page }) => {
 		const home = { lat: -33.8688, lng: 151.2093, radius_m: 250 };
 		const work = { lat: -33.9, lng: 151.3, radius_m: 300 };

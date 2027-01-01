@@ -404,12 +404,6 @@
 		min-height: 0;
 		min-width: 0;
 	}
-	/* The pane already draws the frame, so the chat's own goes. */
-	.chat-host > :global(.shell) {
-		height: 100%;
-		border: none;
-		border-radius: 0;
-	}
 	.muted {
 		color: var(--color-text-tertiary);
 		padding: var(--space-lg);
@@ -547,7 +541,7 @@
 	}
 	.duration {
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.1rem 0.5rem;
 		border-radius: 999px;
 		font-size: var(--font-size-section-label);
@@ -601,7 +595,7 @@
 		transition: color var(--transition-fast), background var(--transition-fast);
 	}
 	.guided-all:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-bg-tertiary);
 	}
 	.guided-all .material-symbols {
@@ -646,18 +640,35 @@
 		.back {
 			display: inline;
 		}
-		/* The chat keeps a usable height, so on a short screen the pane is
-		   longer than its frame, which hides what it cannot show. */
-		.coach-pane {
-			overflow-y: auto;
-		}
-		.chat-host {
-			min-height: 30rem;
-		}
+	}
+	/* A laptop's browser window: the cards would leave the conversation a
+	   quarter of it, and the link beside the heading leads to all of them. */
+	@media (min-width: 75.01rem) and (min-height: 38.01rem) and (max-height: 47rem) {
+		.guided-eyebrow, .guided-sub, .guided-list { display: none; }
+		.guided-head { align-items: center; }
 	}
 	@media (max-width: 24rem) {
 		.conv-head {
 			flex-wrap: wrap;
+		}
+	}
+	/* A narrow chat column, or a short window (CoachChat asks the same query):
+	   the heading, the chat's own header, the composer and the guided runs would
+	   leave the conversation a few lines, so the page scrolls as one and only
+	   the composer stays. Beside it, the inbox keeps to one screen. */
+	@media (max-width: 75rem), (max-height: 38rem) {
+		:global(.page:has(> .layout .coach-pane)) {
+			height: auto;
+			padding-inline: var(--page-padding-x);
+		}
+		:global(section.conversation:has(> .coach-pane)) {
+			overflow: clip;
+		}
+		:global(.threads:has(+ section.conversation > .coach-pane)) {
+			position: sticky;
+			top: 0;
+			align-self: start;
+			max-height: 100vh;
 		}
 	}
 </style>

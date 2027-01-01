@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppSemanticColors,
         AppSpace,
         DetailHero,
         DetailPage,
@@ -183,7 +184,7 @@ class _GuidedRunDetailScreenState extends State<GuidedRunDetailScreen> {
                     child: Text(
                       _fmtMmSs(cue.atSec),
                       style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: AppSemanticColors.ofTheme(theme).primaryText,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),

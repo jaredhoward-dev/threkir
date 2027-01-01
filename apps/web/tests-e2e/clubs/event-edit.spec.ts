@@ -16,7 +16,7 @@ import { openEventActions } from '../fixtures/event-actions';
  *      the event's attendee + result rows stay intact (no delete-recreate).
  *   2. Switching an event that already has results to a non-athletic category
  *      warns first (ConfirmDialog); confirming applies the change and the
- *      orphaned result row is left in place (not silently destroyed).
+ *      result row stays stored, hidden until the type is changed back.
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -206,6 +206,7 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 		// scope by the dialog's accessible name rather than a substring match.
 		const warn = page.getByRole('dialog', { name: 'Change event type?' });
 		await expect(warn).toBeVisible({ timeout: 5_000 });
+		await expect(warn).toContainText('They show again if you change the type back.');
 		await warn.getByRole('button', { name: 'Change type' }).click();
 
 		// Confirming hides the warning synchronously and only then kicks off the
@@ -224,8 +225,7 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 		);
 		expect(row.category).toBe('class');
 
-		// The result row is orphaned, not destroyed — the warning was about
-		// hiding it, and the edit path must never silently delete it.
+		// The warning promises the result is hidden, not deleted.
 		const resRows = await readRows(
 			'event_results by event_id',
 			admin
@@ -234,6 +234,16 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 				.eq('event_id', eventId)
 		);
 		expect(resRows.length).toBe(1);
+		const results = page.locator('#event-results-title');
+		await expect(results).toHaveCount(0);
+
+		await openEventActions(page);
+		await page.getByTestId('edit-event').click();
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+		await modal.getByRole('radio', { name: 'Group run' }).click();
+		await modal.getByRole('button', { name: 'Save changes' }).click();
+		await expect(modal).toBeHidden({ timeout: 10_000 });
+		await expect(results).toHaveText('Results (1)', { timeout: 10_000 });
 	});
 
 	test('an organiser in another zone edits a New York series on the New York clock', async ({

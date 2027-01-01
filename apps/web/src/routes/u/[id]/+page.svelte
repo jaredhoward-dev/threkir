@@ -53,6 +53,7 @@
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
 	import type { Run } from '#lib/types.ts';
+	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 
 	let userId = $derived(page.params.id as string);
 	// Fold this in-app (CSR, often login-gated) profile onto the public,
@@ -549,18 +550,10 @@
 		return formatPace(duration_s, distance_m);
 	}
 
-	function goBack() {
-		// Profile pages can be reached from many entry points (feed,
-		// kudos givers, club members, follower lists). history.back()
-		// preserves the user's mental flow; the /dashboard fallback
-		// covers direct navigation / fresh tabs where there's nothing
-		// to go back to.
-		if (typeof history !== 'undefined' && history.length > 1) {
-			history.back();
-		} else {
-			location.href = '/dashboard';
-		}
-	}
+	/// A profile is reached from many places (the feed, kudos, club members,
+	/// another profile's followers). The target is kept per history entry, as
+	/// this page stays mounted from one runner to the next.
+	const back = referrerBack({ href: '/dashboard', place: 'previous' });
 
 	// A followers list opens the next profile; Back returns to that list
 	// (decisions § 3455).
@@ -643,10 +636,10 @@
 {/snippet}
 
 <div class="page">
-	<button type="button" class="back-link" onclick={goBack}>
+	<a class="back-link" href={back.href} onclick={back.handle}>
 		<span class="material-symbols" aria-hidden="true">arrow_back</span>
 		{m('profile.back')}
-	</button>
+	</a>
 
 	{#if loading}
 		<div class="profile-head skel-head" aria-hidden="true">
@@ -1160,7 +1153,7 @@
 	}
 
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 	}
 
@@ -1244,6 +1237,7 @@
 
 	.head-actions {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
 		margin-inline-start: auto;
@@ -1319,7 +1313,7 @@
 	}
 
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 
@@ -1332,7 +1326,7 @@
 		height: 1.2rem;
 		padding: 0 0.4rem;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		border-radius: 9999px;
@@ -1341,7 +1335,7 @@
 
 	.tab.active .tab-badge {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 
 	/* Runs tab — card grid that mirrors /runs, so the two read as one product. */
@@ -1422,7 +1416,7 @@
 
 	.run-stat:first-child .run-stat-value {
 		font-size: 1.3rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.run-stat-label {
@@ -1545,6 +1539,10 @@
 		}
 		h1 {
 			font-size: 1.4rem;
+		}
+		/* Under 8rem beside the avatar the name and counts take a line of their own. */
+		.profile-info {
+			flex-basis: 8rem;
 		}
 		.head-actions {
 			margin-inline-start: 0;

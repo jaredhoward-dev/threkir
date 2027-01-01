@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import '../settings_destination.dart';
@@ -54,14 +55,13 @@ class ProUpsellLink extends StatelessWidget {
         TextButton(
           key: const ValueKey('pro-upsell-link'),
           style: TextButton.styleFrom(
-            foregroundColor: color,
             minimumSize: const Size(48, 48),
             tapTargetSize: MaterialTapTargetSize.padded,
             textStyle: textStyle?.copyWith(
               fontWeight: FontWeight.w700,
               decoration: TextDecoration.underline,
             ),
-          ),
+          ).merge(color == null ? null : AppButtonStyles.label(color!)),
           onPressed: onOpen ?? () => openSettings(SettingsDestination.pro),
           child: Text(l10n.proUpsellAction),
         ),

@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { originOf } from '../fixtures/base-url';
 import { SEEDED_RUNS_YEAR } from '../fixtures/seeded-data';
 import { USER_A } from '../fixtures/users';
-import { acceptCookieConsent } from '../fixtures/helpers';
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 
 test.describe('/recap/[year] — anon visitor', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
@@ -86,6 +86,39 @@ test.describe('/recap/[year] — signed-in seed user', () => {
 		await expect(page.getByRole('heading', { name: 'Distance by month' })).toBeVisible();
 		const bars = page.locator('.bar-col');
 		await expect(bars).toHaveCount(12);
+	});
+
+	test("the month chart names its months in the reader's language, each column with its figure", async ({ browser }) => {
+		for (const [locale, letters, january] of [
+			['es', 'E F M A M J J A S O N D', /^enero: .+\(\d+ carreras?\)$/],
+			['ja', '1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月', /^1月: .+（\d+回のラン）$/],
+		] as const) {
+			const context = await browser.newContext({
+				storageState: USER_A.storageStatePath,
+				viewport: { width: 320, height: 640 },
+				locale,
+			});
+			try {
+				await acceptCookieConsent(context);
+				await setStorageOnLoad(context, { local: { locale } });
+				const page = await context.newPage();
+				await page.goto(`/recap/${SEEDED_RUNS_YEAR}`);
+				await expect(page.locator('.bar-label')).toHaveText(letters.split(' '), { timeout: 15_000 });
+				const bars = page.locator('.month-chart').getByRole('img');
+				await expect(bars).toHaveCount(12, { timeout: 15_000 });
+				await expect(bars.first()).toHaveAccessibleName(january);
+
+				const gaps = await page.locator('.bar-label').evaluateAll((labels) => {
+					const shown = labels
+						.filter((el) => getComputedStyle(el).visibility === 'visible')
+						.map((el) => el.getBoundingClientRect());
+					return shown.slice(1).map((box, i) => box.left - shown[i].right);
+				});
+				expect(Math.min(...gaps), `${locale}: two month labels touch`).toBeGreaterThan(1);
+			} finally {
+				await context.close();
+			}
+		}
 	});
 
 	test('empty-year recap renders the encouragement empty state', async ({ page }) => {

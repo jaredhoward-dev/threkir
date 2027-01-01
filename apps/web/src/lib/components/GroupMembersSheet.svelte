@@ -381,7 +381,7 @@
 		padding: 0 0.25rem;
 		font: inherit;
 		font-size: 0.85rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: underline;
 		cursor: pointer;
 	}

@@ -670,7 +670,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // 3066 after it. A Mac build reads 3081 KB across 778 files for this PR alone
 // and 3090 merged. 3090 + the 7 KB between a Mac and CI noted above + the usual
 // 6 KB of cover.
-export const MAX_CODE_KB = 3103;
+// Measured again for PR #1767, a new unit and not a raise: the files' bytes are
+// now added before rounding. Rounding each of 784 files up to a whole KB first
+// added about 430 KB nobody downloads, so the old 3103 and every figure above
+// are in the old unit. A Linux build reads 2676 KB. 2676 + the same 13 KB of
+// cover the last entry had.
+export const MAX_CODE_KB = 2689;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
@@ -716,7 +721,7 @@ export const CORE_PART = 'core';
 
 /**
  * @typedef {{ file?: string }} ManifestEntry
- * @typedef {{ path: string, kb: number }} EmittedFile
+ * @typedef {{ path: string, kb: number, bytes?: number }} EmittedFile
  * @typedef {{ budget: string, message: string }} BudgetError
  */
 
@@ -729,11 +734,6 @@ export const SENTINEL_PROPERTY =
 /** @param {string} text */
 export function catalogueSentinel(text) {
 	return SENTINEL_PROPERTY.exec(text)?.[0] ?? null;
-}
-
-/** @param {Buffer} buf */
-export function gzipKb(buf) {
-	return Math.ceil(gzipSync(buf).length / 1024);
 }
 
 /// `<tag>/<part>` -> emitted file, both as the manifest spells them.
@@ -848,9 +848,11 @@ export function collectEmitted(root) {
 				walk(abs);
 				continue;
 			}
+			const bytes = gzipSync(readFileSync(abs)).length;
 			out.push({
 				path: abs.slice(root.length + 1).split(sep).join('/'),
-				kb: gzipKb(readFileSync(abs)),
+				kb: Math.ceil(bytes / 1024),
+				bytes,
 			});
 		}
 	};
@@ -961,7 +963,10 @@ export function checkBudgets({
 				`directory or a build that stopped before its client bundle.`,
 		});
 	}
-	const codeKb = code.reduce((sum, f) => sum + f.kb, 0);
+	// Bytes are added first and rounded once. Rounding each file up to a whole KB
+	// first charged about half a KB per file for nothing, and a change that took
+	// 2.2 KB out of the build read as 2 KB more.
+	const codeKb = Math.ceil(code.reduce((sum, f) => sum + (f.bytes ?? f.kb * 1024), 0) / 1024);
 	const catalogueKb = catalogueFiles.reduce((sum, c) => sum + c.kb, 0);
 	const largest = code.reduce(
 		(best, f) => (f.kb > best.kb ? f : best),

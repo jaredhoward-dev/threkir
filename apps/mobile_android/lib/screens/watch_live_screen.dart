@@ -353,7 +353,7 @@ class _WatchLiveScreenState extends State<WatchLiveScreen> {
       case _RelayState.off:
         return scheme.onSurfaceVariant;
       case _RelayState.connecting:
-        return scheme.primary;
+        return AppSemanticColors.ofTheme(theme).primaryText;
       case _RelayState.live:
         return AppSemanticColors.ofTheme(theme).success;
       case _RelayState.gap:

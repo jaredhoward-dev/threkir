@@ -453,7 +453,7 @@
 	.extreme-text {
 		font-size: 10px;
 		font-weight: 600;
-		fill: var(--color-primary);
+		fill: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 	}
 	.crosshair-line {

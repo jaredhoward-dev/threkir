@@ -119,7 +119,7 @@ test('Settings → body metrics writes gender + date_of_birth to user_profiles',
 	);
 	assert.match(
 		source,
-		/updateUniversal\(auth\.user\.id,\s*\{\s*\n?\s*date_of_birth:\s*healthDataConsent\s*&&\s*dateOfBirth\s*\?\s*dateOfBirth\s*:\s*null,/,
+		/updateUniversal\(\s*auth\.user\.id,\s*\{\s*\n?\s*date_of_birth:\s*healthDataConsent\s*&&\s*dateOfBirth\s*\?\s*dateOfBirth\s*:\s*null,/,
 		'consent-gated prefs-bag mirror write missing',
 	);
 });

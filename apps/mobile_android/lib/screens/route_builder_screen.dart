@@ -4,7 +4,8 @@ import 'dart:math' as math;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart' show DistanceUnit;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -223,10 +224,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// The last loop asked for, which the dialog opens on next time.
   _LoopAsk? _lastLoopAsk;
 
+  /// The loop on its way. A run that is no longer this one draws nothing.
+  _LoopRun? _loopRun;
+
+  bool get _generating => _loopRun != null;
+
   // Mode toggle + in-flight flags.
   RouteBuilderMode _mode = RouteBuilderMode.trail;
   bool _routing = false;
-  bool _serverGenerating = false;
   bool _saving = false;
 
   /// Whether OSRM road-snapping is available in this build. `false` on
@@ -307,6 +312,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   /// The search field over the map's top, which grows the same way.
   double _searchHeight = 0;
+  double _modesHeight = 0;
 
   /// The system bars the map runs under, from the page's template.
   EdgeInsets _mapChrome = EdgeInsets.zero;
@@ -385,12 +391,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   @override
   void dispose() {
+    _loopRun?.end();
     _move.dispose();
     _openingFixes?.cancel();
     _searchDebounce?.cancel();
     _searchCtl.dispose();
     _searchFocus.dispose();
     _map.dispose();
+    _pins.dispose();
     super.dispose();
   }
 
@@ -438,9 +446,33 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     );
   }
 
+  /// The route's points as the open points list follows them: a loop or a
+  /// routing pass can land while it is up, and a row edited over the older
+  /// points would put those back. Ahead of [_waypoints] while a pass is out,
+  /// so an edit in the list keeps the point that pass is for.
+  final ValueNotifier<List<cm.Waypoint>> _pins = ValueNotifier(const []);
+
+  /// The points an edit of the landed point [idx] starts from: the ones being
+  /// routed, unless that pass moved or removed this point.
+  List<cm.Waypoint> _pointsToEdit(int idx) {
+    final asked = _pins.value;
+    return idx < asked.length && identical(asked[idx], _waypoints[idx])
+        ? asked
+        : _waypoints;
+  }
+
+  void _setPins(List<cm.Waypoint> pins) {
+    final next = List.of(pins);
+    _waypoints
+      ..clear()
+      ..addAll(next);
+    _pins.value = next;
+  }
+
   /// helper called from every mutator (_onMapTap, _undo, drag commit,
   /// snap-to-start close).
   Future<void> _rerouteThrough(List<cm.Waypoint> waypoints) async {
+    _stopGenerating();
     // Any edit means the route is no longer the drawing that was scored.
     _artFidelity = null;
     _stroke.clear();
@@ -453,9 +485,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final myGen = ++_routeGeneration;
     if (_effectiveStraight) {
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(waypoints);
+        _setPins(waypoints);
         _polyline = List<cm.Waypoint>.from(waypoints);
         _distanceM = straightLineDistance(waypoints);
         _overlapSpans = const [];
@@ -469,9 +499,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     }
     if (waypoints.length < 2) {
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(waypoints);
+        _setPins(waypoints);
         _polyline = const [];
         _distanceM = 0;
         _elevationGainM = 0;
@@ -488,6 +516,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _loopNotice = null;
       _framingLoop = false;
     });
+    _pins.value = List.of(waypoints);
     try {
       final routed = await fetchRouteThrough(
         waypoints,
@@ -503,9 +532,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         return;
       }
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(waypoints);
+        _setPins(waypoints);
         _polyline = routed.coordinates;
         _distanceM = routed.distanceMetres;
         _overlapSpans = detectOverlapSpans(routed.coordinates);
@@ -534,6 +561,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       // current generation owns the user-visible banner.
       if (myGen != _routeGeneration) return;
       setState(() => _routing = false);
+      _pins.value = List.of(_waypoints);
       showTopBanner(
           context, AppLocalizations.of(context).routeBuilderRoutingFailed(friendlyError(AppLocalizations.of(context), e)));
     }
@@ -544,12 +572,17 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// sees the line + distance immediately and elevation fills in on
   /// the network round-trip (~300 ms). L4 best-effort: a failure just
   /// leaves the gain reading at 0.
+  ///
+  /// The climb belongs to one line: the last line's goes as soon as another is
+  /// drawn, and an answer for a line no longer on the map is dropped. Compared
+  /// by the line itself, because a routing pass that fails moves
+  /// [_routeGeneration] on and leaves the line it was for.
   Future<void> _refreshElevation() async {
-    if (_polyline.length < 2) {
-      if (mounted) setState(() => _elevationGainM = 0);
-      return;
-    }
-    final sample = sampleCoordinates(_polyline);
+    if (!mounted) return;
+    setState(() => _elevationGainM = 0);
+    final line = _polyline;
+    if (line.length < 2) return;
+    final sample = sampleCoordinates(line);
     try {
       final elevations = await fetchElevations(
         sample,
@@ -560,7 +593,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         fetcher: widget.elevationFetcher,
       );
       final gain = calculateElevationGain(elevations);
-      if (!mounted) return;
+      if (!mounted || !identical(line, _polyline)) return;
       setState(() => _elevationGainM = gain);
     } catch (e) {
       debugPrint('elevation fetch failed: $e');
@@ -576,6 +609,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // sticky on a slow OSRM call. Still gate on `_saving` because
     // the save-dialog flow shouldn't be racing pin placements.
     if (_saving) return;
+    // Before the snap is awaited, or the loop could land under this pin.
+    _stopGenerating();
     _maybeNoteSnapUnavailable();
     final tapWaypoint =
         cm.Waypoint(lat: latLng.latitude, lng: latLng.longitude);
@@ -599,7 +634,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       // so the user knows the drag didn't take and can retry.
       if (isTooCloseToOtherWaypoints(
         candidate: moved,
-        existing: _waypoints,
+        existing: _pointsToEdit(idx),
         excludeIndex: idx,
       )) {
         if (!mounted) return;
@@ -609,7 +644,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         );
         return;
       }
-      final next = List<cm.Waypoint>.from(_waypoints);
+      final next = List.of(_pointsToEdit(idx));
       next[idx] = moved;
       await _rerouteThrough(next);
       return;
@@ -622,9 +657,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // placement.
     if (shouldSnapToStart(
       tap: tapWaypoint,
-      existingWaypoints: _waypoints,
+      existingWaypoints: _pins.value,
     )) {
-      final next = [..._waypoints, _waypoints.first];
+      final next = [..._pins.value, _pins.value.first];
       await _rerouteThrough(next);
       return;
     }
@@ -645,7 +680,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // zero-length OSRM segment that breaks the polyline.
     if (isTooCloseToOtherWaypoints(
       candidate: next,
-      existing: _waypoints,
+      existing: _pins.value,
     )) {
       if (!mounted) return;
       showTopBanner(
@@ -654,7 +689,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       );
       return;
     }
-    await _rerouteThrough([..._waypoints, next]);
+    await _rerouteThrough([..._pins.value, next]);
   }
 
   Future<void> _undo() async {
@@ -684,7 +719,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final idx = _dragIndex;
     if (idx == null) return;
     setState(() => _dragIndex = null);
-    final next = List<cm.Waypoint>.from(_waypoints)..removeAt(idx);
+    final next = List.of(_pointsToEdit(idx))..removeAt(idx);
     await _rerouteThrough(next);
   }
 
@@ -698,7 +733,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => WaypointListSheet(
-        waypoints: List.of(_waypoints),
+        waypoints: List.of(_pins.value),
+        landed: _pins,
         onApply: (next) {
           if (_saving) return;
           // A list edit shifts indices — a lifted pin's _dragIndex
@@ -712,10 +748,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   /// Generate a loop by target distance: the server generator first, with
-  /// the runner's street preference, then [_generateLoopOnDevice] whenever
-  /// the server gives no loop (decisions § 3256).
+  /// the runner's street preference, then [_loopOnDevice] whenever the server
+  /// gives no loop (decisions § 3256).
   Future<void> _generateLoop() async {
-    if (_routing || _saving || _serverGenerating) return;
+    if (_routing || _saving || _generating) return;
     final centre = _map.camera.center;
     final unit = activeDistanceUnit;
     final choice = await _pickLoopDistance(unit);
@@ -733,34 +769,72 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     ));
   }
 
+  /// The route on the map is not touched until a loop is ready to take its
+  /// place, so a run that is stopped or fails leaves it whole. Map taps and
+  /// edits stay live meanwhile, and the first of them stops the run.
   Future<void> _buildLoop(_LoopAsk ask) async {
-    if (_routing || _saving || _serverGenerating) return;
+    if (_routing || _saving || _generating) return;
     final preference = ask.preference;
     _lastLoopAsk = ask;
+    final run = _LoopRun(notice: _loopNotice, framing: _framingLoop);
     setState(() {
+      _loopRun = run;
       _loopNotice = null;
       _framingLoop = false;
     });
-    final answer = await _generateOnServer(ask);
-    if (!mounted || answer.stale) return;
+    final answer = await _askServer(ask, run);
+    if (!mounted || run.isOver) return;
     final reply = answer.reply;
     final served = reply?.loop;
     if (reply != null && served != null) {
       _applyServedLoop(served);
       _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: served.distanceM));
-      _frameLoop();
+      if (!run.cameraMoved) _frameLoop();
       return;
     }
-    final landed = await _generateLoopOnDevice(ask.centre, ask.metres);
-    if (!mounted || !landed) return;
-    _frameLoop();
+    final loop = await _loopOnDevice(ask, run);
+    if (!mounted || run.isOver) return;
+    if (loop == null) {
+      _stopGenerating();
+      final failed = AppLocalizations.of(context)
+          .routeBuilderLoopFailed(formatDistanceForPref(ask.metres));
+      // The server's shorter quiet loop needs no road from the phone, so it
+      // stays on offer, as web's `unserved` outcome does.
+      if (reply?.shorterQuietLoop != null) {
+        _showLoopNotice(_LoopNotice(
+          failed: failed,
+          shorterLoop: reply!.shorterQuietLoop,
+          allowedNotFound: reply.allowedStreetsNotFound ?? const [],
+          offersOtherStart: true,
+          earlier: _loopNotice?.ofRoute,
+        ));
+        _announceA11yState(failed);
+        return;
+      }
+      showTopBanner(context, failed);
+      return;
+    }
+    _adoptLoop(
+      pins: loop.pins,
+      line: loop.line,
+      distanceM: loop.distanceM,
+      onRoads: !_effectiveStraight,
+    );
+    if (!run.cameraMoved) _frameLoop();
+    if (loop.failedSegments > 0) {
+      showTopBanner(
+        context,
+        AppLocalizations.of(context)
+            .routeBuilderSegmentsFailed(loop.failedSegments),
+      );
+    }
     if (reply != null) {
-      _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: _distanceM));
+      _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: loop.distanceM));
       return;
     }
     final landedGen = _routeGeneration;
     final upsell = answer.proRequired && await _routeGenAdvertised();
-    if (!mounted || landedGen != _routeGeneration) return;
+    if (!mounted || landedGen != _routeGeneration || _generating) return;
     if (upsell) {
       _showLoopNotice(_LoopNotice(
         proUpsell: true,
@@ -770,6 +844,24 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       showTopBanner(context,
           AppLocalizations.of(context).routeBuilderLoopPreferenceNotApplied);
     }
+  }
+
+  /// Drops the loop on its way, its request with it, and puts back what the
+  /// page said about the route from before it.
+  void _stopGenerating() {
+    final run = _loopRun;
+    if (run == null) return;
+    run.end();
+    setState(() {
+      _loopRun = null;
+      _loopNotice = run.notice;
+      _framingLoop = run.framing && !run.cameraMoved;
+    });
+  }
+
+  void _cancelGenerating() {
+    _stopGenerating();
+    if (_waypoints.isNotEmpty) _announceRouteState();
   }
 
   /// Whether this deploy sells server-drawn loops, as web's
@@ -786,70 +878,69 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   /// The server generator, as an auxiliary layer over the on-device loop:
   /// every failure is logged and answered with a null reply, and the caller
-  /// builds the loop on the phone. Map taps stay live during the call, so an
-  /// edit made while it is pending wins: the answer comes back `stale`, and
-  /// the caller neither draws it nor falls back over the runner's pins.
-  Future<({RouteGenerateReply? reply, bool stale, bool proRequired})>
-      _generateOnServer(_LoopAsk ask) async {
-    final myGen = ++_routeGeneration;
-    setState(() {
-      _routing = true;
-      _serverGenerating = true;
-    });
-    RouteGenerateReply? reply;
-    var proRequired = false;
+  /// builds the loop on the phone.
+  Future<({RouteGenerateReply? reply, bool proRequired})> _askServer(
+      _LoopAsk ask, _LoopRun run) async {
     try {
-      reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
+      final reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
         start: ask.centre,
         targetDistanceM: ask.metres,
         preference: ask.preference,
         allowedStreets: ask.preference == LoopPreference.quietStrict
             ? ask.allowedStreets
             : const [],
+        cancelled: run.ended,
       );
+      return (reply: reply, proRequired: false);
     } on RouteGenerateProRequired {
-      proRequired = true;
+      return (reply: null, proRequired: true);
     } catch (e) {
-      debugPrint('route builder: server loop generation failed: $e');
+      if (!run.isOver) {
+        debugPrint('route builder: server loop generation failed: $e');
+      }
+      return (reply: null, proRequired: false);
     }
-    if (!mounted) return (reply: null, stale: true, proRequired: false);
-    final stale = myGen != _routeGeneration;
-    setState(() {
-      _serverGenerating = false;
-      if (!stale) _routing = false;
-    });
-    return (
-      reply: stale ? null : reply,
-      stale: stale,
-      proRequired: !stale && proRequired,
-    );
   }
 
   void _applyServedLoop(ServedLoop loop) {
-    final line = [
-      for (final p in loop.coordinates)
-        cm.Waypoint(lat: p.latitude, lng: p.longitude),
-    ];
     final anchors = selectLoopAnchors(
       polyline: loop.coordinates,
       start: loop.coordinates.first,
       close: loop.coordinates.last,
     );
     _segmentCache.clear();
+    _adoptLoop(
+      pins: [
+        for (final p in anchors) cm.Waypoint(lat: p.latitude, lng: p.longitude),
+      ],
+      line: [
+        for (final p in loop.coordinates)
+          cm.Waypoint(lat: p.latitude, lng: p.longitude),
+      ],
+      distanceM: loop.distanceM,
+      onRoads: true,
+    );
+  }
+
+  /// A finished loop takes the route's place, and its run is over. Only a line
+  /// [onRoads] is searched for stretches run twice.
+  void _adoptLoop({
+    required List<cm.Waypoint> pins,
+    required List<cm.Waypoint> line,
+    required double distanceM,
+    required bool onRoads,
+  }) {
     _routeGeneration++;
+    _loopRun?.end();
     setState(() {
+      _loopRun = null;
       _artFidelity = null;
+      _stroke.clear();
       _dragIndex = null;
-      _waypoints
-        ..clear()
-        ..addAll([
-          for (final p in anchors)
-            cm.Waypoint(lat: p.latitude, lng: p.longitude),
-        ]);
+      _setPins(pins);
       _polyline = line;
-      _distanceM = loop.distanceM;
-      _overlapSpans = detectOverlapSpans(line);
-      _routing = false;
+      _distanceM = distanceM;
+      _overlapSpans = onRoads ? detectOverlapSpans(line) : const [];
     });
     _announceRouteState();
     unawaited(_refreshElevation());
@@ -863,7 +954,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   void _useShorterQuietLoop() {
     final notice = _loopNotice;
     final loop = notice?.shorterLoop;
-    if (loop == null || _routing || _saving || _serverGenerating) return;
+    if (loop == null || _routing || _saving || _generating) return;
     _applyServedLoop(loop);
     setState(() {
       _loopNotice = _LoopNotice(
@@ -875,18 +966,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     _frameLoop();
   }
 
-  /// Ask again for the longest clean loop the server found, from the same
-  /// start: the camera has moved to frame the loop on the map since.
+  /// Ask again for the longest clean loop the server found, from the start of
+  /// the loop it was offered beside, whatever was asked for and cancelled since.
   void _tryLongerLoop() {
-    final ask = _lastLoopAsk;
-    final metres = _loopNotice?.longerLoopM;
-    if (ask == null || metres == null) return;
-    unawaited(_buildLoop((
-      centre: ask.centre,
-      metres: metres,
-      preference: ask.preference,
-      allowedStreets: ask.allowedStreets,
-    )));
+    final ask = _loopNotice?.longerLoop;
+    if (ask != null) unawaited(_buildLoop(ask));
   }
 
   void _keepLoop() {
@@ -898,7 +982,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// is the runner's from here.
   void _tryOtherStart() {
     _claimCamera();
-    setState(() => _loopNotice = const _LoopNotice(movingStart: true));
+    setState(() => _loopNotice =
+        _LoopNotice(movingStart: true, earlier: _loopNotice?.kept()));
   }
 
   void _showCrossing(LoopCrossing crossing) {
@@ -919,9 +1004,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     }
   }
 
-  /// The runner has put the camera where they want it: a late opening fix
-  /// and the loop framing both leave it there.
+  /// The runner has put the camera where they want it: a late opening fix,
+  /// the loop framing and a loop still on its way all leave it there.
   void _claimCamera() {
+    _loopRun?.cameraMoved = true;
     _cameraClaimed = true;
     _framingLoop = false;
     _move.stop();
@@ -1011,9 +1097,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   ///      monotonic in twisty grids and the final attempt isn't
   ///      always the best.
   ///
-  /// Map taps stay live between attempts, so an edit made meanwhile wins:
-  /// returns false, with the runner's own pins left on the map.
-  Future<bool> _generateLoopOnDevice(LatLng centre, double picked) async {
+  /// Nothing is drawn here: the caller draws the loop that comes back. Null
+  /// when no attempt found a road, or [run] is over.
+  Future<_DeviceLoop?> _loopOnDevice(_LoopAsk ask, _LoopRun run) async {
+    final picked = ask.metres;
     // Per-call deterministic radial seed so subsequent iterations
     // all share the same starting orientation — bisecting scale
     // with a re-randomised pattern would chase noise.
@@ -1023,38 +1110,26 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     var scaleRange = initScaleRange();
     const maxAttempts = 4;
 
-    // Track best attempt across iterations.
-    List<cm.Waypoint>? bestWaypoints;
-    List<cm.Waypoint>? bestPolyline;
-    var bestDistance = double.infinity;
+    _DeviceLoop? best;
     var bestDelta = double.infinity;
 
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       final seeds = generateLoopWaypoints(
-        start: centre,
+        start: ask.centre,
         targetDistanceMetres: picked,
         scaleFactor: scaleFactor,
         radialSeedRad: radialSeed,
       );
-      final next = seeds
-          .map((p) => cm.Waypoint(lat: p.latitude, lng: p.longitude))
-          .toList();
-      // Route through the scaffolding. _rerouteThrough cancels any
-      // in-flight previous attempt via the generation counter so
-      // concurrent attempts are safe.
-      final pass = _rerouteThrough(next);
-      final myGen = _routeGeneration;
-      await pass;
-      if (!mounted || myGen != _routeGeneration) return false;
-      // Measure actual distance from the resulting polyline.
-      final actual = _distanceM;
-      if (actual <= 0) break;
+      final pins = [
+        for (final p in seeds) cm.Waypoint(lat: p.latitude, lng: p.longitude),
+      ];
+      final loop = await _routeDeviceLoop(pins, run);
+      if (loop == null || loop.distanceM <= 0) break;
+      final actual = loop.distanceM;
       final delta = (picked - actual).abs();
       if (delta < bestDelta) {
         bestDelta = delta;
-        bestDistance = actual;
-        bestWaypoints = List.of(_waypoints);
-        bestPolyline = List.of(_polyline);
+        best = loop;
       }
       if (isWithinAcceptBand(
         targetDistanceMetres: picked,
@@ -1071,28 +1146,39 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       scaleFactor = advised.scale;
       scaleRange = advised.range;
     }
+    return run.isOver ? null : best;
+  }
 
-    // If the final attempt drifted away from the best one,
-    // restore the best. Mirrors web's post-loop fallback. Local
-    // copies so flow analysis can narrow the nullables inside
-    // the setState closure.
-    final bw = bestWaypoints;
-    final bp = bestPolyline;
-    if (bw != null && bp != null) {
-      final currentDelta = (picked - _distanceM).abs();
-      if (bestDelta < currentDelta) {
-        setState(() {
-          _waypoints
-            ..clear()
-            ..addAll(bw);
-          _polyline = bp;
-          _distanceM = bestDistance;
-          _overlapSpans = detectOverlapSpans(bp);
-        });
-        unawaited(_refreshElevation());
-      }
+  Future<_DeviceLoop?> _routeDeviceLoop(
+      List<cm.Waypoint> pins, _LoopRun run) async {
+    if (_effectiveStraight) {
+      return (
+        pins: pins,
+        line: pins,
+        distanceM: straightLineDistance(pins),
+        failedSegments: 0,
+      );
     }
-    return true;
+    try {
+      final routed = await fetchRouteThrough(
+        pins,
+        profile: _osrmProfile,
+        fetcher: widget.osrmFetcher,
+        cancelled: () => run.isOver,
+        cache: _segmentCache,
+      );
+      // Straight lines between points the runner never placed are no route.
+      if (routed.wasCancelled || routed.okSegments == 0) return null;
+      return (
+        pins: pins,
+        line: routed.coordinates,
+        distanceM: routed.distanceMetres,
+        failedSegments: routed.totalSegments - routed.okSegments,
+      );
+    } catch (e) {
+      debugPrint('route builder: routing a loop on the phone failed: $e');
+      return null;
+    }
   }
 
   /// Prompt the user for a target distance. Returns metres, or null
@@ -1129,6 +1215,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       if (!ok) return;
     }
     if (!mounted) return;
+    _stopGenerating();
     _segmentCache.clear();
     _routeGeneration++;
     setState(() {
@@ -1136,7 +1223,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _loopNotice = null;
       _framingLoop = false;
       _stroke.clear();
-      _waypoints.clear();
+      _setPins(const []);
       _polyline = const [];
       _distanceM = 0;
       _elevationGainM = 0;
@@ -1305,7 +1392,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   Future<void> _locate() async {
-    if (_routing || _saving) return;
+    if (_saving) return;
     _claimCamera();
     try {
       final pos = widget.locateFn != null
@@ -1419,6 +1506,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   void _onStrokeStart(DragStartDetails d) {
     if (_routing || _saving) return;
+    _stopGenerating();
     _claimCamera();
     setState(() {
       _stroke
@@ -1468,6 +1556,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       showTopBanner(context, l10n.routeBuilderDrawUnavailable);
       return;
     }
+    _stopGenerating();
     final myGen = ++_routeGeneration;
     final profile = _osrmProfile;
     setState(() {
@@ -1476,7 +1565,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _framingLoop = false;
       _artFidelity = null;
       _dragIndex = null;
-      _waypoints.clear();
+      _setPins(const []);
       _polyline = const [];
       _distanceM = 0;
       _elevationGainM = 0;
@@ -1538,9 +1627,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         for (final p in matched) cm.Waypoint(lat: p[1], lng: p[0]),
       ];
       setState(() {
-        _waypoints
-          ..clear()
-          ..addAll(pins);
+        _setPins(pins);
         _polyline = line;
         _distanceM = polylineLengthM(matched);
         _overlapSpans = detectOverlapSpans(line);
@@ -1558,12 +1645,18 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   void _onModeChanged(RouteBuilderMode mode) {
+    final stops = _generating;
+    if (stops && mode == _mode) return;
+    _stopGenerating();
     setState(() => _mode = mode);
     // The polyline's shape depends on the OSRM profile, so a placed route
     // re-routes through its existing waypoints.
-    if (_waypoints.length >= 2) {
-      unawaited(_rerouteThrough(List.of(_waypoints)));
+    if (_pins.value.length >= 2) {
+      unawaited(_rerouteThrough(List.of(_pins.value)));
     }
+    if (!stops) return;
+    showTopBanner(
+        context, AppLocalizations.of(context).routeBuilderGenerateStopped);
   }
 
   /// One round button and its gap in the control stack.
@@ -1571,12 +1664,92 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   static bool _heldSideways(BuildContext context) {
     final view = MediaQuery.sizeOf(context);
-    return view.height < 480 && view.width >= 600;
+    return view.height < 480 && view.width >= 480;
+  }
+
+  /// The notice's height at most: two fifths of the map, and less where that
+  /// would push the round buttons up under the search field. Never under
+  /// 56 dp, which leaves the buttons clear of the bar on a 320 dp high screen.
+  double _noticeRoom(BuildContext context, {required bool withModes}) {
+    final modes = withModes ? _modesHeight : 0.0;
+    final above = _heldSideways(context)
+        ? math.max(_searchHeight, modes + MapControlSeat.gap)
+        : _searchHeight + _stackStep + modes;
+    final left = _mapHeight - above - _creditHeight - 2 * AppSpace.sm;
+    return math.max(56, math.min(_mapHeight * 0.4, left));
+  }
+
+  /// The height of one line of a notice's choices, its tap target included.
+  static double _choiceHeight(BuildContext context) => math.max(
+      kMinInteractiveDimension,
+      MediaQuery.textScalerOf(context).scale(20) + 2 * AppSpace.sm);
+
+  /// Whether an upright map is too short for a line of a notice and one of its
+  /// choices, about 88 dp at ordinary text, over the mode selector. The
+  /// selector then waits until the notice, which carries its own close button,
+  /// is answered or put away.
+  bool _noticeTakesModes(BuildContext context) =>
+      !_heldSideways(context) &&
+      (_loopNotice?.offersOtherStart ?? false) &&
+      _noticeRoom(context, withModes: true) <
+          MediaQuery.textScalerOf(context).scale(88);
+
+  /// Whether a map held sideways is too short for a notice's first choice
+  /// under the search field and the mode selector. Both then wait until the
+  /// notice is answered or closed, and leave it all but the round buttons.
+  bool _noticeTakesTop(BuildContext context) {
+    final notice = _loopNotice;
+    if (notice == null || !notice.asks) return false;
+    if (!_heldSideways(context) || _searchFocused || _searchOpen) return false;
+    final above = math.max(_searchHeight, _modesHeight + MapControlSeat.gap);
+    return _mapHeight - above - _creditHeight - 2 * AppSpace.sm <
+        _choiceHeight(context) + 2 * AppSpace.xs;
+  }
+
+  /// The notice's height at most while [_noticeTakesTop].
+  double _noticeRoomAlone(BuildContext context) => math.max(
+      56,
+      math.min(
+          math.max(_mapHeight * 0.4, _choiceHeight(context) + 2 * AppSpace.xs),
+          _mapHeight - _stackStep - _creditHeight - AppSpace.sm - AppSpace.xs));
+
+  /// Whether a phone held sideways has no height for the mode selector under
+  /// the search field (large text on a short screen). The field then shuts to
+  /// its icon beside the selector, and opens over its place once it is used.
+  bool _searchMeetsModes(BuildContext context) =>
+      _heldSideways(context) &&
+      _searchHeight +
+              _modesHeight +
+              _footerHeight +
+              MapControlSeat.gap +
+              _creditHeight >
+          _mapHeight;
+
+  static const double _savePadding = 12;
+
+  /// The theme's 14 dp over and under leave 28 of the bar's 56 for the word,
+  /// which cut it from 1.5x text up.
+  static const ButtonStyle _saveStyle = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(64, kMinInteractiveDimension)),
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(
+        horizontal: _savePadding, vertical: AppSpace.xs)),
+  );
+
+  /// Whether the bar holds [label] whole beside the back button and [icons]
+  /// icon buttons, with enough left for the page's name to be drawn, and so
+  /// read out, however short it is cut.
+  bool _saveFits(String label, int icons) {
+    final button =
+        math.max(64.0, _textButtonWidth(context, label) + 2 * _savePadding);
+    final title = 2 * NavigationToolbar.kMiddleSpacing + AppSpace.lg;
+    return kToolbarHeight + icons * kMinInteractiveDimension + button + title <=
+        MediaQuery.sizeOf(context).width;
   }
 
   bool _stackIsFlat(BuildContext context) =>
       _heldSideways(context) ||
-      _mapHeight < 4 * _stackStep + _footerHeight + _creditHeight;
+      _mapHeight <
+          4 * _stackStep + _footerHeight + AppSpace.sm + _creditHeight;
 
   /// The control stack, laid [flat] as one row on a map too short for the
   /// column, whose top buttons ran up under the app bar. [lead] shares that
@@ -1617,12 +1790,28 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final flat = _stackIsFlat(context);
     // The selector hides while the search field has focus: the keyboard
     // leaves the map little height, and the results need it.
-    final modes = _searchFocused
+    final tight = _searchMeetsModes(context);
+    final noticeAlone = _noticeTakesTop(context);
+    final modes = _searchFocused ||
+            (tight && _searchCtl.text.isNotEmpty) ||
+            noticeAlone ||
+            _noticeTakesModes(context)
         ? null
-        : _ModeToggle(
-            mode: _mode,
-            onChanged: _routing || _saving ? null : _onModeChanged,
+        : ReportSize(
+            onSize: (size) {
+              if (!mounted || size.height == _modesHeight) return;
+              setState(() => _modesHeight = size.height);
+            },
+            child: _ModeToggle(
+              mode: _mode,
+              onChanged: _routing || _saving ? null : _onModeChanged,
+            ),
           );
+    final shutSearch = tight && modes != null;
+    final noticeRoom = noticeAlone
+        ? _noticeRoomAlone(context)
+        : _noticeRoom(context, withModes: modes != null);
+    final searchHeight = _searchHeight - 2 * AppSpace.sm;
     final waypointLatLngs = [
       for (final w in _waypoints) LatLng(w.lat, w.lng),
     ];
@@ -1635,12 +1824,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
     final canUndo = _waypoints.isNotEmpty && !_routing && !_saving;
     final canClear = _waypoints.isNotEmpty && !_routing && !_saving;
-    final canGenerate = !_routing && !_saving && !_serverGenerating;
-    final canSave = _polyline.length >= 2 && !_routing && !_saving;
+    final canGenerate = !_routing && !_saving && !_generating;
+    final canSave = _polyline.length >= 2 && canGenerate;
     // The list stays usable while routing — _rerouteThrough's
     // generation counter cancels a stale in-flight pass, same as
     // placing another pin mid-route.
     final canListPoints = _waypoints.isNotEmpty && !_saving;
+    final barIcons = _saveFits(l10n.routeBuilderSave, 2) ? 2 : 1;
     final scaffold = MapFirstPage(
       appBar: AppBar(
         title: MapBarTitle(l10n.addRunBuildRoute),
@@ -1649,7 +1839,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         // leaves the page's name its room on a 360 dp phone.
         actions: [
           AppBarActions(
-            maxVisible: 2,
+            maxVisible: barIcons,
             actions: [
               AppBarAction(
                 icon: const Icon(Icons.undo),
@@ -1677,9 +1867,19 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
             ],
           ),
           TextButton(
+            style: _saveStyle,
             onPressed: canSave ? _save : null,
-            child:
-                Text(_saving ? l10n.routeBuilderSaving : l10n.routeBuilderSave),
+            child: !_saving
+                ? Text(l10n.routeBuilderSave)
+                : _saveFits(l10n.routeBuilderSaving, barIcons)
+                    ? Text(l10n.routeBuilderSaving)
+                    : SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: l10n.routeBuilderSaving,
+                        ),
+                      ),
           ),
         ],
       ),
@@ -1856,29 +2056,38 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ReportSize(
-                onSize: (size) {
-                  if (!mounted || size.height == _searchHeight) return;
-                  _searchHeight = size.height;
-                  _refitLoop();
-                },
-                child: Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(
-                      AppInsets.gutter,
-                      AppSpace.sm,
-                      // Clear of the control stack, so a short map never puts
-                      // a button under the field. Upright, a flat stack is
-                      // short enough to stay below it.
-                      AppInsets.gutter +
-                          _stackStep * (sideways ? 4 : flat ? 0 : 1),
-                      AppSpace.sm),
-                  child: _PlaceSearchBar(
-                    controller: _searchCtl,
-                    focusNode: _searchFocus,
-                    onChanged: _onSearchChanged,
+              if (!noticeAlone)
+                ReportSize(
+                  onSize: (size) {
+                    if (!mounted || size.height == _searchHeight) return;
+                    setState(() => _searchHeight = size.height);
+                    _refitLoop();
+                  },
+                  child: LayoutBuilder(
+                    builder: (context, room) => Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                          AppInsets.gutter,
+                          AppSpace.sm,
+                          // Clear of the control stack, so a short map never puts
+                          // a button under the field. Upright, a flat stack is
+                          // short enough to stay below it.
+                          shutSearch
+                              ? math.max(
+                                  0,
+                                  room.maxWidth -
+                                      AppInsets.gutter -
+                                      searchHeight)
+                              : AppInsets.gutter +
+                                  _stackStep * (sideways ? 4 : flat ? 0 : 1),
+                          AppSpace.sm),
+                      child: _PlaceSearchBar(
+                        controller: _searchCtl,
+                        focusNode: _searchFocus,
+                        onChanged: _onSearchChanged,
+                      ),
+                    ),
                   ),
                 ),
-              ),
               if (_searchOpen)
                 Flexible(
                   child: Material(
@@ -1915,13 +2124,18 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
               ),
             if (_loopNotice case final notice?)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: EdgeInsets.only(
+                    bottom: modes != null && !sideways ? 8 : 0),
                 child: ConstrainedBox(
                   // A long list or a large text size scrolls inside the card,
                   // so the map above always has room for the whole loop.
-                  constraints: BoxConstraints(maxHeight: _mapHeight * 0.4),
+                  constraints: BoxConstraints(maxHeight: noticeRoom),
                   child: _LoopNoticeCard(
                     notice: notice,
+                    short: noticeRoom <
+                        2 * _choiceHeight(context) +
+                            AppInsets.cardDense.vertical,
+                    closes: notice.offersOtherStart || noticeAlone,
                     onUseShorterLoop: _useShorterQuietLoop,
                     onTryLonger: _tryLongerLoop,
                     onKeep: _keepLoop,
@@ -1939,7 +2153,16 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
           ],
         ),
       ),
-      controls: _stack(flat: flat, lead: sideways ? modes : null, [
+      controls: _stack(
+          flat: flat,
+          lead: !sideways || modes == null
+              ? null
+              : Padding(
+                  padding: EdgeInsetsDirectional.only(
+                      start: shutSearch ? searchHeight + AppSpace.sm : 0),
+                  child: modes,
+                ),
+          [
         MapRoundButton(
           key: const Key('route-builder-draw-toggle'),
           label: l10n.routeBuilderDrawShape,
@@ -1983,17 +2206,56 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _StatusRow(
-            distanceM: _distanceM,
-            elevationGainM: _elevationGainM,
-            routing: _routing,
-            saving: _saving,
-            waypointCount: _waypoints.length,
-            mode: _mode,
-            dragIndex: _dragIndex,
-            onCancelDrag: () => setState(() => _dragIndex = null),
-            onDeleteDragged: _deleteSelectedWaypoint,
-          ),
+          // In the status line's place, and no taller than it, so the map's
+          // own controls stay where they were.
+          if (_generating)
+            Padding(
+              padding:
+                  const EdgeInsetsDirectional.only(end: AppInsets.gutter),
+              child: Row(
+                spacing: AppSpace.md,
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      key: const Key('route-builder-cancel-generating'),
+                      style: TextButton.styleFrom(
+                        // The button's own coral is 3.7:1 on this panel.
+                        foregroundColor: theme.colorScheme.onSurface,
+                        alignment: AlignmentDirectional.centerStart,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppInsets.gutter),
+                      ),
+                      onPressed: _cancelGenerating,
+                      child: Text(l10n.routeBuilderCancelGenerating),
+                    ),
+                  ),
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ],
+              ),
+            ),
+          // The next-tap hint, shown until a line is drawn, waits for a
+          // notice's answer on a phone on its side, where its two lines at
+          // large text are height the notice's offer needs.
+          if (_dragIndex != null ||
+              !_generating &&
+                  !(sideways &&
+                      _waypoints.length < 2 &&
+                      (_loopNotice?.asks ?? false)))
+            _StatusRow(
+              distanceM: _distanceM,
+              elevationGainM: _elevationGainM,
+              routing: _routing,
+              saving: _saving,
+              waypointCount: _waypoints.length,
+              mode: _mode,
+              dragIndex: _dragIndex,
+              onCancelDrag: () => setState(() => _dragIndex = null),
+              onDeleteDragged: _deleteSelectedWaypoint,
+            ),
           if (_locateProblem case final problem?)
             Padding(
               key: const Key('route-builder-locate-note'),
@@ -2276,9 +2538,13 @@ class WaypointListSheet extends StatefulWidget {
     required this.waypoints,
     required this.onApply,
     required this.announce,
+    this.landed,
   });
 
   final List<cm.Waypoint> waypoints;
+
+  /// The route's points each time they change, whoever changed them.
+  final ValueListenable<List<cm.Waypoint>>? landed;
   final ValueChanged<List<cm.Waypoint>> onApply;
   final ValueChanged<String> announce;
 
@@ -2290,8 +2556,34 @@ class _WaypointListSheetState extends State<WaypointListSheet> {
   late final List<cm.Waypoint> _items = List.of(widget.waypoints);
   // Row identity for ReorderableListView keys. Coordinates can't key
   // the rows — a closed loop carries the same lat/lng at both ends.
+  int _nextId = 0;
   late final List<int> _ids =
-      List.generate(widget.waypoints.length, (i) => i);
+      List.generate(widget.waypoints.length, (_) => _nextId++);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.landed?.addListener(_onLanded);
+  }
+
+  @override
+  void dispose() {
+    widget.landed?.removeListener(_onLanded);
+    super.dispose();
+  }
+
+  void _onLanded() {
+    final pins = widget.landed!.value;
+    if (listEquals(pins, _items)) return;
+    setState(() {
+      _items
+        ..clear()
+        ..addAll(pins);
+      _ids
+        ..clear()
+        ..addAll([for (final _ in pins) _nextId++]);
+    });
+  }
 
   void _onReorder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;
@@ -2634,6 +2926,36 @@ typedef _LoopAsk = ({
   List<String> allowedStreets,
 });
 
+/// A loop the phone routed itself.
+typedef _DeviceLoop = ({
+  List<cm.Waypoint> pins,
+  List<cm.Waypoint> line,
+  double distanceM,
+  int failedSegments,
+});
+
+/// One loop being generated, and what the page said about the route it is to
+/// replace.
+class _LoopRun {
+  _LoopRun({required this.notice, required this.framing});
+
+  final _LoopNotice? notice;
+  final bool framing;
+
+  /// The runner has moved the map since, so the loop lands without taking the
+  /// camera.
+  bool cameraMoved = false;
+
+  final Completer<void> _ended = Completer<void>();
+
+  Future<void> get ended => _ended.future;
+  bool get isOver => _ended.isCompleted;
+
+  void end() {
+    if (!isOver) _ended.complete();
+  }
+}
+
 class _LoopNotice {
   const _LoopNotice({
     this.servedStrict,
@@ -2641,7 +2963,7 @@ class _LoopNotice {
     this.reason,
     this.shorterLoop,
     this.missedLength,
-    this.longerLoopM,
+    this.longerLoop,
     this.quietReachM,
     this.quietReachCapped = false,
     this.allowedUsed = const [],
@@ -2652,6 +2974,8 @@ class _LoopNotice {
     this.movingStart = false,
     this.proUpsell = false,
     this.preferenceUnused = false,
+    this.failed,
+    this.earlier,
   });
 
   /// What to say about [reply], with a loop of [drawnM] on the map.
@@ -2681,8 +3005,15 @@ class _LoopNotice {
           ? (target: ask.metres, drawn: drawnM)
           : null,
       // One other length on offer at a time, and the quiet one was asked for.
-      longerLoopM:
-          missed && reply.shorterQuietLoop == null ? reply.largestLoopM : null,
+      longerLoop: switch (reply.largestLoopM) {
+        final metres? when missed && reply.shorterQuietLoop == null => (
+            centre: ask.centre,
+            metres: metres,
+            preference: ask.preference,
+            allowedStreets: ask.allowedStreets,
+          ),
+        _ => null,
+      },
       // The shorter loop on offer says what this start can do better.
       quietReachM: reason == StrictFallbackReason.startNotQuiet ||
               reply.shorterQuietLoop != null
@@ -2721,7 +3052,9 @@ class _LoopNotice {
 
   /// Set when the loop on the map is not close to the length asked for.
   final ({double target, double drawn})? missedLength;
-  final double? longerLoopM;
+
+  /// The ask for the longest clean loop the server found.
+  final _LoopAsk? longerLoop;
   final double? quietReachM;
   final bool quietReachCapped;
   final List<String> allowedUsed;
@@ -2736,6 +3069,9 @@ class _LoopNotice {
   /// The runner chose another start and has yet to generate from it.
   final bool movingStart;
 
+  /// The notice waits for the runner's answer.
+  bool get asks => offersOtherStart || movingStart;
+
   /// The server refused because the runner is not Pro, and the loop on the
   /// map is the phone's own.
   final bool proUpsell;
@@ -2743,17 +3079,30 @@ class _LoopNotice {
   /// A street preference was chosen and the phone's own loop ignores it.
   final bool preferenceUnused;
 
+  /// No loop was drawn, in the runner's words, with a [shorterLoop] on offer.
+  final String? failed;
+
+  /// What was said about the route still on the map, back once a [failed] or
+  /// [movingStart] notice is put away.
+  final _LoopNotice? earlier;
+
+  /// What is said about the route on the map: this, or the [earlier] notice
+  /// where this one is about a loop that is not there.
+  _LoopNotice? get ofRoute => failed != null || movingStart ? earlier : this;
+
   /// The runner keeps this loop: the choices go, and what is true of the loop
   /// (its crossings, that it may run along a busy road) stays.
-  _LoopNotice kept() => _LoopNotice(
-        servedStrict: servedStrict,
-        preferenceMissed: preferenceMissed,
-        reason: reason,
-        allowedUsed: allowedUsed,
-        allowedNotFound: allowedNotFound,
-        allowedUnreported: allowedUnreported,
-        allowedNotNeeded: allowedNotNeeded,
-      );
+  _LoopNotice? kept() => failed != null || movingStart
+      ? earlier
+      : _LoopNotice(
+          servedStrict: servedStrict,
+          preferenceMissed: preferenceMissed,
+          reason: reason,
+          allowedUsed: allowedUsed,
+          allowedNotFound: allowedNotFound,
+          allowedUnreported: allowedUnreported,
+          allowedNotNeeded: allowedNotNeeded,
+        );
 
   bool get hasContent =>
       servedStrict != null ||
@@ -2761,7 +3110,8 @@ class _LoopNotice {
       reason != null ||
       missedLength != null ||
       movingStart ||
-      proUpsell;
+      proUpsell ||
+      failed != null;
 }
 
 /// "High Street: traffic signal", as the card and the map marker both say it.
@@ -2839,6 +3189,8 @@ class _CrossingMarker extends StatelessWidget {
 class _LoopNoticeCard extends StatelessWidget {
   const _LoopNoticeCard({
     required this.notice,
+    required this.short,
+    required this.closes,
     required this.onUseShorterLoop,
     required this.onTryLonger,
     required this.onKeep,
@@ -2848,6 +3200,15 @@ class _LoopNoticeCard extends StatelessWidget {
   });
 
   final _LoopNotice notice;
+
+  /// Too low for the words over the choices: the first choice then stands
+  /// whole beside the words, or above them where the card is too narrow, and
+  /// the rest scrolls.
+  final bool short;
+
+  /// Whether the card carries its own close button.
+  final bool closes;
+
   final VoidCallback onUseShorterLoop;
   final VoidCallback onTryLonger;
   final VoidCallback onKeep;
@@ -2862,11 +3223,12 @@ class _LoopNoticeCard extends StatelessWidget {
     final strict = notice.servedStrict;
     final crossings = strict?.crossings;
     final shorter = notice.shorterLoop;
-    final longer = notice.longerLoopM;
+    final longer = notice.longerLoop;
     final deadEnds = strict?.deadEnds ?? 0;
     final runTwiceM = strict?.runTwiceM ?? 0;
     Widget line(String text) => Text(text, style: theme.textTheme.bodyMedium);
     final before = <String>[
+      ?notice.failed,
       if (notice.movingStart) l10n.routeBuilderLoopMoveMap,
       if (notice.preferenceUnused) l10n.routeBuilderLoopPreferenceNotApplied,
       if (notice.preferenceMissed) l10n.routeBuilderLoopPreferenceNotFollowed,
@@ -2917,94 +3279,155 @@ class _LoopNoticeCard extends StatelessWidget {
     // Lined up under the sentence, with the width left to the words.
     final choiceStyle = TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm));
-    final choices = <Widget>[
+    final choices = <({Key key, String label, VoidCallback? onPressed})>[
       if (shorter != null)
-        TextButton(
+        (
           key: const Key('route-builder-use-shorter-loop'),
-          style: choiceStyle,
+          label: l10n.routeBuilderLoopUseShorter(
+              formatDistanceForPref(shorter.distanceM)),
           onPressed: onUseShorterLoop,
-          child: Text(l10n.routeBuilderLoopUseShorter(
-              formatDistanceForPref(shorter.distanceM))),
         ),
       if (longer != null)
-        TextButton(
+        (
           key: const Key('route-builder-try-longer-loop'),
-          style: choiceStyle,
+          label: l10n
+              .routeBuilderLoopTryLonger(formatDistanceForPref(longer.metres)),
           onPressed: onTryLonger,
-          child: Text(
-              l10n.routeBuilderLoopTryLonger(formatDistanceForPref(longer))),
         ),
       if (notice.offersOtherStart)
-        TextButton(
+        (
           key: const Key('route-builder-try-other-start'),
-          style: choiceStyle,
+          label: l10n.routeBuilderLoopTryOtherStart,
           onPressed: onTryOtherStart,
-          child: Text(l10n.routeBuilderLoopTryOtherStart),
         ),
       if (notice.movingStart)
-        TextButton(
+        (
           key: const Key('route-builder-generate-here'),
-          style: choiceStyle,
+          label: l10n.routeBuilderGenerateLoop,
           onPressed: onGenerate,
-          child: Text(l10n.routeBuilderGenerateLoop),
         ),
     ];
+    final buttons = <Widget>[
+      for (final c in choices)
+        TextButton(
+          key: c.key,
+          style: choiceStyle,
+          onPressed: c.onPressed,
+          child: Text(c.label),
+        ),
+    ];
+    final words = <Widget>[
+      for (final text in before) line(text),
+      if (crossings != null)
+        for (final c in crossings)
+          _CrossingRow(
+            crossing: c,
+            onTap: () => onShowCrossing(c),
+          ),
+      for (final text in after) line(text),
+      if (notice.proUpsell)
+        ProUpsellLink(
+          message: l10n.routeBuilderLoopProUpsell,
+          style: theme.textTheme.bodyMedium,
+        ),
+    ];
+    Widget scroll(List<Widget> children) => _NoticeScroll(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        );
+    Widget wrap(Iterable<Widget> some) =>
+        Wrap(spacing: AppSpace.lg, children: [...some]);
+    Widget head(Widget body) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: body),
+            if (closes)
+              IconButton(
+                key: const Key('route-builder-keep-loop'),
+                icon: const Icon(Icons.close),
+                tooltip: notice.failed != null || notice.movingStart
+                    ? l10n.commonDismiss
+                    : l10n.routeBuilderLoopKeep,
+                onPressed: onKeep,
+              ),
+          ],
+        );
+    const key = Key('route-builder-loop-notice');
+    if (short) {
+      return ListCard.flush(
+        key: key,
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.smPlus, AppSpace.xs,
+              closes ? 0 : AppSpace.smPlus, AppSpace.xs),
+          child: head(
+            buttons.isEmpty
+                ? scroll(words)
+                : LayoutBuilder(builder: (context, room) {
+                    final offer = _textButtonWidth(context, choices.first.label);
+                    final beside = room.maxWidth - offer - AppSpace.md >=
+                        MediaQuery.textScalerOf(context).scale(100);
+                    if (!beside) {
+                      return scroll([
+                        // One whole line, a little smaller where a long
+                        // language needs it: a second would not fit the card.
+                        FittedBox(
+                            fit: BoxFit.scaleDown, child: buttons.first),
+                        ...words,
+                        wrap(buttons.skip(1)),
+                      ]);
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpace.md,
+                      children: [
+                        Expanded(
+                            child: scroll([...words, wrap(buttons.skip(1))])),
+                        buttons.first,
+                      ],
+                    );
+                  }),
+          ),
+        ),
+      );
+    }
     return ListCard(
-      key: const Key('route-builder-loop-notice'),
+      key: key,
       margin: EdgeInsets.zero,
       dense: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _NoticeScroll(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final text in before) line(text),
-                        if (crossings != null)
-                          for (final c in crossings)
-                            _CrossingRow(
-                              crossing: c,
-                              onTap: () => onShowCrossing(c),
-                            ),
-                        for (final text in after) line(text),
-                        if (notice.proUpsell)
-                          ProUpsellLink(
-                            message: l10n.routeBuilderLoopProUpsell,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (notice.offersOtherStart)
-                  IconButton(
-                    key: const Key('route-builder-keep-loop'),
-                    icon: const Icon(Icons.close),
-                    tooltip: l10n.routeBuilderLoopKeep,
-                    onPressed: onKeep,
-                  ),
-              ],
-            ),
-          ),
+          Flexible(child: head(scroll(words))),
           // Its own half, so the choices show without scrolling past the text
           // and neither can overflow the card on a short map.
-          if (choices.isNotEmpty)
-            Flexible(
-              child: _NoticeScroll(
-                child: Wrap(spacing: AppSpace.lg, children: choices),
-              ),
-            ),
+          if (buttons.isNotEmpty)
+            Flexible(child: _NoticeScroll(child: wrap(buttons))),
         ],
       ),
     );
   }
+}
+
+/// How wide [label] is on one line of a text button at the reader's text size.
+double _textButtonWidth(BuildContext context, String label) {
+  final theme = Theme.of(context);
+  final text = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: theme.textButtonTheme.style?.textStyle?.resolve(const {}) ??
+          theme.textTheme.labelLarge,
+    ),
+    maxLines: 1,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = text.width.ceilToDouble();
+  text.dispose();
+  return width;
 }
 
 /// Scrolls with its bar always showing, so a line or a button past the edge

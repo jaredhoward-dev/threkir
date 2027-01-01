@@ -16,6 +16,8 @@ import 'package:ui_kit/ui_kit.dart'
         HubTabBody,
         MapBrowsePage,
         MapBrowseSheet,
+        MapChromeInsets,
+        MapFirstSheet,
         MapLayerSwitch,
         MapLayersSection,
         MapSheetController,
@@ -61,6 +63,7 @@ import '../run_stats.dart' show haversineMetres;
 import '../screen_names.dart';
 import '../social_service.dart' show SocialService;
 import '../training_service.dart' show TrainingService;
+import '../widgets/error_state.dart';
 import '../widgets/explore_heat.dart';
 import '../widgets/explore_map_chrome.dart'
     show ExploreSelectedCard, showExplorePicker, showExploreSearch;
@@ -74,6 +77,7 @@ import '../widgets/live_run_map.dart'
 import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/map_pin_dot.dart';
+import '../widgets/run_side_panel.dart' show isShortScreen, mapSheetSideWidth;
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
@@ -381,6 +385,12 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       widget.lastRunStart == null ? MapOpening.world : MapOpening.lastRun;
   bool _ready = false;
   bool _moved = false;
+
+  /// The reader has moved the map since they picked what is open.
+  bool _movedSincePick = false;
+
+  /// The pick was framed by its whole line, not only brought into view.
+  bool _lineFramed = false;
   bool _recalled = false;
   bool _searchAnswered = false;
   bool _openedOnSearch = false;
@@ -398,7 +408,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
 
   (SheetState, bool)? _raisedFor;
 
-  Set<String> _bookmarkedIds = const {};
+  /// Null until read, so no card calls a route unsaved on a guess.
+  Set<String>? _bookmarkedIds;
+  bool _bookmarksFailed = false;
   final Set<String> _bookmarkBusy = {};
   bool _arming = false;
 
@@ -443,7 +455,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   void onAuthUserChanged(String? userId) {
     setState(() {
       _tickedParks = const {};
-      _bookmarkedIds = const {};
+      _bookmarkedIds = null;
+      _bookmarksFailed = false;
     });
     _ticksAsked = false;
     _ensureCatalogues();
@@ -526,9 +539,16 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
 
   void _fitTo(List<LatLng> points, double maxZoom) {
     try {
+      const top = 96.0;
+      final sides = _mapSides;
+      // Clear of the resting sheet, and with a strip of map left to fit in.
+      final room = _map.camera.nonRotatedSize.height - top - 80;
+      final foot =
+          _sheet.beside ? 40.0 : math.max(0.0, math.min(200.0, room));
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(points),
-        padding: const EdgeInsets.fromLTRB(40, 96, 40, 200),
+        padding: EdgeInsets.fromLTRB(
+            40 + sides.left, top, 40 + sides.right, foot),
         maxZoom: maxZoom,
       ));
     } catch (e) {
@@ -582,12 +602,18 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     final api = widget.apiClient;
     final userId = api?.userId;
     if (api == null || userId == null) return;
+    if (_bookmarksFailed) setState(() => _bookmarksFailed = false);
     try {
-      final saved = await api.fetchBookmarkedRoutes(limit: 1000);
+      final saved = await api
+          .fetchBookmarkedRoutes(limit: 1000)
+          .timeout(kBackendLoadTimeout);
       if (!mounted || api.userId != userId) return;
       setState(() => _bookmarkedIds = {for (final r in saved) r.id});
     } catch (e) {
       debugPrint('fetchBookmarkedRoutes failed: $e');
+      if (mounted && api.userId == userId) {
+        setState(() => _bookmarksFailed = true);
+      }
     }
   }
 
@@ -615,10 +641,13 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     try {
       final parks = await api.fetchParks();
       List<cm.ParkCourseSummary> courses = const [];
+      var coursesFailed = false;
       try {
         courses = await api.fetchAllParkCourses();
       } catch (e) {
-        // L4: a park with a stored centroid still gets its pin.
+        // L4: a park with a stored centroid still gets its pin. One without
+        // is missing, so the map says it did not load everything.
+        coursesFailed = true;
         debugPrint('explore park courses read failed: ${safeErrorLabel(e)}');
       }
       final byPark = <String, List<cm.ParkCourseSummary>>{};
@@ -633,6 +662,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         ];
         _coursesByPark = byPark;
         _parksLoading = false;
+        _parksFailed = coursesFailed;
       });
       _fitAll();
     } catch (e) {
@@ -748,7 +778,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     if (_heatSource != HeatSource.mine) return;
     final b = _heat.mine?.bounds;
     if ((_heat.mineFailed || (_heat.mine != null && b == null)) &&
-        _sheet.isAttached) {
+        (_sheet.isAttached || _sheet.beside)) {
       _raiseSheet();
     }
     if (b == null || _mineFramed) return;
@@ -1015,22 +1045,42 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   void _settleSheet() =>
       unawaited(_sheet.settle(reduceMotion: reduceMotion(context)));
 
+  BuildContext? _mapContext;
+
+  /// What covers the map's two sides: a bar or cutout on a phone on its side,
+  /// and the corners of a sheet standing there.
+  EdgeInsets get _mapSides {
+    final chrome = _mapContext
+        ?.getInheritedWidgetOfExactType<MapChromeInsets>()
+        ?.insets;
+    return EdgeInsets.only(left: chrome?.left ?? 0, right: chrome?.right ?? 0);
+  }
+
   /// Room the floating search bar takes at the map's top.
   static const double _searchBand = 72;
 
   /// Moves the picked thing out from under the raised sheet, to the middle
-  /// of the map still showing; one already in clear view stays put.
+  /// of the map still showing; one already in clear view stays put. Beside
+  /// the sheet, a pin at the map's very edge is not in clear view.
   void _reveal(LatLngPoint at) {
     try {
       final camera = _map.camera;
       final height = camera.nonRotatedSize.height;
       final foot = height - _sheet.coveredPx;
       final point = LatLng(at.lat, at.lng);
-      final y = camera.latLngToScreenOffset(point).dy;
-      if (foot <= _searchBand || (y >= _searchBand && y <= foot - 48)) return;
+      final Offset(:dx, :dy) = camera.latLngToScreenOffset(point);
+      final sides = _mapSides;
+      final inSight = !_sheet.beside ||
+          (dx >= sides.left + 24 &&
+              dx <= camera.nonRotatedSize.width - sides.right - 24);
+      if (foot <= _searchBand ||
+          (inSight && dy >= _searchBand && dy <= foot - 48)) {
+        return;
+      }
       _claim();
       _map.move(point, camera.zoom,
-          offset: Offset(0, (_searchBand + foot) / 2 - height / 2));
+          offset: Offset((sides.left - sides.right) / 2,
+              (_searchBand + foot) / 2 - height / 2));
     } catch (e) {
       debugPrint('ExploreScreen: map not ready to reveal: $e');
     }
@@ -1046,8 +1096,29 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     if (_selected != null) _reveal(at);
   }
 
+  /// Turning the phone moves the sheet between the map's foot and its side,
+  /// and leaves the picked thing where neither shows it: it is brought back,
+  /// unless the reader has moved the map since the pick.
+  void _onMapEvent(MapEvent event) {
+    if (event is! MapEventNonRotatedSizeChange ||
+        event.oldCamera.nonRotatedSize.width ==
+            event.camera.nonRotatedSize.width) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final picked = _selected;
+      if (!mounted || picked == null || _movedSincePick) return;
+      if (_lineFramed && _selectedLine.length > 1) {
+        _frame(_selectedLine);
+      } else {
+        _reveal(LatLngPoint(picked.lat, picked.lng));
+      }
+    });
+  }
+
   void _zoomBy(double delta) {
     _claim();
+    _movedSincePick = true;
     try {
       final camera = _map.camera;
       _map.move(camera.center, mapZoomStep(camera, delta));
@@ -1060,12 +1131,13 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     _claim();
     try {
       const top = _searchBand + 24;
+      final sides = _mapSides;
       // At least a strip of map is left to frame in, on a short screen too.
       final room = _map.camera.nonRotatedSize.height - top - 80;
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(line),
-        padding: EdgeInsets.fromLTRB(
-            40, top, 40, math.max(0, math.min(_sheet.coveredPx + 40, room))),
+        padding: EdgeInsets.fromLTRB(40 + sides.left, top, 40 + sides.right,
+            math.max(0, math.min(_sheet.coveredPx + 40, room))),
         maxZoom: 15,
       ));
     } catch (e) {
@@ -1082,6 +1154,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   /// Goes to the reader's place at a nearby zoom, and never zooms out: a
   /// closer view keeps its zoom (web's `focus` does the same).
   void _goToReader(Position pos) {
+    _movedSincePick = true;
     var zoom = _openZoom;
     try {
       zoom = math.max(_map.camera.zoom, _openZoom);
@@ -1123,6 +1196,8 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   Future<void> _select(ExploreItem item, {bool frame = false}) async {
     setState(() {
       _selected = item;
+      _movedSincePick = false;
+      _lineFramed = false;
       _selectedLine = const [];
       _viewable = null;
     });
@@ -1144,7 +1219,10 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         _viewable = viewable;
         _selectedLine = line;
       });
-      if (frame && line.length > 1) _frame(line);
+      if (frame && line.length > 1) {
+        _lineFramed = true;
+        _frame(line);
+      }
     } catch (e) {
       debugPrint('explore route line read failed: $e');
     }
@@ -1166,6 +1244,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
     }
     if (c.count > ExploreScreen.pickClusterMax) {
       _claim();
+      _movedSincePick = true;
       _map.move(LatLng(c.lat, c.lng), _map.camera.zoom + 2);
       return;
     }
@@ -1315,15 +1394,16 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   /// fails.
   Future<void> _toggleBookmark(ExploreRouteItem item) async {
     final api = widget.apiClient;
-    if (api == null || api.userId == null) return;
+    final userId = api?.userId;
+    final saved = _bookmarkedIds;
+    if (api == null || userId == null || saved == null) return;
     final id = item.id;
     if (_bookmarkBusy.contains(id)) return;
     final l10n = AppLocalizations.of(context);
-    final wasSaved = _bookmarkedIds.contains(id);
+    final wasSaved = saved.contains(id);
     setState(() {
       _bookmarkBusy.add(id);
-      _bookmarkedIds =
-          wasSaved ? ({..._bookmarkedIds}..remove(id)) : {..._bookmarkedIds, id};
+      _bookmarkedIds = wasSaved ? ({...saved}..remove(id)) : {...saved, id};
     });
     try {
       if (wasSaved) {
@@ -1339,11 +1419,12 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
               : l10n.exploreRoutesSaved(item.name));
     } catch (e) {
       debugPrint('explore bookmark toggle failed: $e');
-      if (!mounted) return;
+      // Another account's saved routes, or ones not read yet, are not this
+      // change's to put back.
+      final held = _bookmarkedIds;
+      if (!mounted || api.userId != userId || held == null) return;
       setState(() {
-        _bookmarkedIds = wasSaved
-            ? {..._bookmarkedIds, id}
-            : ({..._bookmarkedIds}..remove(id));
+        _bookmarkedIds = wasSaved ? {...held, id} : ({...held}..remove(id));
       });
       showTopBanner(context, l10n.routeDetailBookmarkFailed(friendlyError(l10n, e)));
     } finally {
@@ -1958,18 +2039,25 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
             icon: const Icon(Icons.directions_run),
             label: Text(l10n.exploreMapRunThisRoute),
           ),
-          if (_signedIn)
+          if (_signedIn && (_bookmarkedIds != null || !_bookmarksFailed))
             IconButton(
               key: const ValueKey('explore-card-save'),
-              onPressed: _bookmarkBusy.contains(item.id)
-                  ? null
-                  : () => _toggleBookmark(item),
-              tooltip: _bookmarkedIds.contains(item.id)
+              onPressed:
+                  _bookmarkedIds == null || _bookmarkBusy.contains(item.id)
+                      ? null
+                      : () => _toggleBookmark(item),
+              tooltip: _bookmarkedIds?.contains(item.id) ?? false
                   ? l10n.exploreRoutesRemoveFromLibrary
                   : l10n.exploreRoutesSaveToLibrary,
-              icon: Icon(_bookmarkedIds.contains(item.id)
+              icon: Icon(_bookmarkedIds?.contains(item.id) ?? false
                   ? Icons.bookmark
                   : Icons.bookmark_border),
+            ),
+          if (_signedIn && _bookmarkedIds == null && _bookmarksFailed)
+            AppErrorState.inline(
+              key: const ValueKey('explore-card-save-unread'),
+              message: l10n.routesBookmarksLoadFailed,
+              onRetry: _loadBookmarkedIds,
             ),
         ],
       ExploreParkItem() => [
@@ -2090,8 +2178,9 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
           _fitAll();
           _refresh();
         },
+        onMapEvent: _onMapEvent,
         onPositionChanged: (_, hasGesture) {
-          if (hasGesture) _moved = true;
+          if (hasGesture) _moved = _movedSincePick = true;
           _schedule();
         },
       ),
@@ -2322,8 +2411,12 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         });
       }
     }
+    final views = widget.chrome?.views(last: true);
     final page = MapBrowsePage(
-      map: _mapWidget(context, inView),
+      map: Builder(builder: (map) {
+        _mapContext = map;
+        return _mapWidget(context, inView);
+      }),
       query: _query,
       searchLabel: l10n.exploreSearchHint,
       layerSummary: layerSummary(
@@ -2345,8 +2438,11 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       locateKey: const ValueKey('explore-locate'),
       attribution: MapAttribution(darkBasemap: currentBasemapIsDark(context)),
       bottomClearance: DockedFabInset.of(context),
+      bottomClearanceSpan: DockedFabInset.spanOf(context),
       sheet: MapBrowseSheet(
         controller: _sheet,
+        sideWidth: mapSheetSideWidth,
+        sideHeader: views,
         // Nothing has answered yet, or nothing could: either is not "0".
         countLabel: inView.isEmpty && _loading
             ? l10n.commonLoading
@@ -2361,12 +2457,17 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         slivers: _sheetSlivers(l10n, theme, state, inView),
       ),
     );
-    return HubTabBody(
-      title: l10n.exploreTitle,
-      // A map never scrolls the hub's large title away (decisions § 2610).
-      collapsesHubTitle: true,
-      filters: widget.chrome?.views(last: true),
-      body: _CardBack(open: selected != null, onClose: _close, child: page),
+    return LayoutBuilder(
+      builder: (context, box) => HubTabBody(
+        title: l10n.exploreTitle,
+        // A map never scrolls the hub's large title away (decisions § 2610).
+        collapsesHubTitle: true,
+        barHeight: isShortScreen(context) ? kMinInteractiveDimension : null,
+        filters: MapFirstSheet.widthBeside(context, box, mapSheetSideWidth) > 0
+            ? null
+            : views,
+        body: _CardBack(open: selected != null, onClose: _close, child: page),
+      ),
     );
   }
 }

@@ -156,6 +156,7 @@
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import type { WeekStart } from '#lib/format/calendar.ts';
 	import type { TrainingPlan, PlanWeek, PlanWorkout, ClubWithMeta } from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	const lifetime = componentLifetime();
 
@@ -227,8 +228,8 @@
 	let backHref = $state('/plans');
 	let backLabel = $state(m('planDetail.backAllPlans'));
 	let cameFromKnownParent = $state(false);
-	// /dashboard + /plans restore via history.back() (preserves the parent's
-	// scroll + filter snapshot). The club Templates tab can't: history.back()
+	// /dashboard + /plans restore by going back (preserves the parent's
+	// scroll + filter snapshot). The club Templates tab can't: going back
 	// from a template chain can land on an unrelated surface (e.g. /runs), so
 	// we navigate to the captured club URL explicitly instead.
 	let backViaHistory = $state(false);
@@ -1187,7 +1188,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromKnownParent && backViaHistory) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
@@ -1856,7 +1857,7 @@
 		<div class="error-banner" role="alert">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('plansPage.loadError')}</strong>
+				<strong>{m('planLibrary.planLoadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline" onclick={handsFocus(() => load(), ['.page > .error-banner button', '#main-content h1'])}>{m('plansPage.retry')}</button>
@@ -3170,7 +3171,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.hero {
@@ -3204,7 +3205,7 @@
 	.hero-eyebrow {
 		font-size: var(--font-size-section-label);
 		letter-spacing: 0.1em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		text-transform: uppercase;
 	}
@@ -3245,7 +3246,7 @@
 		font-size: 0.75rem;
 		text-decoration: none;
 	}
-	.chip-link:hover { color: var(--color-primary); }
+	.chip-link:hover { color: var(--color-primary-text); }
 	.chip .material-symbols,
 	.chip-link .material-symbols { font-size: 0.95rem; }
 
@@ -3317,7 +3318,7 @@
 		font-weight: 700;
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.hero-next-race {
@@ -3372,7 +3373,7 @@
 		text-underline-offset: 0.25em;
 	}
 	.week-pill:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-pill em {
 		font-style: normal;
@@ -3385,7 +3386,7 @@
 		padding: var(--space-2xs) var(--space-sm);
 		border-radius: 9999px;
 		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.8rem;
 		font-weight: 600;
 		max-width: 100%;
@@ -3486,7 +3487,7 @@
 	}
 	.phase-step.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 	}
 	.plan-progress-stats {
@@ -3564,7 +3565,7 @@
 	.drift-under {
 		background: color-mix(in srgb, var(--color-primary) 10%, var(--color-bg));
 		border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.missed-skip {
 		background: var(--color-bg-tertiary);
@@ -3670,7 +3671,7 @@
 	}
 	.week-recovery-btn:hover:not(:disabled) {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-recovery-btn:disabled {
 		opacity: 0.5;
@@ -3703,7 +3704,7 @@
 		margin: 0 0 var(--space-sm);
 		font-size: 0.82rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.replan-preview ul {
 		list-style: none;
@@ -3789,7 +3790,7 @@
 		height: 2.75rem;
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		flex-shrink: 0;
 	}
 	.today-icon.done {
@@ -3837,17 +3838,6 @@
 		color: var(--color-success-text);
 		font-weight: 600;
 	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 	.today-skipped {
 		color: var(--color-text-secondary);
 		font-weight: 600;
@@ -3874,7 +3864,8 @@
 		margin-bottom: var(--space-sm);
 		transition: opacity var(--transition-base);
 	}
-	.week.past { opacity: 0.62; }
+	.week.past { background: var(--color-bg-secondary); }
+	.week.past .week-phase { color: var(--color-text-secondary); }
 	.week.future { opacity: 0.85; }
 	.week.current {
 		box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 35%, transparent);
@@ -3936,7 +3927,7 @@
 		font-size: 0.78rem;
 		letter-spacing: 0.07em;
 		text-transform: uppercase;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-stats {
 		display: inline-flex;

@@ -20,6 +20,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'svelte/compiler';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(resolve(__dirname, '../app.css'), 'utf-8');
@@ -223,9 +224,10 @@ for (const { label, marker } of THEMES) {
 // background. The theme-aware -text variants exist for foreground use; this
 // scan stops any base token creeping back as one.
 //
-// The list is every base accent/status token EXCEPT --color-primary, which
-// computes to 6.40-7.07:1 in light and 7.77:1 in dark and is a legitimate
-// foreground at its 236 sites. There is no --color-info token to check.
+// --color-primary is not in this list because a standalone glyph and an SVG
+// mark may keep it: as text it is 4.28:1 on the page body and is banned by its
+// own scan, next to --color-primary-text below. There is no --color-info token
+// to check.
 //
 // A token is banned as a FOREGROUND, not banned outright: `background:`,
 // `background-color:`, `border-color:` and the -light tints are exactly what
@@ -1737,6 +1739,7 @@ test('the accent and secondary match mobile AppTheme in both themes', () => {
 	);
 	for (const [marker, symbol, token] of [
 		[':root {', 'coralDeep', 'color-primary'],
+		[':root {', 'coralText', 'color-primary-text'],
 		[':root {', 'violet', 'color-secondary-text'],
 		[':root[data-theme="dark"]', 'coral', 'color-primary'],
 		[':root[data-theme="dark"]', 'lilac', 'color-secondary'],
@@ -2095,6 +2098,375 @@ test('the opacity scan reads the badge block it claims to', () => {
 	assert.ok(commented && !/\bopacity\s*:/.test(commented[1].replace(/\/\*[\s\S]*?\*\//g, '')));
 });
 
+// ---------------------------------------------------------------------------
+// Coral text. Light --color-primary is a fill, a border and a mark: as text it
+// is 4.76:1 on the card but 4.28:1 on the page body and 3.78:1 on its own
+// --color-primary-light tint over that body. Coral words take
+// --color-primary-text, which reverts to the base in dark, where the base
+// already passes.
+//
+// The rule is about what an element holds. `color:` on anything that can hold
+// words takes the -text token, and so does an icon that inherits it. The base
+// may colour only a rule whose subject IS a Material Symbols glyph, and not one
+// sitting in coral text, where the two corals would show side by side.
+const PRIMARY_AS_COLOR = /(?<![\w-])color\s*:\s*var\(\s*--color-primary(?:-hover)?\s*[,)]/;
+const PRIMARY_AS_FILL = /(?<![\w-])fill\s*:\s*var\(\s*--color-primary\s*[,)]/;
+const CORAL_TEXT = /(?<![\w-])color\s*:\s*var\(\s*--color-primary-text\s*\)/;
+
+const selectorList = (selector: string) => selector.split(/,(?![^(]*\))/).map((s) => s.trim());
+
+function isGlyph(selector: string, markup: string): boolean {
+	if (/\.material-symbols/.test(subject(selector))) return true;
+	return [...subjectClasses(selector)].some((cls) => {
+		const named = [...markup.matchAll(/class="([^"]*)"/g)]
+			.map((m) => m[1].split(/\s+/))
+			.filter((classes) => classes.includes(cls));
+		return named.length > 0 && named.every((classes) => classes.includes('material-symbols'));
+	});
+}
+
+function coralTextOffenders(source: string, isStylesheet: boolean): string[] {
+	const split = isStylesheet ? 0 : source.lastIndexOf('<style');
+	const markup = split < 0 ? source : source.slice(0, split);
+	const out = markup.split('\n').filter((l) => PRIMARY_AS_COLOR.test(l)).map((l) => l.trim());
+	const rules = split < 0 ? [] : leafRules(source.slice(split).replace(/^<style[^>]*>/, ''));
+	const coral = new Set(
+		rules.filter((r) => CORAL_TEXT.test(r.body)).flatMap((r) => selectorList(r.selector)),
+	);
+	for (const rule of rules) {
+		if (PRIMARY_AS_FILL.test(rule.body) && /font-(?:size|weight)\s*:/.test(rule.body)) {
+			out.push(`${rule.selector} (SVG text)`);
+		}
+		if (!PRIMARY_AS_COLOR.test(rule.body)) continue;
+		for (const one of selectorList(rule.selector)) {
+			const parent = one.replace(/\s*[\s>+~]\s*[^\s>+~]+$/, '');
+			if (!isGlyph(one, markup)) out.push(one);
+			else if (parent !== one && coral.has(parent)) out.push(`${one} (inside coral text)`);
+		}
+	}
+	return out;
+}
+
+function styledSources(): Array<{ path: string; source: string }> {
+	const srcRoot = resolve(__dirname, '..');
+	return readdirSync(srcRoot, { recursive: true, encoding: 'utf-8' })
+		.filter((p) => /\.(svelte|css|ts)$/.test(p) && !p.endsWith('.test.ts'))
+		.map((p) => ({ path: p, source: readFileSync(join(srcRoot, p), 'utf-8') }));
+}
+
+test('coral text takes --color-primary-text; the base colours only a standalone glyph', () => {
+	const hits = styledSources().flatMap(({ path, source }) =>
+		coralTextOffenders(source, path.endsWith('.css')).map((h) => `${path}  ${h}`),
+	);
+	assert.deepEqual(
+		hits,
+		[],
+		`--color-primary is 4.28:1 on the page body in light; use --color-primary-text:\n${hits.join('\n')}`,
+	);
+});
+
+test('the coral text scan flags words and spares marks', () => {
+	const page = (markup: string, style: string) =>
+		coralTextOffenders(`${markup}\n<style>\n${style}\n</style>`, false).length;
+	const base = 'color: var(--color-primary);';
+	const text = 'color: var(--color-primary-text);';
+	const glyph = '<span class="material-symbols flag">flag</span>';
+	for (const [flagged, markup, style] of [
+		[1, '<a class="more">All</a>', `.more { ${base} }`],
+		[1, '<a class="more">All</a>', `.more:hover { ${base} }`],
+		[1, '<a class="more">All</a>', '.more:hover { color: var(--color-primary-hover); }'],
+		[1, '<a class="more">All</a>', '.more { color: var(--color-primary, #c00); }'],
+		[1, '<p style="color: var(--color-primary)">x</p>', ''],
+		[1, '<p class="flag">x</p>' + glyph, `.flag { ${base} }`],
+		[1, glyph, `.more { ${text} } .more .material-symbols { ${base} }`],
+		[1, '<svg><text class="tick">1</text></svg>', '.tick { font-size: 10px; fill: var(--color-primary); }'],
+		[0, '<a class="more">All</a>', `.more { ${text} }`],
+		[0, glyph, `.flag { ${base} }`],
+		[0, glyph, `.row > .material-symbols:first-child { ${base} }`],
+		[0, '', '.bar { background: var(--color-primary); border-color: var(--color-primary); }'],
+		[0, '', '.dot { fill: var(--color-primary); }'],
+		[0, '', `/* ${base} */ .x { /* ${base} */ margin: 0; }`],
+	] as const) {
+		assert.equal(page(markup, style), flagged, `${markup} ${style}`);
+	}
+});
+
+// The share of a tint token, read from its rgba() alpha.
+function tintShare(marker: string, token: string): number {
+	for (const scope of [block(marker), block(':root {')]) {
+		const value = scope.match(new RegExp(`--${token}:\\s*([^;]+);`))?.[1];
+		if (!value) continue;
+		const ref = value.match(/var\(\s*--([\w-]+)\s*\)/)?.[1];
+		if (ref) return tintShare(marker, ref);
+		const alpha = value.match(/rgba\([^)]*,\s*([\d.]+)\s*\)/)?.[1];
+		if (alpha) return Number(alpha) * 100;
+	}
+	throw new assert.AssertionError({ message: `--${token} is not an rgba() tint in ${marker}` });
+}
+
+const coralTextRules = styledSources()
+	.filter(({ path, source }) => !path.endsWith('.ts') && CORAL_TEXT.test(source))
+	.flatMap(({ path, source }) =>
+		leafRules(source.slice(Math.max(0, source.lastIndexOf('<style'))))
+			.filter((r) => CORAL_TEXT.test(r.body))
+			.map((rule) => ({ path, rule })),
+	);
+
+for (const { label, marker } of THEMES) {
+	test(`coral text meets WCAG AA on every ground it is painted on — ${label}`, () => {
+		const ink = resolveToken(marker, 'color-primary-text');
+		const primary = resolveToken(marker, 'color-primary');
+		const check = (fg: string, ground: string, what: string) => {
+			const ratio = contrastRatio(fg, ground);
+			assert.ok(ratio >= AA_NORMAL, `${what} is ${ratio.toFixed(3)}:1 in ${label}; WCAG AA requires >=${AA_NORMAL}:1.`);
+		};
+		for (const surface of TINTABLE_SURFACES) {
+			check(ink, resolveToken(marker, surface), `--color-primary-text on --${surface}`);
+		}
+		for (const surface of SURFACE_TOKENS) {
+			for (const pct of [tintShare(marker, 'color-primary-light'), 14]) {
+				check(ink, mixOverHex(primary, pct, resolveToken(marker, surface)), `--color-primary-text on its ${pct}% tint over --${surface}`);
+			}
+		}
+		const active = resolveToken(marker, 'sidebar-active-text');
+		for (const stop of sidebarStops(marker)) {
+			check(active, mixOverHex(primary, tintShare(marker, 'sidebar-active-bg'), stop), `the sidebar's active row over ${stop}`);
+		}
+
+		let tinted = 0;
+		for (const { path, rule } of coralTextRules) {
+			const mix = rule.body.match(
+				/background(?:-color)?:\s*color-mix\(\s*in srgb\s*,\s*var\(\s*--color-primary\s*\)\s*([\d.]+)%\s*,\s*(?:transparent|var\(\s*--([\w-]+)\s*\))\s*\)/,
+			);
+			if (!mix) continue;
+			tinted++;
+			// An add button whose only content is a plus: 3:1, not 4.5:1.
+			if (path.endsWith('nutrition/+page.svelte') && rule.selector === '.meal-add:hover') continue;
+			for (const surface of mix[2] ? [mix[2]] : ['color-surface', 'color-bg', 'color-bg-secondary']) {
+				check(ink, mixOverHex(primary, Number(mix[1]), resolveToken(marker, surface)), `${path} ${rule.selector} over --${surface}`);
+			}
+		}
+		assert.ok(tinted > 0, 'no rule pairs coral text with a primary tint');
+	});
+}
+
+// A rule that dims coral words composites them over the card, so the pair above
+// no longer holds: 0.7 takes --color-primary-text from 6.48:1 to 3.49:1 on the card. Read
+// from the parsed component, because the coral usually sits on a parent. Only a
+// state the markup itself can show counts: a selector with a pseudo-class or an
+// attribute is passed over, which leaves out disabled controls (WCAG exempts
+// them). The ground is the card, the lightest one there is, so nothing that
+// passes on a tint is flagged.
+type Node = any;
+type Styled = { name: string; sure: Set<string>; maybe: Set<string>; parent: Styled | null };
+type Match = { sure: boolean; weight: number; value: string; parts: Node[] };
+
+function classNames(tag: Node): Pick<Styled, 'sure' | 'maybe'> {
+	const sure = new Set<string>();
+	const maybe = new Set<string>();
+	const add = (to: Set<string>, text: string) => text.split(/\s+/).filter(Boolean).forEach((c) => to.add(c));
+	const read = (node: Node, certain: boolean): void => {
+		if (!node) return;
+		if (Array.isArray(node)) node.forEach((n) => read(n, certain));
+		else if (node.type === 'Text') add(sure, node.data);
+		else if (node.type === 'ExpressionTag') read(node.expression, certain);
+		else if (node.type === 'Literal') add(certain ? sure : maybe, String(node.value));
+		else if (node.type === 'ArrayExpression') read(node.elements, certain);
+		else if (node.type === 'ObjectExpression') {
+			for (const p of node.properties) if (p.key) add(maybe, String(p.key.name ?? p.key.value));
+		} else if (node.type === 'ConditionalExpression') read([node.consequent, node.alternate], false);
+		else if (node.type === 'LogicalExpression') read(node.right, false);
+	};
+	for (const a of tag.attributes ?? []) {
+		if (a.type === 'ClassDirective') maybe.add(a.name);
+		else if (a.type === 'Attribute' && a.name === 'class') read(a.value, true);
+	}
+	return { sure, maybe };
+}
+
+/// Whether a selector fits an element: always, only in some state, or never.
+function fits(parts: Node[], el: Styled | null): 'sure' | 'maybe' | null {
+	if (parts.length === 0) return 'sure';
+	if (!el) return null;
+	const last = parts[parts.length - 1];
+	let found: 'sure' | 'maybe' = 'sure';
+	for (const s of last.selectors) {
+		if (s.type === 'TypeSelector') {
+			if (s.name !== '*' && s.name !== el.name) return null;
+		} else if (s.type !== 'ClassSelector') return null;
+		else if (el.maybe.has(s.name)) found = 'maybe';
+		else if (!el.sure.has(s.name)) return null;
+	}
+	const rest = parts.slice(0, -1);
+	if (rest.length === 0) return found;
+	const how = last.combinator?.name;
+	if (how !== ' ' && how !== '>') return null;
+	for (let up = el.parent; up; up = how === '>' ? null : up.parent) {
+		const above = fits(rest, up);
+		if (above) return found === 'sure' ? above : found;
+	}
+	return null;
+}
+
+function dimmedCoral(source: string): Array<{ where: string; opacity: number }> {
+	const ast: Node = parse(source, { modern: true });
+	const rules: Array<{ property: string; value: string; parts: Node[]; weight: number }> = [];
+	const readRules = (nodes: Node[]): void => {
+		for (const node of nodes) {
+			if (node.type === 'Atrule' && /^(media|supports|container|layer)$/.test(node.name)) readRules(node.block?.children ?? []);
+			if (node.type !== 'Rule') continue;
+			for (const d of node.block.children) {
+				if (d.type !== 'Declaration' || !['color', 'opacity'].includes(d.property)) continue;
+				for (const { children: parts } of node.prelude.children) {
+					const simple = parts.flatMap((p: Node) => p.selectors);
+					const classes = simple.filter((s: Node) => s.type === 'ClassSelector').length;
+					rules.push({ property: d.property, value: d.value, parts, weight: classes * 1e6 + (simple.length - classes) * 1e4 + rules.length });
+				}
+			}
+		}
+	};
+	readRules(ast.css?.children ?? []);
+
+	const matches = (el: Styled, property: string): Match[] =>
+		rules
+			.filter((r) => r.property === property)
+			.map((r) => ({ ...r, fit: fits(r.parts, el) }))
+			.filter((r) => r.fit)
+			.map((r) => ({ value: r.value, weight: r.weight, sure: r.fit === 'sure', parts: r.parts }));
+	const values = (el: Styled, property: string): Match[] => {
+		const matched = matches(el, property);
+		const base = Math.max(-1, ...matched.filter((r) => r.sure).map((r) => r.weight));
+		return matched.filter((r) => r.weight >= base);
+	};
+	const coral = (el: Styled | null): boolean => {
+		if (!el) return false;
+		const own = values(el, 'color');
+		if (own.some((v) => v.value.includes('--color-primary-text'))) return true;
+		return own.some((v) => v.sure && v.value !== 'inherit') ? false : coral(el.parent);
+	};
+	const opacity = (el: Styled | null): number =>
+		el ? Math.min(1, ...values(el, 'opacity').filter((v) => v.sure).map((v) => Number(v.value))) * opacity(el.parent) : 1;
+	// The element as it stands while a rule's classes are all on, so a colour
+	// that the same state sets is read with it.
+	const during = (el: Styled | null, on: Set<string>): Styled | null =>
+		el && {
+			name: el.name,
+			sure: new Set([...el.sure, ...[...el.maybe].filter((c) => on.has(c))]),
+			maybe: new Set([...el.maybe].filter((c) => !on.has(c))),
+			parent: during(el.parent, on),
+		};
+	const dimmings = (el: Styled | null): Array<Set<string>> =>
+		el
+			? [
+					...matches(el, 'opacity').map(
+						(v) => new Set<string>(v.parts.flatMap((p) => p.selectors).map((s: Node) => s.name)),
+					),
+					...dimmings(el.parent),
+				]
+			: [];
+
+	const found = new Map<string, number>();
+	const visit = (node: Node, el: Styled | null): void => {
+		if (!node || typeof node !== 'object') return;
+		if (Array.isArray(node)) return node.forEach((n) => visit(n, el));
+		if (node.type === 'Text' || node.type === 'ExpressionTag') {
+			if (!el || (node.type === 'Text' && !node.data.trim()) || el.sure.has('material-symbols')) return;
+			for (const on of dimmings(el)) {
+				const state = during(el, on);
+				const dim = opacity(state);
+				const where = `.${[...el.sure, ...el.maybe].join('.') || el.name}`;
+				if (dim > 0 && dim < (found.get(where) ?? 1) && coral(state)) found.set(where, dim);
+			}
+			return;
+		}
+		const here = node.attributes ? { name: node.name, ...classNames(node), parent: el } : el;
+		for (const key of ['nodes', 'fragment', 'consequent', 'alternate', 'body', 'fallback', 'pending', 'then', 'catch']) {
+			visit(node[key], here);
+		}
+	};
+	visit(ast.fragment, null);
+	return [...found].map(([where, dim]) => ({ where, opacity: dim }));
+}
+
+// The list marks a race past or next, never both.
+const NEVER_DIMMED_TOGETHER = new Set(['routes/plans/[id]/+page.svelte .race-next']);
+
+const coralPages = styledSources().filter(({ path, source }) => path.endsWith('.svelte') && CORAL_TEXT.test(source));
+
+test('no coral word is dimmed below AA by opacity, its own or a parent\'s', () => {
+	const offenders: string[] = [];
+	const met = new Set<string>();
+	for (const { path, source } of coralPages) {
+		for (const { where, opacity } of dimmedCoral(source)) {
+			if (NEVER_DIMMED_TOGETHER.has(`${path} ${where}`)) {
+				met.add(`${path} ${where}`);
+				continue;
+			}
+			for (const { label, marker } of THEMES) {
+				const card = resolveToken(marker, 'color-surface');
+				const ratio = contrastRatio(mixOverHex(resolveToken(marker, 'color-primary-text'), opacity * 100, card), card);
+				if (ratio < AA_NORMAL) offenders.push(`${path} ${where} at ${opacity.toFixed(2)} is ${ratio.toFixed(2)}:1 in ${label}`);
+			}
+		}
+	}
+	assert.deepEqual(offenders, [], `drop the opacity; use a quieter text token, size or weight:\n${offenders.join('\n')}`);
+	assert.deepEqual(met, NEVER_DIMMED_TOGETHER, 'an exemption no longer matches anything; remove it');
+});
+
+test('the dimmed coral scan reads inherited colour and dimming, and spares states that never meet', () => {
+	const ink = 'color: var(--color-primary-text);';
+	for (const [flagged, markup, style] of [
+		[1, '<b class="a">x</b>', `.a { ${ink} opacity: 0.7; }`],
+		[1, '<div class="a"><b class="b">x</b></div>', `.a { ${ink} } .b { opacity: 0.7; }`],
+		[1, '<div class="a"><b class="b">x</b></div>', `.a { opacity: 0.7; } .b { ${ink} }`],
+		[1, '<div class="a"><b class="b">x</b></div>', `.a { ${ink} } .b { color: inherit; opacity: 0.7; }`],
+		[1, "<li class={['a', { past }]}>{#if y}<b class=\"b\">{x}</b>{/if}</li>", `.a.past { opacity: 0.6; } .b { ${ink} }`],
+		[0, "<li class={['a', { past }]}><b class=\"b\">x</b></li>", `.a.past { opacity: 0.6; } .b { ${ink} } .a.past .b { color: var(--color-text); }`],
+		[0, '<div class="a"><b class="b">x</b></div>', `.a { ${ink} } .b { color: var(--color-text); opacity: 0.7; }`],
+		[0, '<button class="a" disabled>x</button>', `.a { ${ink} } .a:disabled { opacity: 0.5; }`],
+		[0, '<div class="a"><span class="material-symbols b">map</span></div>', `.a { ${ink} } .b { opacity: 0.5; }`],
+		[0, '<b class="a">x</b>', `.a { ${ink} opacity: 0; }`],
+	] as const) {
+		assert.equal(dimmedCoral(`${markup}\n<style>\n${style}\n</style>`).length, flagged, `${markup} ${style}`);
+	}
+});
+
+// 1.4.1: a link told from the words around it by colour alone needs 3:1 against
+// them, and a coral dark enough to read on the body is 2.72:1 from the text ink.
+test('a coral link inside a guide paragraph is underlined', () => {
+	const page = readFileSync(resolve(__dirname, '../routes/learn/[slug]/+page.svelte'), 'utf-8');
+	const rule = leafRules(page).find((r) => r.selector === '.prose :global(a)');
+	assert.match(rule?.body ?? '', /text-decoration:\s*underline/);
+});
+
+// The indigo the app wore before the coral. A literal does not follow the accent
+// when it moves, so three tints kept it under coral words and marks.
+test('nothing is tinted with the indigo the accent used to be', () => {
+	const retired = /rgba?\(\s*79\s*,\s*70\s*,\s*229\b/;
+	const hits = styledSources().filter(({ source }) => retired.test(source)).map(({ path }) => path);
+	assert.deepEqual(hits, [], 'tint with --color-primary-light');
+});
+
+test('a primary glyph clears 3:1 on the primary tint, over the card and the page', () => {
+	for (const { label, marker } of THEMES) {
+		const primary = resolveToken(marker, 'color-primary');
+		for (const surface of ['color-surface', 'color-bg-secondary']) {
+			const ground = mixOverHex(primary, tintShare(marker, 'color-primary-light'), resolveToken(marker, surface));
+			const ratio = contrastRatio(primary, ground);
+			assert.ok(ratio >= AA_NON_TEXT, `${ratio.toFixed(3)}:1 over --${surface} in ${label}`);
+		}
+	}
+});
+
+test('coral text stays in the accent hue', () => {
+	const light = resolveToken(':root {', 'color-primary-text');
+	const gap = Math.abs(hueAngle(light) - hueAngle(resolveToken(':root {', 'color-primary')));
+	assert.ok(gap < 5, `--color-primary-text is ${gap.toFixed(1)} deg off --color-primary`);
+	for (const { marker } of THEMES.slice(1)) {
+		assert.equal(resolveToken(marker, 'color-primary-text'), resolveToken(marker, 'color-primary'));
+	}
+});
+
 // The run-social chips (kudos, reactions, comment likes) mark the viewer's own
 // with a 12% primary tint over `transparent`. The chip sits on the run page's
 // section (--color-bg) and on the share view's card (--color-surface), so every
@@ -2143,7 +2515,7 @@ test('only the glyph of a given social chip is painted primary', () => {
 	// hover rule did, at higher specificity than `.given` — puts the label
 	// back on the tint at the failing ratio.
 	for (const rule of leafRules(socialStyle)) {
-		if (!/(?<![\w-])color:\s*var\(\s*--color-primary\s*\)/.test(rule.body)) continue;
+		if (!/(?<![\w-])color:\s*var\(\s*--color-primary(?:-text)?\s*\)/.test(rule.body)) continue;
 		for (const sel of rule.selector.split(',').map((s) => s.trim())) {
 			const chip = SOCIAL_CHIPS.find((c) => sel.includes(`.${c}`));
 			if (!chip) continue;

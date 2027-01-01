@@ -145,6 +145,12 @@ export const MAX_OP_HOLDERS = 3;
 export const REGISTERED = [
 	{
 		kind: 'ops',
+		key: 'apps/web/src/lib/explore/map_browse.ts:unreadParts|apps/web/src/routes/explore/+page.svelte:loadView',
+		reason:
+			'Not a shared helper. Both ask which map layers are on, and `includes` on the layer list is how that is spelled. `loadView` starts one fetch per layer for the map on screen; `unreadParts` fetches nothing and names which of the runner\'s own reads that failed would have shown, for the note (decisions § 3733).',
+	},
+	{
+		kind: 'ops',
 		key: 'apps/web/src/lib/coach/assist/context.ts:buildCoachAssistContext|apps/web/src/lib/coach/context.ts:loadPlanBlocks',
 		reason:
 			'Not a shared helper. Both read plan weeks from a starting week index and their workouts in date order, which is the plan schema\'s shape. `loadPlanBlocks` builds the AI Coach\'s season view: several plans, a lookback, a shared 20-week budget and a fallback to a finished plan\'s last weeks. The assistant reads one active plan\'s next 14 days, bounded above as well (`coachAssistWeekWindow`, at most three weeks), and gates each field on the athlete\'s per-link consent instead of the disclosure version.',

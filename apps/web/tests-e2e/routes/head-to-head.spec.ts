@@ -12,6 +12,7 @@ import {
 } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { openRouteActions } from '../fixtures/route-actions';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * The head-to-head share card (issue #1273 item 9, decisions § 2267): the
@@ -156,7 +157,7 @@ test.describe('head-to-head card', () => {
 			}),
 		);
 		await page.goto(`/runs/${runIds[0]}`);
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		const dialog = page.getByTestId('run-share-image-dialog');
 		await expect(dialog).toBeVisible({ timeout: 15_000 });
 		await dialog.getByTestId('share-style-versus').click();

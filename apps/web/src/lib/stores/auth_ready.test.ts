@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createReadyGate, isAuthSettled } from './auth_ready.js';
+import { createReadyGate, isAuthSettled, keepsSignIn } from './auth_ready.js';
 
 // ---------------------------------------------------------------------------
 // isAuthSettled — the terminal-state predicate
@@ -157,4 +157,13 @@ test('ready(): a quiet gap after progress still hits the timeout bound', async (
 	timers[1]();
 	await p;
 	assert.equal(resolved, true);
+});
+
+test('keepsSignIn: a stored sign-in, whole or in chunks, and nothing else', () => {
+	assert.equal(keepsSignIn('sb-127-auth-token=base64-abc'), true);
+	assert.equal(keepsSignIn('theme=dark; sb-127-auth-token.0=base64-abc; sb-127-auth-token.1=def'), true);
+	assert.equal(keepsSignIn(''), false);
+	assert.equal(keepsSignIn('theme=dark; consent=all'), false);
+	assert.equal(keepsSignIn('sb-127-auth-token='), false);
+	assert.equal(keepsSignIn('sb-127-auth-token-code-verifier=abc'), false);
 });

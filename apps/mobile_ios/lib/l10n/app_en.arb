@@ -2412,6 +2412,41 @@
   "@safetyDeclinedToast": {
     "description": "Toast after declining an incoming request"
   },
+  "safetyConfirmFailed": "Could not confirm the request. You are not this runner's safety contact yet. {error}",
+  "@safetyConfirmFailed": {
+    "description": "Banner when confirming an incoming request fails; the reader is not the safety contact yet. {error} is a full sentence",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "safetyDeclineFailed": "Could not decline the request. It is still open. {error}",
+  "@safetyDeclineFailed": {
+    "description": "Banner when declining an incoming request fails; the request is still open. {error} is a full sentence",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "safetyConfirmGone": "Nothing was confirmed. This request is no longer open. It was already answered, or the runner removed it.",
+  "@safetyConfirmGone": {
+    "description": "Banner after Confirm on an incoming request that is no longer pending and did not make the reader a contact"
+  },
+  "safetyRequestGone": "This request is no longer open. It was already answered, or the runner removed it.",
+  "@safetyRequestGone": {
+    "description": "Banner after Decline on an incoming request that is no longer pending"
+  },
+  "safetyAnswerUnread": "We couldn't tell whether that was saved. Check here again before you rely on it. {error}",
+  "@safetyAnswerUnread": {
+    "description": "Banner when an answer or a withdrawal failed and the page could not read back what the server holds. {error} is a full sentence",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "safetyUnknownRunner": "A Threkir runner",
   "@safetyUnknownRunner": {
     "description": "Fallback name when an incoming request's owner has no display name"
@@ -7570,6 +7605,90 @@
   "@activityTypeStroller": {
     "description": "The one activity_type vocabulary — running while pushing a stroller"
   },
+  "disciplineBmx": "BMX",
+  "@disciplineBmx": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (bmx)"
+  },
+  "disciplineCommute": "Commute",
+  "@disciplineCommute": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (commute)"
+  },
+  "disciplineCyclocross": "Cyclocross",
+  "@disciplineCyclocross": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (cyclocross)"
+  },
+  "disciplineDownhill": "Downhill",
+  "@disciplineDownhill": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (downhill)"
+  },
+  "disciplineEasyWalk": "Casual walk",
+  "@disciplineEasyWalk": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (easyWalk)"
+  },
+  "disciplineEbike": "E-bike",
+  "@disciplineEbike": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ebike)"
+  },
+  "disciplineGravel": "Gravel",
+  "@disciplineGravel": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (gravel)"
+  },
+  "disciplineHandcycle": "Handcycle",
+  "@disciplineHandcycle": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (handcycle)"
+  },
+  "disciplineIndoor": "Indoor",
+  "@disciplineIndoor": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (indoor)"
+  },
+  "disciplineMountain": "Mountain bike",
+  "@disciplineMountain": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (mountain)"
+  },
+  "disciplineObstacle": "Obstacle course",
+  "@disciplineObstacle": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (obstacle)"
+  },
+  "disciplineRecumbent": "Recumbent bike",
+  "@disciplineRecumbent": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (recumbent)"
+  },
+  "disciplineRucking": "Rucking",
+  "@disciplineRucking": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (rucking)"
+  },
+  "disciplineSpeedWalk": "Speed walk",
+  "@disciplineSpeedWalk": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (speedWalk)"
+  },
+  "disciplineSwimrun": "Swimrun",
+  "@disciplineSwimrun": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (swimrun)"
+  },
+  "disciplineTrack": "Track",
+  "@disciplineTrack": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (track)"
+  },
+  "disciplineTransition": "Transition",
+  "@disciplineTransition": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (transition)"
+  },
+  "disciplineTreadmill": "Treadmill",
+  "@disciplineTreadmill": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (treadmill)"
+  },
+  "disciplineUltra": "Ultra",
+  "@disciplineUltra": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ultra)"
+  },
+  "disciplineVirtual": "Virtual",
+  "@disciplineVirtual": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (virtual)"
+  },
+  "disciplineWheelchair": "Wheelchair",
+  "@disciplineWheelchair": {
+    "description": "Run page chip beside the activity: what the watch file called this kind of run, walk or ride (wheelchair)"
+  },
   "feedActivityAll": "All",
   "@feedActivityAll": {
     "description": "Feed activity filter chip — all activity types"
@@ -9065,7 +9184,7 @@
   "@clubDetailNextEvent": {
     "description": "Section label on the next-event card"
   },
-  "clubDetailGoingCount": "{count} going",
+  "clubDetailGoingCount": "{count, plural, one{{count} going} other{{count} going}}",
   "@clubDetailGoingCount": {
     "description": "Attendee count line on event cards",
     "placeholders": {
@@ -9115,6 +9234,10 @@
   "clubDetailShowRepliesUnknown": "Show replies",
   "@clubDetailShowRepliesUnknown": {
     "description": "Toggle to show a reply thread when the number of replies could not be read, so no number is shown"
+  },
+  "clubDetailRepliesLoadFailed": "Couldn't load the replies.",
+  "@clubDetailRepliesLoadFailed": {
+    "description": "Club page, a post's open thread: its replies could not be read. Web's clubHome.repliesLoadFailed without the error detail; a Retry button follows"
   },
   "clubDetailGoingUnread": "Couldn't check who's going.",
   "@clubDetailGoingUnread": {
@@ -9318,6 +9441,10 @@
   "eventLoadError": "Couldn't load this event. Tap retry to try again.",
   "@eventLoadError": {
     "description": "Error shown when loading the event fails"
+  },
+  "eventDateLoadError": "Couldn't load this date.",
+  "@eventDateLoadError": {
+    "description": "Banner on the event page when the picked date of a repeating event could not be read; the page goes back to the date it had, and the banner offers Retry. First sentence of web key clubEvent.instanceLoadError."
   },
   "eventTimeoutError": "Connection timed out. Check your network and try again.",
   "@eventTimeoutError": {
@@ -12703,6 +12830,10 @@
       }
     }
   },
+  "settingsAccountBackupShareFailed": "Your backup was made, but it couldn't be saved or shared. Keep the app open and try again.",
+  "@settingsAccountBackupShareFailed": {
+    "description": "Shown under a finished backup, above Try again, when the share sheet could not open. The file is held only while the app is open."
+  },
   "settingsAccountBackupPartial": "Export is partial — {count} of {total, plural, one{{total} run} other{{total} runs}}.",
   "@settingsAccountBackupPartial": {
     "description": "Banner shown after a server-built export that came back short of the account run history",
@@ -15187,7 +15318,7 @@
   "@devicesEditOverrides": {
     "description": "Popup-menu item to edit a device's overrides"
   },
-  "devicesEveryKeySet": "Every overridable key is already set; remove one before adding another.",
+  "devicesEveryKeySet": "Every setting is already on the list. Remove one before adding another.",
   "@devicesEveryKeySet": {
     "description": "Banner shown when no more override keys are available to add"
   },
@@ -15195,7 +15326,7 @@
   "@devicesOverridesSheetTitle": {
     "description": "Title of the overrides bottom sheet"
   },
-  "devicesOverridesSheetDesc": "These keys override the universal settings on this device only.",
+  "devicesOverridesSheetDesc": "These settings apply only on the device you picked.",
   "@devicesOverridesSheetDesc": {
     "description": "Description on the overrides bottom sheet"
   },
@@ -15207,7 +15338,7 @@
   "@devicesAddOverride": {
     "description": "Button to add a per-device override"
   },
-  "devicesPickKey": "Pick a key",
+  "devicesPickKey": "Pick a setting",
   "@devicesPickKey": {
     "description": "Title of the key-picker step in the add-override sheet"
   },
@@ -15230,6 +15361,15 @@
   "devicesAdd": "Add",
   "@devicesAdd": {
     "description": "Confirm button in the add-override sheet"
+  },
+  "devicesCuesOff": "{count} off",
+  "@devicesCuesOff": {
+    "description": "Per-device settings list: value of Spoken cues, how many of them are turned off",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "devicesKeyPreferredUnitLabel": "Preferred unit",
   "@devicesKeyPreferredUnitLabel": {
@@ -15271,7 +15411,7 @@
   "@devicesKeyVoiceFeedbackHint": {
     "description": "Override key hint: voice feedback"
   },
-  "devicesKeyVoiceIntervalLabel": "Voice feedback interval (km)",
+  "devicesKeyVoiceIntervalLabel": "Voice feedback interval",
   "@devicesKeyVoiceIntervalLabel": {
     "description": "Override key label: voice feedback interval"
   },
@@ -15654,7 +15794,7 @@
   "@prefsPageDisplay": {
     "description": "Title of the Units & display preferences page and its row on You"
   },
-  "prefsPageDisplaySummary": "Language, theme, distance and weight units, pace format, maps and the undo timer.",
+  "prefsPageDisplaySummary": "Language, theme, distance and weight units, maps and the undo timer.",
   "@prefsPageDisplaySummary": {
     "description": "What the Units & display page holds, under its row on You"
   },
@@ -19665,6 +19805,10 @@
   "@gymOlderLoadFailed": {
     "description": "Gym records, one exercise's history and a workout: the sets from before the newest hundred workouts could not be read. A Retry button follows."
   },
+  "gymExerciseLoadError": "Couldn't load this exercise's history.",
+  "@gymExerciseLoadError": {
+    "description": "One exercise's history page with nothing to show because the sets could not be read (web's gym.exercise.loadError); a Retry button follows"
+  },
   "gymWorkoutOpenFailed": "Couldn't open this workout. Check your connection and try again.",
   "@gymWorkoutOpenFailed": {
     "description": "One exercise's history: the tapped session is not on this phone and could not be read"
@@ -23148,6 +23292,10 @@
   "challengesLoadFailed": "Couldn't load challenges.",
   "@challengesLoadFailed": {
     "description": "Load failure banner"
+  },
+  "challengesDetailLoadFailed": "Couldn't load this challenge. It hasn't gone anywhere — check your connection and try again.",
+  "@challengesDetailLoadFailed": {
+    "description": "One challenge's page could not be read (web's challenges.detailLoadFailed); a Retry button follows"
   },
   "challengesProgressUnavailable": "Progress unavailable — open for your result",
   "@challengesProgressUnavailable": {
@@ -27692,7 +27840,7 @@
   "@audienceLevelPrivate": {
     "description": "Audience level: only the owner"
   },
-  "audienceLevelPrivateHint": "Nobody else can open it.",
+  "audienceLevelPrivateHint": "Nobody else can open it. Your coach, if you have one, can still open your runs.",
   "@audienceLevelPrivateHint": {
     "description": "Hint under the Only me level"
   },
@@ -35061,7 +35209,7 @@
   },
   "runCourseToStart": "{distance} to the start",
   "@runCourseToStart": {
-    "description": "The run screen's top chip while following a park course and not yet in its start box: the straight-line distance to the start line, formatted with its unit.",
+    "description": "The run screen's top chip while following a park course and not yet in its start box: the distance to the start line, formatted with its unit. It is what is left along the course's stored walk to the start when the runner is on or near that walk, else the straight line.",
     "placeholders": {
       "distance": {
         "type": "String"
@@ -35670,11 +35818,11 @@
   "@runDetailSaveAsRouteDescription": {
     "description": "Run menu row description under Save as route"
   },
-  "runDetailMakePublicDescription": "Others can see this run",
+  "runDetailMakePublicDescription": "Others will be able to see this run",
   "@runDetailMakePublicDescription": {
     "description": "Run menu row description under Make public"
   },
-  "runDetailMakePrivateDescription": "Only you can see this run",
+  "runDetailMakePrivateDescription": "Only you, and your coach if you have one, will be able to see this run",
   "@runDetailMakePrivateDescription": {
     "description": "Run menu row description under Make private"
   },
@@ -35768,7 +35916,11 @@
   },
   "collectionsFailed": "Couldn't load collections. Check your connection and try again.",
   "@collectionsFailed": {
-    "description": "Error state when the collections or a checklist could not be read"
+    "description": "Error state when the collections list could not be read"
+  },
+  "collectionsDetailFailed": "Couldn't load this collection. Check your connection and try again.",
+  "@collectionsDetailFailed": {
+    "description": "Error state on one collection's page when it could not be read"
   },
   "collectionsEmptyTitle": "No collections yet",
   "@collectionsEmptyTitle": {
@@ -36867,7 +37019,7 @@
   "@eventEditCategoryChangeTitle": {
     "description": "Club event edit form: title of the warning before an athletic event with race sessions or results becomes a class or social event. Web key eventEditor.categoryChangeTitle."
   },
-  "eventEditCategoryChangeWarning": "This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?",
+  "eventEditCategoryChangeWarning": "Any route, distance, target pace and race start settings are cleared. Race results recorded so far stay saved, but the page of a class or social event doesn't show them or the race controls. They show again if you change the type back. Continue?",
   "@eventEditCategoryChangeWarning": {
     "description": "Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning."
   },
@@ -38429,6 +38581,23 @@
   "routeBuilderLoopKeep": "Keep this loop",
   "@routeBuilderLoopKeep": {
     "description": "Tooltip of the close button on the route builder notice: keep the loop on the map and put the other choices away"
+  },
+  "routeBuilderCancelGenerating": "Cancel generating…",
+  "@routeBuilderCancelGenerating": {
+    "description": "Button under the route builder map while a loop is being generated; stops it"
+  },
+  "routeBuilderGenerateStopped": "Stopped, because you changed what you asked for. Generate again for a new route.",
+  "@routeBuilderGenerateStopped": {
+    "description": "Banner when the mode was changed while a loop was being generated"
+  },
+  "routeBuilderLoopFailed": "Couldn't make a {target} loop here. Check your connection. If it's fine, try a longer distance or start somewhere with more roads.",
+  "@routeBuilderLoopFailed": {
+    "description": "Banner when no loop could be generated; the earlier route stays on the map",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
   },
   "routeBuilderLoopMoveMap": "Move the map until its centre is where you want to start, then make a new loop.",
   "@routeBuilderLoopMoveMap": {

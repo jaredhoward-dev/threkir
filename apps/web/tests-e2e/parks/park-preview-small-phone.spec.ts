@@ -6,6 +6,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { openAtTextSize } from '../fixtures/large-text';
 import { expectStackOnVisibleMap } from '../fixtures/map-stack';
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * A small phone at large text: the park page's floating course card leaves
@@ -167,10 +168,7 @@ test.describe('park course preview on a small phone at large text', () => {
 				const preview = page.getByTestId('park-course-preview');
 				await expect(preview).toBeVisible();
 				await expectMapClearOfCard(page, what);
-				expect(
-					await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-					`${what}: the page is no wider than the screen`,
-				).toBeLessThanOrEqual(0);
+				await expectNoSidewaysScroll(page, what);
 				await page.getByTestId('park-overview-map-zoom-in').click();
 				await expect(page.getByTestId('park-overview-map-whole')).toBeAttached();
 				await expectStackOnVisibleMap(page, STACK, what);

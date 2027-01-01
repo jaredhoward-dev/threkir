@@ -54,7 +54,8 @@ class RootPage extends StatefulWidget {
        labels = const [],
        children = const [],
        titleActionsRoom = 0,
-       collapseTitle = null;
+       collapseTitle = null,
+       titleInStrip = false;
 
   const RootPage.tabbed({
     super.key,
@@ -65,6 +66,7 @@ class RootPage extends StatefulWidget {
     this.actions = const [],
     this.titleActionsRoom = 2 * kMinInteractiveDimension,
     this.collapseTitle,
+    this.titleInStrip = false,
   }) : body = null;
 
   /// The bottom-nav label of this destination, said in full in the header.
@@ -98,6 +100,13 @@ class RootPage extends StatefulWidget {
   /// moves when a map asks for the room (decisions § 2610).
   final ValueListenable<bool>? collapseTitle;
 
+  /// On a hub, true on a screen too short for a title row above the strip (a
+  /// phone on its side): the strip is then the page's one bar, with the
+  /// [actions] at its end. The title is not drawn, since the selected
+  /// destination in the shell's bar says the same word, and a screen reader
+  /// hears it as the strip's heading.
+  final bool titleInStrip;
+
   @override
   State<RootPage> createState() => _RootPageState();
 }
@@ -106,6 +115,10 @@ class _RootPageState extends State<RootPage> {
   /// Where the pinned header ends: the tab strip on a hub, the top of the
   /// body otherwise.
   final _edge = GlobalKey();
+
+  /// Carries the actions' state between the title row and the strip as the
+  /// phone turns.
+  final _actions = GlobalKey();
 
   /// Whether the compact bar is showing, as the header last laid out.
   final _barShown = ValueNotifier(false);
@@ -126,6 +139,10 @@ class _RootPageState extends State<RootPage> {
     if (oldWidget.collapseTitle != widget.collapseTitle) {
       oldWidget.collapseTitle?.removeListener(_onCollapseTitle);
       widget.collapseTitle?.addListener(_onCollapseTitle);
+      _onCollapseTitle();
+    }
+    if (oldWidget.titleInStrip && !widget.titleInStrip) {
+      _barShown.value = false;
       _onCollapseTitle();
     }
   }
@@ -167,7 +184,12 @@ class _RootPageState extends State<RootPage> {
     final barTheme = theme.appBarTheme;
     final controller = widget.controller;
     final title = widget.title;
-    final actions = widget.actions;
+    final inStrip = widget.titleInStrip;
+    final actions = Row(
+      key: _actions,
+      mainAxisSize: MainAxisSize.min,
+      children: widget.actions,
+    );
     final restColor = _barColor(theme, scrolled: false);
     final barColor = _barColor(theme, scrolled: true);
     final toolbarHeight = barTheme.toolbarHeight ?? kToolbarHeight;
@@ -214,7 +236,7 @@ class _RootPageState extends State<RootPage> {
         systemOverlayStyle: overlay,
         title: PageBarTitle(title),
       ),
-      actions: Row(mainAxisSize: MainAxisSize.min, children: actions),
+      actions: inStrip ? const SizedBox.shrink() : actions,
     );
 
     final Widget nestedBody;
@@ -231,7 +253,37 @@ class _RootPageState extends State<RootPage> {
         children: [
           KeyedSubtree(
             key: _edge,
-            child: AppTabBar(controller: controller, labels: widget.labels),
+            // semantics-children: the page's name over its own tabs and
+            // actions, which are still read one by one.
+            child: Semantics(
+              container: inStrip,
+              explicitChildNodes: inStrip,
+              header: inStrip ? true : null,
+              label: inStrip ? title : null,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AppTabBar(
+                        controller: controller, labels: widget.labels),
+                  ),
+                  if (inStrip)
+                    Container(
+                      height: AppTabBar.height,
+                      // The strip's own line, carried on under the actions; in
+                      // the foreground, where it takes none of their 48 dp.
+                      foregroundDecoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: theme.tabBarTheme.dividerColor ??
+                                theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                      ),
+                      child: actions,
+                    ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             // The key keeps the strip's page apart from the header's scroll
@@ -266,7 +318,7 @@ class _RootPageState extends State<RootPage> {
                   builder: (context, shown, _) => AnimatedContainer(
                     duration: motionDuration(context, AppMotion.brief),
                     height: MediaQuery.paddingOf(context).top,
-                    color: shown ? barColor : restColor,
+                    color: shown && !inStrip ? barColor : restColor,
                   ),
                 ),
                 Expanded(
@@ -277,7 +329,8 @@ class _RootPageState extends State<RootPage> {
                       headerKey: _edge,
                       child: NestedScrollView(
                         controller: _outer,
-                        headerSliverBuilder: (context, _) => [header],
+                        headerSliverBuilder: (context, _) =>
+                            [if (!inStrip) header],
                         body: nestedBody,
                       ),
                     ),

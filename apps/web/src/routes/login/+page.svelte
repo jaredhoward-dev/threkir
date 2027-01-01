@@ -722,7 +722,7 @@
 		letter-spacing: 0.12em;
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		border-radius: var(--radius-pill);
 		padding: 0.3rem 0.75rem;
@@ -1006,7 +1006,7 @@
 	.link-btn {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		cursor: pointer;
 		font-size: inherit;

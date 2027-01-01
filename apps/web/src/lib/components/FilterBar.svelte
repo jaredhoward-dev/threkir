@@ -311,7 +311,7 @@
 	}
 	.fb-toggle.active {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.fb-toggle .material-symbols.filled {
 		font-variation-settings: 'FILL' 1;
@@ -322,7 +322,7 @@
 	}
 	.fb-filters.active {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.fb-filters .material-symbols {
 		font-size: 1.25rem;
@@ -362,7 +362,7 @@
 	.fb-chip.active {
 		border-color: var(--color-primary);
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	.removable .material-symbols {

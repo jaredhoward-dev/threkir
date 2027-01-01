@@ -1,6 +1,12 @@
 import 'package:core_models/core_models.dart' show EventRow;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn, wrappingChoiceChip;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        FieldColumn,
+        FieldPair,
+        NamedField,
+        PromptedField,
+        wrappingChoiceChip;
 
 import '../event_park_course_picker.dart'
     show isParkCourseNotLiveError, parkCourseIdForSave;
@@ -589,6 +595,11 @@ class _EventFormState extends State<_EventForm> {
     // An edit leaves the recurrence, the price and the class's plan or
     // routine alone: each has its own write path, as on web.
     final editing = widget.existing != null;
+    final duration = TextField(
+      controller: _durationMin,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(labelText: l10n.eventFormDurationLabel),
+    );
     return FullScreenFormBody(
       save: EditorSave(
         label: editing ? l10n.eventEditSave : l10n.eventFormCreate,
@@ -690,48 +701,38 @@ class _EventFormState extends State<_EventForm> {
                       _starts, localeToTag(Localizations.localeOf(context)))),
                 ),
               ),
-              TextField(
-                controller: _description,
-                maxLines: 3,
-                buildCounter: charLimitCounter(
-                    _description, columnLength('events.description')),
-                decoration: InputDecoration(
-                  labelText: l10n.eventFormDescriptionLabel,
+              NamedField(
+                label: l10n.eventFormDescriptionLabel,
+                builder: (decoration) => TextField(
+                  controller: _description,
+                  maxLines: 3,
+                  buildCounter: charLimitCounter(
+                      _description, columnLength('events.description')),
+                  decoration: decoration,
                 ),
               ),
-              TextField(
-                controller: _meetLabel,
-                buildCounter: charLimitCounter(_meetLabel, 120),
-                decoration: InputDecoration(
-                  labelText: l10n.eventFormMeetLabel,
-                  hintText: l10n.eventFormMeetHint,
+              NamedField(
+                label: l10n.eventFormMeetLabel,
+                decoration: InputDecoration(hintText: l10n.eventFormMeetHint),
+                builder: (decoration) => TextField(
+                  controller: _meetLabel,
+                  buildCounter: charLimitCounter(_meetLabel, 120),
+                  decoration: decoration,
                 ),
               ),
-              Row(
-                children: [
-                  if (athletic) ...[
-                    Expanded(
-                      child: TextField(
-                        controller: _distanceKm,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: l10n.eventFormDistanceLabel,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: TextField(
-                      controller: _durationMin,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: l10n.eventFormDurationLabel,
-                      ),
+              if (athletic)
+                FieldPair(
+                  first: TextField(
+                    controller: _distanceKm,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: l10n.eventFormDistanceLabel,
                     ),
                   ),
-                ],
-              ),
+                  second: duration,
+                )
+              else
+                duration,
               if (athletic) ...[
                 const SizedBox(height: 8),
                 EventParkCoursePicker(
@@ -751,6 +752,7 @@ class _EventFormState extends State<_EventForm> {
                 decoration: InputDecoration(
                   labelText: l10n.eventFormCapacity,
                   helperText: l10n.eventFormCapacityHint,
+                  helperMaxLines: 10,
                   errorText: _capacityError,
                 ),
                 onChanged: (_) {
@@ -898,21 +900,23 @@ class _EventFormState extends State<_EventForm> {
                     ),
                   ],
                 ),
-                TextField(
-                  key: const Key('event-form-sales-close'),
-                  controller: _salesClose,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: l10n.eventFormSalesClose,
-                    helperText: l10n.eventFormSalesCloseHint,
-                    helperMaxLines: 2,
-                    errorText: _salesCloseError,
+                PromptedField(
+                  prompt: l10n.eventFormSalesClose,
+                  field: TextField(
+                    key: const Key('event-form-sales-close'),
+                    controller: _salesClose,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      helperText: l10n.eventFormSalesCloseHint,
+                      helperMaxLines: 2,
+                      errorText: _salesCloseError,
+                    ),
+                    onChanged: (_) {
+                      if (_salesCloseError != null) {
+                        setState(() => _salesCloseError = null);
+                      }
+                    },
                   ),
-                  onChanged: (_) {
-                    if (_salesCloseError != null) {
-                      setState(() => _salesCloseError = null);
-                    }
-                  },
                 ),
                 DropdownButtonFormField<String>(
                   key: const Key('event-form-refund-policy'),

@@ -13,6 +13,7 @@ import {
 } from '../fixtures/simulate';
 import { shareChoosingPublic } from '../fixtures/share';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { runAction } from '../fixtures/run-actions.ts';
 
 /**
  * Run-LEVEL visibility (public / private) propagation across surfaces.
@@ -237,7 +238,7 @@ test.describe('run visibility (public/private) propagation across surfaces', () 
 				await expect(chip).toBeVisible({ timeout: 10_000 });
 				await expect(chip).toContainText('Private');
 				// Share on a private run asks who can see it; Public opens the make-public confirm.
-				await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+				await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 				const dialog = page.getByTestId('share-confirm-dialog');
 				await expect(dialog).toBeVisible({ timeout: 10_000 });
 				await dialog.getByRole('button', { name: 'Make public & copy link' }).click();

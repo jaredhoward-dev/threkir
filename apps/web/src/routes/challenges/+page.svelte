@@ -372,7 +372,7 @@
 		padding: 0.15rem 0.55rem;
 		border-radius: 999px;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.badge .material-symbols {
 		font-size: 0.95rem;
@@ -396,7 +396,7 @@
 		padding: 0.05rem 0.45rem;
 		border-radius: 999px;
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.78rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;

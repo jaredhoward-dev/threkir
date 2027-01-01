@@ -4,6 +4,7 @@ import { seedFood, withEater } from '../fixtures/eater';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { expectIconButtonsClearTheBar } from '../fixtures/tap-targets';
 import type { SagaUser } from '../fixtures/saga-users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 const test = withEater(base);
 
@@ -233,9 +234,7 @@ test.describe('/nutrition — accessibility', () => {
 			// Two day steps, four adds, two menus, two foods, a meal, a recipe
 			// and the two water buttons.
 			await expectIconButtonsClearTheBar(main, { minCount: 14 });
-			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-			).toBeLessThanOrEqual(0);
+			await expectNoSidewaysScroll(page, `/nutrition at ${width}px`);
 			// Text running out of its own column lands under the button beside it.
 			const cut = await main.evaluate((el) => {
 				const edge = el.getBoundingClientRect().right;

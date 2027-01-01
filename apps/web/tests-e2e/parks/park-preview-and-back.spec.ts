@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { skipToMain } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -271,6 +272,44 @@ test.describe('park preview and back', () => {
 		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}\\?course=5k$`));
 		await page.getByTestId('park-back').click();
 		await page.waitForURL('**/races?show=courses');
+	});
+
+	for (const order of ['before', 'after'] as const) {
+		test(`one press of the park back link leaves, with the skip link used ${order} a preview opened`, async ({ page }) => {
+			await page.goto('/races?show=courses');
+			await page.getByTestId('park-card').filter({ hasText: PARK_NAME }).click({ timeout: 15_000 });
+			await page.waitForURL(`**${PARK_PATH}`);
+			const tap = page.getByTestId('park-course-card').first().locator('button.lc-tap');
+			await expect(tap).toBeVisible({ timeout: 15_000 });
+			if (order === 'before') await skipToMain(page);
+			await tap.click();
+			await expect(page.getByTestId('park-course-preview').locator(':focus')).toBeVisible();
+			if (order === 'after') await skipToMain(page);
+			await page.getByTestId('park-back').click();
+			await page.waitForURL('**/races?show=courses');
+		});
+	}
+
+	test('the preview closes on one press after the skip link', async ({ page }) => {
+		await page.goto(PARK_PATH);
+		await page.getByTestId('park-course-card').first().locator('button.lc-tap').click({ timeout: 15_000 });
+		const preview = page.getByTestId('park-course-preview');
+		await expect(preview.locator(':focus')).toBeVisible();
+		await skipToMain(page);
+		await page.getByTestId('park-course-preview-close').click();
+		await expect(preview).toHaveCount(0);
+		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}$`));
+	});
+
+	test("one press of a course page's back link returns to its park after the skip link", async ({ page }) => {
+		await page.goto(PARK_PATH);
+		await page.getByTestId('park-course-card').first().locator('button.lc-tap').click({ timeout: 15_000 });
+		await page.getByTestId('park-course-preview-open').click();
+		await page.waitForURL(`**${PARK_PATH}/5k`);
+		await expect(page.getByTestId('park-course-back')).toHaveAccessibleName(PARK_NAME, { timeout: 15_000 });
+		await skipToMain(page);
+		await page.getByTestId('park-course-back').click();
+		await page.waitForURL(`**${PARK_PATH}?course=5k`);
 	});
 
 	test('on a wide screen the courses and the map start on one line, the preview under the map', async ({ page }) => {

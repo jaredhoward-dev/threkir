@@ -1834,6 +1834,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get safetyDeclinedToast => '依頼を辞退しました。';
 
   @override
+  String safetyConfirmFailed(String error) {
+    return '依頼を承認できませんでした。まだこのランナーの緊急連絡先にはなっていません。$error';
+  }
+
+  @override
+  String safetyDeclineFailed(String error) {
+    return '依頼を辞退できませんでした。依頼はまだ残っています。$error';
+  }
+
+  @override
+  String get safetyConfirmGone =>
+      '承認されませんでした。この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。';
+
+  @override
+  String get safetyRequestGone => 'この依頼はもう残っていません。すでに回答済みか、相手が取り消しました。';
+
+  @override
+  String safetyAnswerUnread(String error) {
+    return '保存されたかどうかわかりませんでした。保存されたものと思わず、一度開き直して現在の状態を見てください。$error';
+  }
+
+  @override
   String get safetyUnknownRunner => 'Threkir のランナー';
 
   @override
@@ -2425,10 +2447,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runLiveShareStop => '共有を停止';
 
   @override
-  String get runLiveShareExpectedReturn => '指定時刻までに未帰還';
+  String get runLiveShareExpectedReturn => '戻り時刻アラート';
 
   @override
-  String get runExpectedReturnTitle => '指定時刻までに未帰還';
+  String get runExpectedReturnTitle => '戻り時刻アラート';
 
   @override
   String get runExpectedReturnIntro =>
@@ -2456,28 +2478,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runExpectedReturnBy(String time) {
-    return '$timeまでに帰還';
+    return '$timeまでに戻る';
   }
 
   @override
   String runExpectedReturnActive(String time) {
-    return '$timeに通知を設定済みです。';
+    return '$timeのアラートを設定済みです。';
   }
 
   @override
-  String get runExpectedReturnClear => '通知を解除';
+  String get runExpectedReturnClear => 'アラートを解除';
 
   @override
-  String get runExpectedReturnSetToast => '帰還時刻の通知を設定しました。';
+  String get runExpectedReturnSetToast => '戻り時刻アラートを設定しました。';
 
   @override
-  String get runExpectedReturnClearedToast => '帰還時刻の通知を解除しました。';
+  String get runExpectedReturnClearedToast => '戻り時刻アラートを解除しました。';
 
   @override
-  String get runExpectedReturnFailed => '帰還時刻の通知を更新できませんでした。';
+  String get runExpectedReturnFailed => '戻り時刻アラートを更新できませんでした。';
 
   @override
-  String get runExpectedReturnUnavailable => 'サーバーに接続できず、帰還時刻の通知を設定できません。';
+  String get runExpectedReturnUnavailable => 'サーバーに接続できず、戻り時刻アラートを設定できません。';
 
   @override
   String get runLiveShareStopped => 'ライブ共有を停止しました';
@@ -5537,6 +5559,69 @@ class AppLocalizationsJa extends AppLocalizations {
   String get activityTypeStroller => 'ベビーカー';
 
   @override
+  String get disciplineBmx => 'BMX';
+
+  @override
+  String get disciplineCommute => '通勤';
+
+  @override
+  String get disciplineCyclocross => 'シクロクロス';
+
+  @override
+  String get disciplineDownhill => 'ダウンヒル';
+
+  @override
+  String get disciplineEasyWalk => '散歩';
+
+  @override
+  String get disciplineEbike => '電動アシスト自転車';
+
+  @override
+  String get disciplineGravel => 'グラベル';
+
+  @override
+  String get disciplineHandcycle => 'ハンドサイクル';
+
+  @override
+  String get disciplineIndoor => '屋内';
+
+  @override
+  String get disciplineMountain => 'マウンテンバイク';
+
+  @override
+  String get disciplineObstacle => '障害物コース';
+
+  @override
+  String get disciplineRecumbent => 'リカンベント';
+
+  @override
+  String get disciplineRucking => '加重ウォーク';
+
+  @override
+  String get disciplineSpeedWalk => '速歩き';
+
+  @override
+  String get disciplineSwimrun => 'スイムラン';
+
+  @override
+  String get disciplineTrack => 'トラック';
+
+  @override
+  String get disciplineTransition => 'トランジション';
+
+  @override
+  String get disciplineTreadmill => 'トレッドミル';
+
+  @override
+  String get disciplineUltra => 'ウルトラ';
+
+  @override
+  String get disciplineVirtual => 'バーチャル';
+
+  @override
+  String get disciplineWheelchair => '車いす';
+
+  @override
   String get feedActivityAll => 'すべて';
 
   @override
@@ -6550,7 +6635,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailGoingCount(int count) {
-    return '$count人参加';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count人が参加',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6580,6 +6670,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clubDetailShowRepliesUnknown => '返信を表示';
+
+  @override
+  String get clubDetailRepliesLoadFailed => '返信を読み込めませんでした。';
 
   @override
   String get clubDetailGoingUnread => '参加者を確認できませんでした。';
@@ -6722,6 +6815,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventLoadError => 'このイベントを読み込めませんでした。再試行してください。';
+
+  @override
+  String get eventDateLoadError => 'この日付を読み込めませんでした。';
 
   @override
   String get eventTimeoutError => '接続がタイムアウトしました。ネットワークを確認して再試行してください。';
@@ -8064,7 +8160,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailDriftOverFlag(int pct) {
-    return '今週はここまで、計画より$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
+    return '今週はここまで、プランより$pct%多く走っています — 疲労を溜めないよう、楽な日は控えめに。';
   }
 
   @override
@@ -8194,7 +8290,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planDetailReplanOnTrack => '計画は順調です — 調整は不要です。';
+  String get planDetailReplanOnTrack => 'プランは順調です — 調整は不要です。';
 
   @override
   String get planDetailReplanRunsUnavailable =>
@@ -8803,7 +8899,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachSuggestPlanOnTrack => '目標タイムに向けて順調ですか？';
 
   @override
-  String get coachSuggestPlanLongRun => '今週のロングランはなぜ大切なの？';
+  String get coachSuggestPlanLongRun => '今週のロング走はなぜ大切なの？';
 
   @override
   String get coachSuggestPlanToday => '今日のワークアウトでは何に集中すべき？';
@@ -9113,6 +9209,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String settingsAccountBackupFailed(Object error) {
     return 'バックアップに失敗しました：$error';
   }
+
+  @override
+  String get settingsAccountBackupShareFailed =>
+      'バックアップは作成されましたが、保存も共有もできませんでした。アプリを開いたまま、もう一度お試しください。';
 
   @override
   String settingsAccountBackupPartial(int count, int total) {
@@ -10903,14 +11003,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesEditOverrides => 'オーバーライドを編集…';
 
   @override
-  String get devicesEveryKeySet =>
-      'オーバーライド可能なキーはすべて設定済みです。別のキーを追加する前に1つ削除してください。';
+  String get devicesEveryKeySet => 'すべての設定がすでにリストにあります。別の設定を追加する前に1つ削除してください。';
 
   @override
   String get devicesOverridesSheetTitle => 'デバイスごとのオーバーライド';
 
   @override
-  String get devicesOverridesSheetDesc => 'これらのキーは、このデバイスでのみ共通設定を上書きします。';
+  String get devicesOverridesSheetDesc => 'これらの設定は、選んだデバイスだけに適用されます。';
 
   @override
   String get devicesNoOverrides => 'このデバイスにオーバーライドはありません。';
@@ -10919,7 +11018,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesAddOverride => 'オーバーライドを追加';
 
   @override
-  String get devicesPickKey => 'キーを選択';
+  String get devicesPickKey => '設定を選択';
 
   @override
   String get devicesEnterWholeNumber => '整数を入力してください。';
@@ -10935,6 +11034,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get devicesAdd => '追加';
+
+  @override
+  String devicesCuesOff(int count) {
+    return '$count件オフ';
+  }
 
   @override
   String get devicesKeyPreferredUnitLabel => '優先する単位';
@@ -10967,7 +11071,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesKeyVoiceFeedbackHint => 'ラン中にペース・距離のアナウンスを読み上げます。';
 
   @override
-  String get devicesKeyVoiceIntervalLabel => '音声フィードバックの間隔（km）';
+  String get devicesKeyVoiceIntervalLabel => '音声フィードバックの間隔';
 
   @override
   String get devicesKeyVoiceIntervalHint => '読み上げアナウンスの間隔。';
@@ -11264,7 +11368,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsPageDisplay => '単位と表示';
 
   @override
-  String get prefsPageDisplaySummary => '言語、テーマ、距離と体重の単位、ペースの表示形式、地図、元に戻せる時間。';
+  String get prefsPageDisplaySummary => '言語、テーマ、距離と体重の単位、地図、元に戻せる時間。';
 
   @override
   String get prefsPageRecording => '記録と音声';
@@ -14149,6 +14253,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymOlderLoadFailed => '以前のトレーニングを読み込めなかったため、記録は表示していません。';
 
   @override
+  String get gymExerciseLoadError => 'この種目の履歴を読み込めませんでした。';
+
+  @override
   String get gymWorkoutOpenFailed => 'このトレーニングを開けませんでした。接続を確認して、もう一度お試しください。';
 
   @override
@@ -16907,6 +17014,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get challengesLoadFailed => 'チャレンジを読み込めませんでした。';
 
   @override
+  String get challengesDetailLoadFailed =>
+      'このチャレンジを読み込めませんでした。なくなったわけではありません。接続を確認してもう一度お試しください。';
+
+  @override
   String get challengesProgressUnavailable => '進捗を表示できません。開いて結果を確認してください';
 
   @override
@@ -17423,7 +17534,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String racesMatchPrompt(String name) {
-    return 'これは$nameでしたか？公式結果をインポートします。';
+    return 'これは$nameでしたか？公式結果をインポートしましょう。';
   }
 
   @override
@@ -17489,7 +17600,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '全体ではなくあなたの結果だけをインポートするため、ゼッケン番号を入力してください。';
 
   @override
-  String get racesPasteResultHint => 'レースの結果ページから完走の詳細を入力してください。';
+  String get racesPasteResultHint => 'レースの結果ページから完走情報を入力してください。';
 
   @override
   String get racesSave => '保存';
@@ -20397,7 +20508,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audienceLevelPrivate => '自分のみ';
 
   @override
-  String get audienceLevelPrivateHint => '他の人は開けません。';
+  String get audienceLevelPrivateHint =>
+      '他の人は開けません。コーチがいる場合、コーチはあなたのランを引き続き開けます。';
 
   @override
   String get audienceLevelFollowers => 'フォロワー';
@@ -25629,7 +25741,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreNearestSegment => '最も近いセグメント';
 
   @override
-  String get exploreBuildRouteHere => 'ここでルートを作る';
+  String get exploreBuildRouteHere => 'ここでルートを作成';
 
   @override
   String get exploreMapZoomIn => '拡大';
@@ -25929,7 +26041,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailMakePublicDescription => '他の人がこのランを見られるようにする';
 
   @override
-  String get runDetailMakePrivateDescription => 'このランを自分だけが見られるようにする';
+  String get runDetailMakePrivateDescription => 'このランを自分とコーチ（いる場合）だけが見られるようにする';
 
   @override
   String get runDetailRecalculateDistanceDescription => 'GPSの軌跡から測り直す';
@@ -26001,6 +26113,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsFailed => 'コレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
+  String get collectionsDetailFailed =>
+      'このコレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
 
   @override
   String get collectionsEmptyTitle => 'コレクションはまだありません';
@@ -26759,7 +26875,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeWarning =>
-      'このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？';
+      'ルート、距離、目標ペース、レース開始の設定は消去されます。記録済みのレース結果は保存されたままですが、クラスやソーシャルのイベントページには、結果もレース管理も表示されません。種類を元に戻すと、再び表示されます。続行しますか？';
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';
@@ -27860,6 +27976,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeBuilderLoopKeep => 'このループのままにする';
+
+  @override
+  String get routeBuilderCancelGenerating => '生成をキャンセル…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      '条件が変更されたため、生成を中止しました。新しいルートを作るには、もう一度生成してください。';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'ここでは $target のループを生成できませんでした。接続を確認してください。接続に問題がなければ、もっと長い距離を試すか、開始地点を道路の多いエリアに移動してください。';
+  }
 
   @override
   String get routeBuilderLoopMoveMap =>

@@ -2,6 +2,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/gen/app_localizations.dart';
+import 'run_discipline.dart';
 
 /// The one `runs.activity_type` vocabulary on mobile — the Dart mirror of
 /// web's `runs/activity_type.svelte.ts#activityTypeLabel`.
@@ -35,6 +36,35 @@ String activityTypeLabel(AppLocalizations l10n, ActivityType type) {
 /// `run`, matching the column default and `ActivityType.fromName`.
 String activityTypeLabelFor(AppLocalizations l10n, String? raw) =>
     activityTypeLabel(l10n, ActivityType.fromName(raw));
+
+/// The word beside the activity for what the watch file called the run.
+String disciplineLabel(AppLocalizations l10n, Discipline discipline) =>
+    switch (discipline) {
+      Discipline.bmx => l10n.disciplineBmx,
+      Discipline.commute => l10n.disciplineCommute,
+      Discipline.cyclocross => l10n.disciplineCyclocross,
+      Discipline.downhill => l10n.disciplineDownhill,
+      Discipline.easyWalk => l10n.disciplineEasyWalk,
+      Discipline.ebike => l10n.disciplineEbike,
+      Discipline.gravel => l10n.disciplineGravel,
+      Discipline.handcycle => l10n.disciplineHandcycle,
+      Discipline.indoor => l10n.disciplineIndoor,
+      Discipline.mixed => l10n.routesSurfaceMixed,
+      Discipline.mountain => l10n.disciplineMountain,
+      Discipline.obstacle => l10n.disciplineObstacle,
+      Discipline.recumbent => l10n.disciplineRecumbent,
+      Discipline.road => l10n.routesSurfaceRoad,
+      Discipline.rucking => l10n.disciplineRucking,
+      Discipline.speedWalk => l10n.disciplineSpeedWalk,
+      Discipline.swimrun => l10n.disciplineSwimrun,
+      Discipline.track => l10n.disciplineTrack,
+      Discipline.trail => l10n.routesSurfaceTrail,
+      Discipline.transition => l10n.disciplineTransition,
+      Discipline.treadmill => l10n.disciplineTreadmill,
+      Discipline.ultra => l10n.disciplineUltra,
+      Discipline.virtual => l10n.disciplineVirtual,
+      Discipline.wheelchair => l10n.disciplineWheelchair,
+    };
 
 /// The Material icon per value.
 ///

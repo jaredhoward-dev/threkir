@@ -76,7 +76,9 @@
               "Only once Threkir switches it on: log a gym workout or follow-along session you tell it about, and remove one it logged if you have not changed it since.",
               "Only once Threkir switches it on, and only if you have given health-data consent: save a body weight you tell it.",
               "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume or rename a plan; add or change a race and its goal time; and add shoes and bikes.",
-              "Only once Threkir switches it on, and only if you have given health-data consent: add water, log one of your saved meals or recipes, and create a nutrition plan."
+              "Only once Threkir switches it on, and only if you have given health-data consent: add water you tell it you drank, and change or remove water it added in the last 30 days. This does not let it change water you added yourself.",
+              "Only once Threkir switches it on, and only if you have given health-data consent: log one of your saved meals or recipes. This does not let it change the saved meal or recipe itself.",
+              "Only once Threkir switches it on, and only if you have given health-data consent: create a nutrition plan if you are not following one. It cannot change or remove a nutrition plan."
             ]
           }
         ]
@@ -3633,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Runs from a Strava archive arrive private, and you can change that on each run. Other imports follow your default run privacy, so check it before a big import if you don't want years of runs to appear publicly at once. See [[guide:your-data-and-privacy|Your data and privacy]]."
+            "text": "Runs from a Strava or Garmin export, Health Connect or Apple Health arrive private, and you can change that on each run. Runs from a connected Strava account follow your default run privacy, but never come in more visible than they are on Strava. See [[guide:your-data-and-privacy|Your data and privacy]]."
           }
         ]
       }

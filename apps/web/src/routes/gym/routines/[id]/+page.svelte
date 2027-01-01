@@ -176,7 +176,7 @@
 		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="load-error" role="alert" data-testid="routine-load-error">
-			<p>{t('gym.routine.loadError')}</p>
+			<p>{t('gym.routine.detailLoadError')}</p>
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="routine-load-error"] button', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if !detail}
@@ -401,7 +401,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2xs);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 	}
 	.public-badge .material-symbols {
@@ -411,7 +411,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2xs);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.9rem;
 		margin: 0 0 var(--space-lg);
 	}
@@ -458,7 +458,7 @@
 		font-size: 0.85rem;
 	}
 	.chip-superset {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 	.chip-progression {

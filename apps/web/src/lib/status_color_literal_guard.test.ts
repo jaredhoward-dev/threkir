@@ -452,10 +452,41 @@ test('app.css pairs a --color-primary fill with --color-on-primary, not a litera
 	assert.deepEqual(
 		offenders,
 		[],
-		'--color-primary is a dark teal in light and a light coral in dark, so an ink ' +
+		'--color-primary is a deep coral in light and a light coral in dark, so an ink ' +
 			'declared on it must be --color-on-primary rather than a frozen value ' +
 			`(white reads 2.081:1 on the coral). Offending rules:\n  ${offenders.join('\n  ')}`,
 	);
+});
+
+// The same frozen white in a component's own style, by file. White on the dark
+// theme's coral is 2.47:1. The rule reads
+// --color-on-primary instead.
+
+function frozenOnPrimary(source: string): number {
+	const style = [...maskComments(source).matchAll(/<style[^>]*>([\s\S]*?)<\/style(?=[\s/>])[^>]*>/g)]
+		.map((m) => m[1])
+		.join('\n');
+	return [...style.matchAll(/\{([^{}]*)\}/g)].filter(
+		([, body]) =>
+			/background(?:-color)?\s*:\s*var\(--color-primary\)\s*(?:;|$)/.test(body) &&
+			/(?<![-\w])color\s*:\s*(?:white|#fff(?:fff)?)\b/i.test(body),
+	).length;
+}
+
+test('no new component pairs a --color-primary fill with a frozen white', () => {
+	const found: Record<string, number> = {};
+	for (const path of walkFiles(SRC_ROOT, /\.svelte$/)) {
+		const n = frozenOnPrimary(readFileSync(path, 'utf-8'));
+		if (n > 0) found[relative(SRC_ROOT, path).split(sep).join('/')] = n;
+	}
+	assert.deepEqual(
+		found,
+		{},
+		'Use color: var(--color-on-primary) on a --color-primary fill.',
+	);
+	const rule = (ink: string) => `<style>.a { background: var(--color-primary); color: ${ink}; }</style>`;
+	assert.equal(frozenOnPrimary(rule('white')), 1);
+	assert.equal(frozenOnPrimary(rule('var(--color-on-primary)')), 0);
 });
 
 // ---------------------------------------------------------------------------
@@ -554,10 +585,9 @@ const REGISTER: Record<string, Record<string, [number, LiteralRole]>> = {
 	'lib/components/RunSegmentEfforts.svelte': {
 		'94A3B8': [1, 'data'], '1A1722': [1, 'data'], B45309: [1, 'data'],
 	},
-	// Four per-stat-card accent bars, 2px and text-free: chart series
-	// separated by hue.
+	// Three of the four per-stat-card accent bars, 3px and text-free: chart
+	// series separated by hue. The first is --brand-violet.
 	'lib/components/PeriodSummary.svelte': {
-		'4F46E5': [1, 'gradient-stop'], '7C3AED': [1, 'gradient-stop'],
 		'10B981': [1, 'gradient-stop'], '06B6D4': [1, 'gradient-stop'],
 		F97316: [1, 'gradient-stop'], F59E0B: [1, 'gradient-stop'],
 		EC4899: [1, 'gradient-stop'], EF4444: [1, 'gradient-stop'],

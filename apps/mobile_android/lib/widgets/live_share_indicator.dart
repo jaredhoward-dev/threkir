@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, SheetScaffold;
 
@@ -18,6 +20,37 @@ class LiveShareIndicator extends StatelessWidget {
   final VoidCallback onTap;
   const LiveShareIndicator({super.key, required this.onTap});
 
+  /// Ceiling on the label's text scale: past it the indicator and the cut-off
+  /// card do not both fit a small phone.
+  static const double maxTextScale = 2;
+
+  /// The room the indicator takes at the reader's text size.
+  static Size sizeOf(BuildContext context) {
+    final line = TextPainter(
+      text: TextSpan(
+          text: AppLocalizations.of(context).runLiveShareActive,
+          style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+              .merge(_labelStyle)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: maxTextScale),
+    )..layout();
+    final text = line.size;
+    line.dispose();
+    return Size(
+        _sidePadding * 2 + _dotSize + _dotGap + text.width + _glyphGap + _glyphSize,
+        _padding * 2 + math.max(_glyphSize, text.height));
+  }
+
+  static const _labelStyle =
+      TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4);
+  static const double _padding = 8;
+  static const double _sidePadding = 12;
+  static const double _dotSize = 8;
+  static const double _dotGap = 6;
+  static const double _glyphGap = 4;
+  static const double _glyphSize = 14;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -33,7 +66,8 @@ class LiveShareIndicator extends StatelessWidget {
           button: true,
           label: l10n.runLiveShareActiveSemantics,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+                horizontal: _sidePadding, vertical: _padding),
             decoration: BoxDecoration(
               color: theme.colorScheme.surface.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(20),
@@ -43,24 +77,22 @@ class LiveShareIndicator extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 8,
-                  height: 8,
+                  width: _dotSize,
+                  height: _dotSize,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: liveColor,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: _dotGap),
                 Text(
                   l10n.runLiveShareActive,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: liveColor,
-                    letterSpacing: 0.4,
-                  ),
+                  style: _labelStyle.copyWith(color: liveColor),
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: maxTextScale),
                 ),
-                const SizedBox(width: 4),
-                Icon(Icons.podcasts, size: 14, color: liveColor),
+                const SizedBox(width: _glyphGap),
+                Icon(Icons.podcasts, size: _glyphSize, color: liveColor),
               ],
             ),
           ),

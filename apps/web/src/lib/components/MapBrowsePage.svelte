@@ -323,7 +323,7 @@
 		padding-inline-start: var(--space-xs);
 		font-size: 0.8rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;

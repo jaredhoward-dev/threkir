@@ -131,6 +131,26 @@ export function parseFacets(params: Pick<URLSearchParams, 'get'>): MapFacets {
 	};
 }
 
+/** A read of the runner's own on the map: their heat, their ticks, a list only
+ *  they can see, and which routes they saved. */
+export type OwnRead = 'heat' | 'ticks' | 'view' | 'routes';
+
+/** The unread ones that what is switched on would show, in the order the note
+ *  names them. */
+export function unreadParts(
+	on: readonly MapLayerId[],
+	heat: MapFacets['heat'],
+	unread: ReadonlySet<OwnRead>,
+): OwnRead[] {
+	const shown: Record<OwnRead, boolean> = {
+		heat: on.includes('heat') && heat === 'mine',
+		ticks: on.includes('parks'),
+		view: on.includes('routes'),
+		routes: on.includes('routes'),
+	};
+	return (Object.keys(shown) as OwnRead[]).filter((part) => shown[part] && unread.has(part));
+}
+
 /** The list's orders. Nearest is to the map's centre, so it needs no
  *  location grant. */
 export const BROWSE_SORTS: readonly ExploreSort[] = ['nearest', 'most_run', 'name'];

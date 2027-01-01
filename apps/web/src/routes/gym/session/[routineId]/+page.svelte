@@ -270,7 +270,7 @@
 		<!-- Said in the live region above. -->
 	{:else if loadError !== null}
 		<div class="not-found" role="alert" data-testid="session-load-error">
-			<p>{t('gym.routine.loadError')}</p>
+			<p>{t('gym.routine.detailLoadError')}</p>
 			<button class="btn btn-outline" onclick={handsFocus(load, AFTER_LOAD)}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if !routine}
@@ -326,20 +326,9 @@
 		text-decoration: none;
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.not-found {
 		color: var(--color-text-secondary);
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
 	}
 </style>

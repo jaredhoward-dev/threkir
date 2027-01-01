@@ -53,6 +53,7 @@ import '../metrics.dart';
 import '../missing_object.dart';
 import '../restored_items.dart';
 import '../run_deletion.dart';
+import '../run_discipline.dart';
 import '../deleted_items.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
@@ -390,6 +391,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   bool? _isPublic;
   bool _followersOnly = false;
   int _shareCount = 0;
+  bool _sharesFailed = false;
+
+  /// Whether the read of who else may open the run has answered, either way.
+  /// Until it has, [_afterPrivate] is not known, so no control offers to make
+  /// the run private.
+  bool _audienceRead = false;
+  int _visibilityLoads = 0;
 
   /// Whether audience sharing is live (decisions § 1874). When it is, the
   /// visibility chip opens the "Who can see this" sheet instead of flipping
@@ -399,30 +407,62 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _loadVisibility() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    final load = ++_visibilityLoads;
+    bool current() => load == _visibilityLoads;
+    if (_audienceRead) setState(() => _audienceRead = false);
+    final ({bool isPublic, bool followersOnly})? cols;
     try {
-      final cols = await api.fetchAudienceColumns(ShareableKind.run, run.id);
-      if (!mounted) return;
-      setState(() {
-        _isPublic = cols?.isPublic ?? false;
-        _followersOnly = cols?.followersOnly ?? false;
-      });
+      cols = await api
+          .fetchAudienceColumns(ShareableKind.run, run.id)
+          .timeout(kBackendLoadTimeout);
     } catch (e) {
       debugPrint('run visibility fetch failed: $e');
+      if (mounted && current()) {
+        setState(() {
+          _sharesFailed = true;
+          _audienceRead = true;
+        });
+      }
       return;
     }
-    final audienceOn = await api.audienceSharingEnabled();
-    var shareCount = 0;
-    if (audienceOn) {
-      try {
-        shareCount = (await api.fetchShares(ShareableKind.run, run.id)).length;
-      } catch (e) {
-        debugPrint('run shares fetch failed: $e');
-      }
+    if (!mounted || !current()) return;
+    final isPublic = cols?.isPublic ?? false;
+    final followersOnly = cols?.followersOnly ?? false;
+    final before = _isPublic;
+    // A run that is not public may still be shared, so it waits for the rest.
+    if (isPublic) {
+      setState(() {
+        _isPublic = true;
+        _followersOnly = followersOnly;
+      });
     }
-    if (!mounted) return;
+    bool? audienceOn;
+    var shareCount = 0;
+    var sharesFailed = false;
+    try {
+      audienceOn =
+          await api.audienceSharingEnabled().timeout(kBackendLoadTimeout);
+      sharesFailed = audienceOn == null;
+      if (audienceOn == true) {
+        shareCount = (await api
+                .fetchShares(ShareableKind.run, run.id)
+                .timeout(kBackendLoadTimeout))
+            .length;
+      }
+    } catch (e) {
+      sharesFailed = true;
+      debugPrint('run shares fetch failed: $e');
+    }
+    if (!mounted || !current()) return;
     setState(() {
-      _audienceOn = audienceOn;
+      if (!isPublic && _isPublic == before) {
+        _isPublic = false;
+        _followersOnly = followersOnly;
+      }
+      _audienceOn = audienceOn != false;
       _shareCount = shareCount;
+      _sharesFailed = sharesFailed;
+      _audienceRead = true;
     });
   }
 
@@ -433,6 +473,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           followersOnly: _followersOnly,
           shareCount: _shareCount,
         );
+
+  /// Named people could still open a run that reads as private.
+  bool get _audienceUnknown =>
+      _sharesFailed && _visibility == AudienceLevel.private;
+
+  /// What a public run is once it stops being public, or null when that is
+  /// plainly private. Only an answer once [_audienceRead].
+  String? _afterPrivate(AppLocalizations l10n) => _sharesFailed
+      ? l10n.audienceLoadFailed
+      : _shareCount > 0
+          ? l10n.audienceLevelSpecificHint
+          : null;
 
   /// The personal records this run set, for the PR card. L4: a failed read
   /// leaves the PR card unoffered and nothing else.
@@ -1593,8 +1645,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           AppBarAction(
             icon: const Icon(Icons.lock_outline),
             label: l10n.runDetailMakePrivate,
-            description: l10n.runDetailMakePrivateDescription,
-            onPressed: _visibilityBusy ? null : _makePrivate,
+            description: _audienceRead
+                ? _afterPrivate(l10n) ?? l10n.runDetailMakePrivateDescription
+                : l10n.commonLoading,
+            onPressed:
+                _visibilityBusy || !_audienceRead ? null : _makePrivate,
           ),
         if (_canRecomputeDistance)
           AppBarAction(
@@ -1978,14 +2033,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                 ),
               ),
             ),
-            if (_disciplineLabel != null) ...[
+            if (_discipline case final discipline?) ...[
               const SizedBox(width: 8),
               Icon(Icons.terrain, size: 16, color: theme.colorScheme.outline),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  _disciplineLabel!,
-                  overflow: TextOverflow.ellipsis,
+                  disciplineLabel(l10n, discipline),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -2216,7 +2270,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           timesRefresh: _parkCourseClaims,
           linkRefresh: _courseLinkChecks,
           onChangeActivityType: _changeActivityType,
-          isPrivate: _visibility == AudienceLevel.private,
+          isPrivate:
+              _visibility == AudienceLevel.private && !_audienceUnknown,
           boardPromptDismissed: widget.preferences.boardPromptDismissed(run.id),
           onMakePublic: _makePublicFromControl,
           onDismissBoardPrompt: _dismissBoardPrompt,
@@ -2365,14 +2420,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     return raw.trim();
   }
 
-  // Garmin FIT discipline (sub_sport) — trail / treadmill / track / road —
-  // capitalised for a header chip beside the activity type. Null when the
-  // import carried no informative sub_sport.
-  String? get _disciplineLabel {
-    final raw = run.metadata?[MetadataKeys.subSport];
-    if (raw is! String || raw.isEmpty) return null;
-    return raw[0].toUpperCase() + raw.substring(1);
-  }
+  /// What the imported watch file called this run (trail, treadmill, track),
+  /// shown beside the activity type.
+  Discipline? get _discipline =>
+      runDiscipline(run.metadata?[MetadataKeys.subSport]);
 
   // Garmin Running Dynamics off an imported FIT session — only the
   // sub-fields the watch recorded are present.
@@ -3687,21 +3738,26 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       AudienceLevel.public => l10n.runDetailVisibilityPublic,
       AudienceLevel.followers => l10n.runDetailVisibilityFollowers,
       AudienceLevel.specific => l10n.runDetailVisibilityShared,
-      AudienceLevel.private => l10n.runDetailVisibilityPrivate,
+      AudienceLevel.private => _audienceUnknown
+          ? l10n.audienceTitle
+          : l10n.runDetailVisibilityPrivate,
     };
     final icon = switch (level) {
       AudienceLevel.public => Icons.public,
       AudienceLevel.followers => Icons.group,
       AudienceLevel.specific => Icons.person_add_alt,
-      AudienceLevel.private => Icons.lock_outline,
+      AudienceLevel.private =>
+        _audienceUnknown ? Icons.group : Icons.lock_outline,
     };
-    final semantics = _audienceOn
-        ? l10n.runDetailVisibilityAudienceSemantics(label)
-        : isPublic
-            ? l10n.runDetailVisibilityPublicSemantics
-            : l10n.runDetailVisibilityPrivateSemantics;
+    final semantics = !_audienceRead
+        ? '$label, ${l10n.commonLoading}'
+        : _audienceOn
+            ? l10n.runDetailVisibilityAudienceSemantics(label)
+            : isPublic
+                ? l10n.runDetailVisibilityPublicSemantics
+                : l10n.runDetailVisibilityPrivateSemantics;
     final fg = isPublic
-        ? theme.colorScheme.primary
+        ? AppSemanticColors.ofTheme(theme).primaryText
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
@@ -3709,6 +3765,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         alignment: AlignmentDirectional.centerStart,
         child: Semantics(
           button: true,
+          enabled: !_visibilityBusy && _audienceRead,
           label: semantics,
           excludeSemantics: true,
           child: wrappingActionChip(
@@ -3717,7 +3774,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             label: label,
             trailing: Icon(Icons.expand_more, size: 18, color: fg),
             labelStyle: theme.textTheme.labelLarge?.copyWith(color: fg),
-            onPressed: _visibilityBusy ? null : _changeVisibility,
+            onPressed:
+                _visibilityBusy || !_audienceRead ? null : _changeVisibility,
           ),
         ),
       ),
@@ -3824,7 +3882,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _shareRunLinkOnce(ApiClient api) async {
     final link = audienceLinkUrl(ShareableKind.run, run.id);
-    if (await api.audienceSharingEnabled()) {
+    if (await api.audienceSharingEnabled() != false) {
       if (!mounted) return;
       final choice = await showAudienceSheet(
         context,
@@ -3846,9 +3904,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         debugPrint('run visibility fetch failed: $e');
       }
       if (!mounted) return;
-      if (mounted && _isPublic != alreadyPublic) {
-        setState(() => _isPublic = alreadyPublic);
-      }
+      // With audience sharing off nobody is named.
+      setState(() {
+        _isPublic = alreadyPublic;
+        _shareCount = 0;
+        _sharesFailed = false;
+        _audienceRead = true;
+      });
       if (alreadyPublic) {
         await shareTextFrom(context, text: link, subject: _title);
         return;
@@ -4062,6 +4124,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _makePrivate() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null || _visibilityBusy) return;
+    if (!_audienceRead) return;
     // Busy from the confirm until the write settles, so a second tap on the
     // chip or the menu cannot open a second confirm (issue #1374 FS-13).
     _visibilityBusy = true;
@@ -4082,7 +4145,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         key: const ValueKey('make-private-confirm-dialog'),
         scrollable: true,
         title: Text(l10n.runDetailMakePrivateTitle),
-        content: Text(l10n.runDetailMakePrivateBody),
+        content: Text(
+          _sharesFailed
+              ? '${l10n.runDetailMakePrivateBody} ${l10n.audienceLoadFailed}'
+              : _afterPrivate(l10n) ?? l10n.runDetailMakePrivateBody,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -4109,7 +4176,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
     if (!mounted) return;
     setState(() => _isPublic = false);
-    showTopBanner(context, AppLocalizations.of(context).runDetailMadePrivate);
+    showTopBanner(
+        context,
+        _afterPrivate(l10n) == null
+            ? l10n.runDetailMadePrivate
+            : l10n.audienceUpdated);
   }
 
   /// Returns true when the user confirms making this run public. The
@@ -4123,7 +4194,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final body = intersectsZone
         ? l10n.runDetailMakePublicBodyZone
         : hasZones
-            ? l10n.runDetailMakePublicBodyHasZones
+            ? _awaitsTrack
+                ? [
+                    if (_trackFetchFailed) l10n.routeDetailLineLoadFailed,
+                    l10n.audienceClipNote,
+                  ].join(' ')
+                : l10n.runDetailMakePublicBodyHasZones
             : l10n.runDetailMakePublicBodyNoZones;
     final ok = await showDialog<bool>(
       context: context,
@@ -4152,7 +4228,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// image out unclipped and told the make-public confirm the track entered
   /// no zone, whenever the settings bag had not loaded yet. Signed out there
   /// is no account and so no zone. Signed in, the bag is loaded first when
-  /// sign-in never loaded it; a failure to load it is null.
+  /// sign-in never loaded it, and read again when it was loaded with nothing
+  /// from the server or a saved copy of its answer (a first start offline);
+  /// still not known after that is null.
   ///
   /// [fromServer] re-reads the bags first and treats a fetch that fell back
   /// to the cache as unknown: the make-public confirm must see a zone added
@@ -4163,12 +4241,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (api == null || api.userId == null) return const [];
     final sync = widget.settingsSync;
     if (sync == null) return null;
-    final SettingsService svc;
+    SettingsService svc;
     try {
       svc = fromServer
           ? await sync.reloadedService()
           : sync.service ?? await sync.loadedService();
       if (fromServer && !svc.isServerHydrated) return null;
+      if (!fromServer && !svc.isUniversalKnown(privacyZonesKey)) {
+        svc = await sync.reloadedService().timeout(kBackendLoadTimeout);
+      }
+      if (!svc.isUniversalKnown(privacyZonesKey)) return null;
     } catch (e) {
       debugPrint('run_detail: privacy zones unknown — $e');
       return null;

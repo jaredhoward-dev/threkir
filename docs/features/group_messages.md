@@ -60,7 +60,7 @@ The participant row gains a lifecycle: `membership_state` is `invited`, `active`
 - An existing group is not broken up. The blocker is offered Leave beside the confirmation of the block.
 - Alternatives: a block hides the whole group from the blocker (rejected: one difficult member would cost the blocker every running group they share); a block removes the blocked person from groups the blocker owns (rejected: it leaks the block to the whole group and lets a block become a moderation tool).
 
-**Mute, archive, delete for me, mark unread.** Per participant, as today, through the existing RPCs, which gain the group branch. Mute in a group suppresses the `message` notification for that participant only.
+**Mute, archive, delete for me, mark unread.** Per participant, as today, through the existing RPCs, which gain the group branch. Mute in a group suppresses the `message` notification for that participant only. On the phone, a group thread opened from outside the inbox reads whether the group is muted; until it has, the menu leaves Mute out, and if the read failed it offers Retry in its place.
 
 **Unread count and read receipts.** Groups cannot use the per-message `read_at` (there is no single recipient). The unread count is messages newer than `conversation_participants.last_read_at`, written by a new `mark_conversation_read(conversation, through message)`. **No read receipts in groups (recommended):** an "N seen" or per-member list tells every member each other member's reading habits. Alternative: "Seen by N" for members whose `dm_read_receipts` is on, deferred to a later decision (D6).
 

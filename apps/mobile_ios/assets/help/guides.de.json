@@ -70,13 +70,15 @@
             "items": [
               "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.",
               "Dein Ernährungstagebuch, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.",
-              "Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coachs geht zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
+              "Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder überspringen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coachs geht zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
               "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
               "Deine Gym-Routinen: neue anlegen und die wieder löschen, die sie selbst angelegt hat.",
               "Erst wenn Threkir es freischaltet: ein Krafttraining oder eine Mitmach-Einheit eintragen, von der du ihr erzählst, und einen Eintrag entfernen, den sie selbst angelegt hat, wenn du ihn seitdem nicht geändert hast.",
               "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: ein Körpergewicht speichern, das du ihr nennst.",
               "Erst wenn Threkir es freischaltet: ein geplantes Workout als erledigt oder nicht erledigt markieren; einen Plan pausieren, fortsetzen oder umbenennen; ein Rennen mit seiner Zielzeit hinzufügen oder ändern; und Schuhe und Räder hinzufügen.",
-              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Wasser eintragen, eine gespeicherte Mahlzeit oder ein Rezept protokollieren und einen Ernährungsplan anlegen."
+              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Wasser eintragen, von dem du ihr erzählst, und Wasser ändern oder löschen, das sie in den letzten 30 Tagen eingetragen hat. Wasser, das du selbst eingetragen hast, kann sie damit nicht ändern.",
+              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: eine gespeicherte Mahlzeit oder ein Rezept protokollieren. Die gespeicherte Mahlzeit oder das Rezept selbst kann sie damit nicht ändern.",
+              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: einen Ernährungsplan anlegen, wenn du gerade keinem folgst. Einen Ernährungsplan ändern oder entfernen kann sie nicht."
             ]
           }
         ]
@@ -3261,7 +3263,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Mit KI anpassen macht aus einer Bitte wie *leg meinen langen Lauf auf Samstag* oder *mach nächste Woche leichter* Änderungen an einem gespeicherten Plan. Es kann ein Training auf einen anderen Tag derselben Woche verschieben, zwei Tage tauschen, eine Woche etwas hoch- oder herunterskalieren, eine Woche zur Erholungswoche machen oder ein Training auslassen."
+            "text": "Mit KI anpassen macht aus einer Bitte wie *leg meinen langen Lauf auf Samstag* oder *mach nächste Woche leichter* Änderungen an einem gespeicherten Plan. Es kann ein Training auf einen anderen Tag derselben Woche verschieben, zwei Tage tauschen, eine Woche etwas hoch- oder herunterskalieren, eine Woche zur Erholungswoche machen oder ein Training überspringen."
           },
           {
             "type": "p",
@@ -3283,7 +3285,7 @@
               "Öffne deinen Plan im Web und wähle **Plan anpassen**.",
               "Wähle **Mit KI anpassen**.",
               "Schreib, was geändert werden soll, und wähle dann **Änderungen vorschlagen**.",
-              "Lies die **Vorgeschlagene Änderungen**: jedes Training, das verschoben, ausgelassen oder erleichtert wird, und jedes geänderte Wochenziel, jeweils vorher und nachher.",
+              "Prüfe die Liste **Vorgeschlagene Änderungen**: jedes Training, das verschoben, übersprungen oder erleichtert wird, und jedes geänderte Wochenziel, jeweils vorher und nachher.",
               "Wähle **KI-Vorschläge übernehmen**, um sie zu speichern. Bis dahin hat sich an deinem Plan nichts geändert; wähle **Abbrechen**, um ihn so zu lassen."
             ]
           }
@@ -3633,7 +3635,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Läufe aus einem Strava-Archiv sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Andere Importe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
+            "text": "Läufe aus einem Strava- oder Garmin-Export, aus Health Connect oder aus Apple Health sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Läufe aus einem verbundenen Strava-Konto folgen deinem Standard-Datenschutz für Läufe, werden aber nie mit einer größeren Sichtbarkeit importiert, als sie auf Strava haben. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
           }
         ]
       }
@@ -4591,7 +4593,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Wenn du die Woche lieber so hättest, wie sie war, wähle dort, wo die Änderung angezeigt wird, die ursprüngliche Woche. Deine Einheiten gehen auf die Tage und Distanzen zurück, die sie vorher hatten, außer denen, die du schon gelaufen bist, ausgelassen oder seitdem geändert hast oder deren Tag vorbei ist."
+            "text": "Wenn du die Woche lieber so hättest, wie sie war, wähle dort, wo die Änderung angezeigt wird, die ursprüngliche Woche. Deine Einheiten gehen auf die Tage und Distanzen zurück, die sie vorher hatten, außer denen, die du schon gelaufen bist, übersprungen oder seitdem geändert hast oder deren Tag vorbei ist."
           },
           {
             "type": "p",

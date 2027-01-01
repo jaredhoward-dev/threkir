@@ -789,7 +789,7 @@
 		margin-bottom: var(--space-sm);
 	}
 
-	.feature:nth-child(1) .feature-eyebrow { color: var(--color-primary); }
+	.feature:nth-child(1) .feature-eyebrow { color: var(--color-primary-text); }
 	.feature:nth-child(2) .feature-eyebrow { color: var(--color-success-text); }
 	.feature:nth-child(3) .feature-eyebrow { color: var(--color-secondary-text); }
 	.feature:nth-child(4) .feature-eyebrow { color: var(--color-accent-cyan-text); }

@@ -264,7 +264,7 @@
 					</dl>
 				</div>
 				<div class="actions">
-					<button class="btn-primary btn-sm" type="button" onclick={handsFocus(checkNow, '#club-verification-title')} aria-disabled={busy} aria-busy={busy} data-testid="club-verification-check">
+					<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(checkNow, '#club-verification-title')} aria-disabled={busy} aria-busy={busy} data-testid="club-verification-check">
 						{busy ? m('clubVerification.checking') : m('clubVerification.checkNow')}
 					</button>
 				</div>
@@ -334,7 +334,7 @@
 					<p class="error" role="alert">{formError}</p>
 				{/if}
 				<div class="actions">
-					<button class="btn-primary btn-sm" type="submit" aria-disabled={busy} data-testid="club-verification-submit">
+					<button class="btn-secondary btn-sm" type="submit" aria-disabled={busy} data-testid="club-verification-submit">
 						{busy ? m('clubVerification.submitting') : m('clubVerification.submit')}
 					</button>
 				</div>

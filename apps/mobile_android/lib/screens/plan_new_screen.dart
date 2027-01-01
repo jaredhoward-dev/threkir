@@ -2112,7 +2112,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
             child: Text(
               '#${w.weekIndex + 1}',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.primary,
+                color: AppSemanticColors.ofTheme(theme).primaryText,
               ),
             ),
           ),

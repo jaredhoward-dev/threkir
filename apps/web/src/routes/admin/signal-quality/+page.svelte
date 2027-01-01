@@ -14,6 +14,7 @@
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
+	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { adminEffortHref } from '#lib/parks/admin_effort_link.ts';
 	import {
 		SIGNAL_FLAGS,
@@ -294,7 +295,7 @@
 							<li data-testid="signal-quality-run" data-run={run.run_id}>
 								<div class="run-head">
 									<span class="run-when">{dateTime(run.started_at)}</span>
-									<span class="muted">{run.activity_type ?? ''} · {km(run.distance_m)}</span>
+									<span class="muted">{activityTypeLabel(run.activity_type)} · {km(run.distance_m)}</span>
 									{#each run.flags as f (f)}
 										<span class="chip">{flagLabel(f)}</span>
 									{/each}

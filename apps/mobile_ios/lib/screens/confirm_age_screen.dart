@@ -2,7 +2,11 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserProfileRow;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show EditorPage, EditorSave;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppSemanticColors,
+        EditorPage,
+        EditorSave;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -101,7 +105,7 @@ class _ConfirmAgeScreenState extends State<ConfirmAgeScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final linkStyle = TextStyle(
-      color: theme.colorScheme.primary,
+      color: AppSemanticColors.ofTheme(theme).primaryText,
       decoration: TextDecoration.underline,
     );
     // The gate cannot be dismissed, but Back must not do nothing: it says

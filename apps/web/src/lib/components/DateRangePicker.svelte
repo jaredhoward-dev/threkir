@@ -574,10 +574,26 @@
 		background: var(--color-surface);
 	}
 
-	:global(.range-body) {
+	:global(.modal-body):global(.range-body) {
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
 		padding: 10px 12px;
+	}
+
+	/* On a small or short screen the month would be squeezed to nothing between
+	   the rows around it, so the dialog scrolls instead of the month. */
+	@media (max-width: 17rem), (max-height: 20rem) {
+		.range-picker {
+			flex: none;
+			max-height: none;
+		}
+		.month-pane {
+			flex: none;
+			overflow-y: visible;
+		}
+		.jumper-group {
+			flex-basis: auto;
+		}
 	}
 </style>

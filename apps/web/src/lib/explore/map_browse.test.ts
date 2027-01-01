@@ -29,6 +29,7 @@ import {
 	sortBrowseItems,
 	withLayer,
 	type MapLayerId,
+	unreadParts,
 } from './map_browse.ts';
 
 const LABELS: Record<MapLayerId, string> = {
@@ -95,6 +96,18 @@ test('parseFacets reads every facet and ignores unknown values', () => {
 		clubs: true,
 	});
 	assert.deepEqual(parseFacets(new URLSearchParams('distance=far&surface=lava&route_lens=secret&heat=all&clubs=yes')), ANY_FACETS);
+});
+
+test('unreadParts names every read that failed, and only those on the map', () => {
+	const all = new Set(['heat', 'ticks', 'routes'] as const);
+	assert.deepEqual(unreadParts(['parks', 'heat'], 'mine', all), ['heat', 'ticks']);
+	assert.deepEqual(unreadParts(['parks', 'heat'], 'popular', all), ['ticks']);
+	assert.deepEqual(unreadParts(['routes', 'parks'], 'mine', all), ['ticks', 'routes']);
+	assert.deepEqual(unreadParts(['routes', 'parks'], 'mine', new Set(['routes'])), ['routes']);
+	assert.deepEqual(unreadParts(['routes', 'parks'], 'mine', new Set(['view'])), ['view']);
+	assert.deepEqual(unreadParts(['parks', 'heat'], 'mine', new Set(['ticks'])), ['ticks']);
+	assert.deepEqual(unreadParts(['races', 'events', 'segments', 'heat'], 'popular', all), []);
+	assert.deepEqual(unreadParts(['parks'], 'mine', new Set()), []);
 });
 
 test('browseHref writes only what differs from the defaults and keeps other params', () => {

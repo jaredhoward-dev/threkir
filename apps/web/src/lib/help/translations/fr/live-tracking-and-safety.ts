@@ -22,7 +22,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Pendant le partage, un badge **En direct** s\'affiche sur l\'écran d\'enregistrement. Touchez-le pour **Repartager le lien**, **Arrêter le partage** ou définir une heure **Pas rentré à…**.',
+					text: 'Pendant le partage, un badge **En direct** s\'affiche sur l\'écran d\'enregistrement. Touchez-le pour **Repartager le lien**, **Arrêter le partage** ou définir une heure **Pas de retour à…**.',
 				},
 				{
 					type: 'p',
@@ -78,7 +78,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'**Alerte de retard** : choisissez une durée sous **Alerter les contacts après un silence de** sur le web, ou **Alerter après un silence de** dans l\'app. Si votre course en direct n\'envoie rien pendant cette durée, vos contacts confirmés reçoivent votre lien en direct par e-mail. L\'alerte reste sur **Désactivé** tant que vous n\'avez pas choisi de durée.',
-						'**Pas rentré à…** : pendant une course partagée en direct, touchez le badge **En direct** et choisissez l\'heure à laquelle vous pensez avoir terminé. Si la course est toujours en cours à ce moment-là, vos contacts sont alertés. L\'heure est conservée sur notre serveur : elle compte donc même si votre téléphone s\'éteint. Vous pouvez aussi la définir depuis votre propre page en direct sur le web.',
+						'**Pas de retour à…** : pendant une course partagée en direct, touchez le badge **En direct** et choisissez l\'heure à laquelle vous pensez avoir terminé. Si la course est toujours en cours à ce moment-là, vos contacts sont alertés. L\'heure est conservée sur notre serveur : elle compte donc même si votre téléphone s\'éteint. Vous pouvez aussi la définir depuis votre propre page en direct sur le web.',
 					],
 				},
 				{

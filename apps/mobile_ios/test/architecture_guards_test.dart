@@ -5839,8 +5839,7 @@ void main() {
           }
           // Four stacked choices scroll with the text, so they sit in the
           // content: there only a button's own colour counts.
-          if (RegExp(r'foregroundColor:[^,;]*colorScheme\.error')
-              .hasMatch(block)) {
+          if (block.contains('AppButtonStyles.danger')) {
             continue;
           }
           final tm =
@@ -5958,6 +5957,10 @@ void main() {
       // Explains what a feature is. Its only action is dismissal; nothing is
       // decided here and nothing can be lost by tapping it.
       'widgets/info_tip.dart::title': 1,
+      // The shell every destructive dialog is built with; its buttons are the
+      // caller's, and each caller is scanned on its own. Its constructor is the
+      // second match.
+      'widgets/destructive_alert_dialog.dart::(no title)': 2,
       // Picks one of a list. It has no buttons: an option is the answer, and
       // tapping outside changes nothing.
       'widgets/option_dialog.dart::title': 1,
@@ -6047,10 +6050,10 @@ void main() {
     test('confirmDestructive is the only destructive-dialog builder', () {
       final src =
           File('lib/widgets/confirm_destructive.dart').readAsStringSync();
-      // Cancel first, unstyled; the confirm second, carrying the error colour.
+      // Cancel first, in plain text; the confirm second, carrying the error colour.
       expect(
         src.indexOf('cancelLabel ?? l10n.commonCancel'),
-        lessThan(src.indexOf('colorScheme.error')),
+        lessThan(src.indexOf('AppButtonStyles.danger(')),
         reason: 'cancel must stay the first action so a reflex tap is safe',
       );
       expect(

@@ -32,9 +32,13 @@ Future<void> _pump(
   Widget Function(BuildContext, MapPanelLayout)? map,
   Widget? panel,
   Widget? cards,
+  Widget? leadCard,
+  Widget? otherCards,
   double beside = 0,
   double bottomClearance = 0,
   double? bandHeight,
+  double? guide,
+  double? held,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -49,7 +53,11 @@ Future<void> _pump(
       panel: panel,
       panelWidth: (_) => beside,
       cards: cards,
+      leadCard: leadCard,
+      otherCards: otherCards,
       bottomClearance: bottomClearance,
+      guideBottom: (_, _, _) => guide,
+      heldBottom: (_, _, _) => held,
       topBand: bandHeight == null
           ? null
           : (context, layout, onBottom) => Positioned(
@@ -108,6 +116,126 @@ void main() {
         400 - _bar - 28 - _credit - MapControlSeat.gap);
   });
 
+  testWidgets('with no panel the foot is the system bar and the host\'s '
+      'clearance', (tester) async {
+    await _pump(tester, bottomClearance: 28);
+    expect(_layout(tester).foot, _bar + 28);
+  });
+
+  testWidgets('cards taller than the room over the panel scroll under the '
+      'status bar instead of running off the top', (tester) async {
+    await _pump(tester,
+        panel: const SizedBox(key: ValueKey('panel'), height: 400),
+        cards: const Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(height: 300, child: Text('first')),
+          SizedBox(height: 60, child: Text('last')),
+        ]));
+    final cards =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    const credit = 640 - 400 - _credit - MapControlSeat.gap;
+    expect(cards.top, 24);
+    expect(cards.bottom, credit);
+    expect(_layout(tester).lift, credit - 24);
+    expect(tester.getRect(find.text('first')).top, 24);
+    await tester.drag(find.text('first'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('last')).bottom, lessThanOrEqualTo(credit));
+  });
+
+  testWidgets('where the cards do not fit, the lead card is whole without '
+      'scrolling and the panel gives way to it', (tester) async {
+    Future<void> pump(double panel) async {
+      await _pump(tester,
+          panel: SingleChildScrollView(
+              child: SizedBox(key: const ValueKey('panel'), height: panel)),
+          cards: const SizedBox(height: 300, child: Text('whole')),
+          leadCard: const SizedBox(height: 100, child: Text('lead')),
+          otherCards: const SizedBox(height: 60, child: Text('other')));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await pump(200);
+    expect(find.text('whole'), findsOneWidget);
+    expect(find.text('lead'), findsNothing);
+
+    await pump(600);
+    expect(find.text('whole'), findsNothing);
+    final cards =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    final lead = tester.getRect(find.text('lead'));
+    expect(lead.top, greaterThanOrEqualTo(24));
+    expect(lead.bottom, lessThanOrEqualTo(cards.bottom));
+    final panel =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-panel')));
+    expect(panel.top, 24 + 100 + 48 + 16 + _credit + MapControlSeat.gap);
+
+    await _pump(tester,
+        panel: const SingleChildScrollView(child: SizedBox(height: 600)),
+        cards: const SizedBox(height: 900),
+        leadCard: const SizedBox(height: 900));
+    await tester.pump();
+    await tester.pump();
+    expect(
+        tester
+            .getRect(find.byKey(const ValueKey('map-under-panel-panel')))
+            .height,
+        closeTo(640 * 0.55, 0.5),
+        reason: 'the panel keeps its share of the page');
+  });
+
+  testWidgets('the cards change form to stay under the guide edge, and take '
+      'the room where no form does', (tester) async {
+    Future<Rect> pump({double? guide, double? held, double lead = 100}) async {
+      await _pump(tester,
+          panel: const SizedBox(key: ValueKey('panel'), height: 300),
+          cards: const SizedBox(height: 180, child: Text('whole')),
+          leadCard: SizedBox(height: lead, child: const Text('lead')),
+          otherCards: const SizedBox(height: 60, child: Text('other')),
+          guide: guide,
+          held: held);
+      await tester.pump();
+      await tester.pump();
+      return tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    }
+
+    await pump();
+    expect(find.text('whole'), findsOneWidget);
+
+    final guided = await pump(guide: 170);
+    expect(find.text('whole'), findsNothing);
+    expect(guided.top, greaterThanOrEqualTo(170));
+    final lead = tester.getRect(find.text('lead'));
+    expect(lead.bottom, lessThanOrEqualTo(guided.bottom));
+
+    await pump(guide: 260);
+    expect(find.text('whole'), findsOneWidget,
+        reason: 'the lead card does not fit under it either');
+
+    final held = await pump(held: 260);
+    expect(held.top, greaterThanOrEqualTo(260));
+    expect(find.text('lead'), findsOneWidget,
+        reason: 'smaller, and never gone');
+    expect(find.text('whole'), findsNothing);
+  });
+
+  testWidgets('a tap beside a narrow card reaches the map', (tester) async {
+    var taps = 0;
+    await _pump(tester,
+        map: (_, _) => GestureDetector(
+            behavior: HitTestBehavior.opaque, onTap: () => taps++),
+        cards: const Center(
+            heightFactor: 1,
+            child: ColoredBox(
+                color: Colors.white, child: SizedBox(width: 80, height: 40))));
+    final cards =
+        tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    await tester.tapAt(cards.centerLeft + const Offset(8, 0));
+    expect(taps, 1);
+    await tester.tapAt(cards.center);
+    expect(taps, 1);
+  });
+
   testWidgets('a panel taller than the page leaves the map its credit and a '
       'row of controls', (tester) async {
     await _pump(tester,
@@ -128,7 +256,8 @@ void main() {
   testWidgets('one map element through every change of the parts over it, and '
       'no lift left behind by cards that went', (tester) async {
     await _pump(tester);
-    expect(_layout(tester).foot, 0, reason: 'no panel yet: the countdown');
+    expect(_layout(tester).foot, _bar,
+        reason: 'no panel yet, the countdown: the credit clears the bar');
     final state = tester.state(find.byType(_Map));
     await _pump(tester, panel: _panel, cards: _cards, bandHeight: 90);
     expect(_layout(tester).lift, 60);

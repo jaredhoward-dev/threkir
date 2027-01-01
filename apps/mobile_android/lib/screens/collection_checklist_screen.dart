@@ -129,12 +129,12 @@ class _CollectionChecklistScreenState extends State<CollectionChecklistScreen> {
         ],
         body: AsyncView<List<ChecklistUnit>>(
           loading: _loading,
-          error: _failed ? l10n.collectionsFailed : null,
+          error: _failed ? l10n.collectionsDetailFailed : null,
           data: _units,
           isEmpty: (u) => u.isEmpty,
           loadingState: LoadingState.list(label: l10n.collectionsLoading),
           errorBuilder: (_, _) => AppErrorState(
-            message: l10n.collectionsFailed,
+            message: l10n.collectionsDetailFailed,
             onRetry: _load,
           ),
           empty: EmptyState(

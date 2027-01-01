@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
+import { expectFilled, expectHeadingRowAboveMap, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 
 import { originOf } from '../fixtures/base-url';
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -359,7 +360,8 @@ test.describe('park course pages', () => {
 		await expect(page.getByTestId('park-course-route')).toHaveCount(0);
 		await expect(page.getByTestId('park-course-gpx')).toHaveClass(/btn-outline/);
 		await expect(page.getByTestId('park-course-ends-get-directions')).toHaveClass(/btn-primary/);
-		await expect(page.locator('.course-layout .btn-primary')).toHaveCount(1);
+		await expectFilled(page, [/Get directions to the start/], 'the course page');
+		await expectOnlyStackOverMap(page.getByTestId('run-map-controls'));
 
 		// No times on any board: an invitation, and nothing to switch between.
 		await expect(page.getByTestId('park-board-invite').getByRole('heading')).toHaveText(
@@ -375,10 +377,10 @@ test.describe('park course pages', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
 		const ids = [
-			'park-course-stats',
-			'park-course-board-card',
 			'park-course-legend',
 			'park-course-ends-instruction',
+			'park-course-stats',
+			'park-course-board-card',
 			'park-course-ends',
 			'park-course-gpx',
 			'park-course-notices',
@@ -389,6 +391,7 @@ test.describe('park course pages', () => {
 			expect(boxes[i].y, `${ids[i]} starts below ${ids[i - 1]}`).toBeGreaterThan(boxes[i - 1].y);
 		}
 		expect(await documentOrder(page, ids), 'the document reads in the order the screen shows').toEqual(ids);
+		await expectHeadingRowAboveMap(page.locator('.map-wrap'));
 	});
 
 	test('on a wide screen Getting there sits beside the map, under the facts', async ({ page }) => {

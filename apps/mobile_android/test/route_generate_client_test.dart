@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -215,6 +217,28 @@ void main() {
       expect(urls.single.toString(), 'https://e.test/api/routes/generate');
       expect(headers.single['x-supabase-authorization'], 'Bearer tok');
       expect(headers.single['x-amz-content-sha256'], hasLength(64));
+    });
+
+    test('cancelling closes the connection at once', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final reached = Completer<void>();
+      server.listen((_) => reached.complete());
+      final cancelled = Completer<void>();
+      final request = requestGeneratedLoop(
+        start: const LatLng(51.5, -0.1),
+        targetDistanceM: 5000,
+        cancelled: cancelled.future,
+        currentToken: () => 'token',
+        baseUrl: 'http://${server.address.host}:${server.port}',
+      );
+      final refused = expectLater(
+        request.timeout(const Duration(seconds: 5)),
+        throwsA(isA<HttpException>()),
+      );
+      await reached.future;
+      cancelled.complete();
+      await refused;
     });
 
     test('signed out throws before anything is sent', () async {

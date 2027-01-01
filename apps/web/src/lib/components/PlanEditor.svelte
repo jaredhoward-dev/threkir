@@ -1418,11 +1418,13 @@
 								<span class="week-num">#{w.week_index + 1}</span>
 								<span class="week-phase">{planPhaseLabel(w.phase)}</span>
 								<span class="week-km">{fmtKm(w.target_volume_m, 0)}</span>
-								<span class="week-workouts">
-									{t('planEditor.nSessions', { n: sessionCount })}
-								</span>
-								<span class="caret material-symbols" aria-hidden="true">
-									{expandedWeek === weekIdx ? 'expand_less' : 'expand_more'}
+								<span class="week-tail">
+									<span class="week-workouts">
+										{t('planEditor.nSessions', { n: sessionCount })}
+									</span>
+									<span class="caret material-symbols" aria-hidden="true">
+										{expandedWeek === weekIdx ? 'expand_less' : 'expand_more'}
+									</span>
 								</span>
 							</button>
 
@@ -1715,7 +1717,7 @@
 	}
 	.ai-applied-title {
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		margin: 0 0 0.25rem;
 	}
 	.ai-applied ul {
@@ -1726,7 +1728,7 @@
 	.imported-note {
 		font-size: 0.82rem;
 		font-weight: 500;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		margin: 0;
 	}
 	.preview h2 {
@@ -1806,9 +1808,9 @@
 		border-color: var(--color-primary);
 	}
 	.week-row {
-		display: grid;
-		grid-template-columns: 2rem minmax(0, 1fr) auto auto auto;
-		gap: 0.5rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.5rem;
 		align-items: center;
 		font-size: 0.85rem;
 		padding: 0.45rem 0.6rem;
@@ -1824,15 +1826,20 @@
 		background: var(--color-bg-secondary);
 	}
 	.week-num {
+		min-width: 2rem;
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.week-phase {
 		color: var(--color-text-secondary);
+		flex: 1 1 auto;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	}
+	.week-tail {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-inline-start: auto;
 	}
 	.week-km {
 		color: var(--color-text);
@@ -1918,14 +1925,10 @@
 	}
 
 	@media (max-width: 17rem) {
-		.week-row,
 		.pace-row,
 		.actions {
 			display: flex;
 			flex-wrap: wrap;
-		}
-		.week-phase {
-			white-space: normal;
 		}
 		.wo-row {
 			grid-template-columns: minmax(0, 1fr);

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show FieldColumn;
+import 'package:ui_kit/ui_kit.dart' show FieldColumn, FieldPair, NamedField;
 
 import '../backend_timeout.dart';
 import '../auth_error.dart';
@@ -243,6 +243,8 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 labelText: l10n.workoutEditDistanceLabel(_unitLabel),
                 hintText: l10n.workoutEditDistanceHint,
                 errorText: _distanceError,
+                errorMaxLines: 3,
+                floatingLabelBehavior: _labelBehavior,
               ),
               onChanged: (_) => setState(() => _distanceError = null),
             ),
@@ -255,17 +257,22 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-            TextField(
-              key: const Key('workoutEditPace'),
-              controller: _paceCtl,
-              enabled: _kind != WorkoutKind.rest,
-              keyboardType: TextInputType.text,
+            NamedField(
+              label: l10n.workoutEditPaceLabel(_unitLabel),
               decoration: InputDecoration(
-                labelText: l10n.workoutEditPaceLabel(_unitLabel),
                 hintText: l10n.workoutEditPaceHint,
                 errorText: _paceError,
+                errorMaxLines: 3,
+                floatingLabelBehavior: _labelBehavior,
               ),
-              onChanged: (_) => setState(() => _paceError = null),
+              builder: (decoration) => TextField(
+                key: const Key('workoutEditPace'),
+                controller: _paceCtl,
+                enabled: _kind != WorkoutKind.rest,
+                keyboardType: TextInputType.text,
+                decoration: decoration,
+                onChanged: (_) => setState(() => _paceError = null),
+              ),
             ),
             if (_kind != WorkoutKind.rest) ..._targetRangeFields(l10n),
             if (_kind == WorkoutKind.race) ..._raceFields(l10n),
@@ -297,6 +304,13 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
       );
   }
 
+  /// At large text an empty field's own-size label is cut before its unit; the
+  /// smaller label above the field is not.
+  FloatingLabelBehavior get _labelBehavior =>
+      MediaQuery.textScalerOf(context).scale(1) > 1.3
+          ? FloatingLabelBehavior.always
+          : FloatingLabelBehavior.auto;
+
   Widget _rangeRow({
     required Key fromKey,
     required Key toKey,
@@ -307,31 +321,51 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
     required String? error,
     required VoidCallback onEdit,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: TextField(
-            key: fromKey,
-            controller: fromCtl,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: fromLabel, errorText: error),
-            onChanged: (_) => onEdit(),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextField(
-            key: toKey,
-            controller: toCtl,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-                labelText: toLabel, errorText: error == null ? null : ''),
-            onChanged: (_) => onEdit(),
-          ),
-        ),
-      ],
+    final from = NamedField(
+      label: fromLabel,
+      decoration: InputDecoration(
+        errorText: error,
+        errorMaxLines: 4,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
+      builder: (decoration) => TextField(
+        key: fromKey,
+        controller: fromCtl,
+        keyboardType: TextInputType.number,
+        decoration: decoration,
+        onChanged: (_) => onEdit(),
+      ),
     );
+    final to = NamedField(
+      label: toLabel,
+      decoration: InputDecoration(
+        errorText: error == null ? null : '',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+      ),
+      builder: (decoration) => TextField(
+        key: toKey,
+        controller: toCtl,
+        keyboardType: TextInputType.number,
+        decoration: decoration,
+        onChanged: (_) => onEdit(),
+      ),
+    );
+    const gap = 12.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final half = (constraints.maxWidth - gap) / 2;
+      if (!FieldPair.labelFits(context, fromLabel, half, floating: true) ||
+          !FieldPair.labelFits(context, toLabel, half, floating: true)) {
+        return FieldColumn(children: [from, to]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: from),
+          const SizedBox(width: gap),
+          Expanded(child: to),
+        ],
+      );
+    });
   }
 
   /// Each range row with its hint under it, one item of the form's
@@ -447,6 +481,8 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
             labelText: l10n.workoutEditRaceGoalTimeLabel,
             hintText: l10n.workoutEditRaceGoalTimeHint,
             errorText: _raceGoalError,
+            errorMaxLines: 3,
+            floatingLabelBehavior: _labelBehavior,
           ),
           onChanged: (_) {
             if (_raceGoalError != null) {

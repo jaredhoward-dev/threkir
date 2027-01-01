@@ -33,7 +33,7 @@ function session(expiresInS: number, token = 'stored-access') {
 	};
 }
 
-function open(t: TestContext, stored: Stored, page: string, refresh: 'unreachable' | 'refused' = 'unreachable') {
+function open(t: TestContext, stored: Stored, page: string, refresh: 'unreachable' | 'refused' = 'unreachable', runner: string | null = null) {
 	const real = Date.now;
 	let skew = 0;
 	t.mock.method(Date, 'now', () => real() + skew);
@@ -72,6 +72,7 @@ function open(t: TestContext, stored: Stored, page: string, refresh: 'unreachabl
 				anonKey: 'anon-key',
 				readSignIn: () => readSessionFrom(client.auth),
 				openToVisitors: () => readsAsVisitor(page),
+				runner: () => runner,
 				send,
 			}),
 		},
@@ -116,6 +117,53 @@ test('a page open to visitors reads as one, and holds only a change to rows', as
 	assert.equal((await client.from('runs').delete().eq('id', '1')).error?.code, SIGN_IN_UNREAD);
 	assert.ok((await client.storage.from('runs').remove(['a/b.gz'])).error);
 	assert.equal(sent.length, 4);
+});
+
+const OWN_TABLES = ['notifications', 'saved_routes', 'body_metrics', 'user_settings', 'user_device_settings'];
+const OWN_RPCS = [
+	'get_my_profile', 'dm_threads', 'park_ticks', 'park_collection_ticks', 'park_course_records',
+	'park_course_month_runners', 'global_segment_leaderboard', 'global_segment_completions', 'global_segment_board_standing',
+];
+
+test('a page open to visitors holds what is the runner\'s own, and reads the rest', async (t) => {
+	for (const page of ['/parks', '/parks/us-va/x/y', '/explore', '/nutrition/fuel']) {
+		const { client, sent } = open(t, 'expired', page);
+		for (const table of OWN_TABLES) {
+			assert.equal((await client.from(table).select('*')).error?.code, SIGN_IN_UNREAD, `${page} ${table}`);
+		}
+		for (const rpc of OWN_RPCS) {
+			assert.equal((await client.rpc(rpc, undefined, { get: true })).error?.code, SIGN_IN_UNREAD, `${page} ${rpc}`);
+		}
+		assert.equal(sent.length, 0);
+		assert.equal((await client.from('parks').select('*')).error, null);
+		assert.equal((await client.rpc('discoverable_routes_in_bbox')).error, null);
+		assert.deepEqual(sent.map((s) => s.bearer), [ANON, ANON]);
+	}
+});
+
+test('the runner\'s own rows are held in a table visitors may read too, and nobody else\'s', async (t) => {
+	const me = 'aaaaaaaa-0000-4000-8000-000000000001';
+	const other = 'bbbbbbbb-0000-4000-8000-000000000002';
+	for (const page of ['/recap/2026', '/recap/2026/1', '/share/run/1']) {
+		const { client, sent } = open(t, 'expired', page, 'unreachable', me);
+		assert.equal((await client.from('runs').select('id').eq('user_id', me)).error?.code, SIGN_IN_UNREAD, page);
+		assert.equal((await client.from('run_photos').select('id').eq('owner_id', me)).error?.code, SIGN_IN_UNREAD, page);
+		assert.equal(sent.length, 0);
+		assert.equal((await client.from('runs').select('id').eq('user_id', other)).error, null, page);
+		assert.equal((await client.from('runs').select('id').eq('id', me)).error, null, page);
+		assert.equal(sent.length, 2);
+	}
+	const live = open(t, 'live', '/recap/2026', 'unreachable', me);
+	assert.equal((await live.client.from('runs').select('id').eq('user_id', me)).error, null);
+	assert.deepEqual(live.sent.map((s) => s.bearer), ['Bearer stored-access']);
+});
+
+test('a visitor with no sign-in is never held, whatever is asked', async (t) => {
+	const { client, sent, auth } = open(t, 'none', '/parks');
+	for (const table of OWN_TABLES) assert.equal((await client.from(table).select('*')).error, null);
+	for (const rpc of OWN_RPCS) assert.equal((await client.rpc(rpc, undefined, { get: true })).error, null);
+	assert.equal(sent.length, OWN_TABLES.length + OWN_RPCS.length);
+	assert.deepEqual(auth, []);
 });
 
 test('a signed-out visitor reads and calls freely, on any page', async (t) => {
@@ -206,6 +254,7 @@ test('a sign-in another tab refreshed meanwhile is the one sent', async () => {
 		anonKey: 'anon-key',
 		readSignIn: async () => ({ session: session(3600, 'fresh') as never, error: null }),
 		openToVisitors: () => false,
+		runner: () => null,
 		send: async (_input, init) => {
 			bearers.push(new Headers(init?.headers).get('Authorization'));
 			return new Response('[]');
@@ -223,6 +272,11 @@ test('the browser client sends through it, and the layout gates on the same list
 	const client = readFileSync(resolve(src, 'lib/core/supabase.ts'), 'utf-8');
 	assert.match(client, /global: \{\s*fetch: visitorFetch\(\{/);
 	assert.match(client, /openToVisitors: \(\) => typeof window === 'undefined' \|\| readsAsVisitor\(window\.location\.pathname\)/);
+	assert.match(client, /runner: \(\) => runner,/);
+	assert.match(
+		readFileSync(resolve(src, 'lib/stores/auth.svelte.ts'), 'utf-8'),
+		/setRunner\(session\?\.user\.id \?\? null\);/,
+	);
 	const layout = readFileSync(resolve(src, 'routes/+layout.svelte'), 'utf-8');
 	assert.match(layout, /import \{ asksWhoIsHere, isAnonAllowed, isShellless \} from '#lib\/core\/public_paths\.ts';/);
 	assert.equal(isAnonAllowed('/share/run/1'), true);

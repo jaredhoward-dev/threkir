@@ -464,17 +464,14 @@
 		cursor: default;
 		z-index: 100;
 	}
+	/* Fixed, because the sidebar scrolls and would cut anything else at its
+	   edge. The bell is at the sidebar's head, so this stands beside it. */
 	.popover {
-		position: absolute;
-		inset-inline-start: calc(100% + 0.5rem);
-		/* Anchor the popover's TOP edge to the bell so it hangs downward.
-		   Earlier the bell lived in the sidebar footer and the popover
-		   anchored bottom: 0 — fine when the bell sat near the bottom of
-		   the viewport, but it clipped off the top of the screen when
-		   the bell moved into the sidebar head. */
-		top: 0;
+		position: fixed;
+		inset-inline-start: calc(var(--sidebar-width) - 0.5rem);
+		top: var(--space-md);
 		width: 22rem;
-		max-height: 80vh;
+		max-height: min(80vh, 100dvh - 2 * var(--space-md));
 		display: flex;
 		flex-direction: column;
 		background: var(--color-surface);
@@ -483,17 +480,6 @@
 		box-shadow: var(--shadow-lg, 0 10px 35px rgba(0, 0, 0, 0.25));
 		z-index: 101;
 		overflow: hidden;
-	}
-	@media (max-width: 50rem) {
-		.popover {
-			inset-inline-start: 0;
-			inset-inline-end: 0;
-			/* Mobile: bell still at the top of the sidebar / rail; drop
-			   the popover below it so the body content stays visible. */
-			top: calc(100% + 0.5rem);
-			width: auto;
-			margin: 0 0.5rem;
-		}
 	}
 	.popover-head {
 		display: flex;
@@ -510,7 +496,7 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.82rem;
 		font-weight: 600;
 		cursor: pointer;
@@ -588,7 +574,7 @@
 		gap: 0.2rem;
 		padding: 0.55rem 0.85rem;
 		border-top: 1px solid var(--color-border);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		text-decoration: none;

@@ -21,8 +21,10 @@ import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
+import '../l10n/number_format.dart';
 import '../activity_type_labels.dart' show activityTypeLabelFor;
 import '../preferences.dart' show UnitFormat, activeDistanceUnit;
+import '../settings_sync.dart';
 import '../typed_decimal.dart';
 import 'settings_preferences_screen.dart' show mapStyleLabel;
 import '../widgets/char_limit_counter.dart';
@@ -83,8 +85,8 @@ String overrideKeyLabel(AppLocalizations l10n, OverrideKeySpec spec) =>
 String overrideKeyHint(AppLocalizations l10n, OverrideKeySpec spec) =>
     overrideKeyText(l10n, spec.hintKey);
 
-/// An override's stored value as the rest of Settings names it. A key or value
-/// this build doesn't know reads as stored.
+/// An override's stored value as the rest of Settings names it. A value this
+/// build doesn't know reads as stored.
 @visibleForTesting
 String overrideValueLabel(AppLocalizations l10n, String key, Object? value) =>
     switch ((key, value)) {
@@ -100,15 +102,34 @@ String overrideValueLabel(AppLocalizations l10n, String key, Object? value) =>
       ('units_pace_format', 'mph') => l10n.prefsPaceFormatMph,
       ('voice_feedback_interval_km', final num v) =>
         UnitFormat.distance(v * 1000, activeDistanceUnit),
+      ('voice_cue_types', final Map cues) =>
+        cues.containsValue(false)
+            ? l10n.devicesCuesOff(
+                cues.values.where((on) => on == false).length)
+            : l10n.commonOn,
       _ => '$value',
     };
 
-String _overrideTitle(AppLocalizations l10n, String key) {
+/// The name of a setting in a device's own bag. Null for what is no setting
+/// (a browser's push subscription, the safety nudge's time stamp) and for a key
+/// this build has no name for: neither is listed or counted.
+@visibleForTesting
+String? devicePrefName(AppLocalizations l10n, String key) {
   for (final spec in overrideKeyRegistry) {
     if (spec.key == key) return overrideKeyLabel(l10n, spec);
   }
-  return key;
+  return switch (key) {
+    SettingsKeys.voiceCueTypes => l10n.prefsVoiceCueTypesLabel,
+    SettingsKeys.dimScreenWhileRecording => l10n.prefsDimScreenWhileRecording,
+    SettingsKeys.autoLiveShare => l10n.safetyAutoLiveShareTitle,
+    _ => null,
+  };
 }
+
+Map<String, dynamic> _overridesOf(
+        AppLocalizations l10n, UserDeviceSettingRow d) =>
+    Map<String, dynamic>.from((d.prefs as Map?) ?? const <String, dynamic>{})
+      ..removeWhere((key, _) => devicePrefName(l10n, key) == null);
 
 /// Settings → Devices: the list of devices the current user has signed
 /// in on, with rename + remove + per-device override-editor surfaces.
@@ -117,10 +138,15 @@ class DevicesScreen extends StatefulWidget {
   final ApiClient api;
   final String currentDeviceId;
 
+  /// What this phone reads its own settings through, so an override changed
+  /// here for this phone holds at once.
+  final SettingsSyncService? settingsSync;
+
   const DevicesScreen({
     super.key,
     required this.api,
     required this.currentDeviceId,
+    this.settingsSync,
   });
 
   @override
@@ -224,8 +250,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _editOverrides(UserDeviceSettingRow d) async {
-    final prefs = Map<String, dynamic>.from(
-        (d.prefs as Map?) ?? const <String, dynamic>{});
+    final prefs = _overridesOf(AppLocalizations.of(context), d);
     // Another account on this phone has this device id too.
     final owner = widget.api.userId;
     final next = await showFormSheet<Map<String, dynamic>>(
@@ -236,14 +261,42 @@ class _DevicesScreenState extends State<DevicesScreen> {
     try {
       // Diff-based write: any key dropped on the client clears the
       // server-side override; any key with a new value sets it.
-      final changed = <String>{...prefs.keys, ...next.keys};
-      for (final k in changed) {
-        if (next[k] != prefs[k]) {
+      final changes = <String, Object?>{
+        for (final k in <String>{...prefs.keys, ...next.keys})
+          if (next[k] != prefs[k]) k: next[k],
+      };
+      if (changes.isEmpty) return;
+      final sync =
+          d.deviceId == widget.currentDeviceId ? widget.settingsSync : null;
+      if (sync != null) {
+        if (widget.api.userId != owner) throw const ImportAccountChanged();
+        await sync.updateDevice(changes);
+        if (!mounted) return;
+        if (changes.keys.any((k) => sync.service?.isDeviceQueued(k) ?? false)) {
+          // Offline the list cannot be read again, and it holds the old values.
+          setState(() => _devices = [
+                for (final row in _devices)
+                  row.deviceId == d.deviceId
+                      ? row.copyWith(
+                          prefs: SettingsService.applyPrefsChanges(
+                              Map<String, dynamic>.from(
+                                  (row.prefs as Map?) ?? const {}),
+                              changes))
+                      : row,
+              ]);
+          showTopBanner(
+              context, AppLocalizations.of(context).commonSavedOnPhone);
+          return;
+        }
+      } else {
+        for (final MapEntry(:key, :value) in changes.entries) {
           if (widget.api.userId != owner) throw const ImportAccountChanged();
           await widget.api.setDeviceOverride(
             deviceId: d.deviceId,
-            key: k,
-            value: next[k],
+            platform: d.platform,
+            label: d.label,
+            key: key,
+            value: value,
           );
         }
       }
@@ -251,6 +304,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     } catch (e) {
       debugPrint('[DevicesScreen] override save failed: $e');
       if (!mounted) return;
+      if (e is SettingsNotAppliedException) _load();
       final l10n = AppLocalizations.of(context);
       showTopBanner(context, l10n.devicesSaveFailed(friendlyError(l10n, e)));
     }
@@ -284,10 +338,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           final d = _devices[index - 1];
                           final isCurrent =
                               d.deviceId == widget.currentDeviceId;
-                          final overrideCount =
-                              ((d.prefs as Map?) ?? const {}).length;
+                          final overrideCount = _overridesOf(l10n, d).length;
                           return ListCard.row(
                             margin: EdgeInsets.zero,
+                            titleMaxLines: 12,
+                            subtitleMaxLines: 6,
                             leading: Icon(
                               _iconFor(d.platform),
                               color: theme.colorScheme.primary,
@@ -378,7 +433,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
 /// `kind` drives the value-editor in [_AddOverrideSheet]:
 ///   - `bool`  → SwitchListTile
 ///   - `enum`  → radio list of [options]
-///   - `int` / `double` → text input parsed to the declared type
+///   - `int` → text input parsed to the declared type
+///   - `distance` → text input in the runner's unit, stored in km
 ///
 /// [labelKey] / [hintKey] are l10n key IDENTIFIERS resolved through
 /// [overrideKeyText] at render time — a const registry can't carry localized
@@ -389,7 +445,7 @@ class OverrideKeySpec {
   final String key;
   final String labelKey;
   final String hintKey;
-  final String kind; // 'bool' | 'enum' | 'int' | 'double'
+  final String kind; // 'bool' | 'enum' | 'int' | 'distance'
   final List<String>? options;
 
   /// False for a setting nothing reads: not offered, but an override a device
@@ -451,7 +507,7 @@ const overrideKeyRegistry = <OverrideKeySpec>[
     key: 'voice_feedback_interval_km',
     labelKey: 'devicesKeyVoiceIntervalLabel',
     hintKey: 'devicesKeyVoiceIntervalHint',
-    kind: 'double',
+    kind: 'distance',
   ),
   OverrideKeySpec(
     key: 'haptic_feedback_enabled',
@@ -554,7 +610,7 @@ class _OverridesSheetState extends State<_OverridesSheet> {
             for (final entry in _current.entries.toList())
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(_overrideTitle(l10n, entry.key)),
+                title: Text(devicePrefName(l10n, entry.key) ?? ''),
                 subtitle: Text(overrideValueLabel(l10n, entry.key, entry.value)),
                 trailing: IconButton(
                   tooltip: l10n.settingsDevicesRemoveOverride,
@@ -577,7 +633,7 @@ class _OverridesSheetState extends State<_OverridesSheet> {
   }
 }
 
-/// Bottom sheet that drives the two-step "pick a key, then a value"
+/// Bottom sheet that drives the two-step "pick a setting, then a value"
 /// flow. Returns the new (key, value) entry on Save, or `null` on
 /// Cancel.
 class _AddOverrideSheet extends StatefulWidget {
@@ -620,13 +676,21 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
           return;
         }
         value = parsed;
-      case 'double':
+      case 'distance':
         final parsed = parseTypedDecimal(_numCtrl.text);
         if (parsed == null) {
           setState(() => _numError = l10n.devicesEnterNumber);
           return;
         }
-        value = parsed;
+        final miles = activeDistanceUnit == DistanceUnit.mi;
+        final km = miles ? parsed * kMetresPerMile / 1000 : parsed;
+        if (km < 0.1 || km > 10) {
+          setState(() => _numError = l10n.prefsValueOutOfRange(
+              formatTrimmed(0.1, activeLocaleTag),
+              formatTrimmed(miles ? 6.2 : 10, activeLocaleTag)));
+          return;
+        }
+        value = km;
       default:
         return;
     }
@@ -741,15 +805,21 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
           ],
         );
       case 'int':
-      case 'double':
+      case 'distance':
         return TextField(
           controller: _numCtrl,
           keyboardType: TextInputType.numberWithOptions(
-            decimal: spec.kind == 'double',
+            decimal: spec.kind == 'distance',
           ),
           decoration: InputDecoration(
             labelText: l10n.devicesValue,
+            // A resting label hides the unit until the field is tapped.
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            suffixText: spec.kind == 'distance'
+                ? UnitFormat.distanceLabel(activeDistanceUnit)
+                : null,
             errorText: _numError,
+            errorMaxLines: 4,
           ),
         );
     }

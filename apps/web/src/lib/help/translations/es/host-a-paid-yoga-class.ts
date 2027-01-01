@@ -56,7 +56,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'La inscripción de pago es solo para clases presenciales. Cada ocurrencia de una clase que se repite se paga por separado, como una sesión suelta.',
+					text: 'La inscripción de pago es solo para clases presenciales. Cada fecha de una clase que se repite se paga por separado, como una sesión suelta.',
 				},
 			],
 		},

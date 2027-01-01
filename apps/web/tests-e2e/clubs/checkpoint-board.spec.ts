@@ -52,6 +52,35 @@ test.describe('race-director checkpoint board + public results', () => {
 		}
 	});
 
+	test('checkpoints that could not be read are said, and none can be added until they are', async ({ page, mockRoute }) => {
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e checkpoint unread ${Date.now()}`,
+			starts_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+			distance_m: 30000
+		});
+		try {
+			await insertCheckpoint({ event_id: eventId, created_by: USER_A.id, name: 'Alpha', ordinal: 1 });
+			let down = true;
+			await mockRoute(page, '**/rest/v1/event_checkpoints*', (route) =>
+				down ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' }) : route.fallback()
+			);
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			const error = page.getByTestId('checkpoint-load-error');
+			await expect(error).toContainText("Couldn't load the checkpoints.");
+			await expect(page.getByText('No checkpoints yet.')).toHaveCount(0);
+			await expect(page.getByTestId('checkpoint-add')).toHaveAttribute('aria-disabled', 'true');
+
+			down = false;
+			await error.getByRole('button', { name: 'Retry' }).click();
+			await expect(page.getByTestId('checkpoint-row')).toHaveCount(1);
+			await expect(page.getByTestId('checkpoint-add')).toHaveAttribute('aria-disabled', 'false');
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
+
 	test('a moved checkpoint keeps focus on its button, and on the other one at the end', async ({ page }) => {
 		const eventId = await insertEvent({
 			club_id: RICHMOND_CLUB_ID,

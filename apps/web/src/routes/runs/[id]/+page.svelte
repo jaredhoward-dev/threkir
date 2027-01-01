@@ -18,6 +18,8 @@
 	import type { SelectedSegment } from '#lib/runs/track_segment.ts';
 	import { formatDecimal } from '#lib/format/number.ts';
 	import RoutePreviewScrubber from '#lib/components/RoutePreviewScrubber.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import CoursePreviewButton from '#lib/components/CoursePreviewButton.svelte';
 	import { hasPreviewableCourse, trackPreview } from '#lib/routes/course_preview_points.ts';
 	import type { PathPoint } from '#lib/routes/flyover_path.ts';
@@ -60,7 +62,8 @@
 	import RunSegmentEfforts from '#lib/components/RunSegmentEfforts.svelte';
 	import RouteHistory from '#lib/components/RouteHistory.svelte';
 	import SplitPane from '#lib/components/SplitPane.svelte';
-	import { formatPace, formatSpeed, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
+	import { formatPace, formatSpeed, formatDistance } from '#lib/core/mock-data.ts';
+	import { sourceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { sourceColor } from '#lib/runs/source_badge.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
 	import { paceDeltaLabel as unitPaceDelta } from '#lib/format/pace_delta.ts';
@@ -97,6 +100,8 @@
 	} from '#lib/core/data.ts';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import { audienceOf, type AudienceColumns } from '#lib/social/run_visibility.ts';
+	import { smartBack } from '#lib/util/smart_back.ts';
+	import { AUDIENCE_HINT } from '#lib/social/audience_hint.ts';
 	import { changedEditFields, runEditColumns } from '#lib/core/run_edit_cas.ts';
 	import { ageFromDob } from '#lib/nutrition/nutrition_targets.ts';
 	import type { PlanWorkout } from '#lib/types.ts';
@@ -143,7 +148,7 @@
 	} from '#lib/runs/race_phases.ts';
 	import { defaultZoneCutoffs } from '#lib/training/hr_zones.ts';
 	import { findGuidedRun } from '#lib/training/guided_runs.ts';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -178,6 +183,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
+	import { disciplineKey, runDiscipline } from '#lib/runs/run_discipline.ts';
 	import { buildRunShareCanonical } from '#lib/share/share_meta.ts';
 	import type { ActivityType, Run, TrackPoint } from '#lib/types.ts';
 
@@ -207,35 +213,10 @@
 	let loading = $state(true);
 	let loadError = $state<Error | null>(null);
 
-	/// Track where the user came from so the in-page back button can
-	/// genuinely go BACK (history.back) — which pops the history entry
-	/// and lets the source page's snapshot.restore fire, preserving the
-	/// loaded list + scroll position. A run can be opened from the /runs
-	/// list OR the /history timeline (both carry snapshots); either counts.
-	/// Falling through to <a href="/runs"> would push a fresh entry and the
-	/// user would land at the top of an empty list. Captured on the first
-	/// afterNavigate after mount so SvelteKit's own forward navigations
-	/// within this page (rare) don't overwrite it.
-	let cameFromRuns = $state(false);
-	afterNavigate(({ from }) => {
-		const p = from?.url.pathname;
-		// startsWith (not exact) so query-string variants (/history?tab=…) and
-		// sibling run details count too — history.back() always lands on the
-		// previous page regardless; the static /runs fallback is only for
-		// arrivals from elsewhere. Mirrors the heuristic in /runs/new.
-		if ((p?.startsWith('/runs') || p?.startsWith('/history')) && !cameFromRuns) {
-			cameFromRuns = true;
-		}
-	});
-
-	function handleBack(e: MouseEvent): void {
-		if (cameFromRuns) {
-			e.preventDefault();
-			history.back();
-		}
-		// else: <a href="/runs"> falls through and SvelteKit does a
-		// normal soft-nav. The user gets a fresh /runs list.
-	}
+	/// The list (/runs) and the timeline (/history) keep their loaded rows and
+	/// scroll in a snapshot that only going back restores; anywhere else gets
+	/// the link's fresh /runs.
+	const back = smartBack((from) => from.startsWith('/runs') || from.startsWith('/history'));
 	let linkedWorkout = $state<PlanWorkout | null>(null);
 	/// Selected segment from the map. Set when the user clicks a point
 	/// on the trace; cleared by the card's close button, replaced by the
@@ -284,6 +265,7 @@
 	let savingRoute = $state(false);
 	let shareConfirmIntersectsZone = $state(false);
 	let shareConfirmHasZones = $state(false);
+	let shareConfirmLineUnread = $state(false);
 	// Whether confirming make-public also copies the share link: true from
 	// Share, false from the visibility chip.
 	let shareConfirmCopiesLink = $state(true);
@@ -292,13 +274,26 @@
 	/// § 1874) is a server-gated feature; the control and the narrower
 	/// share link render only when the server says it is on.
 	let audienceSharingOn = $state(false);
+	let audienceRead = $state(false);
 	let shareCount = $state(0);
+	let sharesFailed = $state(false);
 	let showAudience = $state(false);
 	let audienceLevel = $derived(run ? audienceOf(run, shareCount) : 'private');
+	/// Named people could still open a run that reads as private.
+	let audienceUnknown = $derived(sharesFailed && audienceLevel === 'private');
+	/// Until the read answers, making the run public is not offered either: a
+	/// narrower audience may already be chosen.
+	let audienceWaiting = $derived(!audienceRead && !run?.is_public);
+	let audiencePending = $derived(audienceWaiting && audienceLevel === 'private');
+	/// What a public run is once it stops being public. Known only after
+	/// `audienceRead`, so neither way to make it private is offered before.
+	let afterPrivate = $derived(
+		sharesFailed ? m('audience.loadFailed') : shareCount > 0 ? m('audience.levelSpecificHint') : null
+	);
 	let visibilityIcon = $derived(
 		audienceLevel === 'public'
 			? 'public'
-			: audienceLevel === 'followers'
+			: audienceLevel === 'followers' || audienceUnknown || audiencePending
 				? 'group'
 				: audienceLevel === 'specific'
 					? 'person_add'
@@ -311,14 +306,16 @@
 				? m('audience.chipFollowers')
 				: audienceLevel === 'specific'
 					? m('audience.chipShared')
-					: m('runDetail.private')
+					: m(audienceUnknown || audiencePending ? 'audience.button' : 'runDetail.private')
 	);
 	let visibilityChipAria = $derived(
-		audienceSharingOn
-			? m('runDetail.visibilityChipAudienceAria', { level: visibilityLabel })
-			: run?.is_public
-				? m('runDetail.visibilityChipPublicAria')
-				: m('runDetail.visibilityChipPrivateAria')
+		!audienceRead
+			? `${visibilityLabel}, ${m('shell.loading')}`
+			: audienceSharingOn
+				? m('runDetail.visibilityChipAudienceAria', { level: visibilityLabel })
+				: run?.is_public
+					? m('runDetail.visibilityChipPublicAria')
+					: m('runDetail.visibilityChipPrivateAria')
 	);
 	let bodyWeightKg = $state<number | null>(null);
 	// Hide-calories opt-out (universal `show_calories` pref, default on) —
@@ -542,16 +539,11 @@
 	/// `weight × distance` and ignored gender entirely — every
 	/// female runner was over-estimated by ~5%.
 	let runActivityType = $derived(run?.activity_type ?? 'run');
-	/// Garmin discipline (FIT sub_sport) — the trail/track/treadmill/road
+	/// Garmin discipline (FIT sub_sport): the trail/track/treadmill/road
 	/// distinction the coarse activity_type throws away. Shown as a header
 	/// chip so a trail run reads as trail, not generic "Run" (round-5 F1).
-	let subSport = $derived(
-		((run?.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.sub_sport] as
-			| string
-			| null) ?? null,
-	);
-	let disciplineLabel = $derived(
-		subSport ? subSport.charAt(0).toUpperCase() + subSport.slice(1) : null,
+	let discipline = $derived(
+		runDiscipline((run?.metadata as Record<string, unknown> | null)?.[METADATA_KEYS.sub_sport]),
 	);
 	/// Which scripted coach workout this run was recorded under. Owner-only:
 	/// `20270627000001` strips the key from `public_runs`, and the whole
@@ -767,7 +759,7 @@
 	}
 
 	function closeEdit() {
-		void handsFocusOnLeave([editForm], '.action-btns .icon-btn');
+		void handsFocusOnLeave([editForm], '[data-testid="run-actions-trigger"]');
 		editing = false;
 	}
 
@@ -810,6 +802,124 @@
 		}
 	}
 
+	const runActions = $derived.by<ActionMenuItem[]>(() => {
+		if (!run || !auth.loggedIn) return [];
+		if (auth.user?.id !== run.user_id) {
+			return [
+				{
+					id: 'report',
+					label: m('runDetail.reportRun'),
+					icon: 'flag',
+					destructive: true,
+					onSelect: () => (showReportRun = true),
+					testid: 'run-report',
+				},
+			];
+		}
+		const noLine = !run.track || run.track.length < 2;
+		const trackMissing = noLine
+			? m(run.line_unavailable ? 'routeDetail.lineLoadFailed' : 'runDetail.noGpsTrack')
+			: undefined;
+		const narrowed = audienceSharingOn && audienceLevel !== 'private';
+		const items: ActionMenuItem[] = [
+			{
+				id: 'edit',
+				label: m('runDetail.edit'),
+				description: m('runDetail.editAria'),
+				icon: 'edit',
+				onSelect: startEdit,
+				testid: 'run-edit',
+			},
+			{
+				id: 'share',
+				label: run.is_public
+					? m('runDetail.copyShareLink')
+					: narrowed
+						? m('audience.copyLink')
+						: audienceSharingOn || audienceWaiting
+							? m('runDetail.shareLink')
+							: m('runDetail.makePublicCopyLink'),
+				description: shareBusy
+					? m('runDetail.saving')
+					: audienceWaiting
+						? m('shell.loading')
+						: run.is_public
+							? m('runDetail.menu.shareLink')
+							: audienceSharingOn
+								? m(audienceUnknown ? 'audience.loadFailed' : AUDIENCE_HINT[audienceLevel])
+								: m('runDetail.menu.makePublic'),
+				icon: 'share',
+				disabled: shareBusy || audienceWaiting,
+				onSelect: () => void handleShare(),
+				testid: 'run-share-btn',
+			},
+		];
+		if (audienceSharingOn || audienceWaiting) {
+			items.push({
+				id: 'audience',
+				label: m('audience.button'),
+				disabled: audienceWaiting,
+				description: audiencePending ? m('shell.loading') : audienceUnknown ? m('audience.loadFailed') : visibilityLabel,
+				icon: 'group',
+				onSelect: () => (showAudience = true),
+				testid: 'run-audience-btn',
+			});
+		}
+		if (run.is_public) {
+			items.push({
+				id: 'make-private',
+				label: m('runDetail.makePrivate'),
+				description: shareBusy
+					? m('runDetail.saving')
+					: audienceRead
+						? (afterPrivate ?? m('runDetail.menu.makePrivate'))
+						: m('shell.loading'),
+				icon: 'lock',
+				disabled: shareBusy || !audienceRead,
+				onSelect: () => (showMakePrivateConfirm = true),
+				testid: 'run-make-private',
+			});
+		}
+		items.push(
+			{
+				id: 'share-image',
+				label: m('runDetail.shareImage'),
+				description: m(generatingImage ? 'runShare.preparing' : 'runDetail.menu.shareImage'),
+				icon: 'image',
+				disabled: generatingImage,
+				onSelect: () => void handleShareImage(),
+				testid: 'run-share-image',
+			},
+			{
+				id: 'save-as-route',
+				label: m('runDetail.saveAsRoute'),
+				icon: 'bookmark_add',
+				onSelect: handleSaveAsRoute,
+				testid: 'run-save-as-route',
+				disabled: noLine,
+				description: trackMissing ?? m('runDetail.menu.saveAsRoute'),
+			},
+			{
+				id: 'gpx',
+				label: m('runDetail.downloadGpx'),
+				icon: 'download',
+				onSelect: handleDownloadGpx,
+				testid: 'run-download-gpx',
+				disabled: noLine,
+				description: trackMissing ?? m('routeDetail.menu.exportGpx'),
+			},
+			{
+				id: 'delete',
+				label: m('runDetail.deleteRunAria'),
+				icon: 'delete',
+				destructive: true,
+				onSelect: handleDelete,
+				testid: 'run-delete',
+			},
+		);
+		return items;
+	});
+
 	function handleDelete() {
 		if (!run) return;
 		showDeleteConfirm = true;
@@ -841,14 +951,24 @@
 	}
 
 	/// Whether audience sharing is live, and how many named people this run is
-	/// shared with. Both decorate the owner view; a failure leaves the page on
-	/// the public / private controls it had before the feature existed.
+	/// shared with. Either read failing leaves the run's audience unread, never
+	/// private; the audience dialog is where it can be retried.
 	async function loadAudience() {
-		audienceSharingOn = await audienceSharingEnabled();
-		if (!audienceSharingOn || !run) return;
+		audienceRead = false;
+		await readAudience();
+		audienceRead = true;
+	}
+
+	async function readAudience() {
+		const enabled = await audienceSharingEnabled();
+		audienceSharingOn = enabled !== false;
+		if (!enabled) sharesFailed = enabled === null;
+		if (!enabled || !run) return;
 		try {
 			shareCount = (await fetchShares('run', run.id)).length;
+			sharesFailed = false;
 		} catch (e) {
+			sharesFailed = true;
 			console.warn('run shares unknown', e);
 		}
 	}
@@ -873,7 +993,7 @@
 	/// it flips public / private through the same confirms Share and the lock
 	/// button use. Going public from here copies nothing; that is Share's job.
 	function handleVisibilityChip() {
-		if (!run || shareBusy) return;
+		if (!run || shareBusy || !audienceRead) return;
 		if (audienceSharingOn) {
 			showAudience = true;
 			return;
@@ -886,10 +1006,11 @@
 	}
 
 	async function handleShare() {
-		if (!run || !auth.user || shareBusy) return;
+		if (!run || !auth.user || shareBusy || audienceWaiting) return;
 		// Skip the prompt when the run is already public — Share becomes
 		// a re-copy-link in that case.
 		if (run.is_public) {
+			shareConfirmCopiesLink = true;
 			await proceedShare();
 			return;
 		}
@@ -936,6 +1057,7 @@
 		shareConfirmIntersectsZone =
 			zones.length > 0 && !!run.track && trackEntersAnyZone(trackLine(run.track), zones);
 		shareConfirmHasZones = zones.length > 0;
+		shareConfirmLineUnread = run.line_unavailable === true;
 		shareConfirmCopiesLink = copyLink;
 		showShareConfirm = true;
 	}
@@ -971,7 +1093,7 @@
 		try {
 			await setRunPublic(run.id, false);
 			run = { ...run, is_public: false } as Run;
-			showToast(m('runDetail.madePrivate'), 'success');
+			showToast(m(afterPrivate ? 'audience.updated' : 'runDetail.madePrivate'), 'success');
 		} catch (e) {
 			showToast(m('runDetail.makePrivateFailed', { error: errorCopy(e, m, 'runDetail.makePrivateFailed') }), 'error');
 		} finally {
@@ -1184,7 +1306,7 @@
 		if (!run) return null;
 		const time = boardPromptTime({
 			owner: parkCourseAttemptsRunId != null,
-			isPrivate: audienceLevel === 'private',
+			isPrivate: audienceLevel === 'private' && !audienceUnknown && !audiencePending,
 			dismissed: boardPromptDismissed.includes(run.id),
 			times: parkCourseTimes,
 		});
@@ -2332,10 +2454,14 @@
 		{:else}
 			<div class="map-empty">
 				<span class="material-symbols">map</span>
-				<p class="map-empty-title">{m('runDetail.noGpsTrack')}</p>
-				<p class="map-empty-sub">
-					{m('runDetail.noGpsTrackSub')}
-				</p>
+				{#if run.line_unavailable}
+					<p class="map-empty-title">{m('routeDetail.lineLoadFailed')}</p>
+				{:else}
+					<p class="map-empty-title">{m('runDetail.noGpsTrack')}</p>
+					<p class="map-empty-sub">
+						{m('runDetail.noGpsTrackSub')}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	</main>
@@ -2345,7 +2471,7 @@
 		{#snippet left()}
 		{#if run}
 	<aside class="stats-panel">
-		<a href="/runs" class="back-link panel-back" onclick={handleBack}>
+		<a href="/runs" class="back-link panel-back" onclick={back.handle}>
 			<span class="material-symbols">arrow_back</span>
 			{m('runDetail.allRuns')}
 		</a>
@@ -2366,10 +2492,10 @@
 								{activity.label}
 							</span>
 						{/if}
-						{#if disciplineLabel}
+						{#if discipline}
 							<span class="meta-item discipline-chip" data-testid="discipline-chip">
 								<span class="material-symbols">terrain</span>
-								{disciplineLabel}
+								{m(disciplineKey(discipline))}
 							</span>
 						{/if}
 						<span class="meta-item meta-source" style:--source-color={sourceColor(run.source)}>
@@ -2382,7 +2508,7 @@
 							aria-label={visibilityChipAria}
 							aria-haspopup="dialog"
 							onclick={handleVisibilityChip}
-							aria-disabled={shareBusy}
+							aria-disabled={shareBusy || !audienceRead}
 							data-testid="run-visibility-chip"
 						>
 							<span class="material-symbols" aria-hidden="true">{visibilityIcon}</span>
@@ -2436,108 +2562,14 @@
 						{/if}
 					</div>
 				</div>
-				{#if auth.loggedIn && auth.user?.id === run.user_id}
-					<div class="action-btns" role="toolbar" aria-label={m('runDetail.runActions')}>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.editAria')}
-							title={m('runDetail.edit')}
-							onclick={startEdit}
-						>
-							<span class="material-symbols">edit</span>
-						</button>
-						<button
-							class="icon-btn"
-							aria-label={run.is_public
-								? m('runDetail.copyShareLink')
-								: audienceSharingOn && audienceLevel !== 'private'
-									? m('audience.copyLink')
-									: audienceSharingOn
-										? m('runDetail.shareLink')
-										: m('runDetail.makePublicCopyLink')}
-							title={run.is_public
-								? m('runDetail.copyShareLink')
-								: audienceSharingOn && audienceLevel !== 'private'
-									? m('audience.copyLink')
-									: audienceSharingOn
-										? m('runDetail.shareLink')
-										: m('runDetail.makePublicCopyLink')}
-							onclick={handleShare}
-							aria-disabled={shareBusy}
-							data-testid="run-share-btn"
-						>
-							<span class="material-symbols">share</span>
-						</button>
-						{#if audienceSharingOn}
-							<button
-								class="icon-btn"
-								aria-label={m('audience.button')}
-								title={m('audience.button')}
-								onclick={() => (showAudience = true)}
-								data-testid="run-audience-btn"
-							>
-								<span class="material-symbols">group</span>
-							</button>
-						{/if}
-						{#if run.is_public}
-							<button
-								class="icon-btn"
-								aria-label={m('runDetail.makePrivate')}
-								title={m('runDetail.makePrivate')}
-								onclick={() => (showMakePrivateConfirm = true)}
-								disabled={shareBusy}
-							>
-								<span class="material-symbols">lock</span>
-							</button>
-						{/if}
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.downloadGpxAria')}
-							title={m('runDetail.downloadGpx')}
-							onclick={handleDownloadGpx}
-							disabled={!run?.track || run.track.length < 2}
-						>
-							<span class="material-symbols">download</span>
-						</button>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.saveAsRouteAria')}
-							title={m('runDetail.saveAsRoute')}
-							onclick={handleSaveAsRoute}
-							disabled={!run?.track || run.track.length < 2}
-						>
-							<span class="material-symbols">bookmark_add</span>
-						</button>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.shareImageAria')}
-							title={m('runDetail.shareImage')}
-							onclick={() => handleShareImage()}
-							aria-disabled={generatingImage}
-						>
-							<span class="material-symbols">image</span>
-						</button>
-						<span class="action-divider" aria-hidden="true"></span>
-						<button
-							class="icon-btn danger"
-							aria-label={m('runDetail.deleteRunAria')}
-							title={m('runDetail.delete')}
-							onclick={handleDelete}
-						>
-							<span class="material-symbols">delete</span>
-						</button>
-					</div>
-				{:else if auth.loggedIn}
-					<div class="action-btns" role="toolbar" aria-label={m('runDetail.runActions')}>
-						<button
-							class="icon-btn"
-							aria-label={m('runDetail.reportRun')}
-							title={m('runDetail.reportRun')}
-							onclick={() => (showReportRun = true)}
-						>
-							<span class="material-symbols">flag</span>
-						</button>
-					</div>
+				{#if runActions.length > 0}
+					<ActionMenu
+						items={runActions}
+						label={m('runDetail.runActions')}
+						icon="more_horiz"
+						menuOnly
+						testid="run-actions"
+					/>
 				{/if}
 			</div>
 			{#if runNotes}
@@ -2561,8 +2593,8 @@
 					<div class="route-suggest-sub">{m('runDetail.linkThisRunPrompt')}</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (suggestedRoute = null))}>{m('runDetail.dismiss')}</button>
-					<button class="btn-sm btn-primary-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
+					<button class="btn btn-outline btn-sm" onclick={handsFocus(() => (suggestedRoute = null))}>{m('runDetail.dismiss')}</button>
+					<button class="btn btn-primary btn-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
 				</div>
 			</div>
 		{:else if routeChoices.length > 1 && !run.route_id}
@@ -2574,7 +2606,7 @@
 					<div class="route-choice-list">
 						{#each routeChoices as choice (choice.id)}
 							<button
-								class="btn-sm btn-outline-sm"
+								class="btn btn-outline btn-sm"
 								data-testid="run-route-choice-option"
 								onclick={() => linkRoute(choice)}
 							>{choice.name} · {formatDistance(choice.distanceM)}</button>
@@ -2582,7 +2614,7 @@
 					</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (routeChoices = []))}>{m('runDetail.dismiss')}</button>
+					<button class="btn btn-outline btn-sm" onclick={handsFocus(() => (routeChoices = []))}>{m('runDetail.dismiss')}</button>
 				</div>
 			</div>
 		{/if}
@@ -2617,12 +2649,12 @@
 				{/if}
 				<div class="edit-actions">
 					<button
-						class="btn-sm btn-outline-sm"
+						class="btn btn-outline btn-sm"
 						disabled={savingEdit}
 						onclick={closeEdit}>{m('runDetail.cancel')}</button
 					>
 					<button
-						class="btn-sm btn-primary-sm"
+						class="btn btn-primary btn-sm"
 						aria-disabled={savingEdit}
 						data-testid="run-edit-save"
 						onclick={saveEdit}
@@ -3119,7 +3151,7 @@
 					</tbody>
 				</table>
 				{#if review.ungradedReason === 'no_track'}
-					<p class="strategy-note">{m('runDetail.strategyNoTrack')}</p>
+					<p class="strategy-note">{m(run.line_unavailable ? 'routeDetail.lineLoadFailed' : 'runDetail.strategyNoTrack')}</p>
 				{:else if review.ungradedReason === 'no_goal'}
 					<p class="strategy-note">{m('runDetail.strategyNoGoal')}</p>
 				{:else}
@@ -3431,7 +3463,9 @@
 	message={shareConfirmIntersectsZone
 		? m('runDetail.shareDialogMessageIntersects')
 		: shareConfirmHasZones
-			? m('runDetail.shareDialogMessageNoIntersect')
+			? shareConfirmLineUnread
+				? `${m('routeDetail.lineLoadFailed')} ${m('audience.clipNote')}`
+				: m('runDetail.shareDialogMessageNoIntersect')
 			: m('runDetail.shareDialogMessageNoZones')}
 	confirmLabel={shareConfirmCopiesLink ? m('runDetail.makePublicConfirm') : m('runDetail.makePublic')}
 	onconfirm={proceedShare}
@@ -3455,7 +3489,9 @@
 <ConfirmDialog
 	open={showMakePrivateConfirm}
 	title={m('runDetail.makePrivateDialogTitle')}
-	message={m('runDetail.makePrivateDialogMessage')}
+	message={sharesFailed
+		? `${m('runDetail.makePrivateDialogMessage')} ${m('audience.loadFailed')}`
+		: (afterPrivate ?? m('runDetail.makePrivateDialogMessage'))}
 	confirmLabel={m('runDetail.makePrivate')}
 	onconfirm={confirmMakePrivate}
 	oncancel={() => (showMakePrivateConfirm = false)}
@@ -3827,7 +3863,7 @@
 		transition: color var(--transition-fast);
 	}
 	.panel-back:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.panel-back .material-symbols {
 		font-family: 'Material Symbols Outlined';
@@ -3961,7 +3997,7 @@
 		font-size: 0.65rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.segment-close {
@@ -4182,7 +4218,7 @@
 		border-radius: 9999px;
 		background: var(--color-bg-tertiary);
 		border: 1px solid var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font: inherit;
 		font-weight: 600;
 		font-size: 0.72rem;
@@ -4195,16 +4231,16 @@
 	}
 
 	.pr-chip .material-symbols {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	a.guided-chip:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	a.guided-chip:hover .material-symbols {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.back-link {
@@ -4217,7 +4253,7 @@
 	}
 
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	h2 {
@@ -4230,7 +4266,7 @@
 
 	/*
 	 * Key-stats grid. Polish pass:
-	 *   - `auto-fit` + `minmax(132px, 1fr)` so cells fluidly reflow
+	 *   - `auto-fit` + `minmax(8.25rem, 1fr)` so cells fluidly reflow
 	 *     by their CONTAINER's width — no explicit 4 → 3 → 2 → 1
 	 *     breakpoints needed (the container queries on the panel
 	 *     remain for typography sizing, not column count).
@@ -4251,7 +4287,7 @@
 	   and an empty slot is plain panel. */
 	.key-stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(8.25rem, 100%), 1fr));
 		margin-bottom: var(--space-xl);
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
@@ -4382,6 +4418,10 @@
 		padding: var(--space-sm) 0;
 		font-size: 0.85rem;
 		border-bottom: 1px solid var(--color-border);
+	}
+
+	.splits-table :is(th, td):not(:last-child) {
+		padding-inline-end: var(--space-xs);
 	}
 
 	.splits-table tr:last-child td {
@@ -4715,71 +4755,6 @@
 		border-inline-start: 3px solid var(--color-primary);
 	}
 
-	/* Up to eight 48px targets: the row drops under the title when it does
-	   not fit beside it, then wraps onto a second line of its own. */
-	.action-btns {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2xs);
-		max-width: 100%;
-	}
-
-	.action-divider {
-		width: 1px;
-		height: 1.4rem;
-		background: var(--color-border);
-		margin: 0 var(--space-xs);
-	}
-
-	.icon-btn {
-		background: transparent;
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm);
-		/* The glyph stays 1.1rem; only the hit area grows. The danger Delete
-		   sits behind an action-divider so the larger targets don't crowd it. */
-		width: var(--tap-target-min);
-		height: var(--tap-target-min);
-		padding: 0;
-		cursor: pointer;
-		color: var(--color-text-secondary);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-	}
-
-	.icon-btn:hover:not(:disabled):not([aria-disabled='true']) {
-		background: var(--color-bg-tertiary);
-		color: var(--color-primary);
-		border-color: var(--color-border);
-	}
-
-	.icon-btn:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 1px;
-	}
-
-	.icon-btn:disabled,
-	.icon-btn[aria-disabled='true'] {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
-	.icon-btn.danger {
-		color: var(--color-danger-text);
-	}
-
-	.icon-btn.danger:hover:not(:disabled) {
-		background: var(--color-danger-light);
-		color: var(--color-danger-text);
-		border-color: transparent;
-	}
-
-	.icon-btn .material-symbols {
-		font-size: 1.1rem;
-	}
-
 	.edit-form {
 		margin-bottom: var(--space-lg);
 		padding: var(--space-md);
@@ -4854,26 +4829,6 @@
 		color: var(--color-text-tertiary);
 	}
 
-	.btn-sm {
-		padding: var(--space-xs) var(--space-md);
-		border-radius: var(--radius-sm);
-		font-size: 0.8rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.btn-outline-sm {
-		background: none;
-		border: 1px solid var(--color-border);
-		color: var(--color-text-secondary);
-	}
-
-	.btn-primary-sm {
-		background: var(--color-primary);
-		border: none;
-		color: white;
-	}
-
 	.material-symbols {
 		font-family: 'Material Symbols Outlined';
 		font-size: 1rem;
@@ -4900,7 +4855,7 @@
 	}
 
 	.hr-disclaimer a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.share-card-host {

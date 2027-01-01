@@ -587,7 +587,7 @@ can be attributed. All of it waits on the default-off `share_attribution` gate.
 The share pages are the logged-out surface — `SharePageShell` carries a logo,
 the content and a footer, and no sidebar. A signed-in reader still reaches
 them (an email link, a pasted URL, an older in-app link), so the shell's
-header shows them one control: **Back** (`history.back()`) when the referrer
+header shows them one control: **Back** (`leavePage()`) when the referrer
 is same-origin and the tab has history, otherwise **Open in Threkir** to the
 in-app view of the same entity, which each page passes as `appHref` (`/runs/[id]`,
 `/u/[owner]?tab=achievements&badge=[id]`, `/clubs/[slug]`, the club event,

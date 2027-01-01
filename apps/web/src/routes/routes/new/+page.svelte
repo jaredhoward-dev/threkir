@@ -1958,7 +1958,7 @@
 		padding: var(--space-xs) 0;
 	}
 	.back-link:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back-link .material-symbols {
 		font-size: 1.05rem;
@@ -2054,12 +2054,12 @@
 	}
 	.mode-btn:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.mode-btn.active {
 		background: var(--color-primary-light);
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.draw-group {
@@ -2151,7 +2151,7 @@
 		gap: var(--space-xs);
 		font-weight: 700;
 		font-size: 0.85rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.lap-detail {
 		font-size: 0.8rem;
@@ -2180,7 +2180,7 @@
 	}
 	.style-btn.active {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 
 	.time-estimate {
@@ -2360,12 +2360,12 @@
 	}
 	.point-btn:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.point-btn.active {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 	.point-btn.busy .material-symbols {
 		opacity: 0.5;
@@ -2385,7 +2385,7 @@
 	.pick-hint {
 		padding: var(--space-sm) var(--space-md);
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-radius: var(--radius-md);
 		font-size: 0.8rem;
 		font-weight: 500;
@@ -2431,7 +2431,7 @@
 	}
 	.target-presets button:hover {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.pref-group {
@@ -2554,7 +2554,7 @@
 		background: var(--color-primary-light);
 		cursor: pointer;
 		transition: all var(--transition-fast);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.target-btn:hover {
 		border-style: solid;
@@ -2562,7 +2562,7 @@
 	.target-btn.active {
 		border-style: solid;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 	}
 	.target-btn .material-symbols {
 		font-size: 1.5rem;
@@ -2573,7 +2573,6 @@
 	}
 	.target-btn-sub {
 		font-size: var(--font-size-section-label);
-		opacity: 0.7;
 	}
 
 	/*
@@ -2654,7 +2653,7 @@
 		align-items: center;
 		justify-content: center;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-radius: 50%;
 		font-size: var(--font-size-section-label);
 		font-weight: 600;

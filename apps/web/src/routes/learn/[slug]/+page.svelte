@@ -259,7 +259,8 @@
 	}
 
 	.prose :global(a) {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
+		text-decoration: underline;
 	}
 
 	.prose :global(strong) {

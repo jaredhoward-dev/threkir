@@ -56,11 +56,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _handPlaced = <String, int>{
-  // None is over the recording map, whose panel and cards MapUnderPanel
-  // places: the idle page's Start area and the button in it (a scrolling page
-  // with no map under Start), the countdown scrim's Tap to cancel, and the
-  // hold-to-stop caption, which hangs on its own button.
-  'lib/screens/run_screen.dart': 4,
+  // None is a control of the recording map, whose panel and cards
+  // MapUnderPanel places: the idle page's Start area and the button in it
+  // (a scrolling page with no map under Start), and the hold-to-stop
+  // caption, which hangs on its own button.
+  'lib/screens/run_screen.dart': 3,
 };
 
 /// Labelled buttons floating over a map (rule 3) per screen, still owed.

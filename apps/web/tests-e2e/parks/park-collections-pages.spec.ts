@@ -150,6 +150,17 @@ test.describe('park collections pages (web)', () => {
 		await expect(page.getByTestId('collection-not-found')).toBeVisible();
 	});
 
+	test('a collection that could not be read names the one collection', async ({ page }) => {
+		await page.route('**/rest/v1/park_collections*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' })
+		);
+		await page.goto(`/collections/${collectionSlug}`);
+		await expect(page.getByText("Couldn't load this collection.")).toBeVisible();
+		await expect(page.getByText("Couldn't load collections.")).toHaveCount(0);
+		const inset = await page.locator('.page').evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+		expect(inset).toBeGreaterThan(0);
+	});
+
 	test('a counted effort on a course in the collection ticks the unit, the park card and the progress', async ({
 		page
 	}) => {

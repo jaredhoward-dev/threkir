@@ -2,12 +2,14 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import InfoTip from '#lib/components/InfoTip.svelte';
-	import { onMount } from 'svelte';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { fetchAllParkCourses, fetchParkTicks, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
 	import { tickedParkIds } from '#lib/parks/park_collections.ts';
 	import { groupParksByRegion, regionName } from '#lib/parks/park_courses.ts';
@@ -30,16 +32,25 @@
 	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesState = $state<'loading' | 'ok' | 'failed'>('loading');
 	// The parks the reader has done (`park_ticks()`), a third auxiliary read:
-	// signed out or failed, no card carries a tick.
+	// signed out or failed, no card carries a tick, and a failure says so.
 	let ticked = $state<Set<string>>(new Set());
+	let ticksUnread = $state(false);
+	let ticksFailed = $state(false);
 	async function loadTicks() {
+		ticksUnread = false;
+		ticksFailed = false;
 		if (!auth.loggedIn) return;
 		try {
 			ticked = tickedParkIds(await fetchParkTicks());
 		} catch (e) {
 			console.error('park ticks read failed', e);
+			ticksUnread = isSignInUnread(e);
+			ticksFailed = !ticksUnread;
 		}
 	}
+	$effect(() => {
+		if (auth.user && untrack(() => ticksUnread)) void untrack(loadTicks);
+	});
 
 	// The search once typing pauses. Every park and course is already loaded,
 	// so it is matched on the list. A park is found by its own name and place,
@@ -184,11 +195,22 @@
 				{m('parks.showMap')}
 			</a>
 		</div>
+		{#if auth.signInUnread || ticksUnread}
+			<SignInUnread missing={m('collections.ticksFailed')} />
+		{/if}
 		<div class="live-region" role="status">
 			{#if coursesState === 'failed'}
 				<p class="courses-failed" data-testid="parks-courses-failed">
 					<span>{m('parks.coursesFailed')}</span>
 					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadCourses, ['[data-testid="parks-courses-retry"]', '[data-testid="parks-list"]'])} data-testid="parks-courses-retry">
+						{m('parks.retry')}
+					</button>
+				</p>
+			{/if}
+			{#if ticksFailed}
+				<p class="courses-failed" data-testid="parks-ticks-failed">
+					<span>{m('collections.ticksFailed')}</span>
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadTicks, ['[data-testid="parks-ticks-failed"] button', '[data-testid="parks-search"]'])}>
 						{m('parks.retry')}
 					</button>
 				</p>

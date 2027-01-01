@@ -11,6 +11,7 @@
 	/// about.
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { keepOnPage } from '#lib/util/keep_on_page.ts';
 
 	interface Props {
 		/// Accessible name for the trigger. Must name the SUBJECT ("About
@@ -89,6 +90,7 @@
 	{#if open}
 		<div
 			bind:this={panel}
+			{@attach keepOnPage}
 			id={panelId}
 			class="info-tip-panel"
 			role="group"
@@ -160,11 +162,9 @@
 		inset-inline-start: 0;
 		z-index: 60;
 		width: max-content;
-		/* Bounded on BOTH axes against the viewport, not just on max-width:
-		   the panel is anchored inside cards that sit near the right edge at
-		   phone widths, where a fixed 22rem would push the page into a
-		   horizontal scroll. */
-		max-width: min(22rem, calc(100vw - 2rem));
+		/* No wider than the page beside the side menu, which is what lets
+		   keepOnPage bring all of it back. */
+		max-width: min(22rem, calc(100vw - var(--main-offset) - 32px));
 		padding: var(--space-md);
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
@@ -232,6 +232,6 @@
 		margin-top: var(--space-sm);
 		font-size: 0.85rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 </style>

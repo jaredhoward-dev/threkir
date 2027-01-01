@@ -2825,6 +2825,36 @@ abstract class AppLocalizations {
   /// **'Request declined.'**
   String get safetyDeclinedToast;
 
+  /// Banner when confirming an incoming request fails; the reader is not the safety contact yet. {error} is a full sentence
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm the request. You are not this runner\'s safety contact yet. {error}'**
+  String safetyConfirmFailed(String error);
+
+  /// Banner when declining an incoming request fails; the request is still open. {error} is a full sentence
+  ///
+  /// In en, this message translates to:
+  /// **'Could not decline the request. It is still open. {error}'**
+  String safetyDeclineFailed(String error);
+
+  /// Banner after Confirm on an incoming request that is no longer pending and did not make the reader a contact
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was confirmed. This request is no longer open. It was already answered, or the runner removed it.'**
+  String get safetyConfirmGone;
+
+  /// Banner after Decline on an incoming request that is no longer pending
+  ///
+  /// In en, this message translates to:
+  /// **'This request is no longer open. It was already answered, or the runner removed it.'**
+  String get safetyRequestGone;
+
+  /// Banner when an answer or a withdrawal failed and the page could not read back what the server holds. {error} is a full sentence
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t tell whether that was saved. Check here again before you rely on it. {error}'**
+  String safetyAnswerUnread(String error);
+
   /// Fallback name when an incoming request's owner has no display name
   ///
   /// In en, this message translates to:
@@ -8959,6 +8989,132 @@ abstract class AppLocalizations {
   /// **'Stroller'**
   String get activityTypeStroller;
 
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (bmx)
+  ///
+  /// In en, this message translates to:
+  /// **'BMX'**
+  String get disciplineBmx;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (commute)
+  ///
+  /// In en, this message translates to:
+  /// **'Commute'**
+  String get disciplineCommute;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (cyclocross)
+  ///
+  /// In en, this message translates to:
+  /// **'Cyclocross'**
+  String get disciplineCyclocross;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (downhill)
+  ///
+  /// In en, this message translates to:
+  /// **'Downhill'**
+  String get disciplineDownhill;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (easyWalk)
+  ///
+  /// In en, this message translates to:
+  /// **'Casual walk'**
+  String get disciplineEasyWalk;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ebike)
+  ///
+  /// In en, this message translates to:
+  /// **'E-bike'**
+  String get disciplineEbike;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (gravel)
+  ///
+  /// In en, this message translates to:
+  /// **'Gravel'**
+  String get disciplineGravel;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (handcycle)
+  ///
+  /// In en, this message translates to:
+  /// **'Handcycle'**
+  String get disciplineHandcycle;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (indoor)
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor'**
+  String get disciplineIndoor;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (mountain)
+  ///
+  /// In en, this message translates to:
+  /// **'Mountain bike'**
+  String get disciplineMountain;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (obstacle)
+  ///
+  /// In en, this message translates to:
+  /// **'Obstacle course'**
+  String get disciplineObstacle;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (recumbent)
+  ///
+  /// In en, this message translates to:
+  /// **'Recumbent bike'**
+  String get disciplineRecumbent;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (rucking)
+  ///
+  /// In en, this message translates to:
+  /// **'Rucking'**
+  String get disciplineRucking;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (speedWalk)
+  ///
+  /// In en, this message translates to:
+  /// **'Speed walk'**
+  String get disciplineSpeedWalk;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (swimrun)
+  ///
+  /// In en, this message translates to:
+  /// **'Swimrun'**
+  String get disciplineSwimrun;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (track)
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get disciplineTrack;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (transition)
+  ///
+  /// In en, this message translates to:
+  /// **'Transition'**
+  String get disciplineTransition;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (treadmill)
+  ///
+  /// In en, this message translates to:
+  /// **'Treadmill'**
+  String get disciplineTreadmill;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (ultra)
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra'**
+  String get disciplineUltra;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (virtual)
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual'**
+  String get disciplineVirtual;
+
+  /// Run page chip beside the activity: what the watch file called this kind of run, walk or ride (wheelchair)
+  ///
+  /// In en, this message translates to:
+  /// **'Wheelchair'**
+  String get disciplineWheelchair;
+
   /// Feed activity filter chip — all activity types
   ///
   /// In en, this message translates to:
@@ -10630,7 +10786,7 @@ abstract class AppLocalizations {
   /// Attendee count line on event cards
   ///
   /// In en, this message translates to:
-  /// **'{count} going'**
+  /// **'{count, plural, one{{count} going} other{{count} going}}'**
   String clubDetailGoingCount(int count);
 
   /// Empty feed for members
@@ -10680,6 +10836,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show replies'**
   String get clubDetailShowRepliesUnknown;
+
+  /// Club page, a post's open thread: its replies could not be read. Web's clubHome.repliesLoadFailed without the error detail; a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the replies.'**
+  String get clubDetailRepliesLoadFailed;
 
   /// Club page, Events tab: the events are listed but how many are going, or whether the runner is, could not be read; Retry follows
   ///
@@ -10920,6 +11082,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load this event. Tap retry to try again.'**
   String get eventLoadError;
+
+  /// Banner on the event page when the picked date of a repeating event could not be read; the page goes back to the date it had, and the banner offers Retry. First sentence of web key clubEvent.instanceLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this date.'**
+  String get eventDateLoadError;
 
   /// Error shown when loading the event times out
   ///
@@ -14809,6 +14977,12 @@ abstract class AppLocalizations {
   /// **'Backup failed: {error}'**
   String settingsAccountBackupFailed(Object error);
 
+  /// Shown under a finished backup, above Try again, when the share sheet could not open. The file is held only while the app is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Your backup was made, but it couldn\'t be saved or shared. Keep the app open and try again.'**
+  String get settingsAccountBackupShareFailed;
+
   /// Banner shown after a server-built export that came back short of the account run history
   ///
   /// In en, this message translates to:
@@ -17511,7 +17685,7 @@ abstract class AppLocalizations {
   /// Banner shown when no more override keys are available to add
   ///
   /// In en, this message translates to:
-  /// **'Every overridable key is already set; remove one before adding another.'**
+  /// **'Every setting is already on the list. Remove one before adding another.'**
   String get devicesEveryKeySet;
 
   /// Title of the overrides bottom sheet
@@ -17523,7 +17697,7 @@ abstract class AppLocalizations {
   /// Description on the overrides bottom sheet
   ///
   /// In en, this message translates to:
-  /// **'These keys override the universal settings on this device only.'**
+  /// **'These settings apply only on the device you picked.'**
   String get devicesOverridesSheetDesc;
 
   /// Empty-state text in the overrides sheet
@@ -17541,7 +17715,7 @@ abstract class AppLocalizations {
   /// Title of the key-picker step in the add-override sheet
   ///
   /// In en, this message translates to:
-  /// **'Pick a key'**
+  /// **'Pick a setting'**
   String get devicesPickKey;
 
   /// Validation error for an integer override value
@@ -17573,6 +17747,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get devicesAdd;
+
+  /// Per-device settings list: value of Spoken cues, how many of them are turned off
+  ///
+  /// In en, this message translates to:
+  /// **'{count} off'**
+  String devicesCuesOff(int count);
 
   /// Override key label: preferred unit
   ///
@@ -17637,7 +17817,7 @@ abstract class AppLocalizations {
   /// Override key label: voice feedback interval
   ///
   /// In en, this message translates to:
-  /// **'Voice feedback interval (km)'**
+  /// **'Voice feedback interval'**
   String get devicesKeyVoiceIntervalLabel;
 
   /// Override key hint: voice feedback interval
@@ -18105,7 +18285,7 @@ abstract class AppLocalizations {
   /// What the Units & display page holds, under its row on You
   ///
   /// In en, this message translates to:
-  /// **'Language, theme, distance and weight units, pace format, maps and the undo timer.'**
+  /// **'Language, theme, distance and weight units, maps and the undo timer.'**
   String get prefsPageDisplaySummary;
 
   /// Title of the Recording & voice preferences page and its row on You
@@ -23078,6 +23258,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load your older workouts, so records are left out.'**
   String get gymOlderLoadFailed;
 
+  /// One exercise's history page with nothing to show because the sets could not be read (web's gym.exercise.loadError); a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this exercise\'s history.'**
+  String get gymExerciseLoadError;
+
   /// One exercise's history: the tapped session is not on this phone and could not be read
   ///
   /// In en, this message translates to:
@@ -27791,6 +27977,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load challenges.'**
   String get challengesLoadFailed;
+
+  /// One challenge's page could not be read (web's challenges.detailLoadFailed); a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this challenge. It hasn\'t gone anywhere — check your connection and try again.'**
+  String get challengesDetailLoadFailed;
 
   /// Shown on a joined-challenge row whose per-caller value is not in the my_active_challenges window — never a zero bar
   ///
@@ -33661,7 +33853,7 @@ abstract class AppLocalizations {
   /// Hint under the Only me level
   ///
   /// In en, this message translates to:
-  /// **'Nobody else can open it.'**
+  /// **'Nobody else can open it. Your coach, if you have one, can still open your runs.'**
   String get audienceLevelPrivateHint;
 
   /// Audience level: the owner's followers
@@ -41685,7 +41877,7 @@ abstract class AppLocalizations {
   /// **'Timing started: {course}'**
   String runCourseTimingStartedNamed(String course);
 
-  /// The run screen's top chip while following a park course and not yet in its start box: the straight-line distance to the start line, formatted with its unit.
+  /// The run screen's top chip while following a park course and not yet in its start box: the distance to the start line, formatted with its unit. It is what is left along the course's stored walk to the start when the runner is on or near that walk, else the straight line.
   ///
   /// In en, this message translates to:
   /// **'{distance} to the start'**
@@ -42480,13 +42672,13 @@ abstract class AppLocalizations {
   /// Run menu row description under Make public
   ///
   /// In en, this message translates to:
-  /// **'Others can see this run'**
+  /// **'Others will be able to see this run'**
   String get runDetailMakePublicDescription;
 
   /// Run menu row description under Make private
   ///
   /// In en, this message translates to:
-  /// **'Only you can see this run'**
+  /// **'Only you, and your coach if you have one, will be able to see this run'**
   String get runDetailMakePrivateDescription;
 
   /// Run menu row description under Recalculate distance
@@ -42621,11 +42813,17 @@ abstract class AppLocalizations {
   /// **'Loading collections…'**
   String get collectionsLoading;
 
-  /// Error state when the collections or a checklist could not be read
+  /// Error state when the collections list could not be read
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load collections. Check your connection and try again.'**
   String get collectionsFailed;
+
+  /// Error state on one collection's page when it could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this collection. Check your connection and try again.'**
+  String get collectionsDetailFailed;
 
   /// Empty state title when no collection is committed yet
   ///
@@ -43890,7 +44088,7 @@ abstract class AppLocalizations {
   /// Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning.
   ///
   /// In en, this message translates to:
-  /// **'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?'**
+  /// **'Any route, distance, target pace and race start settings are cleared. Race results recorded so far stay saved, but the page of a class or social event doesn\'t show them or the race controls. They show again if you change the type back. Continue?'**
   String get eventEditCategoryChangeWarning;
 
   /// Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm.
@@ -45535,6 +45733,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep this loop'**
   String get routeBuilderLoopKeep;
+
+  /// Button under the route builder map while a loop is being generated; stops it
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel generating…'**
+  String get routeBuilderCancelGenerating;
+
+  /// Banner when the mode was changed while a loop was being generated
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped, because you changed what you asked for. Generate again for a new route.'**
+  String get routeBuilderGenerateStopped;
+
+  /// Banner when no loop could be generated; the earlier route stays on the map
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make a {target} loop here. Check your connection. If it\'s fine, try a longer distance or start somewhere with more roads.'**
+  String routeBuilderLoopFailed(String target);
 
   /// Route builder notice after Try a different start; a Generate loop button follows it
   ///

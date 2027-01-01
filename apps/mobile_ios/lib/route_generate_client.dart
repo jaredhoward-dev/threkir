@@ -144,6 +144,7 @@ typedef RouteGenerateFn = Future<RouteGenerateReply> Function({
   required double targetDistanceM,
   LoopPreference? preference,
   List<String> allowedStreets,
+  Future<void>? cancelled,
 });
 
 const Duration kRouteGenerateTimeout = Duration(seconds: 25);
@@ -329,9 +330,11 @@ typedef RouteGeneratePoster = Future<(int, String)> Function(
 Future<(int, String)> _defaultPost(
   Uri url,
   Map<String, String> headers,
-  String body,
-) async {
+  String body, {
+  Future<void>? cancelled,
+}) async {
   final client = HttpClient()..connectionTimeout = kRouteGenerateTimeout;
+  cancelled?.then((_) => client.close(force: true));
   try {
     return await () async {
       final r = await client.postUrl(url);
@@ -353,12 +356,14 @@ String? _currentToken() =>
 /// place to fall back from: signed out, a request error, the timeout,
 /// [RouteGenerateProRequired] for a caller who is not Pro, or a reply
 /// [parseRouteGenerateReply] cannot use (which covers rate limits and an
-/// unconfigured or unreachable engine).
+/// unconfigured or unreachable engine). [cancelled] completing closes the
+/// connection.
 Future<RouteGenerateReply> requestGeneratedLoop({
   required LatLng start,
   required double targetDistanceM,
   LoopPreference? preference,
   List<String> allowedStreets = const [],
+  Future<void>? cancelled,
   RouteGeneratePoster? post,
   String? Function()? currentToken,
   String? baseUrl,
@@ -372,7 +377,10 @@ Future<RouteGenerateReply> requestGeneratedLoop({
   );
   // The production Lambda reads `x-supabase-authorization` only, and
   // CloudFront's OAC needs the client's own payload hash (#590).
-  final (status, raw) = await (post ?? _defaultPost)(uri, {
+  final send = post ??
+      (url, headers, body) =>
+          _defaultPost(url, headers, body, cancelled: cancelled);
+  final (status, raw) = await send(uri, {
     HttpHeaders.contentTypeHeader: 'application/json',
     'x-supabase-authorization': 'Bearer $token',
     'x-amz-content-sha256': payloadSha256Hex(body),

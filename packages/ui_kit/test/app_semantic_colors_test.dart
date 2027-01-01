@@ -103,6 +103,8 @@ void main() {
       const d = AppSemanticColors.dark;
       expect(l.lerp(d, 0).danger, l.danger);
       expect(l.lerp(d, 1).danger, d.danger);
+      expect(l.lerp(d, 0).primaryText, l.primaryText);
+      expect(l.lerp(d, 1).primaryText, d.primaryText);
       final mid = l.lerp(d, 0.5);
       expect(mid.warning, Color.lerp(l.warning, d.warning, 0.5));
       expect(mid.onCrown, Color.lerp(l.onCrown, d.onCrown, 0.5));
@@ -113,6 +115,7 @@ void main() {
       const override = Color(0xFF123456);
       final copied = AppSemanticColors.light.copyWith(success: override);
       expect(copied.success, override);
+      expect(copied.primaryText, AppSemanticColors.light.primaryText);
       expect(copied.onSuccess, AppSemanticColors.light.onSuccess);
       expect(copied.danger, AppSemanticColors.light.danger);
       expect(copied.crown, AppSemanticColors.light.crown);

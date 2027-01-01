@@ -19,6 +19,7 @@ class AppSearchField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.hint,
+    this.hintMaxLines = 1,
     required this.clearTooltip,
     this.onChanged,
     this.onSubmitted,
@@ -29,6 +30,10 @@ class AppSearchField extends StatefulWidget {
 
   final TextEditingController controller;
   final String hint;
+
+  /// Lines [hint] may wrap onto. A hint that says what the search covers needs
+  /// more than one; a bar of fixed height keeps the default.
+  final int hintMaxLines;
 
   /// The clear button's tooltip and screen-reader label.
   final String clearTooltip;
@@ -53,6 +58,7 @@ class AppSearchField extends StatefulWidget {
         key: key,
         controller: controller,
         hint: hint,
+        hintMaxLines: hintMaxLines,
         clearTooltip: clearTooltip,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
@@ -129,6 +135,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
       decoration: InputDecoration(
         prefixIcon: const Icon(Icons.search),
         hintText: widget.hint,
+        hintMaxLines: widget.hintMaxLines,
         isDense: true,
         suffixIcon: widget.controller.text.isEmpty && widget.onClose == null
             ? null

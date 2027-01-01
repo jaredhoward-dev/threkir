@@ -34,6 +34,12 @@
 	// splits, not 1 km.
 	const KM_PER_MI = 1.609344;
 	let voiceFeedbackIntervalKm = $state('1.0');
+	const intervalShown = $derived(
+		preferredUnit === 'mi' ? (parseFloat(voiceFeedbackIntervalKm) / KM_PER_MI).toFixed(1) : voiceFeedbackIntervalKm,
+	);
+	// A device may store less than this field takes, so leaving it untouched
+	// must not save.
+	let intervalEdited = false;
 	let splitPaceMode = $state<SplitPaceMode>(SPLIT_PACE_MODE_DEFAULT);
 	const SPLIT_PACE_MODE_LABELS: Record<SplitPaceMode, MessageKey> = {
 		split: 'prefs.splitPaceModeSplit',
@@ -132,10 +138,9 @@
 						     equivalent km). -->
 						<input
 							type="number"
-							value={preferredUnit === 'mi'
-								? (parseFloat(voiceFeedbackIntervalKm) / KM_PER_MI).toFixed(1)
-								: voiceFeedbackIntervalKm}
+							value={intervalShown}
 							oninput={(e) => {
+								intervalEdited = true;
 								const n = parseFloat(e.currentTarget.value);
 								if (Number.isFinite(n)) {
 									voiceFeedbackIntervalKm = (preferredUnit === 'mi' ? n * KM_PER_MI : n).toString();
@@ -145,7 +150,15 @@
 							min="0.5"
 							max="10"
 							aria-describedby="split-interval-hint"
-							onblur={() => prefs.save({ voice_feedback_interval_km: parseFloat(voiceFeedbackIntervalKm) || 1.0 })}
+							onblur={(e) => {
+								if (!intervalEdited) return;
+								intervalEdited = false;
+								const per = preferredUnit === 'mi' ? KM_PER_MI : 1;
+								const km = Math.min(10 * per, Math.max(0.5 * per, parseFloat(voiceFeedbackIntervalKm) || 1));
+								voiceFeedbackIntervalKm = km.toString();
+								e.currentTarget.value = intervalShown;
+								void prefs.save({ voice_feedback_interval_km: km });
+							}}
 						/>
 					</label>
 					<p class="hint" id="split-interval-hint">{m('prefs.splitIntervalHint')}</p>

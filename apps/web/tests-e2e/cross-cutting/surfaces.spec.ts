@@ -7,6 +7,7 @@ import {
 } from '../fixtures/seeded-data';
 import { USER_A, USER_B } from '../fixtures/users';
 import { planSectionsOpen, setStorageOnLoad } from '../fixtures/helpers';
+import { runAction } from '../fixtures/run-actions.ts';
 
 /**
  * Surface-level detail tests — small focused checks on individual
@@ -25,20 +26,16 @@ test.describe('detail surface — runs', () => {
 		await page.waitForURL(/\/runs(\?.*)?$/, { timeout: 10_000 });
 	});
 
-	test('/runs/[id] share button is visible for the owner', async ({ page }) => {
+	test('/runs/[id] share image row is offered for the owner', async ({ page }) => {
 		await page.goto(`/runs/${RUNNER_PUBLIC_RUN_ID}`);
-		// Share-as-image icon button.
-		await expect(
-			page.locator('button[title="Share image"]')
-		).toBeVisible({ timeout: 10_000 });
+		await expect(await runAction(page, 'run-share-image')).toBeVisible();
 	});
 
-	test('/runs/[id] delete-trash button is visible for the owner', async ({
+	test('/runs/[id] delete row is offered to the owner', async ({
 		page
 	}) => {
 		await page.goto(`/runs/${RUNNER_PUBLIC_RUN_ID}`);
-		await expect(page.locator('button[title="Delete"]'))
-			.toBeVisible({ timeout: 10_000 });
+		await expect(await runAction(page, 'run-delete')).toBeVisible();
 	});
 });
 

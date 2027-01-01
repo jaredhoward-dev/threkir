@@ -8,6 +8,7 @@ import '../l10n/locale_support.dart';
 import '../training.dart';
 import 'plan_card.dart';
 import 'plan_day_cell.dart';
+import 'text_measure.dart';
 
 /// Month-by-month calendar projection of a training plan, mirroring the
 /// web's `PlanCalendar.svelte`. Each day cell shows the workout kind +
@@ -20,6 +21,11 @@ import 'plan_day_cell.dart';
 ///
 /// The grid follows the runner's `week_start_day` ([weekStartDay]), as web's
 /// does; "today" comes from [today], the screen's injected clock.
+///
+/// Once a seventh of the card is too narrow for the plan's words and figures,
+/// abbreviated where they have to be, the month is a list of its planned days and today, one to a row, as
+/// `CurrentWeekStrip` lists its week. The whole plan decides, not the month on
+/// screen, so the layout does not change under the chevrons.
 ///
 /// `onSelect` is invoked when the user taps a workout cell. Hosts pass
 /// the same handler they use for the weekly grid (push the workout
@@ -109,81 +115,169 @@ class _PlanCalendarState extends State<PlanCalendar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left),
-                onPressed: _currentIdx > 0
-                    ? () => setState(() => _currentIdx -= 1)
-                    : null,
-                tooltip: l10n.planCalendarPrevMonth,
-              ),
-              Flexible(
-                child: Text(
-                  formatMonthYear(
-                      DateTime(current.year, current.month + 1), tag),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right),
-                onPressed: _currentIdx < months.length - 1
-                    ? () => setState(() => _currentIdx += 1)
-                    : null,
-                tooltip: l10n.planCalendarNextMonth,
-              ),
-            ],
-          ),
+          _buildHeader(context, l10n, tag, months, current),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      // 2026-01-04 is a Sunday, 2026-01-05 a Monday.
-                      formatDow(
-                          addDays(DateTime(2026, 1, sundayFirst ? 4 : 5), i),
-                          tag),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          // Render cells in rows of 7. Use a Column-of-Rows rather than
-          // GridView so the cells size to their content (title + pill +
-          // distance), which would otherwise force a fixed aspect ratio.
-          for (var r = 0; r < cells.length; r += 7)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final layout =
+                  _layoutFor(context, l10n, tag, constraints.maxWidth / 7);
+              if (layout == PlanDayLayout.row) {
+                return _buildList(current.year, current.month, tag, byDate,
+                    today, startIso, endIso);
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < 7; i++)
-                    Expanded(
-                      child: _buildCell(
-                        theme,
-                        tag,
-                        cells[r + i],
-                        byDate[cells[r + i].iso],
-                        today,
-                        startIso,
-                        endIso,
+                  Row(
+                    children: [
+                      for (var i = 0; i < 7; i++)
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              // 2026-01-04 is a Sunday, 2026-01-05 a Monday.
+                              formatDow(
+                                  addDays(
+                                      DateTime(2026, 1, sundayFirst ? 4 : 5),
+                                      i),
+                                  tag),
+                              style: _weekdayStyle(theme),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  // Render cells in rows of 7. Use a Column-of-Rows rather than
+                  // GridView so the cells size to their content (title + pill +
+                  // distance), which would otherwise force a fixed aspect ratio.
+                  for (var r = 0; r < cells.length; r += 7)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < 7; i++)
+                            Expanded(
+                              child: _buildCell(
+                                theme,
+                                tag,
+                                cells[r + i],
+                                byDate[cells[r + i].iso],
+                                today,
+                                startIso,
+                                endIso,
+                                layout,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                 ],
-              ),
-            ),
+              );
+            },
+          ),
         ],
       ),
+    );
+  }
+
+  /// The month between its chevrons, or above them once the longest word in
+  /// any of the plan's months no longer fits there.
+  Widget _buildHeader(
+      BuildContext context,
+      AppLocalizations l10n,
+      String tag,
+      List<({int year, int month})> months,
+      ({int year, int month}) current) {
+    final style = Theme.of(context).textTheme.titleMedium;
+    String label(({int year, int month}) m) =>
+        formatMonthYear(DateTime(m.year, m.month + 1), tag);
+    final title =
+        Text(label(current), textAlign: TextAlign.center, style: style);
+    final prev = IconButton(
+      icon: const Icon(Icons.chevron_left),
+      onPressed:
+          _currentIdx > 0 ? () => setState(() => _currentIdx -= 1) : null,
+      tooltip: l10n.planCalendarPrevMonth,
+    );
+    final next = IconButton(
+      icon: const Icon(Icons.chevron_right),
+      onPressed: _currentIdx < months.length - 1
+          ? () => setState(() => _currentIdx += 1)
+          : null,
+      tooltip: l10n.planCalendarNextMonth,
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      final between = constraints.maxWidth - 2 * kMinInteractiveDimension;
+      final fits = widestLabel(context,
+              {for (final m in months) ...label(m).split(' ')}, style) <=
+          between;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!fits) title,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [prev, if (fits) Flexible(child: title), next],
+          ),
+        ],
+      );
+    });
+  }
+
+  PlanDayLayout _layoutFor(
+      BuildContext context, AppLocalizations l10n, String tag, double column) {
+    final weekdays = [
+      for (var i = 0; i < 7; i++) formatDow(DateTime(2026, 1, 4 + i), tag),
+    ];
+    return widestLabel(context, weekdays, _weekdayStyle(Theme.of(context))) >
+            column
+        ? PlanDayLayout.row
+        : planDayLayoutFor(context, l10n, widget.workouts, column);
+  }
+
+  TextStyle? _weekdayStyle(ThemeData theme) =>
+      theme.textTheme.labelSmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.6,
+      );
+
+  Widget _buildList(
+    int year,
+    int month,
+    String tag,
+    Map<String, PlanWorkoutRow> byDate,
+    String today,
+    String startIso,
+    String endIso,
+  ) {
+    final inPlan = [
+      for (var d = DateTime(year, month + 1, 1);
+          d.month == month + 1;
+          d = addDays(d, 1))
+        if (_toIso(d).compareTo(startIso) >= 0 &&
+            _toIso(d).compareTo(endIso) <= 0)
+          d,
+    ];
+    final planned = [
+      for (final d in inPlan)
+        if (byDate.containsKey(_toIso(d)) || _toIso(d) == today) d,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final d in planned.isEmpty ? inPlan : planned)
+          PlanDayCell(
+            header: formatDowDateShort(d, tag),
+            workout: byDate[_toIso(d)],
+            todayIso: today,
+            isToday: _toIso(d) == today,
+            semanticsDay: formatDowDateShort(d, tag),
+            minHeight: 44,
+            layout: PlanDayLayout.row,
+            onSelect: widget.onSelect,
+          ),
+      ],
     );
   }
 
@@ -195,6 +289,7 @@ class _PlanCalendarState extends State<PlanCalendar> {
     String today,
     String startIso,
     String endIso,
+    PlanDayLayout layout,
   ) {
     final inPlan = cell.iso.compareTo(startIso) >= 0 &&
         cell.iso.compareTo(endIso) <= 0;
@@ -206,6 +301,7 @@ class _PlanCalendarState extends State<PlanCalendar> {
       todayIso: today,
       isToday: inPlan && cell.iso == today,
       semanticsDay: formatDowDateShort(day, tag),
+      layout: layout,
       onSelect: widget.onSelect,
     );
     if (!inPlan) {

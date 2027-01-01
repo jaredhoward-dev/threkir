@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../connected_apps.dart';
 import '../l10n/date_format.dart';
@@ -330,9 +331,7 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
             action: TextButton(
               key: ValueKey('connected-app-revoke-$id'),
               onPressed: _busy ? null : () => _remove(app),
-              style: TextButton.styleFrom(
-                foregroundColor: theme.colorScheme.error,
-              ),
+              style: AppButtonStyles.danger(context),
               child: Text(l10n.connectedAppsRevoke),
             ),
           ),

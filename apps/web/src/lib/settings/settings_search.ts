@@ -73,7 +73,6 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchPage[] = [
 			'prefs.unitsHeading',
 			'prefs.distanceUnit',
 			'prefs.weightUnit',
-			'prefs.paceFormat',
 			'prefs.weekStartsOn',
 			'prefs.mapsPagesHeading',
 			'prefs.disclosureLevel',

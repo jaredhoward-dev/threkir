@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { expectStackSeat } from '../fixtures/map-seat';
+import { expectFilled, expectHeadingRowAboveMap, expectOnlyStackOverMap } from '../fixtures/map-page-rules';
 import { insertEvent } from '../fixtures/simulate';
 
 /**
@@ -136,6 +137,11 @@ test.describe('Explore on a phone', () => {
 		await expect(sheet).toHaveAttribute('data-state', 'selected');
 		await expect(page.getByTestId('explore-card-title')).toHaveText(PARK_NAME);
 		await expect(page).toHaveURL(/\/explore\?/);
+		// Issue #1631 rules 3, 4 and 6 on the picked card.
+		await expectOnlyStackOverMap(page.getByTestId('explore-controls'), { allow: ['.map-search-bar', '[data-testid="explore-sheet"]'] });
+		await expectFilled(page, [/Park page/], 'a picked park');
+		await expect(sheet.locator('.btn:visible')).toHaveCount(2);
+		await expect(page.getByTestId('explore-card-title').locator('xpath=ancestor-or-self::a')).toHaveAttribute('href', PARK_PATH);
 
 		await page.goBack();
 		await expect(sheet).not.toHaveAttribute('data-state', 'selected');
@@ -153,6 +159,7 @@ test.describe('Explore on a phone', () => {
 		const controls = page.getByTestId('explore-controls');
 		await expect(controls.getByTestId('explore-zoom-in')).toBeVisible({ timeout: 10_000 });
 		await expectStackSeat(controls, { sheet: page.getByTestId('explore-sheet') });
+		await expectHeadingRowAboveMap(page.locator('.maplibregl-map').first());
 	});
 
 	test('zoom + and − sit with the locate button in one stack, and each changes the zoom by a step', async ({ context, page }) => {

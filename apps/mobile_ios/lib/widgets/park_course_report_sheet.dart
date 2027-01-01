@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show FieldColumn, SheetScaffold;
+import 'package:ui_kit/ui_kit.dart'
+    show FieldColumn, PromptedField, SheetScaffold;
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../l10n/gen/app_localizations.dart';
@@ -222,16 +223,19 @@ class _ParkCourseReportSheetState extends State<ParkCourseReportSheet> {
             ),
           const SizedBox(height: 12),
           FieldColumn(children: [
-            TextField(
-              key: const Key('park-course-report-notes'),
-              controller: _notesCtl,
-              maxLines: 4,
-              buildCounter: charLimitCounter(_notesCtl, kCourseReportNotesMax),
-              enabled: !_busy,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.parkCourseReportNotesLabel,
-                hintText: l10n.parkCourseReportNotesHint,
+            PromptedField(
+              prompt: l10n.parkCourseReportNotesLabel,
+              field: TextField(
+                key: const Key('park-course-report-notes'),
+                controller: _notesCtl,
+                maxLines: 4,
+                buildCounter:
+                    charLimitCounter(_notesCtl, kCourseReportNotesMax),
+                enabled: !_busy,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: l10n.parkCourseReportNotesHint,
+                ),
               ),
             ),
             TextField(

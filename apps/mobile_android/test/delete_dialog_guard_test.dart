@@ -31,11 +31,12 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))) {
       if (f.path.contains('/l10n/') ||
-          f.path.endsWith('widgets/confirm_destructive.dart')) {
+          f.path.endsWith('widgets/confirm_destructive.dart') ||
+          f.path.endsWith('widgets/destructive_alert_dialog.dart')) {
         continue;
       }
       final src = f.readAsStringSync();
-      for (final m in RegExp(r'\bAlertDialog\(').allMatches(src)) {
+      for (final m in RegExp(r'\b(?:Destructive)?AlertDialog\(').allMatches(src)) {
         final line = '\n'.allMatches(src.substring(0, m.start)).length + 1;
         yield ('${f.path}:$line', _span(src, m.end - 1));
       }
@@ -48,6 +49,49 @@ void main() {
         if (_problem(src) case final why?) '$at $why',
     ];
     expect(bad, isEmpty, reason: bad.join('\n'));
+  });
+
+  // In light the accent's type and the error red are nearly one colour, so a
+  // Cancel in the accent beside a Delete in red reads as two red answers.
+  // DestructiveAlertDialog gives every other button the ordinary text colour.
+  test('a dialog with a button in the error colour is a DestructiveAlertDialog',
+      () {
+    final plain = <String>[];
+    var marked = 0;
+    for (final f in Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      final src = f.readAsStringSync();
+      for (final m
+          in RegExp(r'\b(Destructive)?AlertDialog\(').allMatches(src)) {
+        if (!_hasRedButton(_span(src, m.end - 1))) continue;
+        if (m.group(1) != null) {
+          marked++;
+        } else {
+          plain.add(f.path);
+        }
+      }
+    }
+    expect(plain, isEmpty,
+        reason: 'use DestructiveAlertDialog '
+            '(lib/widgets/destructive_alert_dialog.dart):\n${plain.join('\n')}');
+    expect(marked, greaterThan(8), reason: 'the scan lost its dialogs');
+  });
+
+  test('the red-button scan reads buttons, not error text', () {
+    expect(
+        _hasRedButton(
+            '(actions: [TextButton(style: AppButtonStyles.danger(c))])'),
+        isTrue);
+    expect(
+        _hasRedButton('(content: OutlinedButton('
+            'style: AppButtonStyles.danger(c).copyWith(minimumSize: size)))'),
+        isTrue);
+    expect(
+        _hasRedButton('(content: Text(e, style: TextStyle('
+            'color: Theme.of(c).colorScheme.error)), actions: [TextButton()])'),
+        isFalse);
   });
 
   test('every AlertDialog can scroll its text', () {
@@ -82,8 +126,7 @@ void main() {
     const no = 'TextButton(onPressed: () => Navigator.pop(c, false), '
         'child: Text(l10n.cancel))';
     const red = 'TextButton(onPressed: () => Navigator.pop(c, true), '
-        'style: TextButton.styleFrom(foregroundColor: '
-        'Theme.of(c).colorScheme.error), child: Text(l10n.go))';
+        'style: AppButtonStyles.danger(c), child: Text(l10n.go))';
     const verb = 'FilledButton(onPressed: () => Navigator.pop(c, true), '
         'child: Text(l10n.gearDelete))';
     const calm = 'FilledButton(onPressed: () => Navigator.pop(c, true), '
@@ -132,7 +175,7 @@ void main() {
 }
 
 final _danger =
-    RegExp(r'colorScheme\.error\b|\)\.danger\b|\)\.onDanger\b');
+    RegExp(r'\bAppButtonStyles\.danger|colorScheme\.error\b|\)\.danger\b');
 final _verb = RegExp(
     r'\bText\(\s*_?l10n\.\w*(?:Delete|Remove|Discard|Erase|Unsend|Forget|Revoke|ClearConfirm|ClearAll)\w*');
 
@@ -140,6 +183,11 @@ String _actions(String dialog) {
   final at = dialog.indexOf(RegExp(r'\bactions:'));
   return at < 0 ? '' : dialog.substring(at);
 }
+
+/// A button in `actions:`, or one stacked in the content, drawn as dangerous.
+bool _hasRedButton(String dialog) =>
+    _danger.hasMatch(_actions(dialog)) ||
+    dialog.contains('AppButtonStyles.danger');
 
 bool _isDelete(String dialog) {
   final actions = _actions(dialog);

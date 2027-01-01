@@ -675,7 +675,7 @@
 	/* The browse-catalogue button is a neutral action, not destructive — keep
 	   it on the primary accent on hover rather than the delete-red. */
 	.icon-btn.browse:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 	}
 
@@ -706,7 +706,7 @@
 		color: var(--color-text-secondary);
 	}
 
-	@media (max-width: 480px) {
+	@media (max-width: 30rem) {
 		/* Stack each set as a labelled 3-up block so inputs stay legible on
 		   a phone — the shared header row is dropped in favour of inline
 		   captions above each input. */
@@ -741,6 +741,15 @@
 		.set-remove {
 			align-self: end;
 			margin-bottom: 0.1rem;
+		}
+	}
+	@media (max-width: 17rem) {
+		.set-row {
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+		}
+		.set-remove {
+			grid-column: 1 / -1;
+			justify-self: end;
 		}
 	}
 </style>

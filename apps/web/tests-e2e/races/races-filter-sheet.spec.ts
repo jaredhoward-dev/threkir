@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { USER_A } from '../fixtures/users';
+import { expectNoSidewaysScroll } from '../fixtures/reflow';
 
 /**
  * /races on FilterBar (issue #1374): the search (in every view, decisions
@@ -114,10 +115,7 @@ test.describe('/races — FilterBar and the Filters sheet', () => {
 			.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
 		expect(tops.length).toBe(5);
 		expect(new Set(tops).size, 'every chip on the line sits on the same row').toBe(1);
-		const fits = await page.evaluate(
-			() => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-		);
-		expect(fits, 'the chip line scrolls inside itself rather than widening the page').toBe(true);
+		await expectNoSidewaysScroll(page, 'the chip line scrolls inside itself, so the page');
 	});
 
 	// decisions § 2519: the search stays in every view; Courses drops only the

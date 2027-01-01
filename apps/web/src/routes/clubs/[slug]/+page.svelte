@@ -67,6 +67,7 @@
 	import type { GymRoutineSummary } from '#lib/core/data.ts';
 	import type { OfficialFlag, Route, TrainingPlan, SessionPlan } from '#lib/types.ts';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
+	import { goalEventLabel } from '#lib/training/goal_event_label.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -94,6 +95,7 @@
 		ClubPostWithAuthor,
 		ClubMember
 	} from '#lib/types.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let slug = $derived(page.params.slug as string);
 	// Fold this in-app (CSR) club page onto the public, crawlable
@@ -141,7 +143,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClubs) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 	let clubRoutes = $state<Route[]>([]);
@@ -1397,7 +1399,7 @@
 				<div class="admin-card-title">
 					<span class="material-symbols" aria-hidden="true">error</span>
 					<strong>{tr('clubHome.pendingLoadFailed', { error: pendingError })}</strong>
-					<button class="btn-secondary btn-sm approve-all" type="button" onclick={handsFocus(retryPending, ['.pending-row .btn-primary', '#main-content h1'])} aria-disabled={pendingRetrying}>
+					<button class="btn-secondary btn-sm approve-all" type="button" onclick={handsFocus(retryPending, ['.pending-row .approve-one', '#main-content h1'])} aria-disabled={pendingRetrying}>
 						{tr('clubHome.retry')}
 					</button>
 				</div>
@@ -1426,7 +1428,7 @@
 								<strong>{shownName(p.display_name, p.user_id)}</strong>
 								<span class="when">{tr('clubHome.requestedRelative', { time: fmtRelative(p.joined_at ?? new Date().toISOString()) })}</span>
 							</div>
-							<button class="btn-primary btn-sm" onclick={handsFocusToNext(() => approve(p.user_id), '.pending-row .btn-primary')} aria-disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
+							<button class="btn-secondary btn-sm approve-one" onclick={handsFocusToNext(() => approve(p.user_id), '.pending-row .approve-one')} aria-disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
 							<button class="btn-ghost" onclick={() => (rejectingMemberId = p.user_id)} disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.reject')}</button>
 						</div>
 					{/each}
@@ -1506,7 +1508,7 @@
 		{#snippet sectionFailed(title: string, text: string, read: (clubId: string) => Promise<void>)}
 			<EmptyState icon="cloud_off" tone="danger" headingLevel={3} {title} {text} role="alert" data-testid="club-section-error">
 				{#snippet actions()}
-					<button class="btn btn-primary" type="button" onclick={handsFocus(() => read(club!.id), ['[data-testid="club-section-error"] button', '[role="tab"][aria-selected="true"]'])}>
+					<button class="btn btn-outline" type="button" onclick={handsFocus(() => read(club!.id), ['[data-testid="club-section-error"] button', '[role="tab"][aria-selected="true"]'])}>
 						<span class="material-symbols" aria-hidden="true">refresh</span>
 						{tr('clubHome.retry')}
 					</button>
@@ -1572,7 +1574,7 @@
 						rows="3"
 						{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}
 					></textarea>
-					<button class="btn-primary" type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
+					<button class={canManageEvents ? 'btn-secondary' : 'btn-primary'} type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
 						{postingBusy ? tr('clubHome.posting') : tr('clubHome.post')}
 					</button>
 				</form>
@@ -1594,7 +1596,7 @@
 						{#if isMember}
 							<button
 								type="button"
-								class="btn btn-primary"
+								class="btn btn-secondary"
 								onclick={() => {
 									const ta = document.querySelector<HTMLTextAreaElement>('.post-form textarea');
 									ta?.focus();
@@ -1695,7 +1697,7 @@
 												{@attach charLimit(lengthLimit('club_posts.body'), () => replyDrafts[post.id])}
 											/>
 											<button
-												class="btn-primary btn-sm"
+												class="btn-secondary btn-sm"
 												type="submit"
 												aria-disabled={!replyDrafts[post.id]?.trim() || replyBusyId === post.id}
 											>
@@ -1789,7 +1791,7 @@
 					{#snippet actions()}
 						{#if isAdmin}
 							<button
-								class="btn btn-primary"
+								class="btn btn-secondary"
 								type="button"
 								onclick={() => (showEventModal = true)}
 							>
@@ -1836,7 +1838,7 @@
 		{:else if tab === 'routes'}
 			{#if isAdmin}
 				<div class="routes-actions">
-					<a href="/routes/new?club={club.id}" class="btn btn-primary">
+					<a href="/routes/new?club={club.id}" class="btn btn-secondary">
 						<span class="material-symbols" aria-hidden="true">add</span>
 						{tr('clubHome.newRoute')}
 					</a>
@@ -1857,7 +1859,7 @@
 					data-testid="club-routes-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={handsFocus(retryRoutes, OPEN_TAB)} aria-disabled={sectionRetrying}>
+						<button class="btn btn-outline" type="button" onclick={handsFocus(retryRoutes, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1873,7 +1875,7 @@
 				>
 					{#snippet actions()}
 						{#if isAdmin}
-							<a href="/routes/new?club={clubId}" class="btn btn-primary">
+							<a href="/routes/new?club={clubId}" class="btn btn-secondary">
 								<span class="material-symbols" aria-hidden="true">add</span>
 								{tr('clubHome.buildARoute')}
 							</a>
@@ -1942,7 +1944,7 @@
 		{:else if tab === 'templates'}
 			{#if isAdmin}
 				<div class="templates-toolbar">
-					<a class="btn btn-primary" href="/plans/new?club={club.id}" data-testid="new-template">
+					<a class="btn btn-secondary" href="/plans/new?club={club.id}" data-testid="new-template">
 						<span class="material-symbols" aria-hidden="true">add</span>
 						{tr('clubHome.addTemplate')}
 					</a>
@@ -1960,7 +1962,7 @@
 					data-testid="club-templates-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={handsFocus(retryTemplates, OPEN_TAB)} aria-disabled={sectionRetrying}>
+						<button class="btn btn-outline" type="button" onclick={handsFocus(retryTemplates, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1987,13 +1989,13 @@
 								<a href="/plans/{t.id}" class="template-link">
 									<strong>{t.name}</strong>
 									<span class="template-meta">
-										{t.goal_event} · {formatDistance(Number(t.goal_distance_m))}
+										{goalEventLabel(tr, formatDistance, t.goal_event, Number(t.goal_distance_m))}
 										· {tr('clubHome.daysPerWeek', { n: t.days_per_week })}
 									</span>
 								</a>
 								<div class="template-actions">
 									{#if isMember}
-										<a href="/plans/new?from={t.id}" class="btn btn-primary btn-sm">
+										<a href="/plans/new?from={t.id}" class="btn btn-secondary btn-sm">
 											<span class="material-symbols" aria-hidden="true">content_copy</span>
 											{tr('clubHome.adopt')}
 										</a>
@@ -2037,7 +2039,7 @@
 								<div class="template-actions">
 									{#if isMember}
 										<button
-											class="btn btn-primary btn-sm"
+											class="btn btn-secondary btn-sm"
 											type="button"
 											aria-disabled={adoptingSession !== null}
 											onclick={() => adoptSessionTemplate(s.id)}
@@ -2073,7 +2075,7 @@
 								<div class="template-actions">
 									{#if isMember}
 										<button
-											class="btn btn-primary btn-sm"
+											class="btn btn-secondary btn-sm"
 											type="button"
 											aria-disabled={adoptingRoutine !== null}
 											onclick={() => adoptGymRoutineTemplate(g.id)}
@@ -2468,7 +2470,7 @@
 	}
 
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 
@@ -2580,7 +2582,7 @@
 	.link-btn {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 		font-size: 0.85rem;
 		cursor: pointer;
@@ -2683,7 +2685,7 @@
 		font-size: 0.75rem;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 	}
 
@@ -2748,7 +2750,7 @@
 		outline-offset: 2px;
 	}
 
-	.post-form .btn-primary {
+	.post-form button {
 		align-self: flex-end;
 	}
 
@@ -2834,18 +2836,18 @@
 		transform: translateX(calc(2px * var(--dir-sign)));
 	}
 
-	.event-row.past {
-		opacity: 0.75;
-	}
-
 	.event-date {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		font-size: 0.95rem;
 		line-height: 1.15;
+	}
+
+	.event-row.past .event-date {
+		color: var(--color-text-secondary);
 	}
 
 	.event-date .time {
@@ -2861,7 +2863,7 @@
 
 	.chip-going {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		padding: 0.2rem 0.6rem;
 		border-radius: var(--radius-sm);
 		font-size: 0.8rem;
@@ -2922,7 +2924,7 @@
 
 	.member-link:hover strong,
 	.author-link:hover strong {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.author-link {
@@ -2973,7 +2975,7 @@
 	}
 	.role-badge.role-owner {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.role-badge.role-admin {
 		background: color-mix(in srgb, var(--color-accent-cyan, var(--color-primary)) 18%, transparent);
@@ -3072,7 +3074,7 @@
 	}
 
 	.public-tag {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 
 	.surface-tag {
@@ -3172,9 +3174,10 @@
 
 	.template-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-md);
+		gap: var(--space-sm) var(--space-md);
 		padding: var(--space-sm) var(--space-md);
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
@@ -3187,8 +3190,9 @@
 		gap: 0.2rem;
 		text-decoration: none;
 		color: inherit;
-		flex: 1;
+		flex: 1 1 12rem;
 		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.template-meta {
@@ -3198,9 +3202,11 @@
 
 	.template-actions {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-xs);
 		flex-shrink: 0;
+		max-width: 100%;
 	}
 	.template-actions .material-symbols {
 		font-size: 1rem;
@@ -3210,7 +3216,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.88rem;
 		font-weight: 500;
 		margin: 0.25rem 0 0 0;

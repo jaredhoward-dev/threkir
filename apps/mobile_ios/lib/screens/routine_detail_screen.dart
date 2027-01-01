@@ -4,7 +4,13 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppBarAction, DetailHero, DetailMeta, DetailPage, EmptyState;
+    show
+        AppBarAction,
+        AppSemanticColors,
+        DetailHero,
+        DetailMeta,
+        DetailPage,
+        EmptyState;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, ListCard, StatusPill, StatusPillSize;
@@ -822,7 +828,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           Text(
             l10n.gymRoutineClubTemplateBadge,
             style: theme.textTheme.bodyMedium
-                ?.copyWith(color: theme.colorScheme.primary),
+                ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
           ),
         ],
       );
@@ -893,7 +899,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
               Text(
                 l10n.gymRoutinePublicBadge,
                 style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.primary),
+                    ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText),
               ),
             ],
           )

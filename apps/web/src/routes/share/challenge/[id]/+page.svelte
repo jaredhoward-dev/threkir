@@ -227,7 +227,7 @@
 	}
 	.chip.goal {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.hero-actions {
 		display: flex;
@@ -285,32 +285,6 @@
 		margin: 0 auto;
 		width: 100%;
 		padding: var(--space-md);
-	}
-	.notfound-card {
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		padding: var(--space-xl) var(--space-lg);
-		margin-top: var(--space-xl);
-		text-align: center;
-	}
-	.notfound-card h1 {
-		font-size: 1.4rem;
-		font-weight: 700;
-		margin: 0 0 var(--space-sm);
-	}
-	.notfound-sub {
-		font-size: 0.9rem;
-		color: var(--color-text-secondary);
-		max-width: 28rem;
-		margin: 0 auto var(--space-lg);
-		line-height: 1.5;
-	}
-	.notfound-actions {
-		display: flex;
-		gap: var(--space-sm);
-		justify-content: center;
-		flex-wrap: wrap;
 	}
 	@media (min-width: 48rem) {
 		.hero {

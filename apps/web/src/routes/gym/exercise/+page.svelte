@@ -197,7 +197,7 @@
 		font-size: 0.9rem;
 	}
 	.back:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.back:focus-visible {
 		outline: 2px solid var(--color-primary);
@@ -214,7 +214,7 @@
 	.big-1rm {
 		font-size: 2rem;
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-variant-numeric: tabular-nums;
 		line-height: 1.1;
 	}
@@ -295,7 +295,7 @@
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		letter-spacing: 0.04em;
-		color: #fff;
+		color: var(--color-on-primary);
 		background: var(--color-primary);
 		padding: 0.1rem 0.4rem;
 		border-radius: var(--radius-sm);

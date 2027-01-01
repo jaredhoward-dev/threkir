@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppSemanticColors,
         EmptyState,
         ListCard,
         ListSkeleton,
@@ -379,7 +380,7 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
             style: theme.textTheme.titleLarge?.copyWith(
                 color: _workoutsMissing
                     ? theme.colorScheme.onSurfaceVariant
-                    : theme.colorScheme.primary),
+                    : AppSemanticColors.ofTheme(theme).primaryText),
           ),
         ),
         const SizedBox(height: 4),

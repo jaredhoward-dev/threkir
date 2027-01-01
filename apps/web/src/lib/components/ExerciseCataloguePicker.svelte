@@ -237,7 +237,7 @@
 		font-size: var(--font-size-section-label);
 		font-weight: 700;
 		letter-spacing: 0.03em;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		padding: var(--space-2xs) var(--space-sm);
 		border-radius: var(--radius-sm);

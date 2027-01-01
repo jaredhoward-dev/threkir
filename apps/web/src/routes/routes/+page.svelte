@@ -711,14 +711,14 @@
 	.link-btn {
 		background: transparent;
 		border: none;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		cursor: pointer;
 		padding: 0.2rem 0.3rem;
 	}
 	.link-btn:hover {
-		color: var(--color-primary-hover);
+		text-decoration: underline;
 	}
 
 	/* Skeleton (SkeletonBlock). Mirrors
@@ -746,17 +746,6 @@
 		gap: var(--space-sm);
 	}
 
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 
 	/* The Filters sheet: each control under its label. */
 	.sheet-field {

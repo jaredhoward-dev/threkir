@@ -450,7 +450,7 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(l10n.routeMarkerTapToPlace,
                 style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.primary)),
+                    ?.copyWith(color: AppSemanticColors.ofTheme(theme).primaryText)),
           ),
           // One named control with a 48 dp row: a row InkWell beside a
           // shrink-wrapped, unnamed Checkbox gave two tap actions (#1374

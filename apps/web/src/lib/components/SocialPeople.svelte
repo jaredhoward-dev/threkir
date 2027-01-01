@@ -453,7 +453,7 @@
 		border-radius: 999px;
 		border: 1px solid var(--color-primary);
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		cursor: pointer;
 	}
 	.follow-btn .material-symbols {
@@ -461,7 +461,7 @@
 	}
 	.follow-btn.following {
 		background: transparent;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.follow-btn:disabled,
 	.follow-btn[aria-disabled='true'] {

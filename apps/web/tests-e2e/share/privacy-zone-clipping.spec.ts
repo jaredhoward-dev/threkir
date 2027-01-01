@@ -6,6 +6,7 @@ import { shareChoosingPublic } from '../fixtures/share';
 import { deleteRun, insertRun, setUserSetting } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { runAction } from '../fixtures/run-actions.ts';
 
 const PRIVACY_ZONES_KEY = 'privacy_zones';
 const SEEDED_ZONE = { lat: -37.8136, lng: 144.9631, radius_m: 200, label: 'home' };
@@ -336,10 +337,10 @@ test.describe('/runs/[id] share confirm — a smoothed position inside a zone wa
 			await page.goto(`/runs/${plantedRunId}`);
 			// The share check reads the loaded track; GPX download enables
 			// only once it has arrived.
-			await expect(page.locator('button[title="Download GPX"]')).toBeEnabled({
+			await expect(await runAction(page, 'run-download-gpx')).not.toHaveAttribute('aria-disabled', 'true', {
 				timeout: 15_000
 			});
-			await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+			await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 
 			const dialog = page.locator('[data-testid="share-confirm-dialog"]');
 			await expect(dialog).toBeVisible({ timeout: 5_000 });

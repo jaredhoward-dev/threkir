@@ -5,6 +5,7 @@ import { originOf } from '../fixtures/base-url';
 import { insertRun, deleteRun } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { shareChoosingPublic } from '../fixtures/share';
+import { pickRunAction, runAction } from '../fixtures/run-actions.ts';
 
 /**
  * Privacy-zone share guardrail.
@@ -81,7 +82,7 @@ test.describe('privacy-zone share guardrail', () => {
 		).toBeVisible({ timeout: 10_000 });
 
 		// Click Share, then pick Public in the audience dialog it opens.
-		await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+		await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 
 		// The privacy-zone ConfirmDialog must appear with the warning
 		// text. The dialog title is "Make this run public?" — was
@@ -100,7 +101,7 @@ test.describe('privacy-zone share guardrail', () => {
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await expect(dialog).toHaveCount(0);
 
-		await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+		await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 		await expect(
 			page.locator('.modal', { hasText: 'Make this run public?' })
 		).toBeVisible({ timeout: 5_000 });
@@ -142,7 +143,7 @@ test.describe('privacy-zone share guardrail', () => {
 			page.getByRole('heading', { level: 1 })
 		).toBeVisible({ timeout: 10_000 });
 
-		await shareChoosingPublic(page, page.getByTestId('run-share-btn'));
+		await shareChoosingPublic(page, await runAction(page, 'run-share-btn'));
 		const dialog = page.locator('.modal', { hasText: 'Make this run public?' });
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 
@@ -167,7 +168,7 @@ test.describe('privacy-zone share guardrail', () => {
 		await expect(
 			page.getByRole('heading', { level: 1 })
 		).toBeVisible({ timeout: 10_000 });
-		await page.locator('button[title="Copy share link"]').click();
+		await pickRunAction(page, 'run-share-btn');
 		// Toast appears immediately; dialog does not.
 		await expect(
 			page.locator('.modal', { hasText: 'Make this run public?' })

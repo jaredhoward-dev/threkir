@@ -495,17 +495,6 @@
 		font-family: 'Material Symbols Outlined';
 	}
 
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 
 	/* --- Kind chips, with the chosen kind's "View all" at the row's end --- */
 	.timeline-header {
@@ -552,7 +541,7 @@
 	}
 	.seg-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		box-shadow: var(--shadow-sm);
 	}
 	.seg-btn:focus-visible {
@@ -564,7 +553,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2xs);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-size: 0.85rem;
 		font-weight: 600;
 		text-decoration: none;
@@ -572,7 +561,7 @@
 		margin-inline-start: auto;
 	}
 	.view-all-link:hover {
-		color: var(--color-primary-hover);
+		text-decoration: underline;
 	}
 	.view-all-link .material-symbols {
 		font-size: 1.05rem;

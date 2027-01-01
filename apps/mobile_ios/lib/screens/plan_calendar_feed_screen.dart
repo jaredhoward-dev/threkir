@@ -3,10 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
-    show
-        ListSkeleton,
-        PageHeader,
-        PushedPage;
+    show AppButtonStyles, ListSkeleton, PageHeader, PushedPage;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
@@ -238,9 +235,7 @@ class _PlanCalendarFeedScreenState extends State<PlanCalendarFeedScreen> {
             ),
             OutlinedButton(
               key: const ValueKey('plan-calendar-feed-revoke'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.colorScheme.error,
-              ),
+              style: AppButtonStyles.danger(context),
               onPressed: _busy ? null : _confirmRevoke,
               child: Text(l10n.planCalendarFeedRevoke),
             ),

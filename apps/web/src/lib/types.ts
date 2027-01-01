@@ -144,6 +144,9 @@ export type Run = Omit<RunRow, 'source' | 'metadata' | 'activity_type'> & {
 	// reads from the base table (use `track_url != null` there). Drives the
 	// feed / profile map-thumbnail gate.
 	has_track?: boolean;
+	/// Client-only, never a column: the run has a GPS track, but the download
+	/// failed, so `track` is null without the run being one that has none.
+	line_unavailable?: boolean;
 };
 
 // `shadow_hidden` is omitted, not narrowed: it is server-/trigger-owned

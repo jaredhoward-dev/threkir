@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
+import { USER_B } from '../fixtures/users';
 
 /**
  * /share/route/[id] — public route share page.
@@ -223,5 +224,28 @@ test.describe('/share/route/[id] — anon', () => {
 			'href',
 			'/'
 		);
+	});
+});
+
+test.describe('/share/route/[id] — signed in', () => {
+	test.use({ storageState: USER_B.storageStatePath, viewport: { width: 390, height: 844 } });
+
+	// Issue #1631 rules 3, 5 and 6 on a phone: no sign-up ask, so nothing is
+	// filled, before or after the map loads, and the 3D preview is an outlined
+	// button under the map.
+	test('a signed-in reader sees no filled button, and the 3D preview stands under the map', async ({ page }) => {
+		await page.goto(`/share/route/${RUNNER_PUBLIC_ROUTE_ID}`);
+		const preview = page.getByTestId('course-preview-open');
+		await expect(preview).toBeVisible({ timeout: 15_000 });
+		await expect(preview).toHaveClass(/btn-outline/);
+		const filled = page.locator('.btn-primary:visible');
+		await expect(filled).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'Load map', exact: true }).click();
+		const canvas = page.locator('.run-map .maplibregl-canvas');
+		await expect(canvas).toBeVisible({ timeout: 15_000 });
+		const [map, button] = [await canvas.boundingBox(), await preview.boundingBox()];
+		expect(button!.y).toBeGreaterThanOrEqual(map!.y + map!.height - 1);
+		await expect(filled).toHaveCount(0);
 	});
 });

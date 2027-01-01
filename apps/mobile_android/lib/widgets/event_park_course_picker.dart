@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSearchField;
+import 'package:ui_kit/ui_kit.dart' show ActionListTile, AppSearchField;
 
 import '../event_park_course_picker.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -147,7 +147,7 @@ class _EventParkCoursePickerState extends State<EventParkCoursePicker> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(l10n.eventCoursePickerLabel, style: theme.textTheme.labelLarge),
-          ListTile(
+          ActionListTile(
             key: const Key('event-park-course-chosen'),
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.park_outlined),
@@ -162,7 +162,7 @@ class _EventParkCoursePickerState extends State<EventParkCoursePicker> {
                 : Text(
                     '${chosen.parkName} · ${formatDistanceForPref(chosen.distanceM)}',
                   ),
-            trailing: TextButton(
+            action: TextButton(
               key: const Key('event-park-course-clear'),
               onPressed: _clear,
               child: Text(l10n.eventCoursePickerClear),
@@ -213,6 +213,7 @@ class _EventParkCoursePickerState extends State<EventParkCoursePicker> {
           key: const Key('event-park-course-search'),
           controller: _query,
           hint: l10n.eventCoursePickerSearchPlaceholder,
+          hintMaxLines: 6,
           clearTooltip: l10n.commonClearSearch,
           onChanged: _onQuery,
         ),

@@ -121,7 +121,7 @@
 	.standing-rank {
 		font-variant-numeric: tabular-nums;
 		font-weight: 700;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.standing-gap {
 		color: var(--color-text-secondary);

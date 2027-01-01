@@ -83,8 +83,8 @@
 			distance: (meters) => fmtKm(meters),
 			pace: (s) => fmtPace(s),
 			weekOf: fmtWeekStart,
-			monthName: (mo) => new Date(recap.year, mo - 1, 1).toLocaleDateString(locale, { month: 'long' }),
-			monthLetter: (mo) => new Date(recap.year, mo - 1, 1).toLocaleDateString(locale, { month: 'narrow' }),
+			monthName: (mo) => monthText(mo, 'long'),
+			monthLetter: (mo) => monthText(mo, 'narrow'),
 			count: (n) => n.toLocaleString(locale),
 			unit: getUnit(),
 			locale,
@@ -153,7 +153,9 @@
 		return Math.max(1, ...monthly.map((m) => m.distanceM));
 	}
 
-	const MONTH_LABELS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+	function monthText(month: number, width: 'long' | 'narrow'): string {
+		return new Date(recap.year, month - 1, 1).toLocaleDateString(activeFormatLocale(), { month: width });
+	}
 </script>
 
 <header class="hero">
@@ -365,21 +367,18 @@
 				</span>
 			{/snippet}
 		</SectionHeader>
-		<div class="bars">
+		<div class={['bars', { 'wide-labels': recap.monthly.some((m) => monthText(m.month, 'narrow').length > 1) }]}>
 			{#each recap.monthly as m (m.month)}
 				{const max = $derived(maxMonthlyDistance(recap.monthly))}
 				{const pct = $derived((m.distanceM / max) * 100)}
-				<div
-					class="bar-col"
-					title={t('recap.barTitle', {
-						distance: fmtKm(m.distanceM),
-						n: m.runCount
-					})}
-				>
+				{const label = $derived(
+					`${monthText(m.month, 'long')}: ${t('recap.barTitle', { distance: fmtKm(m.distanceM), n: m.runCount })}`
+				)}
+				<div class="bar-col" role="img" aria-label={label} title={label}>
 					<span class="bar-track">
 						<span class={['bar', { 'bar-empty': m.runCount === 0 }]} style="height: {pct}%"></span>
 					</span>
-					<span class="bar-label">{MONTH_LABELS[m.month - 1]}</span>
+					<span class="bar-label">{monthText(m.month, 'narrow')}</span>
 				</div>
 			{/each}
 		</div>
@@ -480,7 +479,7 @@
 		align-items: center;
 		gap: 0.4rem;
 		background: var(--color-bg);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 700;
 		border-color: transparent;
 		box-shadow: var(--shadow-md);
@@ -583,6 +582,7 @@
 		border-radius: var(--radius-lg);
 		padding: var(--space-lg);
 		margin-bottom: var(--space-xl);
+		container-type: inline-size;
 	}
 	:global(.recap-section-head) {
 		margin-bottom: var(--space-md);
@@ -630,6 +630,19 @@
 		font-size: 0.75rem;
 		font-weight: 600;
 		color: var(--color-text-secondary);
+		white-space: nowrap;
+	}
+	/* A month written in more than one character (Japanese) meets its neighbour
+	   in a narrow card, so some are left out; each column keeps its name. */
+	@container (max-width: 22rem) {
+		.wide-labels .bar-col:nth-child(even) .bar-label {
+			visibility: hidden;
+		}
+	}
+	@container (max-width: 11rem) {
+		.wide-labels .bar-col:not(:nth-child(4n + 1)) .bar-label {
+			visibility: hidden;
+		}
 	}
 
 	.badges {

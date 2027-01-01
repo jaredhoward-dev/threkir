@@ -62,7 +62,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Si vous préférez la semaine telle qu\'elle était, choisissez de garder la semaine d\'origine là où la modification est affichée. Vos séances retrouvent les jours et les distances qu\'elles avaient avant, sauf celles que vous avez déjà courues, sautées ou modifiées depuis, ou dont le jour est passé.',
+					text: 'Si vous préférez la semaine telle qu\'elle était, choisissez de garder la semaine d\'origine là où la modification est affichée. Vos séances retrouvent les jours et les distances qu\'elles avaient avant, sauf celles que vous avez déjà courues, ignorées ou modifiées depuis, ou dont le jour est passé.',
 				},
 				{
 					type: 'p',

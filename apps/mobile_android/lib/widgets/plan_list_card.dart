@@ -330,7 +330,7 @@ class _Hero extends StatelessWidget {
           value,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: accent ? theme.colorScheme.primary : null,
+            color: accent ? AppSemanticColors.ofTheme(theme).primaryText : null,
           ),
         ),
       ],

@@ -62,7 +62,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Wenn du die Woche lieber so hättest, wie sie war, wähle dort, wo die Änderung angezeigt wird, die ursprüngliche Woche. Deine Einheiten gehen auf die Tage und Distanzen zurück, die sie vorher hatten, außer denen, die du schon gelaufen bist, ausgelassen oder seitdem geändert hast oder deren Tag vorbei ist.',
+					text: 'Wenn du die Woche lieber so hättest, wie sie war, wähle dort, wo die Änderung angezeigt wird, die ursprüngliche Woche. Deine Einheiten gehen auf die Tage und Distanzen zurück, die sie vorher hatten, außer denen, die du schon gelaufen bist, übersprungen oder seitdem geändert hast oder deren Tag vorbei ist.',
 				},
 				{
 					type: 'p',

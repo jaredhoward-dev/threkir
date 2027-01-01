@@ -5,10 +5,7 @@ import 'package:ui_kit/ui_kit.dart' show ChartCardHeader;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
-import '../planned_size_label.dart';
-import '../preferences.dart' show compactDistanceForPref;
 import '../training.dart';
-import '../training_labels.dart';
 import 'plan_day_cell.dart';
 import 'text_measure.dart';
 
@@ -76,25 +73,18 @@ class CurrentWeekStrip extends StatelessWidget {
           ),
         ),
         LayoutBuilder(builder: (context, constraints) {
-          final short =
-              MediaQuery.sizeOf(context).width < kPlanCellShortLabelBelow;
-          final widest = widestLabel(
-            context,
-            [
-              for (final d in cells) formatDow(d, tag),
-              for (final w in weekWorkouts) ...[
-                if (short)
-                  workoutKindShortLabel(l10n, workoutKindFromDb(w.kind)),
-                ...?plannedSizeLabel(l10n, w, distance: compactDistanceForPref)
-                    ?.split(' '),
-              ],
-            ],
-            planDayCellStyle(Theme.of(context)),
-          );
           // At large text a seventh of a phone is narrower than "Wed" or
           // "Rec"; then the week is a list, one day to a row, as on web.
-          final asList =
-              widest > constraints.maxWidth / 7 - kPlanDayCellInset;
+          final column = constraints.maxWidth / 7;
+          final layout = widestLabel(
+                    context,
+                    [for (final d in cells) formatDow(d, tag)],
+                    planDayCellStyle(Theme.of(context)),
+                  ) >
+                  column - kPlanDayCellInset
+              ? PlanDayLayout.row
+              : planDayLayoutFor(context, l10n, weekWorkouts, column);
+          final asList = layout == PlanDayLayout.row;
           Widget cell(DateTime d) => PlanDayCell(
                 header: formatDow(d, tag),
                 workout: byDate[toIsoDate(d)],
@@ -102,7 +92,7 @@ class CurrentWeekStrip extends StatelessWidget {
                 isToday: toIsoDate(d) == todayIso,
                 semanticsDay: formatDowDateShort(d, tag),
                 minHeight: asList ? 44 : 60,
-                asRow: asList,
+                layout: layout,
                 onSelect: onSelect,
               );
           return asList

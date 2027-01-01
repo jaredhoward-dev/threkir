@@ -406,7 +406,7 @@
 		margin-bottom: var(--space-md);
 		font-size: 0.875rem;
 		font-weight: 600;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		text-decoration: none;
 	}
 	.back .material-symbols {
@@ -440,7 +440,7 @@
 	}
 	.goal-chip {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.window-chip .material-symbols,
 	.goal-chip .material-symbols {

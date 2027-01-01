@@ -11,8 +11,10 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
+	import SignInUnread, { askSignInAgain } from '#lib/components/SignInUnread.svelte';
+	import { currentSession } from '#lib/core/session.ts';
 	import { supabase } from '#lib/core/supabase.ts';
-	import { dbError } from '#lib/core/supabase_error.ts';
+	import { dbError, isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { fetchLatestWeightKg } from '#lib/core/data.ts';
 	import { healthUseWeightKg } from '#lib/core/health_consent.ts';
@@ -45,6 +47,14 @@
 	// § 1976). Read only for the signed-in runner's own record.
 	let consentedWeightKg = $state<number | null>(null);
 	let weightFailed = $state(false);
+	// The stored sign-in could not be refreshed in an open app, and the saved
+	// rates or the weight were not to hand.
+	let readUnread = $state(false);
+	const unread = $derived(auth.signInUnread || readUnread);
+	let prefsRead = $state(false);
+	// Until the runner's own rates and weight were asked for, nothing here
+	// says they have none.
+	const checking = $derived(auth.checkingSignIn || (auth.user != null && !prefsRead));
 
 	$effect(() => {
 		if (enabled) void loadPrefs();
@@ -52,11 +62,15 @@
 
 	async function loadPrefs() {
 		await auth.ready();
+		readUnread = false;
 		if (!auth.user) return;
 		try {
 			const settings = await loadSettings(auth.user.id);
 			carbsPrefG = effective<number>(settings, 'carbs_per_hour') ?? null;
 			fluidPrefMl = effective<number>(settings, 'fluid_per_hour') ?? null;
+			// `loadSettings` answers from its copy when the read fails, and from
+			// nothing when it has no copy.
+			if (carbsPrefG == null || fluidPrefMl == null) await currentSession();
 			if (weightFluid) {
 				const [weight, profileRes] = await Promise.all([
 					fetchLatestWeightKg(),
@@ -71,6 +85,9 @@
 			// the totals used, so a failed read is visible rather than silent.
 			console.error('fuel page: settings load failed', e);
 			weightFailed = weightFluid;
+			readUnread ||= isSignInUnread(e);
+		} finally {
+			prefsRead = true;
 		}
 	}
 
@@ -86,6 +103,9 @@
 			fallback: DEFAULT_FLUID_PER_HOUR_ML
 		})
 	);
+
+	const carbsPending = $derived(checking && carbs.source === 'fromDefault');
+	const fluidPending = $derived(checking && (fluid.source === 'fromDefault' || (weightFluid && handoff.useWeight)));
 
 	const plan = $derived(
 		handoff.durationS == null
@@ -169,11 +189,11 @@
 						min="0"
 						max={FUEL_MAX_CARBS_PER_HOUR_G}
 						inputmode="numeric"
-						value={carbs.value}
+						value={carbsPending ? '' : carbs.value}
 						onchange={(e) => onRateChange('carbs', e)}
 						data-testid="fuel-carbs-rate"
 					/>
-					<span class="rate-source" data-testid="fuel-carbs-source">{sourceLabel(carbs.source)}</span>
+					<span class="rate-source" data-testid="fuel-carbs-source">{#if carbsPending}{m('nutrition.loading')}{:else}{sourceLabel(carbs.source)}{/if}</span>
 				</label>
 				<label class="field">
 					<span class="label-text">{m('prefs.fluidPerHour')}</span>
@@ -182,12 +202,12 @@
 						min="0"
 						max={FUEL_MAX_FLUID_PER_HOUR_ML}
 						inputmode="numeric"
-						value={fluid.value}
+						value={fluidPending ? '' : fluid.value}
 						disabled={fluid.source === 'fromWeight'}
 						onchange={(e) => onRateChange('fluid', e)}
 						data-testid="fuel-fluid-rate"
 					/>
-					<span class="rate-source" data-testid="fuel-fluid-source">{sourceLabel(fluid.source)}</span>
+					<span class="rate-source" data-testid="fuel-fluid-source">{#if fluidPending}{m('nutrition.loading')}{:else}{sourceLabel(fluid.source)}{/if}</span>
 				</label>
 			</div>
 			<label class="heat-toggle">
@@ -199,6 +219,9 @@
 				/>
 				{m('fuelPlan.heat', { factor: String(HEAT_FLUID_FACTOR) })}
 			</label>
+			{#if unread && (carbs.source === 'fromDefault' || fluid.source === 'fromDefault')}
+				<SignInUnread missing={m('fuelPlan.ratesUnread')} />
+			{/if}
 			{#if weightFluid}
 				<label class="heat-toggle">
 					<input
@@ -212,9 +235,11 @@
 					{m('fuelPlan.weightToggle')}
 				</label>
 				<p class="section-hint" id="fuel-weight-hint" data-testid="fuel-weight-hint">
-					{#if weightFailed}
+					{#if weightFailed || unread}
 						<span role="alert">{m('nutrition.bodyLoadFailed')}</span>
-						<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadPrefs, ['[data-testid="fuel-weight-retry"]', '[data-testid="fuel-weight"]:enabled', '#main-content h1'])} data-testid="fuel-weight-retry">{m('nutrition.retry')}</button>
+						<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(unread ? askSignInAgain : loadPrefs, ['[data-testid="fuel-weight-retry"]', '[data-testid="fuel-weight"]:enabled', '#main-content h1'])} data-testid="fuel-weight-retry">{m('nutrition.retry')}</button>
+					{:else if checking}
+						{m('nutrition.loading')}
 					{:else if consentedWeightKg == null}
 						{m('fuelPlan.weightUnavailable')}
 						<a href="/settings/body#body-metrics">{m('settingsLayout.tabBody')}</a>
@@ -227,6 +252,8 @@
 
 		{#if plan == null}
 			<p class="muted" data-testid="fuel-needs-duration">{m('fuelPlan.needsDuration')}</p>
+		{:else if carbsPending || fluidPending}
+			<p class="muted" data-testid="fuel-totals-loading">{m('nutrition.loading')}</p>
 		{:else}
 			<section class="card-elevated fuel-totals" data-testid="fuel-totals">
 				<ul class="total-list">
@@ -274,7 +301,7 @@
 
 	.form-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
 		gap: var(--space-md);
 	}
 

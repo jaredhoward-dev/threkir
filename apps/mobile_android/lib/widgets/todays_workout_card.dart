@@ -1,6 +1,10 @@
 import 'package:core_models/core_models.dart' show PlanWorkoutRow;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show AppIconSize, AppRadius;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppIconSize,
+        AppRadius,
+        AppSemanticColors;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
@@ -222,7 +226,7 @@ class TodaysWorkoutCard extends StatelessWidget {
                     label: Text(l10n.workoutStart),
                     style: FilledButton.styleFrom(
                       backgroundColor: theme.colorScheme.onPrimary,
-                      foregroundColor: theme.colorScheme.primary,
+                      foregroundColor: AppSemanticColors.ofTheme(theme).primaryText,
                     ),
                   ),
                 ),

@@ -89,7 +89,7 @@
 	}
 
 	.surface-tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 	}
 </style>

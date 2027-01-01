@@ -2,17 +2,39 @@ import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:ui_kit/ui_kit.dart' show MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
+import 'app_font.dart';
 
 Waypoint _w(double lat, double lng) => Waypoint(lat: lat, lng: lng);
+
+/// A square loop on the equator, [metres] round, a point every hundredth.
+List<Waypoint> _squareLoop(double metres) {
+  final side = metres / 4 / 111320;
+  final corners = [
+    (0.0, 0.0),
+    (side, 0.0),
+    (side, side),
+    (0.0, side),
+    (0.0, 0.0),
+  ];
+  return [
+    for (var c = 1; c < corners.length; c++)
+      for (var t = c == 1 ? 0 : 1; t <= 25; t++)
+        _w(
+          corners[c - 1].$1 + (corners[c].$1 - corners[c - 1].$1) * t / 25,
+          corners[c - 1].$2 + (corners[c].$2 - corners[c - 1].$2) * t / 25,
+        ),
+  ];
+}
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -25,9 +47,11 @@ Future<void> _pump(
   double controlStackLift = 0,
   Waypoint? keepInView,
   double height = 600,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -312,12 +336,13 @@ void main() {
       expect(low - high, 108);
     });
 
-    testWidgets('the stack starts under a host top overlay, and the lift '
-        'gives way before its last row would cross it', (tester) async {
+    testWidgets('the stack starts under a host top overlay, and is '
+        'not drawn where the host\'s cards leave it no row', (tester) async {
       tester.view.devicePixelRatio = 3;
       tester.view.physicalSize = const Size(360, 640) * 3;
       addTearDown(tester.view.reset);
-      Future<Rect> stackRect({required double top, required double lift}) async {
+      final stack = find.byKey(const ValueKey('live-run-map-control-stack'));
+      Future<Rect?> stackRect({required double top, required double lift}) async {
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -338,26 +363,30 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        return tester
-            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+        return tester.any(stack) ? tester.getRect(stack) : null;
       }
 
-      // 640 - 112 - (400 + 36) leaves 92: the 48 dp row and 44 of the 108 the
-      // lift asks for. The 36 is the one-line credit (4 + 24) and its gap.
-      final squeezed = await stackRect(top: 104, lift: 100);
-      expect(squeezed.top, 112);
-      expect(squeezed.height, 48);
-      expect(squeezed.bottom, 640 - 436 - 44);
+      // 640 - (400 + 36) - 108 leaves the foot at 96. The 36 is the one-line
+      // credit (4 + 24) and its gap.
+      final under = await stackRect(top: 40, lift: 100);
+      expect(under!.top, 48);
+      expect(under.bottom, 96);
+
+      // One dp less is no row: a button would lie on the cards or the credit.
+      expect(await stackRect(top: 41, lift: 100), isNull);
+
+      // Without cards the row keeps its seat over the credit.
+      final none = await stackRect(top: 148, lift: 0);
+      expect(none!.top, 156);
+      expect(none.bottom, 640 - 436);
+
+      // One dp less, and it would lie on the credit.
+      expect(await stackRect(top: 149, lift: 0), isNull);
 
       // With no overlay the seat starts 12 dp down and the lift is whole.
       final free = await stackRect(top: 0, lift: 100);
-      expect(free.bottom, 640 - 436 - 108);
+      expect(free!.bottom, 640 - 436 - 108);
       expect(free.top, greaterThanOrEqualTo(12));
-
-      // No room for the lift at all: the row keeps its seat over the credit.
-      final none = await stackRect(top: 148, lift: 100);
-      expect(none.top, 156);
-      expect(none.bottom, 640 - 436);
     });
 
     for (final (screen, scale, foot, end) in const [
@@ -460,7 +489,7 @@ void main() {
               courseMarkers: [
                 MapMarkerPin(
                     id: 'a',
-                    label: 'Aid',
+                    label: 'Water 12',
                     color: '#2563eb',
                     lat: here.lat,
                     lng: here.lng),
@@ -479,6 +508,9 @@ void main() {
                 (w.decoration as BoxDecoration?)?.shape == BoxShape.circle));
         final map = tester.getCenter(find.byType(FlutterMap));
         expect((tester.getCenter(disc) - map).distance, lessThan(1));
+        final label = tester.renderObject<RenderParagraph>(
+            find.descendant(of: marker, matching: find.byType(RichText)));
+        expect(label.didExceedMaxLines, isFalse);
       });
     }
 
@@ -605,6 +637,124 @@ void main() {
       // No exceptions during build is the assertion; a thrown exception
       // would surface as a TestFailure here.
       expect(tester.takeException(), isNull);
+    });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      for (final km in [24, 120]) {
+        testWidgets('at ${scale}x text every number on a $km km run is whole '
+            'inside its pin, clear of the next', (tester) async {
+          await loadAppFont();
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final track = _squareLoop(km * 1000);
+          await tester.pumpWidget(MaterialApp(
+            theme: AppTheme.light,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 600,
+                child: LiveRunMap(
+                  track: track,
+                  currentPosition: null,
+                  followRunner: false,
+                  showDecorations: true,
+                  totalDistanceM: km * 1000,
+                ),
+              ),
+            ),
+          ));
+          await tester.pump();
+          await tester.pump(Duration.zero);
+
+          final map = find.byType(FlutterMap);
+          final mapRect = tester.getRect(map);
+          final pins = <int, Rect>{};
+          for (var label = 1; label <= km; label++) {
+            final number =
+                find.descendant(of: map, matching: find.text('$label'));
+            if (number.evaluate().isEmpty) continue;
+            final pin = tester.getRect(find
+                .ancestor(of: number, matching: find.byType(DecoratedBox))
+                .first);
+            final text = tester.renderObject<RenderParagraph>(
+                find.descendant(of: number, matching: find.byType(RichText)));
+            final oneLine = TextPainter(
+              text: text.text,
+              textDirection: TextDirection.ltr,
+              textScaler: text.textScaler,
+            )..layout();
+            expect(text.size.width, greaterThanOrEqualTo(oneLine.width),
+                reason: '$label has its width');
+            expect(text.size.height, greaterThanOrEqualTo(oneLine.height),
+                reason: '$label has its height');
+            oneLine.dispose();
+            final inside = pin.deflate(2);
+            final figure = tester.getRect(number);
+            expect(inside.expandToInclude(figure), inside,
+                reason: '$label is inside its ring');
+            expect(mapRect.expandToInclude(pin), mapRect,
+                reason: 'the map cuts $label');
+            pins[label] = pin;
+          }
+          expect(pins.length, greaterThanOrEqualTo(4));
+          if (km > 100) expect(pins, contains(100));
+          final rects = pins.values.toList();
+          for (var i = 0; i < rects.length; i++) {
+            for (var j = i + 1; j < rects.length; j++) {
+              expect(rects[i].overlaps(rects[j]), isFalse,
+                  reason: '${rects[i]} and ${rects[j]} overlap');
+            }
+          }
+          final camera = tester.widget<FlutterMap>(map).mapController!.camera;
+          final line = [
+            for (final w in track)
+              camera.latLngToScreenOffset(LatLng(w.lat, w.lng)) +
+                  mapRect.topLeft,
+          ];
+          for (final MapEntry(key: label, value: pin) in pins.entries) {
+            final onLine = [
+              for (var i = 1; i < line.length; i++)
+                for (var t = 0; t <= 10; t++)
+                  Offset.lerp(line[i - 1], line[i], t / 10)!,
+            ].any(pin.contains);
+            expect(onLine, scale < 2,
+                reason: '$label stands beside the line only at 2x');
+          }
+        });
+      }
+    }
+
+    testWidgets('a text size changed while the map is open re-sizes the pins',
+        (tester) async {
+      await loadAppFont();
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final map = MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: LiveRunMap(
+            track: _squareLoop(24000),
+            currentPosition: null,
+            followRunner: false,
+            showDecorations: true,
+            totalDistanceM: 24000,
+          ),
+        ),
+      );
+      Size pin() => tester.getSize(find
+          .ancestor(of: find.text('10'), matching: find.byType(DecoratedBox))
+          .first);
+      await tester.pumpWidget(map);
+      await tester.pump();
+      expect(pin(), const Size(26, 26));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      await tester.pump();
+      expect(pin().height, greaterThan(30));
+      expect(pin().width, greaterThan(pin().height));
     });
 
     testWidgets('mounts the ghost-pacer marker when ghostPosition is set',
@@ -1278,6 +1428,99 @@ void main() {
       expect(switcher.duration, Duration.zero);
       expect(find.byKey(const ValueKey('live-checkpoint-1-ahead')), findsNothing,
           reason: 'no fade-out of the old marker is left behind');
+    });
+
+    testWidgets('the numbers grow with the reader\'s text, on their points, '
+        'and crowd each other no more than at ordinary text', (tester) async {
+      await tester.runAsync(loadAppFont);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const near = LatLng(51.5, -0.1);
+      const far = LatLng(51.5012, -0.1);
+      Rect tag(int n, String state) =>
+          tester.getRect(find.byKey(ValueKey('live-checkpoint-$n-$state')));
+      Future<({Rect near, Rect far, double number})> at(
+          double scale, double zoom) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          theme: AppTheme.light,
+          track: [_w(51.5, -0.1), _w(51.5005, -0.1)],
+          currentPosition: _w(51.5005, -0.1),
+          followRunner: false,
+          liveCheckpoints: const [
+            LiveCheckpointMark(lat: 51.5, lng: -0.1, number: 1, passed: true),
+            LiveCheckpointMark(
+                lat: 51.5012, lng: -0.1, number: 12, passed: false),
+          ],
+        );
+        final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+        map.mapController!.move(const LatLng(51.5006, -0.1), zoom);
+        await tester.pump();
+        final origin = tester.getTopLeft(find.byType(FlutterMap));
+        final camera = map.mapController!.camera;
+        final one = tag(1, 'passed');
+        final twelve = tag(12, 'ahead');
+        expect(
+            (one.center - origin - camera.latLngToScreenOffset(near)).distance,
+            lessThan(1));
+        expect(
+            (twelve.center - origin - camera.latLngToScreenOffset(far))
+                .distance,
+            lessThan(1));
+        return (
+          near: one,
+          far: twelve,
+          number: tester.getRect(find.text('12')).height,
+        );
+      }
+
+      final plain = await at(1, 17);
+      expect(plain.number, closeTo(16, 0.01));
+      expect(plain.near.height, closeTo(20, 0.01));
+      for (final scale in [1.5, 2.0]) {
+        final large = await at(scale, 17);
+        expect(large.number / plain.number, closeTo(scale, 0.1));
+        expect(large.near.overlaps(large.far), isFalse);
+      }
+      for (var zoom = 13.0; zoom < 17; zoom += 0.5) {
+        double shared(({Rect near, Rect far, double number}) m) =>
+            math.max(0, m.far.bottom - m.near.top);
+        final before = await at(1, zoom);
+        final after = await at(2, zoom);
+        expect(shared(after), lessThanOrEqualTo(shared(before) + 0.01),
+            reason: 'zoom $zoom');
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('each number is measured once, and again when its text changes',
+        (tester) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      Future<void> fix(int i) => _pump(
+            tester,
+            theme: AppTheme.light,
+            track: [_w(51.5, -0.1), _w(51.5005 + i * 0.00005, -0.1)],
+            currentPosition: _w(51.5005 + i * 0.00005, -0.1),
+            liveCheckpoints: [
+              const LiveCheckpointMark(
+                  lat: 51.5, lng: -0.1, number: 1, passed: true),
+              LiveCheckpointMark(
+                  lat: 51.5012, lng: -0.1, number: 12, passed: i > 2),
+            ],
+          );
+      LiveCheckpointMarker.measured = 0;
+      for (var i = 0; i < 5; i++) {
+        await fix(i);
+      }
+      expect(LiveCheckpointMarker.measured, 4,
+          reason: 'two numbers, plain and at the reader\'s size');
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      expect(LiveCheckpointMarker.measured, 8);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('a checkpoint that cannot be placed costs only itself',

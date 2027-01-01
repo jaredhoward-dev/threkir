@@ -4,6 +4,7 @@ import { readMaybeRow } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { insertRun } from '../fixtures/simulate';
+import { pickRunAction } from '../fixtures/run-actions.ts';
 
 /**
  * The universal `show_mascot` pref (default on) hides Grisnir everywhere the
@@ -49,7 +50,7 @@ test('turning Grisnir off is saved and takes him off the run share card', async 
 	const page = await context.newPage();
 	try {
 		await page.goto(`/runs/${runId}`);
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		const dialog = page.getByTestId('run-share-image-dialog');
 		await expect(dialog.getByTestId('share-image-download')).toBeEnabled({ timeout: 15_000 });
 		await expect(page.getByTestId('share-card-grisnir')).toBeAttached();
@@ -64,7 +65,7 @@ test('turning Grisnir off is saved and takes him off the run share card', async 
 		await expect(page.getByTestId('show-mascot')).not.toBeChecked();
 
 		await page.goto(`/runs/${runId}`);
-		await page.locator('button[title="Share image"]').click();
+		await pickRunAction(page, 'run-share-image');
 		await expect(dialog.getByTestId('share-image-download')).toBeEnabled({ timeout: 15_000 });
 		await expect(dialog.getByTestId('share-mark')).toBeChecked();
 		await expect(page.getByTestId('share-card-grisnir')).toHaveCount(0);

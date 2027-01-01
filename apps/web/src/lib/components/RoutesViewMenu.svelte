@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
+	import { keepOnPage } from '#lib/util/keep_on_page.ts';
 
 	// One button naming the view on screen, opening the three views: My routes,
 	// Explore routes, Explore segments (decisions § 2611). At phone width it
@@ -53,7 +54,7 @@
 		<span class="material-symbols" aria-hidden="true">{open ? 'expand_less' : 'expand_more'}</span>
 	</button>
 	{#if open}
-		<ul id="routes-view-menu-list" class="list">
+		<ul {@attach keepOnPage} id="routes-view-menu-list" class="list">
 			{#each options as o (o.view)}
 				<li>
 					<a
@@ -106,8 +107,8 @@
 		inset-inline-start: 0;
 		top: calc(100% + var(--space-xs));
 		z-index: 30;
-		min-width: 14rem;
-		max-width: calc(100vw - 2 * var(--space-md));
+		min-width: min(14rem, calc(100vw - var(--main-offset) - 32px));
+		max-width: calc(100vw - var(--main-offset) - 32px);
 		margin: 0;
 		padding: var(--space-xs);
 		list-style: none;
@@ -130,7 +131,7 @@
 		background: var(--color-bg-secondary);
 	}
 	.list a.current {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 

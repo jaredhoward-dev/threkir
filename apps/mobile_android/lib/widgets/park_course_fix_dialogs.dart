@@ -1,6 +1,7 @@
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:ui_kit/ui_kit.dart' show PromptedField;
 
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -117,16 +118,18 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
             const SizedBox(height: 8),
             Text(l10n.runDetailParkCourseAppealBody, style: muted),
             const SizedBox(height: 12),
-            TextField(
-              key: const Key('park-course-appeal-note'),
-              controller: _noteCtl,
-              buildCounter: charLimitCounter(_noteCtl, kFlagNoteMax),
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: l10n.runDetailParkCourseAppealNoteLabel,
-                helperText: l10n.runDetailParkCourseAppealNoteOptional,
-                border: const OutlineInputBorder(),
+            PromptedField(
+              prompt: l10n.runDetailParkCourseAppealNoteLabel,
+              field: TextField(
+                key: const Key('park-course-appeal-note'),
+                controller: _noteCtl,
+                buildCounter: charLimitCounter(_noteCtl, kFlagNoteMax),
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  helperText: l10n.runDetailParkCourseAppealNoteOptional,
+                  border: const OutlineInputBorder(),
+                ),
               ),
             ),
             if (_error != null)

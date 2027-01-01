@@ -6,6 +6,7 @@
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
 	import { onMount, onDestroy, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { renderCoachMarkdown } from '#lib/coach/markdown.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -132,6 +133,12 @@
 	let error = $state<string | null>(null);
 	let scrollEl: HTMLDivElement | null = $state(null);
 	let composerEl: HTMLTextAreaElement | null = $state(null);
+	let usageEl: HTMLDivElement | null = $state(null);
+	let composerHeight = $state(0);
+	// A chat column too narrow for the list beside it, or a window so short that
+	// a log of its own would be a few lines tall: the page scrolls instead and the
+	// composer stays at its foot. The styles below ask the same query.
+	const pageScrolls = new MediaQuery('(max-width: 75rem), (max-height: 38rem)');
 	let showArchiveConfirm = $state(false);
 	let deleteArchiveAt = $state<string | null>(null);
 	let viewingArchiveAt = $state<string | null>(null);
@@ -238,6 +245,7 @@
 	}
 
 	async function archiveCurrentThread() {
+		openingArchiveAt = null;
 		showArchiveConfirm = false;
 		if (!cachedUserId) return;
 		const ts = new Date().toISOString();
@@ -304,8 +312,12 @@
 		return openFailed ? t('coachChat.coach') : t('coachChat.newConversation');
 	});
 
+	/// The past chat being read. One the reader has left meanwhile never opens.
+	let openingArchiveAt: string | null = null;
+
 	async function viewArchive(archivedAt: string) {
 		if (!cachedUserId) return;
+		openingArchiveAt = archivedAt;
 		error = null;
 		const { data, error: err } = await planFilter(
 			supabase
@@ -315,6 +327,7 @@
 				.eq('archived_at', archivedAt)
 				.order('created_at', { ascending: true }),
 		);
+		if (openingArchiveAt !== archivedAt) return;
 		if (err) {
 			console.error('[coach] view archive failed', err);
 			error = t('coachChat.errorLoadArchive');
@@ -322,10 +335,28 @@
 		}
 		archiveMessages = (data ?? []) as Msg[];
 		viewingArchiveAt = archivedAt;
+		leaveList();
 		await scrollToBottom({ force: true });
 	}
 
+	/// Where the list sits above the chat it has done its job once a chat is
+	/// chosen; the button that opened it takes the focus it held.
+	function leaveList() {
+		openingArchiveAt = null;
+		if (!pageScrolls.current || !sidebarOpen) return;
+		toggleEl?.focus({ preventScroll: true });
+		sidebarOpen = false;
+	}
+
+	async function toggleList() {
+		sidebarOpen = !sidebarOpen;
+		if (!sidebarOpen || !pageScrolls.current) return;
+		await tick();
+		sidebarEl?.scrollIntoView({ block: 'start' });
+	}
+
 	async function backToActive() {
+		leaveList();
 		viewingArchiveAt = null;
 		error = null;
 		// The reply being streamed is written into the list a read would replace.
@@ -361,6 +392,7 @@
 			return;
 		}
 		archives = archives.filter((a) => a.archived_at !== archivedAt);
+		if (openingArchiveAt === archivedAt) openingArchiveAt = null;
 		deleteArchiveAt = null;
 		if (viewingArchiveAt === archivedAt) await backToActive();
 	}
@@ -656,6 +688,7 @@
 	}
 
 	async function ask(text: string) {
+		openingArchiveAt = null;
 		if (unsure?.text === text && !(await wasNotSaved(unsure))) return;
 		if (isCutQuestion(messages, cut, text)) {
 			await retryAnswer(text);
@@ -912,6 +945,7 @@
 		keep?: Msg[];
 		turnId?: string | null;
 	}) {
+		openingArchiveAt = null;
 		busy = true;
 		error = null;
 
@@ -1066,6 +1100,8 @@
 			}
 		} finally {
 			busy = false;
+			// The composer's prompt and the reply's buttons change height here.
+			if (viewingArchiveAt == null) void scrollToBottom();
 			await loadArchives();
 		}
 	}
@@ -1213,11 +1249,17 @@
 	let lastScrollTop = 0;
 	let hasUnseen = $state(false);
 
+	// On a page that scrolls as one the composer covers what is under it, so the
+	// end of the chat is where the usage line meets the foot of the screen.
+	function belowFold(log: HTMLDivElement): number {
+		if (!pageScrolls.current) return log.scrollHeight - log.scrollTop - log.clientHeight;
+		return usageEl ? usageEl.getBoundingClientRect().top - window.innerHeight : 0;
+	}
+
 	function onScroll() {
 		if (!scrollEl) return;
-		const top = scrollEl.scrollTop;
-		const atBottom = scrollEl.scrollHeight - top - scrollEl.clientHeight <= STICK_THRESHOLD_PX;
-		if (atBottom) {
+		const top = pageScrolls.current ? window.scrollY : scrollEl.scrollTop;
+		if (belowFold(scrollEl) <= STICK_THRESHOLD_PX) {
 			stickToBottom = true;
 			hasUnseen = false;
 		} else if (top < lastScrollTop) {
@@ -1237,10 +1279,12 @@
 			hasUnseen = true;
 			return;
 		}
-		scrollEl.scrollTo({
-			top: scrollEl.scrollHeight,
-			behavior: opts.smooth && !motion.reduced ? 'smooth' : 'auto',
-		});
+		const behavior = opts.smooth && !motion.reduced ? 'smooth' : 'auto';
+		if (pageScrolls.current) {
+			if (shown.length > 0) window.scrollBy({ top: Math.max(belowFold(scrollEl), 0), behavior });
+			return;
+		}
+		scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior });
 	}
 
 	function jumpToLatest() {
@@ -1248,6 +1292,17 @@
 	}
 
 	const COMPOSER_MAX_PX = 160;
+
+	let composerWidth = $state(0);
+	const composerPrompt = $derived(busy ? t('coachChat.composerBusy') : t('coachChat.composerIdle'));
+	/// The composer is one line until the runner types, so a longer prompt is cut.
+	const promptFits = $derived.by(() => {
+		const pen = composerEl && composerWidth && document.createElement('canvas').getContext('2d');
+		if (!composerEl || !pen) return false;
+		const style = getComputedStyle(composerEl);
+		pen.font = style.font;
+		return pen.measureText(composerPrompt).width < composerWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+	});
 
 	function autoGrowComposer() {
 		if (!composerEl) return;
@@ -1279,6 +1334,8 @@
 	// and the chat surface is the priority. Toggle persists through the
 	// session via state, not localStorage (per-session is enough).
 	let sidebarOpen = $state(false);
+	let sidebarEl: HTMLElement | null = $state(null);
+	let toggleEl: HTMLButtonElement | null = $state(null);
 
 	// True when this tab is *itself* mid-request (busy) OR when the
 	// persisted thread ends in a user message with no assistant follow-up.
@@ -1376,8 +1433,15 @@
 	});
 </script>
 
-<div class="shell">
-	<aside class={['sidebar', { collapsed: !sidebarOpen }]} aria-hidden={!sidebarOpen}>
+<svelte:window onscroll={() => pageScrolls.current && onScroll()} />
+
+<div class="shell" style:--composer-height="{composerHeight}px">
+	<aside
+		bind:this={sidebarEl}
+		class={['sidebar', { collapsed: !sidebarOpen }]}
+		aria-hidden={!sidebarOpen}
+		inert={!sidebarOpen}
+	>
 		<div class="sidebar-header">
 			<button
 				type="button"
@@ -1395,7 +1459,7 @@
 			<button
 				type="button"
 				class={['thread-row', { active: viewingArchiveAt == null }]}
-				onclick={() => viewingArchiveAt && backToActive()}
+				onclick={() => (viewingArchiveAt ? backToActive() : leaveList())}
 			>
 				<span class="thread-title">{activeThreadTitle}</span>
 				<span class="thread-meta">{t('coachChat.active')}{messages.length > 0 ? ` · ${messages.length}` : ''}</span>
@@ -1438,8 +1502,9 @@
 				<h3>
 					<button
 						type="button"
+						bind:this={toggleEl}
 						class="sidebar-toggle"
-						onclick={() => (sidebarOpen = !sidebarOpen)}
+						onclick={toggleList}
 						title={sidebarOpen ? t('coachChat.hideConversations') : t('coachChat.showConversations')}
 						aria-label={sidebarOpen ? t('coachChat.hideConversations') : t('coachChat.showConversations')}
 						aria-expanded={sidebarOpen}
@@ -1451,7 +1516,7 @@
 					</button>
 					{t('coachChat.coach')}
 					<span class="sub">
-						· {hasPlan ? t('coachChat.subWithPlan') : t('coachChat.subNoPlan')}
+						{hasPlan ? t('coachChat.subWithPlan') : t('coachChat.subNoPlan')}
 					</span>
 				</h3>
 				<!-- The plan picker does not wait for the context summary: until
@@ -1471,7 +1536,9 @@
 									? t('coachChat.activePlan')
 									: p.status === 'completed'
 										? t('coachChat.completed')
-										: p.status,
+										: p.status === 'paused'
+											? t('plansPage.statusPaused')
+											: t('plansPage.statusAbandoned'),
 						})),
 					])}
 					{const runOptions = $derived(RUN_LIMIT_OPTIONS.map((n) => ({
@@ -1495,7 +1562,7 @@
 								icon="calendar_month"
 								ariaLabel={t('coachChat.planContext')}
 								title={t('coachChat.planContextTitle')}
-								suffix={c?.planWeeks ? `· ${c.planWeeks}w` : undefined}
+								suffix={c?.planWeeks ? `· ${t('coachChat.planWeeks', { weeks: c.planWeeks })}` : undefined}
 								footer={seasonPlans.length === 1 ? seasonHint : undefined}
 							/>
 						{:else if c?.planReadFailed}
@@ -1507,7 +1574,7 @@
 						{:else if c?.planName}
 							<span class="chip" title={t('coachChat.planLoaded')}>
 								<span class="material-symbols">calendar_month</span>
-								{c.planName}{#if c.planWeeks}<span class="chip-meta"> · {c.planWeeks}w</span>{/if}
+								{c.planName}{#if c.planWeeks}<span class="chip-meta"> · {t('coachChat.planWeeks', { weeks: c.planWeeks })}</span>{/if}
 							</span>
 						{:else}
 							<span class="chip chip-muted" title={t('coachChat.noActivePlanTitle')}>
@@ -1791,6 +1858,7 @@
 		{:else}
 			<form
 				class="composer"
+				bind:offsetHeight={composerHeight}
 				onsubmit={(e) => {
 					e.preventDefault();
 					send();
@@ -1798,7 +1866,8 @@
 			>
 				<textarea
 					bind:this={composerEl}
-					placeholder={busy ? t('coachChat.composerBusy') : t('coachChat.composerIdle')}
+					bind:clientWidth={composerWidth}
+					placeholder={promptFits ? composerPrompt : t('messages.composerPlaceholder')}
 					bind:value={draft}
 					oninput={autoGrowComposer}
 					onkeydown={onComposerKeydown}
@@ -1810,14 +1879,14 @@
 				</button>
 			</form>
 		{/if}
-		<div class="usage-bar">
+		<div class="usage-bar" bind:this={usageEl}>
 			<span class="usage-count">
 				{#if tier === 'pro'}
 					<span class="tier-badge tier-pro">Pro</span>
 				{:else if tier === 'free'}
 					<span class="tier-badge tier-free">{t('coachChat.tierFree')}</span>
 				{/if}
-				{#if tierKnown && usageKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'} · {t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
+				{#if tierKnown && usageKnown}{t('coachChat.messagesRemaining', { remaining, total: dailyLimit })}{#if tier === 'pro'}{' · '}{t('coachChat.priorityContext')}{/if}{:else}{t('coachChat.tierUnknown')}{/if}
 			</span>
 			{#if lastCache && (lastCache.read > 0 || lastCache.create > 0)}
 				<span class="cache-note">
@@ -1900,15 +1969,9 @@
 	}
 	.shell {
 		display: flex;
-		gap: 0;
 		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
 		overflow: hidden;
-		/* Default height for embedded hosts that don't set a height. The
-		   /coach route overrides this with `height: 100%` via :global so
-		   the chat fills the viewport. */
-		height: 36rem;
+		height: 100%;
 		min-height: 0;
 	}
 	.sidebar {
@@ -2009,7 +2072,7 @@
 		color: var(--color-text-secondary);
 		font: inherit;
 	}
-	.sidebar-toggle:hover { color: var(--color-primary); border-color: var(--color-primary); }
+	.sidebar-toggle:hover { color: var(--color-primary-text); border-color: var(--color-primary); }
 	.sidebar-toggle .material-symbols { font-size: 1.1rem; line-height: 1; }
 	.sidebar-toggle-count {
 		min-width: 1.2rem;
@@ -2078,14 +2141,14 @@
 		transition: all var(--transition-fast);
 	}
 	.header-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-color: var(--color-primary);
 	}
 	.header-btn:disabled,
 	.header-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 	.header-btn.primary-btn {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-primary);
 		flex: 1;
 	}
@@ -2095,12 +2158,12 @@
 	.context-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 	.chip {
 		display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem;
-		background: var(--color-primary-light); color: var(--color-primary); border-radius: 999px;
+		background: var(--color-primary-light); color: var(--color-primary-text); border-radius: 999px;
 		font-size: 0.72rem; font-weight: 500; line-height: 1.3;
 	}
 	.chip-muted { background: var(--color-bg-tertiary); color: var(--color-text-tertiary); }
 	.chip .material-symbols { font-size: 0.85rem; line-height: 1; }
-	.chip-meta { color: inherit; opacity: 0.75; font-weight: 400; }
+	.chip-meta { font-weight: 400; }
 	/* Settings shortcuts (HR zones, weekly goal) render as anchors so
 	   tapping the chip jumps to /settings/training with the right
 	   anchor. Match .chip styling exactly — no link-default underline,
@@ -2112,7 +2175,7 @@
 	.chip-link:hover { filter: brightness(1.05); }
 	.chip-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 	.season-hint { margin: 0; font-size: 0.72rem; line-height: 1.4; color: var(--color-text-secondary); }
-	.season-hint a { color: var(--color-primary); font-weight: 500; }
+	.season-hint a { color: var(--color-primary-text); font-weight: 500; }
 
 	.scroll-wrap {
 		position: relative; flex: 1; min-height: 0;
@@ -2126,7 +2189,7 @@
 		position: absolute; bottom: var(--space-sm); left: 50%; transform: translateX(-50%);
 		display: inline-flex; align-items: center; gap: 0.3rem;
 		min-height: 2.75rem; padding: 0 0.9rem;
-		background: var(--color-surface); color: var(--color-primary);
+		background: var(--color-surface); color: var(--color-primary-text);
 		border: 1px solid var(--color-border); border-radius: 999px;
 		box-shadow: var(--shadow-md);
 		font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
@@ -2146,8 +2209,8 @@
 		align-self: flex-start; position: relative;
 	}
 	.bubble.user {
-		background: var(--color-primary-light); color: var(--color-primary);
-		align-self: flex-end; white-space: pre-wrap;
+		background: var(--color-primary-light); color: var(--color-primary-text);
+		align-self: flex-end;
 	}
 	.bubble-actions {
 		display: flex; gap: 0.15rem;
@@ -2160,9 +2223,9 @@
 		padding: 0.15rem 0.3rem; cursor: pointer; color: var(--color-text-tertiary);
 		display: inline-flex; align-items: center; line-height: 1;
 	}
-	.bubble-action:hover { color: var(--color-primary); border-color: var(--color-border); }
-	.bubble-action.active { color: var(--color-primary); }
-	.bubble.user .bubble-action.active { color: var(--color-primary); opacity: 1; }
+	.bubble-action:hover { color: var(--color-primary-text); border-color: var(--color-border); }
+	.bubble-action.active { color: var(--color-primary-text); }
+	.bubble.user .bubble-action.active { color: var(--color-primary-text); opacity: 1; }
 	.bubble-action .material-symbols { font-size: 0.95rem; line-height: 1; }
 
 	.typing-dots {
@@ -2189,6 +2252,7 @@
 		.typing-dots span { animation: none; opacity: 0.7; }
 	}
 
+	.md { white-space: normal; }
 	.md :global(p) { margin: 0 0 0.4rem; }
 	.md :global(p:last-child) { margin-bottom: 0; }
 	.md :global(ul), .md :global(ol) { margin: 0.2rem 0 0.4rem 1.2rem; padding: 0; }
@@ -2206,7 +2270,7 @@
 		margin: 0.4rem 0;
 	}
 	.md :global(pre) :global(code) { background: transparent; padding: 0; font-size: 0.85em; }
-	.md :global(a) { color: var(--color-primary); text-decoration: underline; }
+	.md :global(a) { color: var(--color-primary-text); text-decoration: underline; }
 	.md :global(blockquote) {
 		border-inline-start: 3px solid var(--color-border); padding-inline-start: 0.8rem;
 		margin: 0.4rem 0; color: var(--color-text-secondary);
@@ -2227,14 +2291,15 @@
 		border: 1px solid var(--color-border); padding: 0.45rem 0.7rem;
 		border-radius: var(--radius-md); color: inherit; font: inherit; cursor: pointer;
 	}
-	.suggest:hover { border-color: var(--color-primary); color: var(--color-primary); }
+	.suggest:hover { border-color: var(--color-primary); color: var(--color-primary-text); }
 
 	.composer {
 		display: flex; gap: 0.5rem; padding: var(--space-sm);
 		border-top: 1px solid var(--color-border); align-items: flex-end;
+		flex-wrap: wrap; justify-content: flex-end;
 	}
 	.composer textarea {
-		flex: 1; background: var(--color-bg-secondary);
+		flex: 1 1 8rem; background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border); border-radius: var(--radius-md);
 		padding: 0.5rem 0.75rem; color: inherit; font: inherit; line-height: 1.4;
 		resize: none; min-height: 2.4rem; max-height: 10rem; overflow-y: auto;
@@ -2245,16 +2310,18 @@
 		font-size: 0.88rem;
 	}
 	.usage-bar {
-		display: flex; justify-content: space-between; align-items: center;
+		display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+		gap: var(--space-2xs) var(--space-sm);
 		padding: var(--space-xs) var(--space-sm);
 		font-size: 0.72rem; color: var(--color-text-tertiary);
 	}
-	.usage-count { font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem; }
+	.usage-count { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 	.tier-badge {
 		font-size: var(--font-size-section-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
 		padding: 0.1rem 0.4rem; border-radius: 9999px;
+		display: inline-block; margin-inline-end: 0.2rem;
 	}
-	.tier-pro { background: rgba(79, 70, 229, 0.12); color: var(--color-primary); }
+	.tier-pro { background: var(--color-primary-light); color: var(--color-primary-text); }
 	.tier-free { background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
 	.cache-note { font-size: 0.72rem; color: var(--color-text-tertiary); }
 	.save-icon { font-size: 0.85rem; line-height: 1; vertical-align: -2px; margin-inline-end: 0.15rem; }
@@ -2288,7 +2355,45 @@
 	.material-symbols { font-family: 'Material Symbols Outlined'; }
 
 	@media (max-width: 48rem) {
-		.sidebar { flex-basis: 12rem; }
 		.bubble { max-width: 92%; }
+	}
+
+	/* The page scrolls as one (see `pageScrolls`). `clip` makes no scroller,
+	   which the sticky composer would hold to. */
+	@media (max-width: 75rem), (max-height: 38rem) {
+		.shell {
+			flex-direction: column;
+			height: auto;
+			overflow: clip;
+		}
+		.sidebar {
+			flex: none; max-height: min(50vh, 100vh - var(--composer-height)); overflow-y: auto;
+			border-inline-end: none; border-bottom: 1px solid var(--color-border);
+		}
+		.sidebar.collapsed { height: 0; overflow: hidden; border-bottom: none; }
+		.thread-list { flex: none; overflow: visible; }
+		.scroll { overflow: visible; }
+		.scroll :global(:is(a, button)) { scroll-margin-bottom: calc(var(--composer-height) + 0.5rem); }
+		.composer {
+			position: sticky; bottom: 0;
+			background: var(--color-surface);
+		}
+		.composer textarea { max-height: min(10rem, 40vh); }
+		.jump-latest {
+			position: sticky; bottom: calc(var(--composer-height) + 0.5rem); left: auto; transform: none;
+			align-self: center; margin-top: -2.75rem;
+		}
+	}
+	/* Where there is room to spare, the list's button and the plan stay in reach
+	   however long the chat is. Narrower than this the header takes too many lines. */
+	@media (max-width: 75rem) and (min-height: 38.01rem) {
+		@container (min-width: 15.5rem) {
+			.chat > header { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
+			.scroll :global(:is(a, button)) { scroll-margin-top: 9rem; }
+		}
+	}
+	@media (max-height: 12rem) {
+		.composer { gap: var(--space-xs); padding: var(--space-xs); }
+		.composer textarea { min-height: 0; padding: 0.2rem 0.5rem; }
 	}
 </style>

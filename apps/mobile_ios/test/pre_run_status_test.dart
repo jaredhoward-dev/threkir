@@ -22,6 +22,7 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:ui_kit/ui_kit.dart' show AppTheme, MapControlSeat, MapRoundButton;
 
 import '../lib/backend_timeout.dart';
+import '../lib/course_walk_left.dart' show CourseWalkLeft;
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/nearby_courses.dart';
@@ -236,6 +237,7 @@ Widget _host(_FakeProbe probe,
             unit: DistanceUnit.km,
             courseBoxes: courseBoxes,
             courseWalkIn: courseWalkIn,
+            courseWalkLeft: CourseWalkLeft.of(courseWalkIn),
             plannedRoute: plannedRoute,
             nearbyCourses: nearbyCourses,
             groupRunCourse: groupRunCourse,
@@ -759,6 +761,29 @@ void main() {
       final view = MapCamera.of(tester.element(layer)).visibleBounds;
       expect(view.contains(const LatLng(37.42, -122.08)), isTrue);
       expect(view.contains(const LatLng(37.426, -122.083)), isTrue);
+    });
+
+    testWidgets(
+        'where the stored walk begins: what is left along it, not the '
+        'straight line beside it', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, courseBoxes: loopAt(37.423), courseWalkIn: [
+        (lat: 37.42, lng: -122.08),
+        (lat: 37.42, lng: -122.083),
+        (lat: 37.423, lng: -122.083),
+        (lat: 37.423, lng: -122.08),
+      ]);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('pre-run-course-chip')),
+              matching: find.text('863 m to the start')),
+          findsOneWidget,
+          reason: '265 m west, 334 m north, 265 m east; 334 m straight');
+      expect(map(tester).keepInView?.lat, 37.423);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(
@@ -1406,6 +1431,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('pre-run-nearby-course-c2')),
         findsOneWidget);
+    await expectSheetClearsNavBar(tester, 'the course picker');
   });
 
   worstCaseTestWidgets('The idle warning line and its sheet',
@@ -1431,6 +1457,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('pre-run-limit-batteryOptimisation')),
         findsOneWidget);
+    await expectSheetClearsNavBar(tester, 'the limits list');
   });
 
   // #1662: an indoor run is chosen before Start, on the page, while GPS is

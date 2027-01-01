@@ -967,7 +967,7 @@
 	}
 	.marker-badge.official {
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.marker-badge.yours {
 		background: var(--color-bg-tertiary);

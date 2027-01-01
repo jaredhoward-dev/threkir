@@ -65,6 +65,15 @@ test('the no-line branch disables the roadbook affordance and states the reason'
 	);
 });
 
+test('Add markers on a reversed roadbook opens the saved direction, where a marker can be added', () => {
+	// `onRouteClick` goes back in history, and the entry behind is the reversed page.
+	const src = read('src/routes/routes/[id]/roadbook/+page.svelte');
+	assert.match(
+		src,
+		/<a href=\{`\/routes\/\$\{route\.id\}`\} onclick=\{reversed \? undefined : onRouteClick\}>\{m\('roadbook\.addMarkers'\)\}/,
+	);
+});
+
 test('a route with no markers still yields a usable roadbook — the reason hiding it was wrong', () => {
 	// 1 km due east, 100 m of climb, one hour goal.
 	const line = [

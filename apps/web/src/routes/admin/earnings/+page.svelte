@@ -340,6 +340,6 @@
 		font-size: 0.85rem;
 	}
 	a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 </style>

@@ -1161,7 +1161,7 @@
 	}
 	.tab:hover { color: var(--color-text); }
 	.tab.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		border-bottom-color: var(--color-primary);
 		font-weight: 600;
 	}
@@ -1183,17 +1183,6 @@
 		pointer-events: none;
 	}
 	.skel-info { flex: 1; display: flex; flex-direction: column; gap: 0.4rem; }
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 	.gear-list {
 		list-style: none;
 		padding: 0;
@@ -1204,6 +1193,7 @@
 	}
 	.gear-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-md);
 		padding: var(--space-md) var(--space-lg);
@@ -1213,7 +1203,7 @@
 	}
 	.gear-row.retired { opacity: 0.65; }
 	.gear-main {
-		flex: 1;
+		flex: 1 1 min(12rem, 100%);
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
@@ -1232,6 +1222,7 @@
 	}
 	.gear-meta {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
@@ -1285,9 +1276,10 @@
 	}
 	.gear-actions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
-		flex-shrink: 0;
+		margin-inline-start: auto;
 	}
 	.gear-row.is-default {
 		border-color: var(--color-primary);
@@ -1301,7 +1293,7 @@
 		font-weight: 700;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-primary-light);
 		border-radius: 999px;
 		margin-inline-start: 0.5rem;
@@ -1321,11 +1313,11 @@
 		transition: color var(--transition-fast), background var(--transition-fast);
 	}
 	.star-btn:hover {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		background: var(--color-bg-tertiary);
 	}
 	.star-btn.active {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.star-btn .material-symbols {
 		font-family: 'Material Symbols Outlined';
@@ -1358,6 +1350,11 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-md);
+	}
+	@media (max-width: 17rem) {
+		.gear-form .row {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	.gear-form footer {
 		display: flex;

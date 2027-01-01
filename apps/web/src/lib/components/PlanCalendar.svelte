@@ -164,7 +164,7 @@
 	</div>
 
 	<div class="grid">
-		{#each grid as c (c.iso)}
+		{#each grid as c, i (c.iso)}
 			{const wo = $derived(workoutByDate.get(c.iso))}
 			{#if wo && c.inPlan}
 				{const status = $derived(planWorkoutStatusOf(wo, today))}
@@ -199,7 +199,7 @@
 						m
 					)}
 				>
-					<span class="day-num" aria-hidden="true">{c.day}</span>
+					<span class="day-num" aria-hidden="true" data-dow={dow[i % 7]}>{c.day}</span>
 					<span
 						class="kind-pill"
 						aria-hidden="true"
@@ -219,7 +219,7 @@
 						{ 'out-month': !c.inMonth, 'out-plan': !c.inPlan, today: c.iso === today },
 					]}
 				>
-					<span class="day-num">{c.day}</span>
+					<span class="day-num" data-dow={dow[i % 7]}>{c.day}</span>
 				</div>
 			{/if}
 		{/each}
@@ -258,7 +258,7 @@
 	}
 	.nav:hover:not(:disabled) {
 		border-color: var(--color-primary);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.nav:disabled {
 		opacity: 0.4;
@@ -385,6 +385,71 @@
 		.kind-pill::after {
 			content: attr(data-short);
 			letter-spacing: 0;
+		}
+		.check {
+			position: static;
+			margin-top: auto;
+			align-self: center;
+		}
+	}
+	/* A seventh of the card no longer holds a distance ("12.5" left its day on a
+	   320 px screen at ordinary text, and broke inside the figure at 150 % on
+	   390 px), so the month is a list of its planned
+	   days and today, each with its weekday and its kind in full. A month with
+	   nothing planned lists its plan days; a neighbour's days are in their own
+	   month. */
+	@media (max-width: 21rem) {
+		.cal {
+			padding: var(--space-sm);
+		}
+		.cal-head {
+			gap: var(--space-xs);
+		}
+		.cal-head h3 {
+			min-width: 0;
+			text-align: center;
+			overflow-wrap: break-word;
+		}
+		.nav {
+			flex-shrink: 0;
+		}
+		.dow-row {
+			display: none;
+		}
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.cell {
+			min-height: 0;
+			padding: 0.5rem;
+			flex-flow: row wrap;
+			align-items: baseline;
+			gap: 0.2rem 0.5rem;
+		}
+		.cell.out-month,
+		.cell.out-plan,
+		.grid:has(.has-workout:not(.out-month)) .cell:not(.has-workout, .today) {
+			display: none;
+		}
+		.day-num {
+			align-self: auto;
+		}
+		.day-num::before {
+			content: attr(data-dow) ' ';
+		}
+		.kind-pill {
+			white-space: normal;
+			overflow-wrap: break-word;
+		}
+		.kind-full {
+			display: inline;
+		}
+		.kind-pill::after {
+			content: none;
+		}
+		.check {
+			margin-block: 0;
+			margin-inline-start: auto;
 		}
 	}
 </style>

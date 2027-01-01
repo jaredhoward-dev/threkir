@@ -908,17 +908,6 @@
 		pointer-events: none;
 	}
 	.skel-info { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 
 	.integration-list {
 		display: flex;
@@ -1023,7 +1012,7 @@
 
 	.btn-connect {
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 	}
 
@@ -1119,13 +1108,13 @@
 		font-size: 0.85rem;
 	}
 	.card-sub a {
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 	}
 	.zip-btn {
 		display: inline-block;
 		padding: 0.5rem 0.9rem;
 		background: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: var(--radius-md);
 		font-family: inherit;

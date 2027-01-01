@@ -67,6 +67,20 @@ test.describe('/settings/account', () => {
 		expect(asked).toBe(1);
 	});
 
+	test('a save whose settings could not be sent is never called saved', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/rpc/merge_my_settings**', (route) => route.abort());
+		const queued = page.locator('.toast', { hasText: 'Saved on this browser.' });
+
+		await page.goto('/settings/account');
+		await page.getByRole('button', { name: 'Save Profile' }).click();
+		await expect(queued).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.toast', { hasText: 'Profile saved' })).toHaveCount(0);
+
+		await page.goto('/settings/body');
+		await page.getByTestId('save-demographics').click();
+		await expect(queued).toBeVisible({ timeout: 15_000 });
+	});
+
 	test('display name update — save persists across reload, restore', async ({
 		page
 	}) => {

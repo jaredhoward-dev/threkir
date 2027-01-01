@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { formatDistance, formatPace, sourceLabel } from '#lib/core/mock-data.ts';
+	import { formatDistance, formatPace } from '#lib/core/mock-data.ts';
+	import { sourceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
 	import { formatDate, formatDateRange, formatDuration, activeFormatLocale, DATE_RANGE_MEDIUM } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -396,7 +397,7 @@
 		color: var(--color-text-secondary);
 		cursor: pointer;
 	}
-	.nav-btn:hover { color: var(--color-primary); border-color: var(--color-primary); }
+	.nav-btn:hover { color: var(--color-primary-text); border-color: var(--color-primary); }
 	.type-toggle {
 		display: inline-flex;
 		gap: 0.25rem;
@@ -415,7 +416,7 @@
 	}
 	.toggle-btn.active {
 		background: var(--color-surface);
-		color: var(--color-primary);
+		color: var(--color-primary-text);
 		font-weight: 600;
 	}
 	h2 {
@@ -446,7 +447,7 @@
 		inset-inline-end: 0;
 		height: 3px;
 	}
-	.stat-card:nth-child(1)::before { background: linear-gradient(90deg, #4F46E5, #7C3AED); }
+	.stat-card:nth-child(1)::before { background: var(--brand-violet); }
 	.stat-card:nth-child(2)::before { background: linear-gradient(90deg, #10B981, #06B6D4); }
 	.stat-card:nth-child(3)::before { background: linear-gradient(90deg, #F97316, #F59E0B); }
 	.stat-card:nth-child(4)::before { background: linear-gradient(90deg, #EC4899, #EF4444); }

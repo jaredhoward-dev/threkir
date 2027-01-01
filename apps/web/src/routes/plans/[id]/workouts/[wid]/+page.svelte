@@ -47,6 +47,7 @@
 		formatWalkRunPattern,
 		formatWalkRunTotal
 	} from '#lib/training/workout_summary_format.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	let planId = $derived(page.params.id as string);
 	let wid = $derived(page.params.wid as string);
@@ -78,7 +79,7 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromPlan) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
@@ -667,7 +668,7 @@
 		margin-bottom: var(--space-md);
 		text-decoration: none;
 	}
-	.back:hover { color: var(--color-primary); }
+	.back:hover { color: var(--color-primary-text); }
 	.back .material-symbols { font-size: 1.05rem; }
 
 	.hero {
@@ -1024,17 +1025,6 @@
 		margin-bottom: var(--space-md);
 	}
 
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
 
 	@media (max-width: 50rem) {
 		.hero {
