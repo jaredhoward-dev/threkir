@@ -7,7 +7,8 @@ import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
 /**
- * /settings/devices on a phone: a device's override button, at the widths and browser text sizes where the row has least room.
+ * /settings/devices on a phone: a device's override button and the list it
+ * opens, at the widths and browser text sizes where the row has least room.
  */
 
 const DEVICE_ID = 'e2e-fixture-device-phone';
@@ -31,6 +32,49 @@ function missedTaps(control: Locator): Promise<string[]> {
 			.filter(([, [x, y]]) => !el.contains(document.elementFromPoint(x, y)))
 			.map(([spot]) => spot);
 	});
+}
+
+/** Boxes and text in the list drawn past its edges, or over one another in a row. */
+function outOfPlace(list: Locator): Promise<string[]> {
+	return list.evaluate((ul) => {
+		const edge = ul.getBoundingClientRect();
+		const bad: string[] = [];
+		for (const el of ul.querySelectorAll('*')) {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			for (const r of [el.getBoundingClientRect(), range.getBoundingClientRect()]) {
+				if (r.left < edge.left - 1 || r.right > edge.right + 1) {
+					bad.push(`${el.className || el.tagName} from ${r.left} to ${r.right} of ${edge.left} to ${edge.right}`);
+				}
+			}
+		}
+		for (const li of ul.querySelectorAll('li')) {
+			const boxes = [...li.children].map((c) => c.getBoundingClientRect());
+			boxes.forEach((a, i) =>
+				boxes.slice(i + 1).forEach((b) => {
+					const over =
+						Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+						Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+					if (over) bad.push(`parts of "${li.textContent?.slice(0, 30)}" overlap`);
+				})
+			);
+		}
+		return bad;
+	});
+}
+
+/** Setting names squeezed into a column a few letters wide; one long word may break once. */
+function brokenLabels(list: Locator): Promise<string[]> {
+	return list.locator('.override-key').evaluateAll((labels) =>
+		labels
+			.filter((el) => {
+				const text = document.createRange();
+				text.selectNodeContents(el);
+				const lines = new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size;
+				return lines > el.textContent!.trim().split(/\s+/).length + 1;
+			})
+			.map((el) => el.textContent!.trim())
+	);
 }
 
 async function openRow(page: Page, width: number, text: number): Promise<Locator> {
@@ -82,6 +126,24 @@ test.describe('/settings/devices on a phone', () => {
 					expect((await button.boundingBox())!.height, `${at}: button height`).toBeGreaterThanOrEqual(44);
 					await button.tap();
 					await expect(row.locator('.overrides')).toBeVisible();
+				}
+			});
+
+			test(`the open override list stays in its card, ${locale} at ${text} px text`, async ({ page }) => {
+				await setStorageOnLoad(page, { local: { locale } });
+				for (const width of WIDTHS) {
+					const row = await openRow(page, width, text);
+					const at = `${locale}, ${width} px, ${text} px text`;
+					await row.locator('.override-link').press('Enter');
+					const list = row.locator('.overrides');
+					await expect(list.locator('.override-clear')).toHaveCount(3);
+					expect(await outOfPlace(list), at).toEqual([]);
+					for (const clear of await list.locator('.override-clear').all()) {
+						expect(await missedTaps(clear), `${at}: Clear covered or cut`).toEqual([]);
+					}
+					const card = (await row.boundingBox())!;
+					expect(card.x + card.width, `${at}: the card runs off the screen`).toBeLessThanOrEqual(width);
+					expect(await brokenLabels(list), `${at}: name broken into letters`).toEqual([]);
 				}
 			});
 		}

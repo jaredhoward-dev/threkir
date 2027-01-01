@@ -807,10 +807,11 @@
 	}
 	.overrides li {
 		display: grid;
-		grid-template-columns: minmax(8rem, 1fr) auto auto;
+		grid-template-columns: minmax(8rem, 1fr) minmax(0, auto) auto;
 		align-items: center;
 		gap: 0.8rem;
 		font-size: 0.82rem;
+		overflow-wrap: anywhere;
 	}
 	.overrides code {
 		font-family: ui-monospace, monospace;
@@ -862,6 +863,13 @@
 		.remove-btn { grid-area: 1 / 3; }
 		.sep:has(+ .override-link) { display: none; }
 		.override-link { display: flex; min-height: var(--tap-target-min); }
+		.overrides li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.8rem; }
+		.override-value { grid-row: 2; }
+		.override-clear { grid-area: 1 / 2 / span 2; }
+	}
+	@media (max-width: 19rem) {
+		.overrides li { grid-template-columns: minmax(0, 1fr); }
+		.override-clear { grid-area: auto; justify-self: start; }
 	}
 
 	/* Add-override reuses canonical .modal-* classes from app.css. */
