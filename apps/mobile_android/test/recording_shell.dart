@@ -20,10 +20,12 @@ import '../lib/run_route_request.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/cutoff_card.dart';
+import '../lib/widgets/live_share_indicator.dart';
 import '../lib/widgets/live_run_map.dart';
 import 'app_font.dart';
 import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
+import 'run_idle_options.dart';
 import 'shell_harness.dart';
 import 'store_write_watch.dart';
 import 'supabase_test_init.dart';
@@ -125,14 +127,38 @@ class _RaceSocial extends SocialService {
   }
 }
 
-/// Signed out, with one cut-off 400 m along the followed route.
+/// Signed out by default, with one cut-off 400 m along the followed route.
 class _CutoffApi extends ApiClient {
-  _CutoffApi(this.limitS);
+  _CutoffApi(this.limitS, {this.userId});
 
   final int limitS;
 
   @override
-  String? get userId => null;
+  final String? userId;
+
+  @override
+  Future<void> beginLiveBroadcast({
+    required String runId,
+    required DateTime startedAt,
+    String activityType = 'run',
+    bool safetyAudience = false,
+    String? routeId,
+  }) async {}
+
+  @override
+  Future<void> insertLivePing({
+    required String runId,
+    required double lat,
+    required double lng,
+    double? distanceM,
+    int? elapsedS,
+    int? bpm,
+    double? ele,
+    bool weakGps = false,
+  }) async {}
+
+  @override
+  Future<void> concludeLiveBroadcast(String runId) async {}
 
   @override
   Future<List<cm.RouteMarkerRow>> fetchRouteMarkers(String routeId) async => [
@@ -201,6 +227,7 @@ void useRecordingShell() {
               _ => 1,
             });
     answer(const MethodChannel('flutter_tts'), (_) => 1);
+    answer(const MethodChannel('dev.fluttercommunity.plus/share'), (_) => '');
     answer(const MethodChannel('run_app/run_notification'), (_) => null);
     answer(const MethodChannel('run_app/haptics'), (_) => null);
     for (final name in const ['step_count', 'step_detection']) {
@@ -234,7 +261,7 @@ void _usePhone(WidgetTester tester, Size size, double scale, double bar,
 /// Records in the real shell on a large phone, where the docked button starts
 /// the run, and leaves the run going.
 Future<void> _record(WidgetTester tester, ShellStores stores,
-    {ApiClient? api, cm.Route? route}) async {
+    {ApiClient? api, cm.Route? route, bool share = false}) async {
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   _usePhone(tester, const Size(400, 800), 1, 24);
@@ -255,6 +282,12 @@ Future<void> _record(WidgetTester tester, ShellStores stores,
   await tester.pump(const Duration(milliseconds: 400));
   if (route != null) {
     runRouteRequests.request(route);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  if (share) {
+    await openRunOptions(tester);
+    await tester.tap(find.text('Share live link'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -490,6 +523,102 @@ Iterable<(String, WidgetTesterCallback)> nextTurnCases(
       },
     );
   }
+}
+
+const _topBandScales = [1.0, 1.3, 2.0, 3.1];
+
+/// On the route with the cut-off card: [turnShown] are the text sizes at which
+/// the next turn has to be there, while sharing and not.
+Iterable<(String, WidgetTesterCallback)> topBandCases(
+    Map<Size, ({List<double> shared, List<double> alone})> turnShown) sync* {
+  for (final MapEntry(key: phone, value: shown) in turnShown.entries) {
+    yield (
+      '${_named(phone)}: on the route the live share is over the cut-off card '
+          'and takes a tap, and the next turn and the chip are whole or gone, '
+          'at every text size, in English and German',
+      (tester) async {
+        final stores = await makeShellStores();
+        await _record(tester, stores,
+            api: _CutoffApi(3600, userId: 'u1'),
+            route: _turningRoute(),
+            share: true);
+        for (var i = 0; i < 14; i++) {
+          _geolocator.emit(i * 12.0, i * 2);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final share = find.byType(LiveShareIndicator);
+        final map = tester.element(find.byType(LiveRunMap));
+        final faults = <String>[];
+
+        Future<void> everySize({required bool sharing}) async {
+          for (final scale in _topBandScales) {
+            for (final locale in _locales) {
+              _usePhone(tester, phone, scale, 24, locale);
+              await _settle(tester);
+              final found = _topBandFaults(tester,
+                  sharing: sharing,
+                  turn: (sharing ? shown.shared : shown.alone).contains(scale));
+              faults.addAll(found.map((fault) =>
+                  '${sharing ? 'sharing' : 'not sharing'} at ${scale}x in '
+                  '$locale: $fault'));
+            }
+          }
+        }
+
+        await everySize(sharing: true);
+        _usePhone(tester, const Size(400, 800), 1, 24);
+        await _settle(tester);
+        await tester.tap(share);
+        await _settle(tester);
+        await tester.tap(find.text('Stop sharing'));
+        await _settle(tester);
+        expect(share, findsNothing);
+        await everySize(sharing: false);
+        expect(faults, isEmpty);
+        expect(tester.element(find.byType(LiveRunMap)), same(map));
+      },
+    );
+  }
+}
+
+List<String> _topBandFaults(WidgetTester tester,
+    {required bool sharing, required bool turn}) {
+  final faults = <String>[];
+  if (tester.takeException() case final Object e) faults.add('$e');
+  final cards =
+      tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+  final band = tester.getRect(find.byKey(const ValueKey('run-top-overlay')));
+  faults.addAll(tightPageFaults(tester, cards));
+  final card = find.byType(CutoffCard);
+  if (!tester.any(card)) {
+    faults.add('no cut-off card');
+  } else {
+    final rect = tester.getRect(card);
+    if (rect.top < cards.top - 0.5 || rect.bottom > cards.bottom + 0.5) {
+      faults.add('the cut-off card $rect is cut by $cards');
+    }
+  }
+  final pill = find.byKey(const ValueKey('next-turn-pill'));
+  final share = find.byType(LiveShareIndicator);
+  if (turn && !tester.any(pill)) faults.add('no next turn');
+  if (sharing) {
+    faults.addAll(tester.any(share)
+        ? _missedTaps(tester, share)
+        : ['no live share']);
+  }
+  for (final (name, part) in [
+    ('next turn', pill),
+    ('live share', share),
+    ('chip', find.byKey(const ValueKey('run-top-chip'))),
+  ]) {
+    if (!tester.any(part)) continue;
+    final rect = tester.getRect(part);
+    if (rect.overlaps(cards)) faults.add('the cards $cards cover the $name $rect');
+    if (rect.top < band.top - 0.5 || rect.bottom > band.bottom + 0.5) {
+      faults.add('the $name $rect is cut by its band $band');
+    }
+  }
+  return faults;
 }
 
 /// A finish held open with a cut-off on the route and a treadmill paired.

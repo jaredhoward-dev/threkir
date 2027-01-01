@@ -64,6 +64,8 @@ class MapUnderPanel extends StatefulWidget {
     this.otherCards,
     this.topBand,
     this.warningBottom,
+    this.guideBottom,
+    this.heldBottom,
     this.overlay,
     this.bottomClearance = 0,
   });
@@ -116,6 +118,20 @@ class MapUnderPanel extends StatefulWidget {
   /// [leadCard] does not fit whole there.
   final double Function(BuildContext context, double end)? warningBottom;
 
+  /// The lower edge, from the page's top, of what in [topBand] the [cards]
+  /// make way for by changing form, given the map's width and that of a panel
+  /// beside it: [leadCard] stands in for them, its text stepped down to 1.0x
+  /// at the least, where that keeps it under this edge. A panel along the foot
+  /// gives that form room, down to [_panelShare] of the page. Where it still
+  /// does not fit, the cards take the room. Null while there is none.
+  final double? Function(BuildContext context, double mapWidth, double end)?
+      guideBottom;
+
+  /// Like [guideBottom], for what the [cards] may never cover: they stay under
+  /// it, and [leadCard] shrinks to what is left.
+  final double? Function(BuildContext context, double mapWidth, double end)?
+      heldBottom;
+
   /// Fills the map that is left beside the panel, under the panel.
   final Widget? overlay;
 
@@ -131,6 +147,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
   double _panelHeight = 300;
   double _cardsHeight = 0;
   double _leadHeight = 0;
+  double _leastLeadHeight = 0;
   double _bandBottom = 0;
 
   static const double _panelShare = 0.55;
@@ -147,7 +164,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
     setState(() => set(now));
   }
 
-  /// The lead card at the reader's text size, then at a smaller one.
+  /// The lead card at the reader's text size, then at smaller ones.
   List<Widget> _leadForms(Widget lead) => [
         ReportSize(
           onSize: (size) =>
@@ -158,6 +175,14 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
           maxScaleFactor: _leadTextScale,
           child: lead,
         ),
+        ReportSize(
+          onSize: (size) => _adopt(
+              size.height, _leastLeadHeight, (v) => _leastLeadHeight = v),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1,
+            child: lead,
+          ),
+        ),
       ];
 
   @override
@@ -165,7 +190,7 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
     // A part that comes back must not place the others by its old height for
     // the frame before it reports a new one.
     if (widget.cards == null) _cardsHeight = 0;
-    if (widget.leadCard == null) _leadHeight = 0;
+    if (widget.leadCard == null) _leadHeight = _leastLeadHeight = 0;
     if (widget.topBand == null) _bandBottom = 0;
     final system = MediaQuery.paddingOf(context);
     return LayoutBuilder(builder: (context, page) {
@@ -182,12 +207,21 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
         base: widget.seatBase(context, mapWidth),
       );
       final warning = widget.warningBottom?.call(context, end);
-      final cardRoom = math.max(
-          0.0,
-          page.maxHeight -
-              layout.foot -
-              layout.base -
-              math.max(system.top, warning ?? 0));
+      double under(double edge) =>
+          math.max(0.0, page.maxHeight - layout.foot - layout.base - edge);
+      final held = math.max(
+          system.top,
+          warning ?? widget.heldBottom?.call(context, mapWidth, end) ?? 0);
+      final guide = warning == null
+          ? widget.guideBottom?.call(context, mapWidth, end) ?? 0
+          : 0.0;
+      final edge = _leastLeadHeight > 0 && _leastLeadHeight <= under(guide)
+          ? math.max(held, guide)
+          : held;
+      final cardRoom = under(edge);
+      final panelTop = page.maxHeight * (1 - _panelShare);
+      double leadFoot(double edge, double lead) => edge + lead + layout.base;
+      final guided = leadFoot(guide, _leastLeadHeight);
       return Stack(
         children: [
           Builder(
@@ -212,17 +246,15 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
                   onSize: (size) => _adopt(
                       size.height, _cardsHeight, (v) => _cardsHeight = v),
                   child: FirstThatFits(
-                    spare: _controlRow,
+                    spare: warning != null
+                        ? _controlRow
+                        : math.max(0, _controlRow - (edge - system.top)),
                     children: [
                       if (widget.leadCard != null) cards,
                       if (widget.leadCard case final lead? when warning != null)
                         FirstThatFits(
                           children: [
                             ..._leadForms(lead),
-                            MediaQuery.withClampedTextScaling(
-                              maxScaleFactor: 1,
-                              child: lead,
-                            ),
                             const SizedBox.shrink(),
                           ],
                         )
@@ -288,11 +320,12 @@ class _MapUnderPanelState extends State<MapUnderPanel> {
                       _leadHeight == 0
                           ? 0
                           : math.min(
-                              system.top +
-                                  _controlRow +
-                                  _leadHeight +
-                                  layout.base,
-                              page.maxHeight * (1 - _panelShare)),
+                              panelTop,
+                              [
+                                leadFoot(system.top + _controlRow, _leadHeight),
+                                leadFoot(held, _leastLeadHeight),
+                                if (guided <= panelTop) guided,
+                              ].reduce(math.max)),
                     ),
               child: Align(
                 alignment: Alignment.bottomCenter,

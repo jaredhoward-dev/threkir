@@ -31,19 +31,45 @@ class NextTurnPill extends StatelessWidget {
 
   /// The room the pill takes at the reader's text size, its margin included.
   static double heightOf(BuildContext context) {
+    final text = _lineOf(context, '0', MediaQuery.textScalerOf(context)).height;
+    return _pillPadding * 2 + math.max(_arrowSize, text) + _pillGap;
+  }
+
+  /// The width a next turn with another close behind needs, its distance at
+  /// [_leastTextScale] or the reader's text size when that is smaller.
+  static double widthOf(BuildContext context) {
+    final text = _lineOf(
+        context,
+        UnitFormat.shortDistance(8880, DistanceUnit.km),
+        MediaQuery.textScalerOf(context)
+            .clamp(maxScaleFactor: _leastTextScale));
+    return _pillGap +
+        _pillSide * 2 +
+        _arrowSize +
+        _arrowGap +
+        text.width +
+        _thenGap * 2 +
+        1 +
+        _thenSize;
+  }
+
+  static const _leastTextScale = 1.3;
+
+  static Size _lineOf(BuildContext context, String text, TextScaler scaler) {
     final theme = Theme.of(context).textTheme;
     // As the text is drawn: over the body style a Material surface gives it.
     final line = TextPainter(
       text: TextSpan(
-          text: '0',
+          text: text,
           style: (theme.bodyMedium ?? const TextStyle())
-              .merge(theme.titleMedium)),
+              .merge(theme.titleMedium)
+              .copyWith(fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
+      textScaler: scaler,
     )..layout();
-    final text = line.height;
+    final size = line.size;
     line.dispose();
-    return _pillPadding * 2 + math.max(_arrowSize, text) + _pillGap;
+    return size;
   }
 
   final UpcomingTurn? turn;
@@ -148,6 +174,10 @@ IconData? _icon(TurnDirection? direction) => switch (direction) {
 const double _pillPadding = 8;
 const double _pillGap = 4;
 const double _arrowSize = 28;
+const double _pillSide = 14;
+const double _arrowGap = 8;
+const double _thenGap = 8;
+const double _thenSize = 20;
 
 class _Pill extends StatelessWidget {
   const _Pill({
@@ -175,9 +205,10 @@ class _Pill extends StatelessWidget {
       label: semanticsLabel,
       excludeSemantics: true,
       child: Container(
-        margin: const EdgeInsetsDirectional.only(end: 4, bottom: _pillGap),
+        margin: const EdgeInsetsDirectional.only(
+            end: _pillGap, bottom: _pillGap),
         padding: const EdgeInsets.symmetric(
-            horizontal: 14, vertical: _pillPadding),
+            horizontal: _pillSide, vertical: _pillPadding),
         decoration: ShapeDecoration(
           color: fill,
           shape: const StadiumBorder(),
@@ -189,7 +220,7 @@ class _Pill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               arrow,
-              const SizedBox(width: 8),
+              const SizedBox(width: _arrowGap),
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -210,10 +241,11 @@ class _Pill extends StatelessWidget {
                 Container(
                   width: 1,
                   height: 24,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  margin: const EdgeInsets.symmetric(horizontal: _thenGap),
                   color: ink.withValues(alpha: 0.5),
                 ),
-                Icon(then, key: const ValueKey('next-turn-then'), size: 20),
+                Icon(then, key: const ValueKey('next-turn-then'),
+                    size: _thenSize),
               ],
             ],
           ),
