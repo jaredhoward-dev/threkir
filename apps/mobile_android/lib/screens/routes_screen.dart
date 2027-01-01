@@ -180,6 +180,9 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   /// once so every starred route is present, not just the first page's.
   bool _starredLoaded = false;
 
+  /// The starred read failed, so the Starred view may be missing some.
+  bool _starredFailed = false;
+
   /// Goes up when the account changes, so an answer read for the one before
   /// says nothing about this one's list.
   int _accountTurn = 0;
@@ -237,6 +240,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     if (api == null || api.userId == null) return;
     final account = widget.routeStore.account;
     final turn = _accountTurn;
+    if (_starredFailed) setState(() => _starredFailed = false);
     try {
       final starred = await api
           .getRoutes(starredOnly: true, limit: 500)
@@ -246,6 +250,9 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       setState(() => _starredLoaded = true);
     } catch (e) {
       debugPrint('fetch starred routes failed: $e');
+      if (mounted && turn == _accountTurn) {
+        setState(() => _starredFailed = true);
+      }
     }
   }
 
@@ -481,6 +488,7 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       _remoteNext = null;
       _remoteHasMore = true;
       _starredLoaded = false;
+      _starredFailed = false;
       _syncing = false;
       _loadingMore = false;
       _fetchError = false;
@@ -918,6 +926,9 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
     final emptyAfterFilter =
         mergedRoutes.isNotEmpty && filtered.isEmpty;
+    final starredUnread = _starredOnly &&
+        !_starredLoaded &&
+        widget.apiClient?.userId != null;
     final unplaced = widget.routeStore.unplacedRoutes.length;
 
     final body = mergedRoutes.isEmpty && _fetchError && !_syncing
@@ -971,6 +982,12 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
                     children: [
                       _countRow(l10n,
                           visible: routes.length, total: mergedRoutes.length),
+                      if (starredUnread && _starredFailed)
+                        AppErrorState.inline(
+                          key: const ValueKey('routes-starred-error'),
+                          message: l10n.routesLoadErrorRetry,
+                          onRetry: _ensureStarredLoaded,
+                        ),
                       // Long-press is the only way into multi-select, so it
                       // needs saying. Suppressed once selecting (the app bar
                       // has taken over the surface) and when nothing on
@@ -980,6 +997,12 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
                         SelectionHint(label: l10n.routesSelectionHint),
                     ],
                   );
+                }
+                if (emptyAfterFilter && starredUnread && index == 1) {
+                  return _starredFailed
+                      ? const SizedBox.shrink()
+                      : ListSkeleton.section(
+                          label: l10n.commonLoading, rows: 3);
                 }
                 if (emptyAfterFilter && index == 1) {
                   return EmptyState(
@@ -1188,7 +1211,11 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   }
 
   Future<void> _refresh() =>
-      Future.wait([_fetchRemoteRoutes(), _fetchBookmarks()]);
+      Future.wait([
+        _fetchRemoteRoutes(),
+        _fetchBookmarks(),
+        if (_starredOnly) _ensureStarredLoaded(),
+      ]);
 
   void _setSurface(_SurfaceFilter v) {
     setState(() {
