@@ -670,7 +670,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // 3066 after it. A Mac build reads 3081 KB across 778 files for this PR alone
 // and 3090 merged. 3090 + the 7 KB between a Mac and CI noted above + the usual
 // 6 KB of cover.
-export const MAX_CODE_KB = 3103;
+// Measured again for PR #1767, a new unit and not a raise: the files' bytes are
+// now added before rounding. Rounding each of 784 files up to a whole KB first
+// added about 430 KB nobody downloads, so the old 3103 and every figure above
+// are in the old unit. A Linux build reads 2676 KB. 2676 + the same 13 KB of
+// cover the last entry had.
+export const MAX_CODE_KB = 2689;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
