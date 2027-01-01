@@ -621,14 +621,16 @@
 {/snippet}
 
 {#snippet followsUnknown(people: PublicProfile[])}
-	{#if viewerFollowsFailed && unreadFollows(people).length > 0}
-		<p class="check-failed" role="status" data-testid="profile-follows-unknown">
-			{m('profile.followCheckFailed')}
-			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(hydrateViewerFollows, FOLLOWS_FOCUS)}>
-				{m('profile.retry')}
-			</button>
-		</p>
-	{/if}
+	<div class="live-region" role="status">
+		{#if viewerFollowsFailed && unreadFollows(people).length > 0}
+			<p class="check-failed" data-testid="profile-follows-unknown">
+				{m('profile.followCheckFailed')}
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(hydrateViewerFollows, FOLLOWS_FOCUS)}>
+					{m('profile.retry')}
+				</button>
+			</p>
+		{/if}
+	</div>
 {/snippet}
 
 {#snippet sectionLoading()}
