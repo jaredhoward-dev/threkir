@@ -104,6 +104,27 @@ test.describe('Explore routes — map first at phone width', () => {
 		await expect(page.getByTestId('explore-peek')).toBeVisible();
 	});
 
+	test('a filter changed while a card is open is kept when the card closes', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/rpc/discoverable_routes_in_bbox', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PINS) }),
+		);
+		await openExploreAt(page, '/explore?show=routes&view=list', START, 13);
+		await page.getByTestId(`explore-row-routes-${PINS[0].id}`).click({ timeout: 15_000 });
+		const card = page.getByTestId('explore-card');
+		await expect(card).toBeVisible();
+
+		await page.getByTestId('explore-filters-toggle').click();
+		await page.getByTestId('explore-filter-distance').selectOption('medium');
+		await expect(page).toHaveURL(/distance=medium/);
+		await page.getByTestId('explore-filters-done').click();
+
+		await page.getByTestId('explore-card-close').click();
+		await expect(card).toHaveCount(0);
+		await expect(page).toHaveURL(/distance=medium/);
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-distance')).toHaveValue('medium');
+	});
+
 	test("My routes' view menu opens Explore with Routes on", async ({ page }) => {
 		await page.goto('/routes');
 		await page.getByTestId('routes-view-menu-button').click();
