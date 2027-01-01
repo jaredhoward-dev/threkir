@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppInsets, AppTheme, MapRoundButton, SectionHeader;
+import '../lib/backend_timeout.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -235,6 +236,14 @@ class _AudienceOnApi extends _GatedPublicApi {
   Future<({List<UserProfileRow> followers, List<UserProfileRow> following})>
       fetchFollowGraph(String userId) async =>
           (followers: const <UserProfileRow>[], following: const <UserProfileRow>[]);
+}
+
+/// The check of whether audience sharing is on waits for [answer].
+class _PendingAudienceApi extends _FlagApi {
+  final answer = Completer<bool?>();
+
+  @override
+  Future<bool?> audienceSharingEnabled() => answer.future;
 }
 
 /// The owner's route as the server has it: [sharing] is the answer to whether
@@ -874,6 +883,34 @@ void main() {
           expect(find.text('Only you can see this route'), findsNothing);
         });
       }
+
+      testWidgets('a route is not called private before its audience is read',
+          (tester) async {
+        final api = _PendingAudienceApi();
+        await open(tester, _EditStore(), api);
+        final row = find.widgetWithText(SwitchListTile, 'Who can see this');
+        expect(find.descendant(of: row, matching: find.text('Loading…')),
+            findsOneWidget);
+        expect(find.text('Private route'), findsNothing);
+        api.answer.complete(false);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Private route'), findsOneWidget);
+      });
+
+      testWidgets('an audience check that never answers is said to have failed',
+          (tester) async {
+        await open(tester, _EditStore(), _PendingAudienceApi());
+        await tester.pump(kBackendLoadTimeout);
+        await tester.pump();
+        final row = find.widgetWithText(SwitchListTile, 'Who can see this');
+        expect(
+            find.descendant(
+                of: row,
+                matching: find.text("Couldn't load who this is shared with.")),
+            findsOneWidget);
+        expect(find.text('Private route'), findsNothing);
+      });
 
       for (final (name, api, neverPushed) in [
         ('with sharing off', _SharedRouteApi(sharing: false), false),

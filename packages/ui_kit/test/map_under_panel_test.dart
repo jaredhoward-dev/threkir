@@ -37,6 +37,8 @@ Future<void> _pump(
   double beside = 0,
   double bottomClearance = 0,
   double? bandHeight,
+  double? guide,
+  double? held,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -54,6 +56,8 @@ Future<void> _pump(
       leadCard: leadCard,
       otherCards: otherCards,
       bottomClearance: bottomClearance,
+      guideBottom: (_, _, _) => guide,
+      heldBottom: (_, _, _) => held,
       topBand: bandHeight == null
           ? null
           : (context, layout, onBottom) => Positioned(
@@ -178,6 +182,41 @@ void main() {
             .height,
         closeTo(640 * 0.55, 0.5),
         reason: 'the panel keeps its share of the page');
+  });
+
+  testWidgets('the cards change form to stay under the guide edge, and take '
+      'the room where no form does', (tester) async {
+    Future<Rect> pump({double? guide, double? held, double lead = 100}) async {
+      await _pump(tester,
+          panel: const SizedBox(key: ValueKey('panel'), height: 300),
+          cards: const SizedBox(height: 180, child: Text('whole')),
+          leadCard: SizedBox(height: lead, child: const Text('lead')),
+          otherCards: const SizedBox(height: 60, child: Text('other')),
+          guide: guide,
+          held: held);
+      await tester.pump();
+      await tester.pump();
+      return tester.getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+    }
+
+    await pump();
+    expect(find.text('whole'), findsOneWidget);
+
+    final guided = await pump(guide: 170);
+    expect(find.text('whole'), findsNothing);
+    expect(guided.top, greaterThanOrEqualTo(170));
+    final lead = tester.getRect(find.text('lead'));
+    expect(lead.bottom, lessThanOrEqualTo(guided.bottom));
+
+    await pump(guide: 260);
+    expect(find.text('whole'), findsOneWidget,
+        reason: 'the lead card does not fit under it either');
+
+    final held = await pump(held: 260);
+    expect(held.top, greaterThanOrEqualTo(260));
+    expect(find.text('lead'), findsOneWidget,
+        reason: 'smaller, and never gone');
+    expect(find.text('whole'), findsNothing);
   });
 
   testWidgets('a tap beside a narrow card reaches the map', (tester) async {

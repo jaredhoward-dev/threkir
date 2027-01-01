@@ -4149,7 +4149,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ? l10n.runDetailMakePublicBodyZone
         : hasZones
             ? _awaitsTrack
-                ? '${l10n.routeDetailLineLoadFailed} ${l10n.audienceClipNote}'
+                ? [
+                    if (_trackFetchFailed) l10n.routeDetailLineLoadFailed,
+                    l10n.audienceClipNote,
+                  ].join(' ')
                 : l10n.runDetailMakePublicBodyHasZones
             : l10n.runDetailMakePublicBodyNoZones;
     final ok = await showDialog<bool>(

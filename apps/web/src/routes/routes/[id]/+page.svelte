@@ -300,6 +300,7 @@
 	/// § 1874) is server-gated; the owner's audience control and the
 	/// narrower share link are left out only when the server says it is off.
 	let audienceSharingOn = $state(false);
+	let audienceRead = $state(false);
 	let shareCount = $state(0);
 	let sharesFailed = $state(false);
 	let showAudience = $state(false);
@@ -311,6 +312,11 @@
 	let sharedWithMe = $derived(route !== null && !isOwner && route.is_public !== true && !route.club_id);
 
 	async function loadAudience() {
+		await readAudience();
+		audienceRead = true;
+	}
+
+	async function readAudience() {
 		const enabled = await audienceSharingEnabled();
 		audienceSharingOn = enabled !== false;
 		if (!enabled) sharesFailed = enabled === null;
@@ -845,12 +851,15 @@
 				testid: 'route-send-dm-btn',
 			});
 		}
-		if (isOwner && audienceSharingOn) {
+		const audienceWaiting = !audienceRead && !route.is_public;
+		if (isOwner && (audienceSharingOn || audienceWaiting)) {
+			const unread = audienceWaiting && audienceLevel === 'private';
 			items.push({
 				id: 'audience',
 				label: m('audience.button'),
-				description: audienceUnknown ? m('audience.loadFailed') : audienceLabel,
-				icon: audienceIcon,
+				description: unread ? m('shell.loading') : audienceUnknown ? m('audience.loadFailed') : audienceLabel,
+				icon: unread ? 'group' : audienceIcon,
+				disabled: audienceWaiting,
 				onSelect: () => (showAudience = true),
 				testid: 'route-audience-btn',
 			});

@@ -6992,7 +6992,11 @@ class _RunScreenState extends State<RunScreen>
         _ScreenState.countdown ||
         _ScreenState.recording ||
         _ScreenState.paused =>
-          _buildLive(context),
+          // Whether the run is shared decides where the cards may stand.
+          ValueListenableBuilder<bool>(
+            valueListenable: _liveShareActive,
+            builder: (context, _, _) => _buildLive(context),
+          ),
         _ScreenState.finished => _buildFinished(context),
       },
     );
@@ -7480,6 +7484,10 @@ class _RunScreenState extends State<RunScreen>
             _treadmillPaired ||
             widget.raceController != null);
     final offRoute = _offRouteWarned && !_raceUndoOpen;
+    final bandOverCards = !isCountdown && !offRoute && !_raceUndoOpen;
+    final liveShare = _liveShareActive.value
+        ? LiveShareIndicator(onTap: _onLiveShareIndicatorTap)
+        : null;
     // The page owns every inset and lift here, so nothing below places itself
     // against the panel, the cards or the bars (§ 3192).
     return MapUnderPanel(
@@ -7548,6 +7556,16 @@ class _RunScreenState extends State<RunScreen>
           ? (context, end) =>
               RunTopOverlay.topOf(context, end) + NextTurnPill.heightOf(context)
           : null,
+      // On it the cards keep their room, in the form that leaves the next turn
+      // whole where one does, and never cover the live share.
+      guideBottom: bandOverCards && _selectedRoute != null
+          ? (context, mapWidth, end) => RunTopOverlay.turnBottomOf(
+              context, mapWidth, end,
+              shared: liveShare != null)
+          : null,
+      heldBottom: bandOverCards && liveShare != null
+          ? (context, mapWidth, end) => RunTopOverlay.shareBottomOf(context, end)
+          : null,
       // Every top-anchored overlay in ONE column — see [RunTopOverlay].
       topBand: isCountdown
           ? null
@@ -7582,40 +7600,20 @@ class _RunScreenState extends State<RunScreen>
                     quietOffRoute: _routeOffRouteQuiet,
                   ),
                 ),
-                // Persistent live-share indicator on the left while a
-                // broadcast is active (issue #613) — standing confirmation
-                // the feed is on, and the only mid-run tap target to
-                // re-share the link or stop sharing. "X to go" badge on the
-                // right when a route is selected. Each reads its own
-                // notifier so it updates at attach/detach or GPS rate
-                // without a Stack-wide rebuild.
-                badges: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ValueListenableBuilder<bool>(
-                            valueListenable: _liveShareActive,
-                            builder: (context, active, _) {
-                              if (!active) return const SizedBox.shrink();
-                              return LiveShareIndicator(
-                                  onTap: _onLiveShareIndicatorTap);
-                            },
-                          ),
-                          Expanded(
-                            child: ValueListenableBuilder<_LiveStats>(
-                              valueListenable: _statsNotifier,
-                              builder: (context, stats, _) {
-                                return Align(
-                                  alignment: Alignment.topRight,
-                                  child: _routeChip(stats.routeProgress),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
+                // Standing confirmation that a broadcast is on (issue #613),
+                // and the only mid-run tap target to re-share the link or
+                // stop sharing.
+                liveShare: liveShare,
+                badges: ValueListenableBuilder<_LiveStats>(
+                  valueListenable: _statsNotifier,
+                  builder: (context, stats, _) => Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: _routeChip(stats.routeProgress),
                     ),
+                  ),
+                ),
                 // Off a timed course: above the workout band, where a tall band at
                 // large text cannot push it out of sight.
                 warnings: ValueListenableBuilder<String?>(
@@ -7865,10 +7863,14 @@ class _RunScreenState extends State<RunScreen>
     );
   }
 
-  /// Ceiling on the map credit's text scale on a phone on its side: at 2.0x
-  /// it alone takes half of what the page is tall.
-  static double _creditMaxTextScale(BuildContext context) =>
-      isShortScreen(context) ? 1.3 : double.infinity;
+  /// Ceiling on the map credit's text scale where the page has no room for it:
+  /// at 2.0x it alone takes half of a phone on its side, and upright as much
+  /// as the cut-off card standing on it.
+  double _creditMaxTextScale(BuildContext context) =>
+      isShortScreen(context) ||
+              (_state != _ScreenState.countdown && _cutoffLegs.isNotEmpty)
+          ? 1.3
+          : double.infinity;
 
   /// The route named over the countdown, in the room the digit can spare: the
   /// whole card, one line of it, or nothing.
@@ -9067,6 +9069,7 @@ class RunTopOverlay extends StatelessWidget {
     this.warnings,
     this.workoutBand,
     this.nextTurn,
+    this.liveShare,
     required this.badges,
     this.notice,
     required this.banners,
@@ -9105,7 +9108,11 @@ class RunTopOverlay extends StatelessWidget {
   /// nothing.
   final Widget? notice;
 
-  /// The live-share indicator + route-remaining badge row.
+  /// The live-share indicator, at the start of the badge row. Over cards it is
+  /// the last thing to go.
+  final Widget? liveShare;
+
+  /// The "to go" chip, at the end of the badge row.
   final Widget badges;
 
   /// The conditional banner stack ([RunTopBanners]).
@@ -9131,8 +9138,8 @@ class RunTopOverlay extends StatelessWidget {
   final double pinnedHeight;
 
   /// How tall the cards over the map's foot are, where they outrank the next
-  /// turn. Where the turn would reach under them, neither it nor the badges
-  /// are drawn. 0 off the route, where the cards make way for it.
+  /// turn. The band ends above them, and each part of it is drawn whole there
+  /// or not at all. 0 off the route, where the cards make way for it.
   final double cardsHeight;
 
   /// Called after layout with the band's bottom edge, measured from the top
@@ -9140,6 +9147,7 @@ class RunTopOverlay extends StatelessWidget {
   final ValueChanged<double>? onBottom;
 
   static const _badgeGap = 4.0;
+  static const _badgeInset = 4.0;
 
   /// The width the next turn and the "to go" chip need on one row, at 1x.
   static const _turnBesideBadges = 280.0;
@@ -9156,6 +9164,39 @@ class RunTopOverlay extends StatelessWidget {
     return endInset > 0 ? statusBar + 8 : math.max(topInset, statusBar);
   }
 
+  /// Side by side only where both can be read: at large text on a phone the
+  /// next turn has its own row.
+  static bool _turnBeside(BuildContext context, double mapWidth) =>
+      MediaQuery.textScalerOf(context).scale(16) / 16 * _turnBesideBadges <=
+      mapWidth - 24;
+
+  /// Whether the next turn and the live share fit one row without the chip.
+  static bool _shareBeside(BuildContext context, double mapWidth) =>
+      NextTurnPill.widthOf(context) + LiveShareIndicator.sizeOf(context).width <=
+      mapWidth - 24 - _badgeInset * 2;
+
+  /// Where the next turn ends from the top of the screen and, [shared], the
+  /// live share under it.
+  static double turnBottomOf(
+          BuildContext context, double mapWidth, double endInset,
+          {required bool shared}) =>
+      topOf(context, endInset) +
+      NextTurnPill.heightOf(context) +
+      (shared &&
+              !_turnBeside(context, mapWidth) &&
+              !_shareBeside(context, mapWidth)
+          ? LiveShareIndicator.sizeOf(context).height + _badgeGap
+          : 0);
+
+  /// Where the live share ends from the top of the screen, the next turn gone.
+  static double shareBottomOf(BuildContext context, double endInset) =>
+      topOf(context, endInset) +
+      LiveShareIndicator.sizeOf(context).height +
+      _badgeGap;
+
+  /// The cards' height arrives rounded to the pixel their slot reports.
+  static const _heightSlack = 1.5;
+
   @override
   Widget build(BuildContext context) {
     // A top band, bounded below: it takes only its content's height, and
@@ -9167,30 +9208,77 @@ class RunTopOverlay extends StatelessWidget {
         builder: (context, screen) {
           final room =
               math.max(0.0, screen.maxHeight - top - bottomClearance);
-          final covered = cardsHeight > 0 &&
-              room - cardsHeight <
-                  math.max(kMinInteractiveDimension, pinnedHeight);
-          final pinned = covered ? 0.0 : pinnedHeight;
-          final nextTurn = covered ? null : this.nextTurn;
-          final badges = covered ? const SizedBox.shrink() : this.badges;
-          final height = stackClearance <= 0
-              ? math.max(room, pinned)
-              : math.max(
-                  pinned,
-                  math.max(
-                    room - stackClearance,
-                    math.min(
-                      kMinInteractiveDimension,
-                      room - LiveRunMap.controlStackRow,
+          final beside = _turnBeside(context, screen.maxWidth);
+          final overCards = cardsHeight > 0;
+          final free =
+              overCards ? math.max(0.0, room - cardsHeight) : double.infinity;
+          bool fits(double height) => height <= free + _heightSlack;
+          final shareHeight = LiveShareIndicator.sizeOf(context).height;
+          final shareBeside =
+              overCards && !beside && _shareBeside(context, screen.maxWidth);
+          final shareUnder = this.liveShare != null && !beside && !shareBeside;
+          final nextTurn =
+              fits(pinnedHeight + (shareUnder ? shareHeight : 0))
+                  ? this.nextTurn
+                  : null;
+          final turnHeight = nextTurn == null ? 0.0 : pinnedHeight;
+          // What stands over the badge row, in it or not.
+          final above = beside ? 0.0 : turnHeight;
+          final inTurnRow = nextTurn != null && (beside || shareBeside);
+          final liveShare =
+              inTurnRow || fits(above + shareHeight) ? this.liveShare : null;
+          final double height;
+          if (overCards) {
+            final chipRow =
+                above + math.max(kMinInteractiveDimension, shareHeight);
+            final least = [
+              turnHeight,
+              if (liveShare != null && !inTurnRow) above + shareHeight,
+              if (fits(chipRow)) chipRow,
+            ].reduce(math.max);
+            // With no row of the map's controls to leave room for, the band
+            // takes what there is.
+            final overControls = free - LiveRunMap.controlStackRow - 8;
+            height = math.max(least, overControls >= least ? overControls : free);
+          } else {
+            height = stackClearance <= 0
+                ? math.max(room, pinnedHeight)
+                : math.max(
+                    pinnedHeight,
+                    math.max(
+                      room - stackClearance,
+                      math.min(
+                        kMinInteractiveDimension,
+                        room - LiveRunMap.controlStackRow,
+                      ),
                     ),
-                  ),
-                );
-          // Side by side only where both can be read: at large text on a
-          // phone the turn has its own row.
-          final beside = MediaQuery.textScalerOf(context).scale(16) /
-                  16 *
-                  _turnBesideBadges <=
-              screen.maxWidth - 24;
+                  );
+          }
+          Widget row(List<Widget> children) => Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              );
+          final rowShare =
+              liveShare == null || (inTurnRow && shareBeside)
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(left: _badgeInset),
+                      child: liveShare,
+                    );
+          final badgeRow = row([?rowShare, Expanded(child: this.badges)]);
+          final badges = overCards
+              ? ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxHeight: math.max(0, height - above)),
+                  child: FirstThatFits(children: [
+                    badgeRow,
+                    if (rowShare == null)
+                      const SizedBox.shrink()
+                    else
+                      row([rowShare]),
+                  ]),
+                )
+              : badgeRow;
           return Padding(
             padding: EdgeInsets.fromLTRB(12, top, 12, 0),
             child: Align(
@@ -9203,7 +9291,9 @@ class RunTopOverlay extends StatelessWidget {
                   // map's controls do not move into it and out again.
                   onSize: (size) => onBottom?.call(math.max(
                       size.height <= _badgeGap ? 0 : top + size.height,
-                      covered && pinnedHeight > 0 ? top + pinnedHeight : 0)),
+                      nextTurn == null && pinnedHeight > 0
+                          ? top + pinnedHeight
+                          : 0)),
                   // The next turn is pinned: off the route it is the only
                   // warning on the map, so the rest scrolls under it.
                   child: CustomScrollView(
@@ -9222,11 +9312,21 @@ class RunTopOverlay extends StatelessWidget {
                                     Expanded(child: badges),
                                   ],
                                 )
-                              : Align(
-                                  alignment: AlignmentDirectional.topStart,
-                                  heightFactor: 1,
-                                  child: turn,
-                                ),
+                              : shareBeside && liveShare != null
+                                  ? Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Flexible(child: turn),
+                                        const SizedBox(width: _badgeInset),
+                                        liveShare,
+                                      ],
+                                    )
+                                  : Align(
+                                      alignment: AlignmentDirectional.topStart,
+                                      heightFactor: 1,
+                                      child: turn,
+                                    ),
                         ),
                       SliverToBoxAdapter(
                         child: Column(

@@ -337,6 +337,14 @@ class _LineUnreadApi extends _VisibilityApi {
       throw Exception('offline');
 }
 
+/// A private run whose line is still on its way down until [line] completes.
+class _LineLoadingApi extends _VisibilityApi {
+  final line = Completer<List<Waypoint>>();
+
+  @override
+  Future<List<Waypoint>> fetchTrack(Run run) => line.future;
+}
+
 /// A private run that holds one park course time the boards count, so run
 /// detail's "Show this run on the board?" prompt can be driven.
 class _BoardPromptApi extends _VisibilityApi {
@@ -1479,6 +1487,40 @@ void main() {
           ),
           findsNothing,
         );
+        await _dropTree(tester);
+      });
+
+      testWidgets('the consent does not say the line failed to load while it is '
+          'still loading', (tester) async {
+        final api = _LineLoadingApi();
+        await _pump(
+          tester,
+          _cloudOnly(),
+          apiClient: api,
+          settingsSync: _FakeSettingsSync(
+            Preferences(),
+            _FakeSettingsService({
+              'privacy_zones': [
+                {'lat': 1.0, 'lng': 1.0, 'radius_m': 200},
+              ],
+            }),
+          ),
+        );
+        await tapAsync(tester, find.byKey(const ValueKey('run-visibility-chip')));
+        await pumpUntil(
+          tester,
+          () => consentConfirm.evaluate().isNotEmpty,
+          describe: 'the make-public consent',
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('share-confirm-dialog')),
+            matching: find.text('Everyone but you sees the map with your '
+                'privacy zones trimmed off.'),
+          ),
+          findsOneWidget,
+        );
+        api.line.complete(const []);
         await _dropTree(tester);
       });
 

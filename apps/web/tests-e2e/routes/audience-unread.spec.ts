@@ -57,6 +57,24 @@ test.describe('/routes/[id] audience', () => {
 		});
 	}
 
+	test('a route is not called Private before its audience is read', async ({ page, mockRoute }) => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, SHARING, async (r) => {
+			await held;
+			await r.fulfill(answer('false'));
+		});
+		await page.goto(`/routes/${routeId}`);
+		await openRouteActions(page);
+		const row = page.getByTestId('route-audience-btn');
+		await expect(row).toHaveAccessibleDescription('Loading…');
+		await expect(row).toHaveAttribute('aria-disabled', 'true');
+		await expect(page.getByTestId('route-visibility-btn')).toHaveCount(0);
+		release();
+		await expect(page.getByTestId('route-visibility-btn')).toHaveAccessibleName('Private');
+		await expect(row).toHaveCount(0);
+	});
+
 	test('with sharing off the row is the plain Private switch', async ({ page, mockRoute }) => {
 		await mockRoute(page, SHARING, (r) => r.fulfill(answer('false')));
 		const read = page.waitForResponse((r) => r.url().includes('audience_sharing_enabled'));
