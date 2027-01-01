@@ -87,9 +87,11 @@ class _CourseLineState extends State<CourseLine> {
   TextScaler? _forScaler;
   DistanceUnit? _forUnit;
   final Map<int, CoursePillSize> _pillSizes = {};
+  final Map<String, CoursePillSize> _tagSizes = {};
   List<CourseChevron> _chevrons = const [];
   List<CourseDistanceMark> _marks = const [];
   double _numbersZoom = double.negativeInfinity;
+  double _onePxZoom = double.negativeInfinity;
   bool _numbersShown = false;
 
   Key? _key(String part) {
@@ -125,13 +127,16 @@ class _CourseLineState extends State<CourseLine> {
       _forScaler = scaler;
       _forUnit = widget.unit;
       _pillSizes.clear();
+      _tagSizes.clear();
     }
     final walk = !identical(_forPoints, widget.points);
     if (walk) {
-      _numbersZoom = checkpointNumbersZoom([
+      final at = [
         for (final c in widget.checkpoints)
           (lat: c.point.latitude, lng: c.point.longitude),
-      ]);
+      ];
+      _numbersZoom = checkpointNumbersZoom(at);
+      _onePxZoom = checkpointNumbersZoom(at, minGapPx: 1);
       _numbersShown = zoom >= _numbersZoom;
     } else {
       _numbersShown = checkpointNumbersShown(
@@ -171,6 +176,40 @@ class _CourseLineState extends State<CourseLine> {
         child: CourseDistancePill(label: _markLabel(m.label, unit)),
       ),
     );
+  }
+
+  /// The numbered tags, grown with the reader's text as far as the closest
+  /// two have room at [zoom].
+  List<Marker> _tagMarkers(double zoom, {required Color fill, required Color ink}) {
+    final base = [
+      for (final k in widget.checkpoints)
+        CourseCheckpointTag.baseSizeOf(k.label),
+    ];
+    final full = [
+      for (final k in widget.checkpoints)
+        _tagSizes[k.label] ??= CourseCheckpointTag.sizeOf(context, k.label),
+    ];
+    final growth = checkpointTagGrowth(
+      zoom: zoom,
+      onePxZoom: _onePxZoom,
+      base: widestTagSize(base),
+      full: widestTagSize(full),
+    );
+    return [
+      for (final (i, k) in widget.checkpoints.indexed)
+        if (grownTagSize(base[i], full[i], growth) case final size)
+          Marker(
+            point: k.point,
+            width: size.width,
+            height: size.height,
+            child: CourseCheckpointTag(
+              key: _key('checkpoint-${k.id}'),
+              number: k.label,
+              fill: fill,
+              ink: ink,
+            ),
+          ),
+    ];
   }
 
   @override
@@ -234,20 +273,10 @@ class _CourseLineState extends State<CourseLine> {
           MarkerLayer(
             key: _key('checkpoints'),
             markers: [
-              for (final k in widget.checkpoints)
-                if (_numbersShown)
-                  Marker(
-                    point: k.point,
-                    width: 14.0 + 8 * k.label.length,
-                    height: 22,
-                    child: CourseCheckpointTag(
-                      key: _key('checkpoint-${k.id}'),
-                      number: k.label,
-                      fill: ring,
-                      ink: voidColour,
-                    ),
-                  )
-                else
+              if (_numbersShown)
+                ..._tagMarkers(zoom, fill: ring, ink: voidColour)
+              else
+                for (final k in widget.checkpoints)
                   Marker(
                     point: k.point,
                     width: 8,
@@ -412,12 +441,37 @@ class CourseCheckpointTag extends StatelessWidget {
     required this.ink,
   });
 
+  static TextStyle? _style(BuildContext context) => Theme.of(context)
+      .textTheme
+      .labelSmall
+      ?.copyWith(fontWeight: FontWeight.w700);
+
+  /// The size of the tag reading [number] at ordinary text.
+  static CoursePillSize baseSizeOf(String number) =>
+      (width: 14.0 + 8 * number.length, height: 22);
+
+  /// The size it takes at the reader's text size, never under [baseSizeOf].
+  static CoursePillSize sizeOf(BuildContext context, String number) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: number,
+        style: DefaultTextStyle.of(context).style.merge(_style(context)),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final base = baseSizeOf(number);
+    final height = math.max(base.height, painter.height.ceilToDouble() + 6);
+    final width = math.max(
+        math.max(base.width, height), painter.width.ceilToDouble() + 10);
+    painter.dispose();
+    return (width: width, height: height);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context)
-        .textTheme
-        .labelSmall
-        ?.copyWith(color: ink, fontWeight: FontWeight.w700);
+    final style = _style(context)?.copyWith(color: ink);
     return DecoratedBox(
       decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
       child: Padding(

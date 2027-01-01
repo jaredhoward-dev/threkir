@@ -2704,7 +2704,9 @@ request:
   numbered tags (both numbers where two checkpoints share a marker), and
   they stay tags until the camera is half a zoom level further out than that
   (`checkpointNumbersShown`), so a pinch resting on the threshold does not
-  flicker. Start keeps its marker; Finish has one only when apart from
+  flicker. A tag grows with the reader's text from the
+  same zoom, as far as the closest two have room (`checkpointTagGrowth`), and
+  stays centred on its checkpoint. Start keeps its marker; Finish has one only when apart from
   Start. The matcher is untouched: only the drawing changed.
 - **Look around.** A chip at the map's bottom-right, and a tap anywhere else
   on the map, push `ParkCourseMapScreen` (`ScreenName.parkCourseMap`): the

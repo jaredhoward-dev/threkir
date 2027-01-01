@@ -16,7 +16,15 @@ import '../map_zoom_step.dart';
 import '../tile_cache.dart';
 import '../course_gates.dart' show CourseGate, gateBoxParts;
 import '../course_line_geometry.dart'
-    show CourseDistanceMark, CoursePillSize, CoursePoint, seatDistanceMarks;
+    show
+        CourseDistanceMark,
+        CoursePillSize,
+        CoursePoint,
+        checkpointNumbersZoom,
+        checkpointTagGrowth,
+        grownTagSize,
+        seatDistanceMarks,
+        widestTagSize;
 import '../gate_crossing.dart' show Gate;
 import 'course_lines_map.dart' show courseGateLayers;
 import 'park_course_map.dart'
@@ -1835,30 +1843,6 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       ..forward();
   }
 
-  List<Widget> _liveCheckpointLayer(BuildContext context) {
-    try {
-      return [
-        MarkerLayer(
-          key: const ValueKey('live-course-checkpoints'),
-          rotate: true,
-          markers: [
-            for (final m in widget.liveCheckpoints)
-              if (m.lat.isFinite && m.lng.isFinite)
-                Marker(
-                  point: LatLng(m.lat, m.lng),
-                  width: 30.0 + 8 * '${m.number}'.length,
-                  height: 24,
-                  child: LiveCheckpointMarker(mark: m),
-                ),
-          ],
-        ),
-      ];
-    } catch (e) {
-      debugPrint('live checkpoint layer failed: $e');
-      return const [];
-    }
-  }
-
   /// Back to the runner at the follow's zoom. Re-centre does it, and so does
   /// either tap on the heading-up toggle: its arrow reads as "take me to
   /// where I am", and turning a map that no longer follows shows the ground
@@ -2351,7 +2335,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             // L3: a checkpoint that cannot be drawn costs its layer, never
             // the map under it.
             if (widget.liveCheckpoints.isNotEmpty)
-              ..._liveCheckpointLayer(context),
+              _LiveCheckpointLayer(marks: widget.liveCheckpoints),
 
             // Course markers (aid stations, cutoffs, …). Coloured pins
             // above the trace with a label; tapping one (in edit mode)
@@ -2533,6 +2517,73 @@ class _DistanceMarkerPin extends StatelessWidget {
   }
 }
 
+/// The live checkpoints, each tag grown with the reader's text as far as the
+/// closest two have room at the camera's zoom.
+class _LiveCheckpointLayer extends StatefulWidget {
+  final List<LiveCheckpointMark> marks;
+  const _LiveCheckpointLayer({required this.marks});
+
+  @override
+  State<_LiveCheckpointLayer> createState() => _LiveCheckpointLayerState();
+}
+
+class _LiveCheckpointLayerState extends State<_LiveCheckpointLayer> {
+  TextScaler? _forScaler;
+  final Map<int, CoursePillSize> _sizes = {};
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      final scaler = MediaQuery.textScalerOf(context);
+      if (_forScaler != scaler) {
+        _forScaler = scaler;
+        _sizes.clear();
+      }
+      final marks = [
+        for (final m in widget.marks)
+          if (m.lat.isFinite && m.lng.isFinite) m,
+      ];
+      final base = [
+        for (final m in marks) LiveCheckpointMarker.sizeOf(
+              context, m.number, TextScaler.noScaling),
+      ];
+      final full = [
+        for (final m in marks)
+          _sizes[m.number] ??= LiveCheckpointMarker.sizeOf(context, m.number, scaler),
+      ];
+      final widest = widestTagSize(base);
+      final widestFull = widestTagSize(full);
+      final growth = widestFull == widest
+          ? 0.0
+          : checkpointTagGrowth(
+              zoom: MapCamera.of(context).zoom,
+              onePxZoom: checkpointNumbersZoom(
+                  [for (final m in marks) (lat: m.lat, lng: m.lng)],
+                  minGapPx: 1),
+              base: widest,
+              full: widestFull,
+            );
+      return MarkerLayer(
+        key: const ValueKey('live-course-checkpoints'),
+        rotate: true,
+        markers: [
+          for (final (i, m) in marks.indexed)
+            if (grownTagSize(base[i], full[i], growth) case final size)
+              Marker(
+                point: LatLng(m.lat, m.lng),
+                width: size.width,
+                height: size.height,
+                child: LiveCheckpointMarker(mark: m),
+              ),
+        ],
+      );
+    } catch (e) {
+      debugPrint('live checkpoint layer failed: $e');
+      return const SizedBox.shrink();
+    }
+  }
+}
+
 /// Coloured course-marker pin + label. Mirrors the `route-marker-bg` +
 /// `route-marker-label` MapLibre layers on `RunMap.svelte` (coloured
 /// circle, white halo, label below).
@@ -2541,6 +2592,38 @@ class LiveCheckpointMarker extends StatelessWidget {
 
   final LiveCheckpointMark mark;
 
+  static const double _tick = 14;
+  static const double _tickGap = 2;
+  static const EdgeInsets _padding =
+      EdgeInsets.symmetric(horizontal: 6, vertical: 2);
+
+  static TextStyle? _style(BuildContext context) => Theme.of(context)
+      .textTheme
+      .labelMedium
+      ?.copyWith(fontWeight: FontWeight.w700);
+
+  /// The marker's size with its text at [scaler], with room for the tick
+  /// whether or not it is there yet.
+  static CoursePillSize sizeOf(
+      BuildContext context, int number, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '$number',
+        style: DefaultTextStyle.of(context).style.merge(_style(context)),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final size = _padding.inflateSize(Size(
+        scaler.scale(_tick) + _tickGap + painter.width, painter.height));
+    painter.dispose();
+    return (
+      width: size.width.ceilToDouble(),
+      height: size.height.ceilToDouble(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -2548,10 +2631,7 @@ class LiveCheckpointMarker extends StatelessWidget {
     final passed = mark.passed;
     final fill = passed ? scheme.primary : scheme.surfaceContainerHighest;
     final ink = passed ? scheme.onPrimary : scheme.onSurfaceVariant;
-    final style = Theme.of(context)
-        .textTheme
-        .labelMedium
-        ?.copyWith(color: ink, fontWeight: FontWeight.w700);
+    final style = _style(context)?.copyWith(color: ink);
     // Never colour alone: a passed checkpoint carries a tick beside its
     // number, an unpassed one only the number.
     final body = DecoratedBox(
@@ -2562,15 +2642,17 @@ class LiveCheckpointMarker extends StatelessWidget {
         shape: StadiumBorder(side: BorderSide(color: ink, width: 1.5)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: _padding,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (passed) ...[
-                Icon(Icons.check, size: 14, color: ink),
-                const SizedBox(width: 2),
+                Icon(Icons.check,
+                    size: MediaQuery.textScalerOf(context).scale(_tick),
+                    color: ink),
+                const SizedBox(width: _tickGap),
               ],
               Text('${mark.number}', style: style),
             ],

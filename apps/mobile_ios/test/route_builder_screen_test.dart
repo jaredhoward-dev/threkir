@@ -7,6 +7,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart'
     show
@@ -41,6 +42,7 @@ import '../lib/widgets/live_run_map.dart'
 import '../lib/widgets/map_attribution.dart';
 import 'app_font.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart';
 
@@ -843,7 +845,36 @@ void main() {
       expect(search.overlaps(mode), isFalse,
           reason: 'search $search, modes $mode, credit '
               '${tester.getRect(find.byType(MapAttribution))}');
+      expect(search.width, greaterThanOrEqualTo(48));
+      expect(find.byType(ChoiceChip).first.hitTestable(), findsOneWidget,
+          reason: 'the first mode can be tapped');
     }
+
+    testWidgets('568 dp sideways, 2x text: the search field shuts to its icon '
+        'beside the modes, and opens over their place', (tester) async {
+      await tester.runAsync(loadAppFont);
+      await pumpPhone(tester, 2,
+          size: const Size(568, 320), locale: const Locale('de'));
+      await tester.pump();
+      final shut = tester.getRect(find.byType(AppSearchField));
+      expect(shut.width, closeTo(shut.height, 0.5));
+      expect(find.byIcon(Icons.search).hitTestable(), findsOneWidget);
+      await tester.tapAt(shut.center);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(tester.getRect(find.byType(AppSearchField)).width,
+          greaterThan(shut.width * 2));
+      expect(
+          tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+          isTrue);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getRect(find.byType(AppSearchField)).width,
+          closeTo(shut.width, 0.5));
+      expect(find.byType(ChoiceChip).first.hitTestable(), findsOneWidget);
+    });
 
     for (final (name, size, inset) in const [
       (
@@ -861,10 +892,21 @@ void main() {
         Size(780, 360),
         FakeViewPadding(top: 24, bottom: 24)
       ),
+      (
+        '568 dp sideways, a side bar',
+        Size(568, 320),
+        FakeViewPadding(top: 24, right: navBar)
+      ),
+      (
+        '568 dp sideways, a gesture bar',
+        Size(568, 320),
+        FakeViewPadding(top: 24, bottom: 24)
+      ),
     ]) {
       for (final (scale, locale) in [
-        (1.0, const Locale('en')),
-        for (final locale in AppLocalizations.supportedLocales) (2.0, locale),
+        for (final scale in [1.0, 1.5, 2.0])
+          for (final locale in AppLocalizations.supportedLocales)
+            (scale, locale),
       ]) {
         testWidgets('$name, ${scale}x, $locale: the search and all four '
             'buttons are whole and clear of each other', (tester) async {
@@ -882,6 +924,117 @@ void main() {
         });
       }
     }
+
+    final saveButton = find.descendant(
+        of: find.byType(AppBar), matching: find.byType(TextButton));
+
+    for (final (name, size) in const [
+      ('320 dp upright', Size(320, 640)),
+      ('568 dp sideways', Size(568, 320)),
+    ]) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('$name, ${scale}x: Save is whole in the bar and the page '
+            'is still named to a screen reader, in every language',
+            (tester) async {
+          final handle = tester.ensureSemantics();
+          await tester.runAsync(loadAppFont);
+          for (final locale in AppLocalizations.supportedLocales) {
+            final l10n = lookupAppLocalizations(locale);
+            await tester.pumpWidget(const SizedBox());
+            await pumpPhone(tester, scale, size: size, locale: locale);
+            expect(tester.takeException(), isNull, reason: '$locale');
+            final save = find.descendant(
+                of: find.byType(AppBar),
+                matching: find.text(l10n.routeBuilderSave));
+            final text = tester.renderObject<RenderParagraph>(
+                find.descendant(of: save, matching: find.byType(RichText)));
+            expect(
+                text.size.width,
+                greaterThanOrEqualTo(
+                    text.getMaxIntrinsicWidth(double.infinity)),
+                reason: '$locale: Save is cut short');
+            expect(
+                text.size.height,
+                greaterThanOrEqualTo(
+                    text.getMaxIntrinsicHeight(text.size.width)),
+                reason: '$locale: Save loses its top or foot');
+            final button = tester.getRect(saveButton);
+            final more = tester.getRect(find.byTooltip(l10n.commonMore));
+            expect(button.expandToInclude(tester.getRect(save)), button,
+                reason: '$locale');
+            expect(button.right, lessThanOrEqualTo(size.width),
+                reason: '$locale');
+            expect(button.left, greaterThanOrEqualTo(more.right - 0.5),
+                reason: '$locale');
+            expect(more.left, greaterThanOrEqualTo(kToolbarHeight),
+                reason: '$locale: the back button is covered');
+            expect(find.bySemanticsLabel(l10n.addRunBuildRoute), findsOneWidget,
+                reason: '$locale');
+          }
+          handle.dispose();
+        });
+      }
+    }
+
+    testWidgets('320 dp, 2x text in German: Undo makes way for Save and leads '
+        'the menu', (tester) async {
+      await tester.runAsync(loadAppFont);
+      await pumpPhone(tester, 2,
+          size: const Size(320, 640), locale: const Locale('de'));
+      final l10n = lookupAppLocalizations(const Locale('de'));
+      expect(find.byTooltip(l10n.routeBuilderUndo), findsNothing);
+      await tester.tap(find.byTooltip(l10n.commonMore));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+          tester
+              .widgetList<AppMenuRow>(find.byType(AppMenuRow))
+              .first
+              .label,
+          l10n.routeBuilderUndo);
+    });
+
+    testWidgets('320 dp, 2x text in German: a save on its way is a named '
+        'spinner where its words do not fit', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.runAsync(loadAppFont);
+      const german = Locale('de');
+      final l10n = lookupAppLocalizations(german);
+      await pumpPhone(tester, 1, size: const Size(320, 640), locale: german);
+      for (final dy in [-40.0, 40.0]) {
+        await tester.tapAt(
+            tester.getCenter(find.byType(FlutterMap)) + Offset(-60, dy));
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.tap(saveButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(SaveRouteDialog),
+              matching: find.byType(TextField)).first,
+          'Runde');
+      await tester.pump();
+      await tester.tap(find.descendant(
+          of: find.byType(SaveRouteDialog),
+          matching: find.byType(FilledButton)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.routeBuilderSaving), findsNothing);
+      expect(
+          find.descendant(
+              of: saveButton,
+              matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+      expect(find.bySemanticsLabel(l10n.routeBuilderSaving), findsOneWidget);
+      await pumpUntilStoreWritesSettle(tester);
+      handle.dispose();
+    });
 
     testWidgets('a focused search field keeps Undo and hides the selector',
         (tester) async {
