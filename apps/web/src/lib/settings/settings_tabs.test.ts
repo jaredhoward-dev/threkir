@@ -12,7 +12,15 @@ import { settingsQueueLockName, underSettingsLock } from './settings_lock';
 type Answer = { data: unknown; error: { message: string; code?: string } | null };
 const offline: Answer = { data: null, error: { message: 'Failed to fetch' } };
 
-type MergeParams = { p_changes: PrefsBag; p_change_id: string; p_made_us: number; p_sent_us: number };
+type MergeParams = {
+	p_changes: PrefsBag;
+	p_change_id: string;
+	p_made_us: number;
+	p_sent_us: number;
+	p_certain: boolean;
+	p_line?: string;
+	p_n?: number;
+};
 let merges: PrefsBag[] = [];
 let sends: MergeParams[] = [];
 let serverPrefs: PrefsBag = {};
@@ -536,4 +544,14 @@ test('a change waiting when its account signs out is dropped with the queue', as
 	assert.deepEqual(merges, [{ map_style: 'dark' }]);
 	assert.equal(cache.readUniversal(user), null);
 	assert.deepEqual(cache.readSent(user, deviceId), []);
+});
+
+test('two tabs number their changes on one line, so neither overtakes the other', async () => {
+	onMerge = (_call, changes) => ({ data: { ...changes }, error: null });
+	await tabA.updateUniversal(user, { locale: 'a' });
+	await tabB.updateUniversal(user, { locale: 'b' });
+	await tabA.updateUniversal(user, { locale: 'c' });
+	assert.equal(new Set(sends.map((c) => c.p_line)).size, 1);
+	const n = sends.map((c) => c.p_n ?? 0);
+	assert.deepEqual(n, [n[0], n[0] + 1, n[0] + 2]);
 });

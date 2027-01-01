@@ -38,6 +38,9 @@ export type SettingsWriteFailure = 'transport' | 'rejected';
 export interface PostgrestFailure {
 	error: { message?: string | null; code?: string | null } | null;
 	status?: number;
+	/// The refusal met a request made ahead of the change, so it says nothing
+	/// about the change itself: the caller is told, and a drain keeps the queue.
+	unsent?: boolean;
 }
 
 function codeOf(result: PostgrestFailure): string {
@@ -55,12 +58,29 @@ export function classifyWriteFailure(result: PostgrestFailure): SettingsWriteFai
 export class SettingsWriteError extends Error {
 	readonly failure: SettingsWriteFailure;
 	readonly code: string;
+	readonly unsent: boolean;
 
 	constructor(result: PostgrestFailure) {
 		super(result.error?.message?.trim() || 'Settings write failed');
 		this.name = 'SettingsWriteError';
 		this.code = codeOf(result);
 		this.failure = classifyWriteFailure(result);
+		this.unsent = result.unsent === true || this.code === SIGNED_OUT;
+	}
+}
+
+/// The server answered, and holds something else for `keys` than the change
+/// asked: a newer change had been made elsewhere, or the time of this one could
+/// not be trusted and the narrower audience was kept (decisions § 3695). The
+/// bags this browser shows are already the server's. Sending the same change
+/// again is the person's choice, never an automatic retry.
+export class SettingsNotAppliedError extends SettingsWriteError {
+	readonly keys: readonly string[];
+
+	constructor(keys: readonly string[]) {
+		super({ error: { message: 'A newer settings change was kept', code: 'not_applied' } });
+		this.name = 'SettingsNotAppliedError';
+		this.keys = keys;
 	}
 }
 
@@ -103,8 +123,8 @@ export async function drainQueue<T>(
 		try {
 			await push(queue[i]);
 		} catch (err) {
-			const signedOut = err instanceof SettingsWriteError && err.code === SIGNED_OUT;
-			if (failureOf(err) === 'rejected' && !signedOut) continue;
+			const unsent = err instanceof SettingsWriteError && err.unsent;
+			if (failureOf(err) === 'rejected' && !unsent) continue;
 			return queue.slice(i);
 		}
 	}

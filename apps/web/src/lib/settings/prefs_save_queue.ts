@@ -1,4 +1,5 @@
 import type { PrefsBag } from './settings_overlay';
+import { SettingsNotAppliedError } from './settings_write';
 
 export type PrefsSaveStatus = 'idle' | 'saving' | 'saved';
 
@@ -16,7 +17,9 @@ export interface PrefsSaveQueueOptions {
 /// rapid changes (blurring two heart-rate fields back to back) accumulate
 /// into one batched write, so concurrent partial writes cannot clobber each
 /// other on a stale bag snapshot. A failed batch is merged back under any
-/// edit made while it was in flight, so neither is lost and the newer wins.
+/// edit made while it was in flight, so neither is lost and the newer wins,
+/// except one the server kept a newer value over: the page then shows that
+/// value, and sending the old batch along with the next edit would replace it.
 export class PrefsSaveQueue {
 	private pending: PrefsBag = {};
 	private flushTimer: unknown = null;
@@ -64,7 +67,7 @@ export class PrefsSaveQueue {
 			this.savedTimer = this.setTimer(() => this.opts.onStatus('idle'), this.savedMs);
 		} catch (e) {
 			this.writing--;
-			this.pending = { ...batch, ...this.pending };
+			if (!(e instanceof SettingsNotAppliedError)) this.pending = { ...batch, ...this.pending };
 			this.opts.onStatus('idle');
 			this.opts.onError(e as Error);
 		}
