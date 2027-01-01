@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { deleteRoute, deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
-import { pickRunAction } from '../fixtures/run-actions.ts';
+import { pickRunAction, runAction } from '../fixtures/run-actions.ts';
 
 /**
  * /runs/[id] → Save as route — CRUD from a tracked run to a saved route.
@@ -130,8 +130,7 @@ test.describe('/runs/[id] — Save as route', () => {
 		});
 
 		await page.goto(`/runs/${runId}`);
-		const saveButton = page.locator('button[title="Save as route"]');
-		await expect(saveButton).toBeEnabled({ timeout: 10_000 });
+		await expect(await runAction(page, 'run-save-as-route')).not.toHaveAttribute('aria-disabled', 'true');
 
 		const { error } = await getAdminClient()
 			.from('runs')
@@ -139,10 +138,10 @@ test.describe('/runs/[id] — Save as route', () => {
 			.eq('id', runId);
 		expect(error).toBeNull();
 
-		await saveButton.click();
+		await page.getByTestId('run-save-as-route').click();
 		await expect(page.getByText('No GPS track for this run').first()).toBeVisible();
 		await expect(page.getByTestId('name-route-dialog')).toHaveCount(0);
-		await expect(saveButton).toBeDisabled();
+		await expect(await runAction(page, 'run-save-as-route')).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	test('Save button is disabled when the name is blank (non-empty validation)', async ({

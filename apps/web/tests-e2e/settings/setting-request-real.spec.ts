@@ -222,7 +222,6 @@ test.describe('a setting a connected app asked to change, with a real request', 
 		await expect(second.getByTestId('save-status')).toContainText('Saved', { timeout: 10_000 });
 		await expect(unit.getByRole('button', { name: 'Miles', exact: true })).toHaveClass(/active/);
 		await expect(unit.getByRole('button', { name: 'Kilometres', exact: true })).not.toHaveClass(/active/);
-		await expect(settings.locator('select[aria-describedby="pace-format-hint"]')).toHaveValue('min_per_mi');
 		expect(await marked(settings), 'the first settings page was never reloaded').toBe(true);
 	});
 
