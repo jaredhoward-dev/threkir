@@ -97,6 +97,7 @@
 	import { closestForView, listColumnView, type ListColumnView } from '#lib/explore/explore_list.ts';
 	import { ExploreOverlays, pinColour, type OverlayHit, type PinLayer } from '#lib/explore/explore_overlays.ts';
 	import { loadPersonalHeat, type PersonalHeat } from '#lib/explore/personal_heat.ts';
+	import { backUntil } from '#lib/util/step_back.ts';
 
 	// Explore (issue #1558, owner decision 2026-12-05): one map with layers on
 	// the shared MapBrowsePage template. Routes, Park courses, Races, Club
@@ -750,7 +751,11 @@
 
 	function closeCard() {
 		pick = null;
-		if (page.state.exploreSel) history.back();
+		if (!page.state.exploreSel) return;
+		void backUntil(async () => {
+			await new Promise((settled) => setTimeout(settled));
+			return !page.state.exploreSel;
+		});
 	}
 
 	function onpick(hits: OverlayHit[]) {

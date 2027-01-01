@@ -98,6 +98,7 @@
 	} from '#lib/core/data.ts';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import { audienceOf, type AudienceColumns } from '#lib/social/run_visibility.ts';
+	import { smartBack } from '#lib/util/smart_back.ts';
 	import { AUDIENCE_HINT } from '#lib/social/audience_hint.ts';
 	import { changedEditFields, runEditColumns } from '#lib/core/run_edit_cas.ts';
 	import { ageFromDob } from '#lib/nutrition/nutrition_targets.ts';
@@ -143,7 +144,7 @@
 	} from '#lib/runs/race_phases.ts';
 	import { defaultZoneCutoffs } from '#lib/training/hr_zones.ts';
 	import { findGuidedRun } from '#lib/training/guided_runs.ts';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -207,35 +208,10 @@
 	let loading = $state(true);
 	let loadError = $state<Error | null>(null);
 
-	/// Track where the user came from so the in-page back button can
-	/// genuinely go BACK (history.back) — which pops the history entry
-	/// and lets the source page's snapshot.restore fire, preserving the
-	/// loaded list + scroll position. A run can be opened from the /runs
-	/// list OR the /history timeline (both carry snapshots); either counts.
-	/// Falling through to <a href="/runs"> would push a fresh entry and the
-	/// user would land at the top of an empty list. Captured on the first
-	/// afterNavigate after mount so SvelteKit's own forward navigations
-	/// within this page (rare) don't overwrite it.
-	let cameFromRuns = $state(false);
-	afterNavigate(({ from }) => {
-		const p = from?.url.pathname;
-		// startsWith (not exact) so query-string variants (/history?tab=…) and
-		// sibling run details count too — history.back() always lands on the
-		// previous page regardless; the static /runs fallback is only for
-		// arrivals from elsewhere. Mirrors the heuristic in /runs/new.
-		if ((p?.startsWith('/runs') || p?.startsWith('/history')) && !cameFromRuns) {
-			cameFromRuns = true;
-		}
-	});
-
-	function handleBack(e: MouseEvent): void {
-		if (cameFromRuns) {
-			e.preventDefault();
-			history.back();
-		}
-		// else: <a href="/runs"> falls through and SvelteKit does a
-		// normal soft-nav. The user gets a fresh /runs list.
-	}
+	/// The list (/runs) and the timeline (/history) keep their loaded rows and
+	/// scroll in a snapshot that only going back restores; anywhere else gets
+	/// the link's fresh /runs.
+	const back = smartBack((from) => from.startsWith('/runs') || from.startsWith('/history'));
 	let linkedWorkout = $state<PlanWorkout | null>(null);
 	/// Selected segment from the map. Set when the user clicks a point
 	/// on the trace; cleared by the card's close button, replaced by the
@@ -2401,7 +2377,7 @@
 		{#snippet left()}
 		{#if run}
 	<aside class="stats-panel">
-		<a href="/runs" class="back-link panel-back" onclick={handleBack}>
+		<a href="/runs" class="back-link panel-back" onclick={back.handle}>
 			<span class="material-symbols">arrow_back</span>
 			{m('runDetail.allRuns')}
 		</a>

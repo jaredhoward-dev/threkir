@@ -29,6 +29,7 @@
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
 	import { courseDirections, parseWalkIn, WALK_DIRECTIONS_LABEL } from '#lib/parks/walk_in.ts';
+	import { backUntil } from '#lib/util/step_back.ts';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { BACK_PLACE_KEY } from '#lib/util/back_target.ts';
 	import {
@@ -323,10 +324,7 @@
 		const from = selectedSlug;
 		if (!from) return;
 		if (page.state.stacked) {
-			await new Promise<void>((done) => {
-				addEventListener('popstate', () => done(), { once: true });
-				history.back();
-			});
+			await backUntil(() => !new URLSearchParams(location.search).has('course'));
 		} else {
 			const url = shownUrl();
 			await goto(`${url.pathname}${courseSearch(url.search, null)}`, {

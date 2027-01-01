@@ -12,6 +12,7 @@
 	import { stravaClubLinkErrorText } from '#lib/integrations/strava_wait_message.ts';
 	import { isStravaConfigured, linkStravaClub, StravaClubLinkFailure } from '#lib/integrations/strava.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	const initialName = prefilledClubName(page.url.searchParams.get('name'));
 	const initialLocation = prefilledClubLocation(page.url.searchParams.get('location'));
@@ -51,12 +52,12 @@
 	function handleBack(e: MouseEvent): void {
 		if (cameFromClubs) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
 	function handleCancel(): void {
-		if (cameFromClubs) history.back();
+		if (cameFromClubs) leavePage();
 		else goto('/social?tab=clubs');
 	}
 </script>

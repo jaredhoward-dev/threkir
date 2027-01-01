@@ -290,6 +290,28 @@ test.describe('park preview and back', () => {
 		});
 	}
 
+	test('the preview closes on one press after the skip link', async ({ page }) => {
+		await page.goto(PARK_PATH);
+		await page.getByTestId('park-course-card').first().locator('button.lc-tap').click({ timeout: 15_000 });
+		const preview = page.getByTestId('park-course-preview');
+		await expect(preview.locator(':focus')).toBeVisible();
+		await skipToMain(page);
+		await page.getByTestId('park-course-preview-close').click();
+		await expect(preview).toHaveCount(0);
+		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}$`));
+	});
+
+	test("one press of a course page's back link returns to its park after the skip link", async ({ page }) => {
+		await page.goto(PARK_PATH);
+		await page.getByTestId('park-course-card').first().locator('button.lc-tap').click({ timeout: 15_000 });
+		await page.getByTestId('park-course-preview-open').click();
+		await page.waitForURL(`**${PARK_PATH}/5k`);
+		await expect(page.getByTestId('park-course-back')).toHaveAccessibleName(PARK_NAME, { timeout: 15_000 });
+		await skipToMain(page);
+		await page.getByTestId('park-course-back').click();
+		await page.waitForURL(`**${PARK_PATH}?course=5k`);
+	});
+
 	test('on a wide screen the courses and the map start on one line, the preview under the map', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto(`${PARK_PATH}?course=10k`);

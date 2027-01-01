@@ -41,6 +41,7 @@
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import type { TrainingPlan } from '#lib/types.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
+	import { leavePage } from '#lib/util/step_back.ts';
 
 	interface TemplateOption {
 		template: TrainingPlan;
@@ -253,12 +254,12 @@
 	function handleBack(e: MouseEvent): void {
 		if (backViaHistory) {
 			e.preventDefault();
-			history.back();
+			leavePage();
 		}
 	}
 
 	function handleCancel(): void {
-		if (backViaHistory) history.back();
+		if (backViaHistory) leavePage();
 		else goto(backHref);
 	}
 
