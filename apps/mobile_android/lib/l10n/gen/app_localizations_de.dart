@@ -30025,6 +30025,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderLoopKeep => 'Diese Runde behalten';
 
   @override
+  String get routeBuilderCancelGenerating => 'Generierung abbrechen…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Generierung abgebrochen, weil du deine Auswahl geändert hast. Generiere erneut für eine neue Route.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'Hier konnte keine $target-Runde erzeugt werden — probiere eine größere Distanz, oder verlege den Start in ein dichteres Straßengebiet.';
+  }
+
+  @override
   String get routeBuilderLoopMoveMap =>
       'Verschiebe die Karte, bis ihre Mitte dort liegt, wo du starten willst, und erstelle dann eine neue Runde.';
 

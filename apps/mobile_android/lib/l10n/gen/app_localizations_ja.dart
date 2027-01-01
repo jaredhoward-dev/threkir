@@ -27842,6 +27842,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderLoopKeep => 'このループのままにする';
 
   @override
+  String get routeBuilderCancelGenerating => '生成をキャンセル…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      '条件が変更されたため、生成を中止しました。新しいルートを作るには、もう一度生成してください。';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'ここでは $target のループを生成できませんでした — もっと長い距離を試すか、開始地点を道路の多いエリアに移動してください。';
+  }
+
+  @override
   String get routeBuilderLoopMoveMap =>
       'スタートしたい場所が中央に来るまで地図を動かしてから、新しいループを作成してください。';
 

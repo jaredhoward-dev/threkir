@@ -45512,6 +45512,24 @@ abstract class AppLocalizations {
   /// **'Keep this loop'**
   String get routeBuilderLoopKeep;
 
+  /// Button under the route builder map while a loop is being generated; stops it
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel generating…'**
+  String get routeBuilderCancelGenerating;
+
+  /// Banner when the mode was changed while a loop was being generated
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped, because you changed what you asked for. Generate again for a new route.'**
+  String get routeBuilderGenerateStopped;
+
+  /// Banner when no loop could be generated; the earlier route stays on the map
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t generate a {target} loop here — try a larger distance, or move the start to a denser road area.'**
+  String routeBuilderLoopFailed(String target);
+
   /// Route builder notice after Try a different start; a Generate loop button follows it
   ///
   /// In en, this message translates to:

@@ -30112,6 +30112,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routeBuilderLoopKeep => 'Garder cette boucle';
 
   @override
+  String get routeBuilderCancelGenerating => 'Annuler la génération…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Arrêté, car vous avez modifié vos choix. Relancez la génération pour obtenir un nouvel itinéraire.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'Impossible de générer une boucle de $target ici — essayez une distance plus grande, ou déplacez le départ vers une zone au réseau routier plus dense.';
+  }
+
+  @override
   String get routeBuilderLoopMoveMap =>
       'Déplacez la carte jusqu\'à ce que son centre soit là où vous voulez partir, puis créez une nouvelle boucle.';
 

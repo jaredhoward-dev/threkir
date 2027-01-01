@@ -30003,6 +30003,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routeBuilderLoopKeep => 'Mantener este circuito';
 
   @override
+  String get routeBuilderCancelGenerating => 'Cancelar generación…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Se detuvo porque cambiaste tus opciones. Vuelve a generar para obtener una ruta nueva.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'No se pudo generar un circuito de $target aquí — prueba con una distancia mayor o mueve el inicio a una zona con más calles.';
+  }
+
+  @override
   String get routeBuilderLoopMoveMap =>
       'Mueve el mapa hasta que su centro esté donde quieres empezar y crea otro circuito.';
 

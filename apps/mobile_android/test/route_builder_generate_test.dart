@@ -123,6 +123,7 @@ void main() {
 
   final asked = <LoopPreference?>[];
   final asks = <({LatLng start, double metres, List<String> streets})>[];
+  final dropped = <int>{};
 
   Future<void> pumpBuilder(
     WidgetTester tester,
@@ -134,6 +135,7 @@ void main() {
   }) async {
     asked.clear();
     asks.clear();
+    dropped.clear();
     final store = LocalRouteStore();
     await tester.runAsync(() => store.init(
         overrideDirectory: Directory(p.join(tmpDir.path, 'routes'))));
@@ -159,7 +161,10 @@ void main() {
               required targetDistanceM,
               preference,
               allowedStreets = const [],
+              cancelled,
             }) {
+              final call = asked.length;
+              cancelled?.then((_) => dropped.add(call));
               asked.add(preference);
               asks.add((
                 start: start,
@@ -582,7 +587,8 @@ void main() {
   for (final late in ['a loop', 'a failure']) {
     testWidgets(
         'pins placed while the server call is pending survive $late arriving '
-        'late, and Generate cannot start twice', (tester) async {
+        'late, and Generate waits for the call only until then',
+        (tester) async {
       final pending = Completer<RouteGenerateReply>();
       await pumpBuilder(
         tester,
@@ -590,14 +596,27 @@ void main() {
             pending.future,
       );
       await generate(tester, preference: 'quiet_strict');
+      await expectGenerateBlocked(tester);
       expect(asked, hasLength(1));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       await placeTwoPins(tester);
       expect(draftPoints(tester), 2);
       expect(pin('Point 2 of 2, finish'), findsOneWidget);
+      expect(dropped, {0});
 
-      await expectGenerateBlocked(tester);
-      expect(asked, hasLength(1));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Generate loop'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.widgetWithText(FilledButton, 'Generate'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       if (late == 'a loop') {
         pending.complete(const RouteGenerateReply(
@@ -725,6 +744,318 @@ void main() {
 
     expect(find.textContaining('Matches your drawing'), findsOneWidget);
     expect(notice, findsNothing);
+  });
+
+  group('while a loop is on its way', () {
+    final cancel = find.byKey(const Key('route-builder-cancel-generating'));
+    final stopped = find.text('Stopped, because you changed what you asked '
+        'for. Generate again for a new route.');
+    const first = RouteGenerateReply(
+      preferenceApplied: true,
+      loop: ServedLoop(
+        coordinates: _served,
+        distanceM: 4200,
+        crossings: [
+          LoopCrossing(
+            point: LatLng(51.50, -0.09),
+            roadName: 'High Street',
+            control: CrossingControl.signal,
+          ),
+        ],
+      ),
+    );
+
+    MapCamera camera(WidgetTester tester) =>
+        MapCamera.of(tester.element(find.descendant(
+            of: find.byType(FlutterMap), matching: find.byType(TileLayer))));
+
+    Future<void> run(WidgetTester tester, [int seconds = 8]) async {
+      for (var i = 0; i < seconds * 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    for (final onServer in [true, false]) {
+      final where = onServer ? 'on the server' : 'on the phone';
+
+      /// Opens the builder so that the first ask is answered with [first] when
+      /// [withRoute], and the one after it is held until `land` is called.
+      Future<Future<void> Function()> open(
+        WidgetTester tester, {
+        bool withRoute = false,
+      }) async {
+        final reply = Completer<RouteGenerateReply>();
+        final roads = Completer<void>();
+        await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) {
+            if (withRoute && asked.length == 1) return Future.value(first);
+            return onServer
+                ? reply.future
+                : Future.error(const SocketException('offline'));
+          },
+          osrm: (url) async {
+            if (!onServer) await roads.future;
+            return _stubOsrm(url);
+          },
+        );
+        if (withRoute) {
+          await generate(tester, preference: 'quiet_strict');
+          await run(tester, 2);
+          expect(draftPoints(tester), _served.length);
+          expect(notice, findsOneWidget);
+        }
+        return () async {
+          if (onServer) {
+            reply.complete(const RouteGenerateReply(
+              loop: ServedLoop(coordinates: _shorter, distanceM: 5000),
+            ));
+          } else {
+            roads.complete();
+          }
+          await run(tester);
+        };
+      }
+
+      testWidgets(
+          'Cancel gives back the whole earlier route, and the late loop built '
+          '$where changes nothing', (tester) async {
+        final land = await open(tester, withRoute: true);
+        final said = find.textContaining('4.20 km ·');
+        expect(said, findsOneWidget);
+        await generate(tester);
+        await tester.pump();
+        expect(cancel, findsOneWidget);
+        expect(notice, findsNothing);
+        expect(draftPoints(tester), _served.length);
+        expect(dropped, isNot(contains(1)));
+
+        await tester.tap(cancel);
+        await tester.pump();
+        expect(dropped, contains(1));
+        void expectEarlier() {
+          expect(cancel, findsNothing);
+          expect(find.byType(CircularProgressIndicator), findsNothing);
+          expect(draftPoints(tester), _served.length);
+          expect(said, findsOneWidget);
+          expect(find.text('High Street: traffic signal'), findsOneWidget);
+          expect(stopped, findsNothing);
+        }
+
+        expectEarlier();
+        await land();
+        expectEarlier();
+      });
+
+      testWidgets(
+          'another mode stops the loop built $where and says why; the same '
+          'mode does not', (tester) async {
+        final land = await open(tester);
+        await generate(tester);
+        await tester.pump();
+        await tester.tap(find.text('Trail'));
+        await tester.pump();
+        expect(cancel, findsOneWidget);
+
+        await tester.tap(find.text('Road'));
+        await tester.pump();
+        expect(cancel, findsNothing);
+        expect(stopped, findsOneWidget);
+        expect(dropped, {0});
+
+        await land();
+        expect(draft, findsNothing);
+
+        await generate(tester);
+        await run(tester);
+        expect(draft, findsOneWidget);
+      });
+
+      testWidgets(
+          'a map the runner moved stays there when the loop built $where '
+          'lands', (tester) async {
+        final land = await open(tester);
+        await generate(tester);
+        await tester.pump();
+        await tester.drag(find.byType(FlutterMap), const Offset(-120, 40));
+        await tester.pump();
+        final moved = camera(tester);
+        expect(moved.center.longitude, isNot(closeTo(-0.1, 1e-4)));
+
+        await land();
+        expect(draft, findsOneWidget);
+        expect(camera(tester).center, moved.center);
+        expect(camera(tester).zoom, moved.zoom);
+      });
+
+      testWidgets(
+          'Undo works at once on the earlier route, and the late loop built '
+          '$where does not land on it', (tester) async {
+        final land = await open(tester, withRoute: true);
+        final pins = find.byWidgetPredicate((w) =>
+            w is Semantics &&
+            (w.properties.label ?? '').startsWith('Point 1 of '));
+        final before = tester.widget<Semantics>(pins).properties.label!;
+        final count = int.parse(
+            RegExp(r'of (\d+)').firstMatch(before)!.group(1)!);
+        await generate(tester);
+        await tester.pump();
+        await tester.tap(find.byTooltip('Undo'));
+        await tester.pump();
+        expect(cancel, findsNothing);
+        await land();
+        expect(pin('Point 1 of ${count - 1}, start'), findsOneWidget);
+      });
+    }
+
+    testWidgets('a loop that finds no road leaves the earlier route and says so',
+        (tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            asked.length == 1
+                ? first
+                : throw const SocketException('offline'),
+        osrm: (_) => Future.error(const SocketException('offline')),
+      );
+      await generate(tester, preference: 'quiet_strict');
+      await run(tester, 2);
+      await generate(tester);
+      await advanceUntil(
+        tester,
+        () => find
+            .textContaining("Couldn't generate a 5.00 km loop here")
+            .evaluate()
+            .isNotEmpty,
+        describe: 'the failure banner',
+      );
+      expect(cancel, findsNothing);
+      expect(draftPoints(tester), _served.length);
+      expect(find.text('High Street: traffic signal'), findsOneWidget);
+      await tester.pump(kTopBannerMaxDuration);
+    });
+
+    testWidgets('a cancelled ask answering late does not end the next one',
+        (tester) async {
+      final replies = [
+        Completer<RouteGenerateReply>(),
+        Completer<RouteGenerateReply>(),
+      ];
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) =>
+            replies[asked.length - 1].future,
+      );
+      await generate(tester);
+      await tester.tap(cancel);
+      await tester.pump();
+      await generate(tester);
+      replies[0].complete(first);
+      await run(tester, 1);
+      expect(cancel, findsOneWidget);
+      expect(draft, findsNothing);
+
+      replies[1].complete(const RouteGenerateReply(
+          loop: ServedLoop(coordinates: _shorter, distanceM: 5000)));
+      await run(tester, 2);
+      expect(cancel, findsNothing);
+      expect(draftPoints(tester), _shorter.length);
+    });
+
+    testWidgets(
+        'a longer loop on offer keeps its own start after another ask is '
+        'cancelled', (tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) =>
+            asked.length == 1
+                ? Future.value(const RouteGenerateReply(
+                    loop: ServedLoop(coordinates: _shorter, distanceM: 1500),
+                    largestLoopM: 3000,
+                  ))
+                : Completer<RouteGenerateReply>().future,
+      );
+      await generate(tester);
+      await run(tester, 2);
+      await tester.drag(find.byType(FlutterMap), const Offset(-120, 40));
+      await tester.pump();
+      await generate(tester);
+      await tester.tap(cancel);
+      await tester.pump();
+      await tester
+          .tap(find.byKey(const Key('route-builder-try-longer-loop')));
+      await tester.pump();
+      expect(asks[1].start, isNot(asks[0].start));
+      expect(asks[2].start, asks[0].start);
+      expect(asks[2].metres, 3000);
+    });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final size in const [
+        Size(320, 568),
+        Size(568, 320),
+        Size(780, 360),
+      ]) {
+        testWidgets(
+            'Cancel is whole and in reach at 2x text, $locale, '
+            '${size.width.round()} dp wide', (tester) async {
+          await loadAppFont();
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final semantics = tester.ensureSemantics();
+          final reply = Completer<RouteGenerateReply>();
+          await pumpBuilder(
+            tester,
+            ({required start, required targetDistanceM, preference}) =>
+                reply.future,
+            theme: AppTheme.light,
+            locale: locale,
+          );
+          final l10n = lookupAppLocalizations(locale);
+          final panel = find.byKey(const ValueKey('map-first-panel'));
+          final idle = tester.getSize(panel).height;
+          await tester.tap(find.byTooltip(l10n.commonMore));
+          await run(tester, 1);
+          await tester.tap(find.text(l10n.routeBuilderGenerateLoop));
+          await run(tester, 1);
+          await tester
+              .tap(find.widgetWithText(FilledButton, l10n.routeBuilderGenerate));
+          await run(tester, 1);
+
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(panel).height, lessThanOrEqualTo(idle));
+          final box = tester.getRect(cancel);
+          expect(box.height, greaterThanOrEqualTo(48));
+          expect((Offset.zero & size).expandToInclude(box), Offset.zero & size);
+          expect(
+            tester.getSemantics(find.text(l10n.routeBuilderCancelGenerating)),
+            isSemantics(
+              label: l10n.routeBuilderCancelGenerating,
+              isButton: true,
+              hasTapAction: true,
+            ),
+          );
+          // The map at 568 x 320 is too short for its buttons at this text
+          // size with or without a loop on its way.
+          for (final key in [
+            if (size.width != 568) ...['locate', 'zoom-in', 'zoom-out'],
+          ]) {
+            expect(find.byKey(ValueKey('route-builder-$key')).hitTestable(),
+                findsOneWidget,
+                reason: '$key is covered');
+          }
+          await tester.tap(cancel);
+          await tester.pump();
+          expect(cancel, findsNothing);
+          expect(dropped, {0});
+          semantics.dispose();
+        });
+      }
+    }
   });
 
   group('a loop that misses the length asked for', () {

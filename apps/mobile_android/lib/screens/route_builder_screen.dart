@@ -223,10 +223,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// The last loop asked for, which the dialog opens on next time.
   _LoopAsk? _lastLoopAsk;
 
+  /// The loop on its way. A run that is no longer this one draws nothing.
+  _LoopRun? _loopRun;
+
+  bool get _generating => _loopRun != null;
+
   // Mode toggle + in-flight flags.
   RouteBuilderMode _mode = RouteBuilderMode.trail;
   bool _routing = false;
-  bool _serverGenerating = false;
   bool _saving = false;
 
   /// Whether OSRM road-snapping is available in this build. `false` on
@@ -385,6 +389,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   @override
   void dispose() {
+    _loopRun?.end();
     _move.dispose();
     _openingFixes?.cancel();
     _searchDebounce?.cancel();
@@ -441,6 +446,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// helper called from every mutator (_onMapTap, _undo, drag commit,
   /// snap-to-start close).
   Future<void> _rerouteThrough(List<cm.Waypoint> waypoints) async {
+    _stopGenerating();
     // Any edit means the route is no longer the drawing that was scored.
     _artFidelity = null;
     _stroke.clear();
@@ -576,6 +582,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // sticky on a slow OSRM call. Still gate on `_saving` because
     // the save-dialog flow shouldn't be racing pin placements.
     if (_saving) return;
+    // Before the snap is awaited, or the loop could land under this pin.
+    _stopGenerating();
     _maybeNoteSnapUnavailable();
     final tapWaypoint =
         cm.Waypoint(lat: latLng.latitude, lng: latLng.longitude);
@@ -712,10 +720,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   /// Generate a loop by target distance: the server generator first, with
-  /// the runner's street preference, then [_generateLoopOnDevice] whenever
-  /// the server gives no loop (decisions § 3256).
+  /// the runner's street preference, then [_loopOnDevice] whenever the server
+  /// gives no loop (decisions § 3256).
   Future<void> _generateLoop() async {
-    if (_routing || _saving || _serverGenerating) return;
+    if (_routing || _saving || _generating) return;
     final centre = _map.camera.center;
     final unit = activeDistanceUnit;
     final choice = await _pickLoopDistance(unit);
@@ -733,34 +741,56 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     ));
   }
 
+  /// The route on the map is not touched until a loop is ready to take its
+  /// place, so a run that is stopped or fails leaves it whole. Map taps and
+  /// edits stay live meanwhile, and the first of them stops the run.
   Future<void> _buildLoop(_LoopAsk ask) async {
-    if (_routing || _saving || _serverGenerating) return;
+    if (_routing || _saving || _generating) return;
     final preference = ask.preference;
     _lastLoopAsk = ask;
+    final run = _LoopRun(notice: _loopNotice, framing: _framingLoop);
     setState(() {
+      _loopRun = run;
       _loopNotice = null;
       _framingLoop = false;
     });
-    final answer = await _generateOnServer(ask);
-    if (!mounted || answer.stale) return;
+    final answer = await _askServer(ask, run);
+    if (!mounted || run.isOver) return;
     final reply = answer.reply;
     final served = reply?.loop;
     if (reply != null && served != null) {
       _applyServedLoop(served);
       _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: served.distanceM));
-      _frameLoop();
+      if (!run.cameraMoved) _frameLoop();
       return;
     }
-    final landed = await _generateLoopOnDevice(ask.centre, ask.metres);
-    if (!mounted || !landed) return;
-    _frameLoop();
+    final loop = await _loopOnDevice(ask, run);
+    if (!mounted || run.isOver) return;
+    if (loop == null) {
+      _stopGenerating();
+      showTopBanner(
+        context,
+        AppLocalizations.of(context)
+            .routeBuilderLoopFailed(formatDistanceForPref(ask.metres)),
+      );
+      return;
+    }
+    _adoptLoop(pins: loop.pins, line: loop.line, distanceM: loop.distanceM);
+    if (!run.cameraMoved) _frameLoop();
+    if (loop.failedSegments > 0) {
+      showTopBanner(
+        context,
+        AppLocalizations.of(context)
+            .routeBuilderSegmentsFailed(loop.failedSegments),
+      );
+    }
     if (reply != null) {
-      _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: _distanceM));
+      _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: loop.distanceM));
       return;
     }
     final landedGen = _routeGeneration;
     final upsell = answer.proRequired && await _routeGenAdvertised();
-    if (!mounted || landedGen != _routeGeneration) return;
+    if (!mounted || landedGen != _routeGeneration || _generating) return;
     if (upsell) {
       _showLoopNotice(_LoopNotice(
         proUpsell: true,
@@ -770,6 +800,24 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       showTopBanner(context,
           AppLocalizations.of(context).routeBuilderLoopPreferenceNotApplied);
     }
+  }
+
+  /// Drops the loop on its way, its request with it, and puts back what the
+  /// page said about the route from before it.
+  void _stopGenerating() {
+    final run = _loopRun;
+    if (run == null) return;
+    run.end();
+    setState(() {
+      _loopRun = null;
+      _loopNotice = run.notice;
+      _framingLoop = run.framing && !run.cameraMoved;
+    });
+  }
+
+  void _cancelGenerating() {
+    _stopGenerating();
+    if (_waypoints.isNotEmpty) _announceRouteState();
   }
 
   /// Whether this deploy sells server-drawn loops, as web's
@@ -786,70 +834,69 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   /// The server generator, as an auxiliary layer over the on-device loop:
   /// every failure is logged and answered with a null reply, and the caller
-  /// builds the loop on the phone. Map taps stay live during the call, so an
-  /// edit made while it is pending wins: the answer comes back `stale`, and
-  /// the caller neither draws it nor falls back over the runner's pins.
-  Future<({RouteGenerateReply? reply, bool stale, bool proRequired})>
-      _generateOnServer(_LoopAsk ask) async {
-    final myGen = ++_routeGeneration;
-    setState(() {
-      _routing = true;
-      _serverGenerating = true;
-    });
-    RouteGenerateReply? reply;
-    var proRequired = false;
+  /// builds the loop on the phone.
+  Future<({RouteGenerateReply? reply, bool proRequired})> _askServer(
+      _LoopAsk ask, _LoopRun run) async {
     try {
-      reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
+      final reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
         start: ask.centre,
         targetDistanceM: ask.metres,
         preference: ask.preference,
         allowedStreets: ask.preference == LoopPreference.quietStrict
             ? ask.allowedStreets
             : const [],
+        cancelled: run.ended,
       );
+      return (reply: reply, proRequired: false);
     } on RouteGenerateProRequired {
-      proRequired = true;
+      return (reply: null, proRequired: true);
     } catch (e) {
-      debugPrint('route builder: server loop generation failed: $e');
+      if (!run.isOver) {
+        debugPrint('route builder: server loop generation failed: $e');
+      }
+      return (reply: null, proRequired: false);
     }
-    if (!mounted) return (reply: null, stale: true, proRequired: false);
-    final stale = myGen != _routeGeneration;
-    setState(() {
-      _serverGenerating = false;
-      if (!stale) _routing = false;
-    });
-    return (
-      reply: stale ? null : reply,
-      stale: stale,
-      proRequired: !stale && proRequired,
-    );
   }
 
   void _applyServedLoop(ServedLoop loop) {
-    final line = [
-      for (final p in loop.coordinates)
-        cm.Waypoint(lat: p.latitude, lng: p.longitude),
-    ];
     final anchors = selectLoopAnchors(
       polyline: loop.coordinates,
       start: loop.coordinates.first,
       close: loop.coordinates.last,
     );
     _segmentCache.clear();
+    _adoptLoop(
+      pins: [
+        for (final p in anchors) cm.Waypoint(lat: p.latitude, lng: p.longitude),
+      ],
+      line: [
+        for (final p in loop.coordinates)
+          cm.Waypoint(lat: p.latitude, lng: p.longitude),
+      ],
+      distanceM: loop.distanceM,
+    );
+  }
+
+  /// A finished loop takes the route's place, and its run is over.
+  void _adoptLoop({
+    required List<cm.Waypoint> pins,
+    required List<cm.Waypoint> line,
+    required double distanceM,
+  }) {
     _routeGeneration++;
+    _loopRun?.end();
     setState(() {
+      _loopRun = null;
       _artFidelity = null;
+      _stroke.clear();
       _dragIndex = null;
       _waypoints
         ..clear()
-        ..addAll([
-          for (final p in anchors)
-            cm.Waypoint(lat: p.latitude, lng: p.longitude),
-        ]);
+        ..addAll(pins);
       _polyline = line;
-      _distanceM = loop.distanceM;
-      _overlapSpans = detectOverlapSpans(line);
-      _routing = false;
+      _distanceM = distanceM;
+      _overlapSpans =
+          _effectiveStraight ? const [] : detectOverlapSpans(line);
     });
     _announceRouteState();
     unawaited(_refreshElevation());
@@ -863,7 +910,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   void _useShorterQuietLoop() {
     final notice = _loopNotice;
     final loop = notice?.shorterLoop;
-    if (loop == null || _routing || _saving || _serverGenerating) return;
+    if (loop == null || _routing || _saving || _generating) return;
     _applyServedLoop(loop);
     setState(() {
       _loopNotice = _LoopNotice(
@@ -875,18 +922,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     _frameLoop();
   }
 
-  /// Ask again for the longest clean loop the server found, from the same
-  /// start: the camera has moved to frame the loop on the map since.
+  /// Ask again for the longest clean loop the server found, from the start of
+  /// the loop it was offered beside, whatever was asked for and cancelled since.
   void _tryLongerLoop() {
-    final ask = _lastLoopAsk;
-    final metres = _loopNotice?.longerLoopM;
-    if (ask == null || metres == null) return;
-    unawaited(_buildLoop((
-      centre: ask.centre,
-      metres: metres,
-      preference: ask.preference,
-      allowedStreets: ask.allowedStreets,
-    )));
+    final ask = _loopNotice?.longerLoop;
+    if (ask != null) unawaited(_buildLoop(ask));
   }
 
   void _keepLoop() {
@@ -919,9 +959,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     }
   }
 
-  /// The runner has put the camera where they want it: a late opening fix
-  /// and the loop framing both leave it there.
+  /// The runner has put the camera where they want it: a late opening fix,
+  /// the loop framing and a loop still on its way all leave it there.
   void _claimCamera() {
+    _loopRun?.cameraMoved = true;
     _cameraClaimed = true;
     _framingLoop = false;
     _move.stop();
@@ -1011,9 +1052,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   ///      monotonic in twisty grids and the final attempt isn't
   ///      always the best.
   ///
-  /// Map taps stay live between attempts, so an edit made meanwhile wins:
-  /// returns false, with the runner's own pins left on the map.
-  Future<bool> _generateLoopOnDevice(LatLng centre, double picked) async {
+  /// Nothing is drawn here: the caller draws the loop that comes back. Null
+  /// when no attempt found a road, or [run] is over.
+  Future<_DeviceLoop?> _loopOnDevice(_LoopAsk ask, _LoopRun run) async {
+    final picked = ask.metres;
     // Per-call deterministic radial seed so subsequent iterations
     // all share the same starting orientation — bisecting scale
     // with a re-randomised pattern would chase noise.
@@ -1023,38 +1065,26 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     var scaleRange = initScaleRange();
     const maxAttempts = 4;
 
-    // Track best attempt across iterations.
-    List<cm.Waypoint>? bestWaypoints;
-    List<cm.Waypoint>? bestPolyline;
-    var bestDistance = double.infinity;
+    _DeviceLoop? best;
     var bestDelta = double.infinity;
 
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       final seeds = generateLoopWaypoints(
-        start: centre,
+        start: ask.centre,
         targetDistanceMetres: picked,
         scaleFactor: scaleFactor,
         radialSeedRad: radialSeed,
       );
-      final next = seeds
-          .map((p) => cm.Waypoint(lat: p.latitude, lng: p.longitude))
-          .toList();
-      // Route through the scaffolding. _rerouteThrough cancels any
-      // in-flight previous attempt via the generation counter so
-      // concurrent attempts are safe.
-      final pass = _rerouteThrough(next);
-      final myGen = _routeGeneration;
-      await pass;
-      if (!mounted || myGen != _routeGeneration) return false;
-      // Measure actual distance from the resulting polyline.
-      final actual = _distanceM;
-      if (actual <= 0) break;
+      final pins = [
+        for (final p in seeds) cm.Waypoint(lat: p.latitude, lng: p.longitude),
+      ];
+      final loop = await _routeDeviceLoop(pins, run);
+      if (loop == null || loop.distanceM <= 0) break;
+      final actual = loop.distanceM;
       final delta = (picked - actual).abs();
       if (delta < bestDelta) {
         bestDelta = delta;
-        bestDistance = actual;
-        bestWaypoints = List.of(_waypoints);
-        bestPolyline = List.of(_polyline);
+        best = loop;
       }
       if (isWithinAcceptBand(
         targetDistanceMetres: picked,
@@ -1071,28 +1101,39 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       scaleFactor = advised.scale;
       scaleRange = advised.range;
     }
+    return run.isOver ? null : best;
+  }
 
-    // If the final attempt drifted away from the best one,
-    // restore the best. Mirrors web's post-loop fallback. Local
-    // copies so flow analysis can narrow the nullables inside
-    // the setState closure.
-    final bw = bestWaypoints;
-    final bp = bestPolyline;
-    if (bw != null && bp != null) {
-      final currentDelta = (picked - _distanceM).abs();
-      if (bestDelta < currentDelta) {
-        setState(() {
-          _waypoints
-            ..clear()
-            ..addAll(bw);
-          _polyline = bp;
-          _distanceM = bestDistance;
-          _overlapSpans = detectOverlapSpans(bp);
-        });
-        unawaited(_refreshElevation());
-      }
+  Future<_DeviceLoop?> _routeDeviceLoop(
+      List<cm.Waypoint> pins, _LoopRun run) async {
+    if (_effectiveStraight) {
+      return (
+        pins: pins,
+        line: pins,
+        distanceM: straightLineDistance(pins),
+        failedSegments: 0,
+      );
     }
-    return true;
+    try {
+      final routed = await fetchRouteThrough(
+        pins,
+        profile: _osrmProfile,
+        fetcher: widget.osrmFetcher,
+        cancelled: () => run.isOver,
+        cache: _segmentCache,
+      );
+      // Straight lines between points the runner never placed are no route.
+      if (routed.wasCancelled || routed.okSegments == 0) return null;
+      return (
+        pins: pins,
+        line: routed.coordinates,
+        distanceM: routed.distanceMetres,
+        failedSegments: routed.totalSegments - routed.okSegments,
+      );
+    } catch (e) {
+      debugPrint('route builder: routing a loop on the phone failed: $e');
+      return null;
+    }
   }
 
   /// Prompt the user for a target distance. Returns metres, or null
@@ -1129,6 +1170,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       if (!ok) return;
     }
     if (!mounted) return;
+    _stopGenerating();
     _segmentCache.clear();
     _routeGeneration++;
     setState(() {
@@ -1305,7 +1347,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   Future<void> _locate() async {
-    if (_routing || _saving) return;
+    if (_saving) return;
     _claimCamera();
     try {
       final pos = widget.locateFn != null
@@ -1419,6 +1461,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   void _onStrokeStart(DragStartDetails d) {
     if (_routing || _saving) return;
+    _stopGenerating();
     _claimCamera();
     setState(() {
       _stroke
@@ -1468,6 +1511,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       showTopBanner(context, l10n.routeBuilderDrawUnavailable);
       return;
     }
+    _stopGenerating();
     final myGen = ++_routeGeneration;
     final profile = _osrmProfile;
     setState(() {
@@ -1558,12 +1602,18 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   void _onModeChanged(RouteBuilderMode mode) {
+    final stops = _generating;
+    if (stops && mode == _mode) return;
+    _stopGenerating();
     setState(() => _mode = mode);
     // The polyline's shape depends on the OSRM profile, so a placed route
     // re-routes through its existing waypoints.
     if (_waypoints.length >= 2) {
       unawaited(_rerouteThrough(List.of(_waypoints)));
     }
+    if (!stops) return;
+    showTopBanner(
+        context, AppLocalizations.of(context).routeBuilderGenerateStopped);
   }
 
   /// One round button and its gap in the control stack.
@@ -1635,8 +1685,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
     final canUndo = _waypoints.isNotEmpty && !_routing && !_saving;
     final canClear = _waypoints.isNotEmpty && !_routing && !_saving;
-    final canGenerate = !_routing && !_saving && !_serverGenerating;
-    final canSave = _polyline.length >= 2 && !_routing && !_saving;
+    final canGenerate = !_routing && !_saving && !_generating;
+    final canSave = _polyline.length >= 2 && canGenerate;
     // The list stays usable while routing — _rerouteThrough's
     // generation counter cancels a stale in-flight pass, same as
     // placing another pin mid-route.
@@ -1983,17 +2033,47 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _StatusRow(
-            distanceM: _distanceM,
-            elevationGainM: _elevationGainM,
-            routing: _routing,
-            saving: _saving,
-            waypointCount: _waypoints.length,
-            mode: _mode,
-            dragIndex: _dragIndex,
-            onCancelDrag: () => setState(() => _dragIndex = null),
-            onDeleteDragged: _deleteSelectedWaypoint,
-          ),
+          // In the status line's place, and no taller than it, so the map's
+          // own controls stay where they were.
+          if (_generating)
+            Padding(
+              padding:
+                  const EdgeInsetsDirectional.only(end: AppInsets.gutter),
+              child: Row(
+                spacing: AppSpace.md,
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      key: const Key('route-builder-cancel-generating'),
+                      style: TextButton.styleFrom(
+                        alignment: AlignmentDirectional.centerStart,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppInsets.gutter),
+                      ),
+                      onPressed: _cancelGenerating,
+                      child: Text(l10n.routeBuilderCancelGenerating),
+                    ),
+                  ),
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ],
+              ),
+            ),
+          if (!_generating || _dragIndex != null)
+            _StatusRow(
+              distanceM: _distanceM,
+              elevationGainM: _elevationGainM,
+              routing: _routing,
+              saving: _saving,
+              waypointCount: _waypoints.length,
+              mode: _mode,
+              dragIndex: _dragIndex,
+              onCancelDrag: () => setState(() => _dragIndex = null),
+              onDeleteDragged: _deleteSelectedWaypoint,
+            ),
           if (_locateProblem case final problem?)
             Padding(
               key: const Key('route-builder-locate-note'),
@@ -2634,6 +2714,36 @@ typedef _LoopAsk = ({
   List<String> allowedStreets,
 });
 
+/// A loop the phone routed itself.
+typedef _DeviceLoop = ({
+  List<cm.Waypoint> pins,
+  List<cm.Waypoint> line,
+  double distanceM,
+  int failedSegments,
+});
+
+/// One loop being generated, and what the page said about the route it is to
+/// replace.
+class _LoopRun {
+  _LoopRun({required this.notice, required this.framing});
+
+  final _LoopNotice? notice;
+  final bool framing;
+
+  /// The runner has moved the map since, so the loop lands without taking the
+  /// camera.
+  bool cameraMoved = false;
+
+  final Completer<void> _ended = Completer<void>();
+
+  Future<void> get ended => _ended.future;
+  bool get isOver => _ended.isCompleted;
+
+  void end() {
+    if (!isOver) _ended.complete();
+  }
+}
+
 class _LoopNotice {
   const _LoopNotice({
     this.servedStrict,
@@ -2641,7 +2751,7 @@ class _LoopNotice {
     this.reason,
     this.shorterLoop,
     this.missedLength,
-    this.longerLoopM,
+    this.longerLoop,
     this.quietReachM,
     this.quietReachCapped = false,
     this.allowedUsed = const [],
@@ -2681,8 +2791,15 @@ class _LoopNotice {
           ? (target: ask.metres, drawn: drawnM)
           : null,
       // One other length on offer at a time, and the quiet one was asked for.
-      longerLoopM:
-          missed && reply.shorterQuietLoop == null ? reply.largestLoopM : null,
+      longerLoop: switch (reply.largestLoopM) {
+        final metres? when missed && reply.shorterQuietLoop == null => (
+            centre: ask.centre,
+            metres: metres,
+            preference: ask.preference,
+            allowedStreets: ask.allowedStreets,
+          ),
+        _ => null,
+      },
       // The shorter loop on offer says what this start can do better.
       quietReachM: reason == StrictFallbackReason.startNotQuiet ||
               reply.shorterQuietLoop != null
@@ -2721,7 +2838,9 @@ class _LoopNotice {
 
   /// Set when the loop on the map is not close to the length asked for.
   final ({double target, double drawn})? missedLength;
-  final double? longerLoopM;
+
+  /// The ask for the longest clean loop the server found.
+  final _LoopAsk? longerLoop;
   final double? quietReachM;
   final bool quietReachCapped;
   final List<String> allowedUsed;
@@ -2862,7 +2981,7 @@ class _LoopNoticeCard extends StatelessWidget {
     final strict = notice.servedStrict;
     final crossings = strict?.crossings;
     final shorter = notice.shorterLoop;
-    final longer = notice.longerLoopM;
+    final longer = notice.longerLoop;
     final deadEnds = strict?.deadEnds ?? 0;
     final runTwiceM = strict?.runTwiceM ?? 0;
     Widget line(String text) => Text(text, style: theme.textTheme.bodyMedium);
@@ -2932,7 +3051,7 @@ class _LoopNoticeCard extends StatelessWidget {
           style: choiceStyle,
           onPressed: onTryLonger,
           child: Text(
-              l10n.routeBuilderLoopTryLonger(formatDistanceForPref(longer))),
+              l10n.routeBuilderLoopTryLonger(formatDistanceForPref(longer.metres))),
         ),
       if (notice.offersOtherStart)
         TextButton(

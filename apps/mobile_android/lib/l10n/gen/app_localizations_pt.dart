@@ -30034,6 +30034,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routeBuilderLoopKeep => 'Manter este circuito';
 
   @override
+  String get routeBuilderCancelGenerating => 'Cancelar geração…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Interrompido, porque alterou as suas escolhas. Gere novamente para obter uma nova rota.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'Não foi possível gerar um circuito de $target aqui — tente uma distância maior ou mova o início para uma área com mais vias.';
+  }
+
+  @override
   String get routeBuilderLoopMoveMap =>
       'Mova o mapa até o centro ficar onde quer começar e crie um novo circuito.';
 
@@ -60132,6 +60144,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeBuilderLoopKeep => 'Manter este circuito';
+
+  @override
+  String get routeBuilderCancelGenerating => 'Cancelar geração…';
+
+  @override
+  String get routeBuilderGenerateStopped =>
+      'Interrompido, porque você mudou suas escolhas. Gere novamente para ter uma nova rota.';
+
+  @override
+  String routeBuilderLoopFailed(String target) {
+    return 'Não foi possível gerar um circuito de $target aqui — tente uma distância maior ou mova o início para uma área com mais vias.';
+  }
 
   @override
   String get routeBuilderLoopMoveMap =>
