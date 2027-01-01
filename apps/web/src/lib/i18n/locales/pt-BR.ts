@@ -2610,7 +2610,7 @@ export const messages = {
 	"settingsDevices.save": "Salvar",
 	"settingsDevices.valueOn": "ligado",
 	"settingsDevices.valueOff": "desligado",
-	"settingsDevices.cuesOff": "{count, plural, one {# desativado} other {# desativados}}",
+	"settingsDevices.cuesOff": "{count, plural, one {# desligado} other {# desligados}}",
 	"settingsDevices.keyVoiceFeedback": "Feedback de voz",
 	"settingsDevices.keyVoiceInterval": "Intervalo de feedback de voz",
 	"settingsDevices.keyHapticFeedback": "Feedback tátil",

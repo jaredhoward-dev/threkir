@@ -57,7 +57,7 @@ export const messages = {
 	"discipline.mountain": "マウンテンバイク",
 	"discipline.obstacle": "障害物コース",
 	"discipline.recumbent": "リカンベント",
-	"discipline.rucking": "荷重ウォーク",
+	"discipline.rucking": "加重ウォーク",
 	"discipline.speedWalk": "速歩き",
 	"discipline.swimrun": "スイムラン",
 	"discipline.track": "トラック",

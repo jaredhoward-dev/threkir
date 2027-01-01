@@ -6097,7 +6097,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get disciplineRucking => 'Caminhada com peso';
 
   @override
-  String get disciplineSpeedWalk => 'Marcha rápida';
+  String get disciplineSpeedWalk => 'Caminhada rápida';
 
   @override
   String get disciplineSwimrun => 'Swimrun';

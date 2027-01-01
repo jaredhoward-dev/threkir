@@ -5556,7 +5556,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get disciplineRecumbent => 'リカンベント';
 
   @override
-  String get disciplineRucking => '荷重ウォーク';
+  String get disciplineRucking => '加重ウォーク';
 
   @override
   String get disciplineSpeedWalk => '速歩き';
