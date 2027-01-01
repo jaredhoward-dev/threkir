@@ -127,6 +127,7 @@ Future<void> pumpShell(
   ShellStores s, {
   ApiClient? api,
   UnreadMessages? socialUnread,
+  ThemeData? theme,
 }) async {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -139,6 +140,7 @@ Future<void> pumpShell(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      theme: theme,
       home: HomeScreen(
         apiClient: api,
         runStore: s.runStore,

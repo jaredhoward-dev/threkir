@@ -97,13 +97,21 @@ const double kDockedFabOverhang = kFabHeight / 2;
 /// consumed the bottom inset by the time the body reads it, and the FAB is
 /// not a system inset anyway. Absent from the tree means nothing is docked.
 class DockedFabInset extends InheritedWidget {
-  const DockedFabInset({super.key, required this.height, required super.child});
+  const DockedFabInset(
+      {super.key, required this.height, this.span, required super.child});
 
   final double height;
+
+  /// The button's two sides, from the page's left edge.
+  final ({double left, double right})? span;
 
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DockedFabInset>()?.height ?? 0;
 
+  static ({double left, double right})? spanOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DockedFabInset>()?.span;
+
   @override
-  bool updateShouldNotify(DockedFabInset oldWidget) => oldWidget.height != height;
+  bool updateShouldNotify(DockedFabInset oldWidget) =>
+      oldWidget.height != height || oldWidget.span != span;
 }

@@ -17,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
         MapBrowsePage,
         MapBrowseSheet,
         MapChromeInsets,
+        MapFirstSheet,
         MapLayerSwitch,
         MapLayersSection,
         MapSheetController,
@@ -75,7 +76,7 @@ import '../widgets/live_run_map.dart'
 import '../widgets/locate_problem.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/map_pin_dot.dart';
-import '../widgets/run_side_panel.dart' show mapSheetSideWidth;
+import '../widgets/run_side_panel.dart' show isShortScreen, mapSheetSideWidth;
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
@@ -2387,6 +2388,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         });
       }
     }
+    final views = widget.chrome?.views(last: true);
     final page = MapBrowsePage(
       map: Builder(builder: (map) {
         _mapContext = map;
@@ -2413,9 +2415,11 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
       locateKey: const ValueKey('explore-locate'),
       attribution: MapAttribution(darkBasemap: currentBasemapIsDark(context)),
       bottomClearance: DockedFabInset.of(context),
+      bottomClearanceSpan: DockedFabInset.spanOf(context),
       sheet: MapBrowseSheet(
         controller: _sheet,
         sideWidth: mapSheetSideWidth,
+        sideHeader: views,
         // Nothing has answered yet, or nothing could: either is not "0".
         countLabel: inView.isEmpty && _loading
             ? l10n.commonLoading
@@ -2430,12 +2434,17 @@ class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
         slivers: _sheetSlivers(l10n, theme, state, inView),
       ),
     );
-    return HubTabBody(
-      title: l10n.exploreTitle,
-      // A map never scrolls the hub's large title away (decisions § 2610).
-      collapsesHubTitle: true,
-      filters: widget.chrome?.views(last: true),
-      body: _CardBack(open: selected != null, onClose: _close, child: page),
+    return LayoutBuilder(
+      builder: (context, box) => HubTabBody(
+        title: l10n.exploreTitle,
+        // A map never scrolls the hub's large title away (decisions § 2610).
+        collapsesHubTitle: true,
+        barHeight: isShortScreen(context) ? kMinInteractiveDimension : null,
+        filters: MapFirstSheet.widthBeside(context, box, mapSheetSideWidth) > 0
+            ? null
+            : views,
+        body: _CardBack(open: selected != null, onClose: _close, child: page),
+      ),
     );
   }
 }

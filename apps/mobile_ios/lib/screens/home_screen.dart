@@ -64,6 +64,7 @@ import '../fitness_surface_requests.dart';
 import '../help_destination.dart';
 import '../help_guides.dart';
 import '../widgets/billing_issue_banner.dart';
+import '../widgets/run_side_panel.dart' show isShortScreen;
 import '../widgets/confirm_destructive.dart';
 import '../widgets/route_picker_sheet.dart';
 import '../widgets/runner_menu.dart';
@@ -1830,6 +1831,7 @@ class _HomeScreenState extends State<HomeScreen>
               bottom: expanded,
               child: DockedFabInset(
                 height: expanded || keyboardUp ? 0 : kDockedFabOverhang,
+                span: expanded || keyboardUp ? null : _dockedFabSpan(context),
                 child: body,
               ),
             ),
@@ -1840,6 +1842,14 @@ class _HomeScreenState extends State<HomeScreen>
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: expanded ? null : _bottomBar(),
     ));
+  }
+
+  /// The docked button's sides in the page, which starts past a side bar or
+  /// cutout; the button is centred on the whole screen.
+  ({double left, double right}) _dockedFabSpan(BuildContext context) {
+    final centre = MediaQuery.sizeOf(context).width / 2 -
+        MediaQuery.paddingOf(context).left;
+    return (left: centre - kFabHeight / 2, right: centre + kFabHeight / 2);
   }
 
   /// The phone's bottom bar: Material 3's `NavigationBar` under the app
@@ -1854,7 +1864,8 @@ class _HomeScreenState extends State<HomeScreen>
           final l10n = AppLocalizations.of(context);
           final hub = _hubLook(l10n);
           final metrics =
-              bottomNavMetrics(MediaQuery.textScalerOf(context).scale(1));
+              bottomNavMetrics(MediaQuery.textScalerOf(context).scale(1),
+                  shortScreen: isShortScreen(context));
           final look = _centreLook(l10n, docked: true);
           return NavigationBar(
             key: const ValueKey('shell-nav-bar'),
@@ -2011,9 +2022,16 @@ class _HomeScreenState extends State<HomeScreen>
 /// label both stay, so the destination is still announced in full to a screen
 /// reader and still recognisable to everyone else — which an ellipsised "Ho"
 /// is not.
-({double height, bool showLabels}) bottomNavMetrics(double textScale) {
+///
+/// On a [shortScreen] only the label's line grows, not the icon's pill and the
+/// space round it: at 1.5x the whole bar scaled was 96 dp of a 360 dp screen.
+({double height, bool showLabels}) bottomNavMetrics(double textScale,
+    {bool shortScreen = false}) {
   final scale = textScale.isFinite && textScale > 0 ? textScale : 1.0;
   if (scale > 1.6) return (height: 56.0, showLabels: false);
+  if (shortScreen) {
+    return (height: (44.0 + 20.0 * scale).clamp(64.0, 96.0), showLabels: true);
+  }
   return (height: (64.0 * scale).clamp(64.0, 96.0), showLabels: true);
 }
 

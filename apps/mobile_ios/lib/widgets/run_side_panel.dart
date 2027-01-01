@@ -25,6 +25,11 @@ double runSidePanelWidth(BoxConstraints screen) {
   return math.max(_minPanel, math.min(420, width * 0.42));
 }
 
+/// Whether the whole screen is one of those: too short to stack a bar over
+/// another above the page (a phone on its side).
+bool isShortScreen(BuildContext context) =>
+    runSidePanelWidth(BoxConstraints.tight(MediaQuery.sizeOf(context))) > 0;
+
 /// How wide a map page's sheet is when it stands at the start of the map
 /// rather than over its foot, or 0 where it belongs at the foot: half the map,
 /// on the screens where the recording page stands its stats beside the map.
