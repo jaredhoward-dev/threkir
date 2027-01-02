@@ -167,7 +167,11 @@ export async function smtpSend(
     await smtp.write(dotStuff(mime));
     if (!mime.endsWith('\r\n')) await smtp.write('\r\n');
     await smtp.cmd('.', 250);
-    await smtp.write('QUIT\r\n');
+    // The mail is accepted by now. A server that hangs up first must not turn
+    // it into "not sent", or the person asks again and gets it twice.
+    try {
+      await smtp.write('QUIT\r\n');
+    } catch { /* already closed */ }
     smtp.release();
   } catch (err) {
     if (timedOut) throw new Error('smtp: send timed out');

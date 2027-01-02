@@ -407,6 +407,8 @@ They are now rendered and sent by the `auth-email` Edge Function
 **send-email auth hook** (`config.toml [auth.hook.send_email]` locally;
 Dashboard → Auth → Hooks in prod):
 
+- **Accepted means sent** — once the mail server has taken the message, a
+  connection that drops before `QUIT` is not reported as a failed send.
 - **Trust boundary** — GoTrue signs each hook POST per the Standard Webhooks
   spec (`webhook-id` / `webhook-timestamp` / `webhook-signature` over the raw
   body, HMAC-SHA256 keyed by the base64 payload of the `v1,whsec_…` secret in
