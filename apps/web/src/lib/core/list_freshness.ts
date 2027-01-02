@@ -42,6 +42,11 @@ export const LISTS_BY_TABLE = {
 	training_plans: ['plans'],
 } as const satisfies Record<string, readonly SnapshotList[]>;
 
+/// The lists a write to `table` outdates; none for a table no snapshot shows.
+export function listsShowing(table: string): readonly SnapshotList[] {
+	return Object.hasOwn(LISTS_BY_TABLE, table) ? LISTS_BY_TABLE[table as keyof typeof LISTS_BY_TABLE] : [];
+}
+
 const epoch = Math.random().toString(36).slice(2, 10);
 const versions: Record<SnapshotList, number> = { runs: 0, history: 0, plans: 0, routes: 0 };
 

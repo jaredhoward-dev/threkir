@@ -28,10 +28,11 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { readWithin } from '#lib/util/read_within.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 
 	/// How long a kept session waits for the account before it is shown.
 	const KEPT_WAIT_MS = 3_000;
@@ -52,7 +53,7 @@
 	/// The earlier sets a progression scheme reads could not be loaded, so
 	/// `steps` hold the routine's own targets. Said before the first set, while
 	/// a retry can still change them.
-	let historyFailed = $state(false);
+	let historyFailed = $state<MessageKey | null>(null);
 
 	/// Null too when it was finished in another tab or on another device since.
 	/// With no answer, or none soon, it is taken up: its sets are only here, and
@@ -74,7 +75,7 @@
 	async function load() {
 		loading = true;
 		loadError = null;
-		historyFailed = false;
+		historyFailed = null;
 		routine = null;
 		draft = null;
 		pending = null;
@@ -128,7 +129,7 @@
 			const expanded = expandRoutineSteps(planned).steps;
 			steps = await prefillFromProgression(expanded, detail).catch((e) => {
 				console.error('gym session: progression prefill failed', e);
-				historyFailed = true;
+				historyFailed = loadFailedKey(e, 'gym.historyLoadFailed');
 				return expanded;
 			});
 			if (found) {
@@ -298,11 +299,11 @@
 		<p class="not-found">{t('gym.review.empty')}</p>
 	{:else if historyFailed}
 		<div class="not-found" role="alert" data-testid="session-history-error">
-			<p>{t('gym.historyLoadFailed')}</p>
+			<p>{t(historyFailed)}</p>
 			<button class="btn btn-primary" onclick={handsFocus(load, AFTER_LOAD)}>{t('gym.routine.retry')}</button>
 			<button
 				class="btn btn-outline"
-				onclick={() => (historyFailed = false)}
+				onclick={() => (historyFailed = null)}
 				data-testid="session-start-without-history">{t('gym.session.start')}</button
 			>
 		</div>

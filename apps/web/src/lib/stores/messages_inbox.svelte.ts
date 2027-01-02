@@ -37,6 +37,8 @@ import {
 	type LatestCoachMessage,
 } from '#lib/core/data.ts';
 import { supabase } from '#lib/core/supabase.ts';
+import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+import type { MessageKey } from '#lib/i18n/messages.ts';
 import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 import { dmUnreadStore } from '#lib/stores/dm_unread.svelte.ts';
 import { dmPendingHides } from '#lib/stores/dm_pending_hides.svelte.ts';
@@ -79,7 +81,7 @@ type HideOptions = {
 
 class MessagesInboxStore {
 	threads = $state<DmThread[]>([]);
-	threadsError = $state(false);
+	threadsError = $state<MessageKey | null>(null);
 	/// True until loadThreads answers, so an empty list is not yet "no
 	/// conversations". A poll or a refresh leaves it alone.
 	threadsLoading = $state(true);
@@ -125,7 +127,7 @@ class MessagesInboxStore {
 		if (userId === this.#userId) return false;
 		this.#userId = userId;
 		this.threads = [];
-		this.threadsError = false;
+		this.threadsError = null;
 		this.threadsLoading = true;
 		this.coach = null;
 		this.showingArchived = false;
@@ -164,14 +166,14 @@ class MessagesInboxStore {
 	}
 
 	async loadThreads() {
-		this.threadsError = false;
+		this.threadsError = null;
 		this.threadsLoading = true;
 		const userId = this.#userId;
 		const startedAt = performance.now();
 		try {
 			this.#apply(await fetchDmThreads(), startedAt, userId);
-		} catch {
-			if (userId === this.#userId) this.threadsError = true;
+		} catch (e) {
+			if (userId === this.#userId) this.threadsError = loadFailedKey(e, 'messages.threadsLoadFailed');
 		} finally {
 			if (userId === this.#userId) this.threadsLoading = false;
 		}
@@ -188,7 +190,7 @@ class MessagesInboxStore {
 		const startedAt = performance.now();
 		try {
 			this.#apply(await fetchDmThreads(), startedAt, userId);
-			if (userId === this.#userId) this.threadsError = false;
+			if (userId === this.#userId) this.threadsError = null;
 		} catch (e) {
 			console.warn('messages inbox poll failed', e);
 		} finally {

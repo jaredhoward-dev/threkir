@@ -19,6 +19,8 @@ import { AppError } from '../core/app_error';
 import { SIGN_IN_UNREAD } from '../core/supabase_error';
 import { loggableMessage } from '../util/loggable_message';
 
+const SIGN_IN_UNREAD_KEY = 'coachChat.errorSignInUnread' satisfies MessageKey;
+
 function field(e: unknown, name: 'code' | 'message' | 'name'): string {
 	if (e && typeof e === 'object') {
 		const v = (e as Record<string, unknown>)[name];
@@ -55,7 +57,7 @@ export function errorCopyKey(e: unknown): MessageKey {
 		(code === SIGN_IN_UNREAD || says(SIGN_IN_UNREAD)) &&
 		(typeof navigator === 'undefined' || navigator.onLine !== false)
 	) {
-		return 'coachChat.errorSignInUnread';
+		return SIGN_IN_UNREAD_KEY;
 	}
 	if (name === 'AbortError' || name === 'TimeoutError' || code === '57014' || says('timed out')) {
 		return 'errorCopy.timeout';
@@ -122,6 +124,16 @@ export function errorCopyKey(e: unknown): MessageKey {
 		return 'errorCopy.invalid';
 	}
 	return 'errorCopy.generic';
+}
+
+/// The line for a page that could not be read and has a sentence of its own
+/// for that, which says what is missing and that nothing was lost. A sign-in
+/// that could not be refreshed is the exception: pressing Retry can fail for a
+/// minute while a reload works at once, which no page's own sentence says
+/// (decisions § 3768).
+export function loadFailedKey(e: unknown, own: MessageKey): MessageKey {
+	const key = errorCopyKey(e);
+	return key === SIGN_IN_UNREAD_KEY ? key : own;
 }
 
 /// Localized copy for a thrown value, to drop into a `{error}` slot or show

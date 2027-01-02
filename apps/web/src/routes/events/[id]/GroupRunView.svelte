@@ -31,6 +31,7 @@
 	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
 	import { ReadOrder } from '#lib/runs/change_reads.ts';
+	import { startEventCheck } from '#lib/social/event_check.ts';
 	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { unreadEventReads } from '#lib/social/event_unread.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
@@ -173,18 +174,31 @@
 			},
 			{ signal: lifetime },
 		);
+		const stop = startEventCheck({
+			askedAt: () => askedAt,
+			ask: async () => {
+				if (!gone) await askStillThere();
+			},
+		});
+		lifetime.addEventListener('abort', stop);
 	});
+
+	let askedAt = 0;
+	async function askStillThere() {
+		if (!event || loading) return;
+		askedAt = Date.now();
+		const turn = reads.begin();
+		const there = await canReadEvent(event.id);
+		if (lifetime.aborted || !reads.lands('run', turn)) return;
+		if (there && gone) await load();
+		else if (!there) gone = true;
+	}
 
 	/// Asked on the way back to the tab and after a refused write. A check that
 	/// fails is no answer and says nothing.
 	async function checkStillThere() {
-		if (!event || loading) return;
-		const turn = reads.begin();
 		try {
-			const there = await canReadEvent(event.id);
-			if (!reads.lands('run', turn)) return;
-			if (there && gone) await load();
-			else if (!there) gone = true;
+			await askStillThere();
 		} catch (e) {
 			console.warn('events/[id]: run check failed', e);
 		}

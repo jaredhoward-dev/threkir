@@ -10,7 +10,8 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { formatDate } from '#lib/format/time.ts';
-	import { errorCopy, errorCopyKey } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, errorCopyKey, loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
 		daysLeft,
@@ -24,6 +25,7 @@
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let view = $state<'loading' | 'off' | 'failed' | 'ready'>('loading');
+	let why = $state<MessageKey>('recentlyDeleted.loadFailed');
 	let items = $state<DeletedItem[]>([]);
 	let before = $state<string | null>(null);
 	let loadingMore = $state(false);
@@ -52,6 +54,7 @@
 				return;
 			}
 			console.error('recently deleted: load failed', e);
+			why = loadFailedKey(e, 'recentlyDeleted.loadFailed');
 			view = 'failed';
 		}
 	}
@@ -206,6 +209,7 @@
 				tone="danger"
 				role="alert"
 				title={m('recentlyDeleted.loadFailed')}
+				text={why === 'recentlyDeleted.loadFailed' ? undefined : m(why)}
 				data-testid="deleted-load-error"
 			>
 				{#snippet actions()}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
@@ -11,7 +12,7 @@
 	import type { TrackedShareKind } from '#lib/share/share_ref.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
-	type Load = { kind: 'loading' } | { kind: 'off' } | { kind: 'failed' } | { kind: 'ready'; rows: ShareStat[] };
+	type Load = { kind: 'loading' } | { kind: 'off' } | { kind: 'failed'; why: MessageKey } | { kind: 'ready'; rows: ShareStat[] };
 
 	let view = $state<Load>({ kind: 'loading' });
 
@@ -42,7 +43,7 @@
 			view = { kind: 'ready', rows: await fetchMyShareStats() };
 		} catch (e) {
 			console.error('my_share_stats failed', e);
-			view = { kind: 'failed' };
+			view = { kind: 'failed', why: loadFailedKey(e, 'shares.loadFailed') };
 		}
 	}
 
@@ -67,7 +68,7 @@
 		<p class="state" data-testid="shares-off">{m('shares.unavailable')}</p>
 	{:else if view.kind === 'failed'}
 		<div class="state" role="alert" data-testid="shares-load-error">
-			<p>{m('shares.loadFailed')}</p>
+			<p>{m(view.why)}</p>
 			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="shares-load-error"] button', '[data-testid="shares-list"]', '[data-testid="shares-empty"]', '[data-testid="shares-off"]'])}>{m('shares.retry')}</button>
 		</div>
 	{:else if view.rows.length === 0}

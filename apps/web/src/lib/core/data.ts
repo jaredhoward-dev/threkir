@@ -3158,10 +3158,9 @@ async function currentViewerId(): Promise<string | null> {
 /// route was deleted" apart from "we could not reach the server" and
 /// offer a retry instead of a headstone. A sign-in that could not be refreshed
 /// is such a failure unless the route is public, which then opens as it does
-/// for a visitor, marked `viewer_unread`.
+/// for a visitor.
 export async function fetchRouteById(id: string): Promise<Route | null> {
 	const { id: viewerId, error: viewerError } = await readViewer();
-	const unread = viewerError ? { viewer_unread: true } : {};
 	const ownerRead = await supabase
 		.from('routes')
 		.select('*, is_official')
@@ -3169,6 +3168,10 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 		.maybeSingle();
 	if (ownerRead.error) throw dbError(ownerRead.error);
 	if (ownerRead.data) {
+		// Only a signed-in runner is given a base row, so the sign-in came back
+		// since it was looked at. This may be the owner, and the clipped line
+		// must not reach their own page as theirs to save.
+		if (viewerError) throw dbError(viewerError);
 		const owned = asRoute(ownerRead.data);
 		if (owned.user_id !== viewerId) {
 			// RLS surfaced this base row to a non-owner (active club member).
@@ -3182,7 +3185,6 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 				start_point: null,
 				waypoints: clipped ?? [],
 				line_unavailable: clipped === null,
-				...unread,
 			};
 		}
 		return owned;
@@ -3221,7 +3223,6 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 		waypoints: assembled.clipped ?? [],
 		line_unavailable: assembled.clipped === null,
 		is_starred: false,
-		...unread,
 	} as Route;
 }
 

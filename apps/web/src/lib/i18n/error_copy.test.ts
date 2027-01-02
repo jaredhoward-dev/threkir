@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { errorCopy, errorCopyKey } from './error_copy';
+import { errorCopy, errorCopyKey, loadFailedKey } from './error_copy';
 import { DbError, PlanOverlapError } from '../core/supabase_error';
 import { AppError } from '../core/app_error';
 import { interpolate } from './interpolate';
@@ -258,5 +260,56 @@ test('every errorCopy key is translated in every locale', async () => {
 			assert.ok(cat[key], `${locale} is missing ${key}`);
 			if (locale !== 'en') assert.notEqual(cat[key], en[key], `${locale} ${key} is still English`);
 		}
+	}
+});
+
+test('a page keeps its own line for a failed read, except for a sign-in that could not be refreshed', () => {
+	const own = 'collections.loadFailed';
+	for (const e of [
+		new Error('boom'),
+		new TypeError('Failed to fetch'),
+		new DbError('canceling statement', '57014'),
+		new DbError('permission denied', '42501'),
+		null,
+	]) {
+		assert.equal(loadFailedKey(e, own), own);
+	}
+	assert.equal(
+		loadFailedKey(new DbError('The stored sign-in could not be refreshed', 'sign_in_unread', 504), own),
+		'coachChat.errorSignInUnread',
+	);
+});
+
+test('every page whose failed load shows a line of its own can say the sign-in was not read', () => {
+	const pages: Record<string, number> = {
+		'routes/challenges/[id]/+page.svelte': 1,
+		'routes/clubs/[slug]/events/[id]/board/+page.svelte': 1,
+		'routes/collections/+page.svelte': 1,
+		'routes/collections/[slug]/+page.svelte': 1,
+		'routes/dashboard/period/[type]/[date]/+page.svelte': 1,
+		'routes/gym/session/[routineId]/+page.svelte': 1,
+		'routes/messages/[[id]]/+page.svelte': 1,
+		'routes/messages/group/[id]/+page.svelte': 1,
+		'routes/plans/library/+page.svelte': 1,
+		'routes/plans/library/[id]/+page.svelte': 1,
+		'routes/races/+page.svelte': 2,
+		'routes/races/[id]/+page.svelte': 1,
+		'routes/races/course-suggestions/+page.svelte': 2,
+		'routes/routes/[id]/+page.svelte': 1,
+		'routes/routes/[id]/roadbook/+page.svelte': 1,
+		'routes/segments/[id]/+page.svelte': 1,
+		'routes/settings/account/deleted/+page.svelte': 1,
+		'routes/settings/account/waiting/+page.svelte': 1,
+		'routes/settings/gear/+page.svelte': 1,
+		'routes/settings/payouts/+page.svelte': 1,
+		'routes/settings/shares/+page.svelte': 1,
+		'lib/components/SocialClubs.svelte': 1,
+		'lib/components/SocialDiscover.svelte': 1,
+		'lib/components/SocialPeople.svelte': 2,
+		'lib/stores/messages_inbox.svelte.ts': 1,
+	};
+	for (const [page, reads] of Object.entries(pages)) {
+		const source = readFileSync(resolve('src', page), 'utf-8');
+		assert.equal(source.match(/loadFailedKey\(/g)?.length ?? 0, reads, page);
 	}
 });

@@ -647,6 +647,22 @@ test('canReadEvent: no row is "gone" only for a viewer whose sign-in could be re
 	}
 });
 
+test('fetchRouteById: an unread sign-in opens a public route and never hands a runner their own line clipped', async () => {
+	const { auth } = globals.__cappedReads as { auth: { getSession: () => Promise<unknown> } };
+	const real = auth.getSession;
+	try {
+		auth.getSession = async () => ({ data: { session: null }, error: new Error('no refresh') });
+		await assert.rejects(data.fetchRouteById('route-1'), 'no row, and nobody to say whose');
+		tables.public_routes = [{ id: 'route-1', user_id: 'user-1' }];
+		assert.equal((await data.fetchRouteById('route-1'))?.id, 'route-1');
+		// Another tab renewed the sign-in between the two asks.
+		tables.routes = [{ id: 'route-1', user_id: 'user-1' }];
+		await assert.rejects(data.fetchRouteById('route-1'));
+	} finally {
+		auth.getSession = real;
+	}
+});
+
 function raceResults(count: number, unranked: number): Row[] {
 	return Array.from({ length: count }, (_, i) => ({
 		...RACE,

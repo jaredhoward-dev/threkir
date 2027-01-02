@@ -172,9 +172,6 @@ export type Route = Omit<RouteRow, 'waypoints' | 'surface' | 'shadow_hidden'> & 
 	/// line could not be fetched. `waypoints` is then `[]` because the read
 	/// failed closed, not because the route has no line.
 	line_unavailable?: boolean;
-	/// Client-only, never a column: the viewer's sign-in could not be refreshed,
-	/// so this is the visitor's copy whoever they are, their own route included.
-	viewer_unread?: boolean;
 };
 
 export type Integration = Omit<IntegrationRow, 'provider'> & {

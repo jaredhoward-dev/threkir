@@ -55,7 +55,7 @@
 			// someone else's route waits for the server.
 			if (mine && !mine.scored && track.length >= 2) {
 				const route = await fetchRouteById(routeId);
-				if (route && !route.viewer_unread && route.user_id === auth.user?.id) {
+				if (route && route.user_id === auth.user?.id) {
 					me.covers_route = coversRoute(routeCoverage(route.waypoints, track));
 				}
 			}

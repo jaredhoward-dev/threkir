@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -43,7 +44,7 @@
 
 	let results = $state<PublicEventResult[]>([]);
 	let loading = $state(true);
-	let error = $state(false);
+	let error = $state<MessageKey | null>(null);
 
 	const CATEGORIES: { v: '' | 'run' | 'cycle' | 'class' | 'social'; k: MessageKey }[] = [
 		{ v: '', k: 'discover.activityAll' },
@@ -129,7 +130,7 @@
 		const seq = ++runSeq;
 		runsOut++;
 		loading = true;
-		error = false;
+		error = null;
 		const f: PublicEventFilters = {};
 		if (query.trim()) f.query = query.trim();
 		if (category) f.category = category;
@@ -144,8 +145,8 @@
 		try {
 			const rows = await searchPublicEvents(f);
 			if (seq === runSeq) results = rows;
-		} catch {
-			if (seq === runSeq) error = true;
+		} catch (e) {
+			if (seq === runSeq) error = loadFailedKey(e, 'discover.searchFailed');
 		} finally {
 			if (seq === runSeq) loading = false;
 			runsOut--;
@@ -434,7 +435,7 @@
 	{:else if error}
 		<div class="discover-error" role="alert" data-testid="discover-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
-			<span>{m('discover.searchFailed')}</span>
+			<span>{m(error)}</span>
 			<button type="button" class="btn btn-outline" onclick={handsFocus(run, ['[data-testid="discover-retry"]', '[data-testid="discover-results"]', '#main-content h1'])} data-testid="discover-retry">
 				{m('discover.retry')}
 			</button>
