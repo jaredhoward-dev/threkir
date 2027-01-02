@@ -970,6 +970,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         lastRacePingAtMs = now
         val token = supabase.currentAccessToken ?: return
         val uid = supabase.authedUserId ?: return
+        // Another account signed in mid-run: its race page is not this runner's.
+        if (runOwner(m.ownerUserId, uid) != uid) return
         val sinceStart = raceSinceStartLineS(raceTimer.start, now)
         racePingJob = launchGuarded {
             val sample = try {
@@ -985,6 +987,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     bpm = m.bpm,
                     sinceStartLineS = sinceStart,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Throwable) {
                 // ignore — pings are best-effort.
                 null
@@ -1174,6 +1178,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             }
             cacheActiveRace(uid, newState)
             forgetUndoneUnlessPolled(newState)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             // Polling is advisory; swallow failures so a flaky connection
             // doesn't spam the UI with errors. With no signal the race kept
@@ -1196,6 +1202,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     ): RaceSessionClient.RaceCourse? {
         return try {
             readRaceCourse(token, uid, eventId, instanceStart, status)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Log.w(TAG, "race course not loaded; trying the watch's cached copy", e)
             try {
@@ -1256,6 +1264,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 RaceHostEnd.NONE -> Unit
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Log.w(TAG, "race session status poll failed", e)
         }
@@ -1547,7 +1557,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// the run row does not exist until Stop saves it, and Stop files the
     /// same finish again with the run.
     private fun fileLineFinish(race: ActiveRaceState, decision: RaceStopDecision, m: RecordingRepository.Metrics) {
-        val uid = supabase.authedUserId ?: return
+        val uid = runOwner(m.ownerUserId, sessionUserId) ?: return
         val result = try {
             buildRaceResult(
                 race = race,
@@ -1563,7 +1573,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             Log.e(TAG, "line finish not built; Stop files it with the run", e)
             return
         }
-        raceFilingJob = launchGuarded { raceOutbox.file(supabase.currentAccessToken, result) }
+        raceFilingJob = launchGuarded { raceOutbox.file(accessTokenOf(uid), result) }
     }
 
     /// "Not finished? Resume": void the line finish and record on. The rest
@@ -1582,18 +1592,25 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         raceStoppedAtMs = null
         _state.value = _state.value.copy(raceRun = _state.value.raceRun?.copy(undoOpen = false))
         RunRecordingService.resume(getApplication())
-        val uid = supabase.authedUserId ?: return
+        val uid = runOwner(RecordingRepository.metrics.value.ownerUserId, sessionUserId) ?: return
         if (race == null) return
         val filing = raceFilingJob
         launchGuarded {
             filing?.join()
-            raceOutbox.void(supabase.currentAccessToken, uid, race.eventId, race.instanceStart)
+            raceOutbox.void(accessTokenOf(uid), uid, race.eventId, race.instanceStart)
         }
     }
+
+    /// The held token while it is [userId]'s, null otherwise: a race result is
+    /// then kept for that account's next session.
+    private fun accessTokenOf(userId: String): String? =
+        supabase.currentAccessToken?.takeIf { supabase.authedUserId == userId }
 
     /// One round trip to the server clock, for the debug calibration screen.
     suspend fun sampleServerClock(): RaceSessionClient.ClockSample? = try {
         raceClient.sampleServerNow(supabase.currentAccessToken)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Throwable) {
         Log.w(TAG, "server clock sample failed", e)
         null
@@ -1672,6 +1689,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             if (BuildConfig.BYPASS_LOGIN) {
                 try {
                     signInWithEmailInternal("runner@test.com", "testtest")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Throwable) { /* sign-in screen will surface */ }
             }
         }
@@ -1684,6 +1703,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     drainQueue()
                     checkLastRunDeletedElsewhere()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Throwable) { /* no paired phone, fine */ }
         }
         launchGuarded {
@@ -1742,12 +1763,16 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // Its reads may be waiting on a dead network, and belong to the
         // account that is leaving.
         lastRunCheck.cancel()
-        val leavingUserId = supabase.authedUserId
-        sessionMutex.withLock {
+        val leavingUserId = sessionMutex.withLock {
+            // Under the lock: a sign-out during the cold start's restore finds
+            // the account only once that has finished, or only on disk.
+            val leaving = leavingAccount(sessionUserId, storedUserIdOrNull())
             supabase.clearCredentials()
             sessionStore.clear()
+            sessionUserId = null
+            leaving
         }
-        sessionUserId = null
+        universalPrivacyDefault = null
         // After the credentials are gone, so no drain can start under them
         // once this has ended the ones running.
         val cutOffRunId = endDrains()
@@ -1928,8 +1953,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// was merely queued when the prompt appeared can be uploaded — and its
     /// track file deleted — while the prompt sits on screen waiting for a tap.
     fun recoverCheckpoint() {
-        val cp = _state.value.pendingRecovery ?: return
+        val offered = _state.value.pendingRecovery ?: return
+        val signedInAtTap = sessionUserId
         launchGuarded {
+            // Read again: an account change may have named its owner since.
+            val cp = checkpoints.current()?.takeIf { it.runId == offered.runId } ?: offered
             when (gradeRecovery(cp)) {
                 RecoveryAction.Offer -> Unit
                 // The run is captured somewhere strictly better than this
@@ -1996,7 +2024,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     trackComplete = cp.trackComplete,
                     workoutReview = cp.workoutReview,
                     routeId = cp.routeId,
-                    ownerUserId = supabase.authedUserId,
+                    ownerUserId = runOwner(cp.ownerUserId, signedInAtTap),
                 )
             )
             checkpoints.clear()
@@ -2036,9 +2064,33 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun adoptSession(s: StoredSession) {
         sessionMutex.withLock {
+            claimForReplacedAccount(s.userId)
             sessionStore.save(s)
             applySession(s)
         }
+    }
+
+    /// Another account can arrive with no sign-out before it: the phone replaces
+    /// one data item, so the watch may see only the new session. Runs that name
+    /// no account are then the old one's, and must say so before [nextUserId]
+    /// can drain. A failed write refuses the new session rather than upload
+    /// them to it.
+    private suspend fun claimForReplacedAccount(nextUserId: String) {
+        val leaving = leavingAccount(sessionUserId, sessionStore.current()?.userId) ?: return
+        if (leaving == nextUserId) return
+        RecordingRepository.claimFor(leaving)
+        checkpoints.claimFor(leaving)
+        store.claimFor(leaving)
+    }
+
+    /// An unreadable store must not stop a sign-out.
+    private suspend fun storedUserIdOrNull(): String? = try {
+        sessionStore.current()?.userId
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Log.w(TAG, "stored session unreadable at sign-out", e)
+        null
     }
 
     private suspend fun saveRenewedSession(refreshed: SupabaseClient.RefreshedSession) {
@@ -2054,10 +2106,12 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun applySession(s: StoredSession) {
-        // Another account can sign in with no sign-out before it.
+        // Another account can sign in with no sign-out before it. The run this
+        // cuts off stays queued and names its account already.
         if (sessionUserId != null && sessionUserId != s.userId) {
             lastRunCheck.cancel()
             endDrains()
+            universalPrivacyDefault = null
         }
         sessionUserId = s.userId
         supabase.applyCredentials(
@@ -2202,6 +2256,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             activityType = _state.value.activityType,
             routeWaypointsJson = route?.waypointsAsJson(),
             routeId = route?.runRouteId,
+            ownerUserId = sessionUserId,
             targetPaceSecPerKm = _state.value.targetPaceSecPerKm,
             preferredUnit = _state.value.preferredUnit,
             privacyDefault = universalPrivacyDefault,
@@ -2429,8 +2484,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         raceTimer.endRecording()
         raceTimerRunId = null
         forgetUndoneFinish()
-        val uidForRace = supabase.authedUserId
-        val raceResult = if (race != null && uidForRace != null) {
+        val owner = runOwner(m.ownerUserId, sessionUserId)
+        val raceResult = if (race != null && owner != null) {
             try {
                 buildRaceResult(
                     race = race,
@@ -2444,7 +2499,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                         stoppedAtMs = stoppedAt ?: System.currentTimeMillis(),
                         lapsMet = raceLapsMet(m.distanceM),
                     ),
-                    userId = uidForRace,
+                    userId = owner,
                     runId = runId,
                     runStartedAtMs = m.startedAtMs,
                     elapsedS = durationS,
@@ -2510,7 +2565,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     // so an in-flight queued run keeps its visibility
                     // even if the user toggles the pref while the upload
                     // is pending or while the watch is offline.
-                    isPublic = snapshotIsPublic(),
+                    // The default held now is the signed-in account's; another
+                    // account's run takes the server's, which is not public.
+                    isPublic = if (owner == sessionUserId) snapshotIsPublic() else null,
                     distanceEstimator = GpsDistanceEstimator.SPEC_ID,
                     distanceStepFilledM = m.distanceStepFilledM,
                     distanceStepOverChordM = m.distanceStepOverChordM,
@@ -2521,7 +2578,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     workoutReview = m.workoutReview,
                     raceUndoneFinishAt = undoneFinishAt,
                     routeId = m.routeId,
-                    ownerUserId = uidForRace,
+                    ownerUserId = owner,
                 )
             )
             rememberLastRun(m, runId, durationS)
@@ -2544,7 +2601,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // After the drain, so the run the result points at is uploaded
             // first; a result that still loses that race stays queued.
             if (raceResult != null) {
-                val token = supabase.currentAccessToken
+                val token = accessTokenOf(raceResult.userId)
                 if (token != null) raceOutbox.replay(token, raceResult.userId)
             }
         }
@@ -2732,6 +2789,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     stage = stageAfterSignIn(),
                     signInLoading = false,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "sign-in failed", e)
                 _state.value = _state.value.copy(
@@ -2794,7 +2853,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // force=true so a manual Sync chip always fires.
             return
         }
-        val uid = supabase.authedUserId ?: return
+        // Not while a direct sign-in's account is held by the client and not yet
+        // adopted: runs that name no account are still the old one's.
+        val uid = sessionUserId?.takeIf { it == supabase.authedUserId } ?: return
         // An unreadable queue is not an empty one, and the three things this
         // could do are not equivalent. DataStore reports a corrupt or
         // unreadable file by FAILING the read, so treating the failure as an

@@ -388,6 +388,23 @@ private fun ageBasedMaxHr(dob: String?, nowMs: Long): Int? {
     }
 }
 
+/// A numeric claim of an access token, in seconds. Read, never verified.
+internal fun accessTokenSeconds(token: String, claim: String): Long? = runCatching {
+    val payload = String(java.util.Base64.getUrlDecoder().decode(token.split('.')[1]), Charsets.UTF_8)
+    (errorBodyJson.parseToJsonElement(payload) as? JsonObject)?.get(claim)?.jsonPrimitive?.contentOrNull?.toLong()
+}.getOrNull()
+
+/// Whether the server issued [held] after [renewed]. Both are one account's,
+/// and both carry the server's own clock, so the later is the live one: a push
+/// older than the renewal was spent by it, and a renewal older than the push is
+/// of a session the phone has since replaced. False when either cannot be read,
+/// which keeps the answer the server has just given.
+internal fun issuedLater(held: String, renewed: String): Boolean {
+    val heldAt = accessTokenSeconds(held, "iat") ?: return false
+    val renewedAt = accessTokenSeconds(renewed, "iat") ?: return false
+    return heldAt > renewedAt
+}
+
 /// Minimal Supabase REST client for the Wear OS app.
 ///
 /// Talks directly to `${baseUrl}/rest/v1`, `/auth/v1`, and `/storage/v1`.
@@ -480,6 +497,13 @@ class SupabaseClient(
         // A sign-out does not wait for this answer, and the next session, the
         // same account's included, must not be given it (decisions § 3649).
         if (refreshFlight !== flight) throw IllegalStateException("session ended during the token refresh")
+        val held = accessToken
+        val heldRefresh = refreshToken
+        if (held != null && heldRefresh != null && heldRefresh != refresh && issuedLater(held, newAccess)) {
+            // The phone pushed this account newer tokens meanwhile.
+            val heldExpiresAtMs = accessTokenSeconds(held, "exp")?.times(1000L) ?: 0L
+            return RefreshedSession(held, heldRefresh, heldExpiresAtMs)
+        }
         accessToken = newAccess
         refreshToken = newRefresh
         val expiresAtMs = computeRefreshExpiryMs(System.currentTimeMillis(), expiresInSec)

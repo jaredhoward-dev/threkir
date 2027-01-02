@@ -1,7 +1,5 @@
 package com.runapp.watchwear
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -222,17 +220,7 @@ class RaceSessionClient(
             .header("Prefer", "return=representation")
             .post(body.toString().toRequestBody(jsonMedia))
             .build()
-        return withContext(Dispatchers.IO) {
-            val sentAt = System.currentTimeMillis()
-            http.newCall(req).execute().use { resp ->
-                val receivedAt = System.currentTimeMillis()
-                val text = resp.body.string()
-                if (!resp.isSuccessful) {
-                    throw RuntimeException("HTTP ${resp.code}: $text")
-                }
-                parsePingAtMs(text)?.let { ClockSample(sentAt, receivedAt, it) }
-            }
-        }
+        return clockSample(req, ::parsePingAtMs)
     }
 
     /// One round trip to `server_now()`, answered with the server's clock: the
@@ -246,17 +234,7 @@ class RaceSessionClient(
             .header("Authorization", "Bearer ${accessToken ?: anonKey}")
             .get()
             .build()
-        return withContext(Dispatchers.IO) {
-            val sentAt = System.currentTimeMillis()
-            http.newCall(req).execute().use { resp ->
-                val receivedAt = System.currentTimeMillis()
-                val text = resp.body.string()
-                if (!resp.isSuccessful) {
-                    throw RuntimeException("HTTP ${resp.code}: $text")
-                }
-                parseServerNowMs(text)?.let { ClockSample(sentAt, receivedAt, it) }
-            }
-        }
+        return clockSample(req, ::parseServerNowMs)
     }
 
     /// Files through `file_event_result`, not an upsert on `event_results`:
@@ -299,14 +277,25 @@ class RaceSessionClient(
         return execute(req)
     }
 
-    private suspend fun execute(req: Request): String = withContext(Dispatchers.IO) {
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body.string()
-            if (!resp.isSuccessful) {
-                throw RuntimeException("HTTP ${resp.code}: $body")
+    private suspend fun clockSample(req: Request, serverAtMs: (String) -> Long?): ClockSample? =
+        http.newCall(req).awaitBlocking { call ->
+            val sentAt = System.currentTimeMillis()
+            call.execute().use { resp ->
+                val receivedAt = System.currentTimeMillis()
+                val text = resp.body.string()
+                if (!resp.isSuccessful) {
+                    throw RuntimeException("HTTP ${resp.code}: $text")
+                }
+                serverAtMs(text)?.let { ClockSample(sentAt, receivedAt, it) }
             }
-            body
         }
+
+    private suspend fun execute(req: Request): String = http.newCall(req).await { resp ->
+        val body = resp.body.string()
+        if (!resp.isSuccessful) {
+            throw RuntimeException("HTTP ${resp.code}: $body")
+        }
+        body
     }
 
     private fun enc(s: String): String = encodeQueryValue(s)

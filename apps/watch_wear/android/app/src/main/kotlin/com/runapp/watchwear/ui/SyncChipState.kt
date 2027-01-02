@@ -59,8 +59,10 @@ enum class SyncChipState {
 /// fire, and the offline caption is the wrong sentence entirely — a runner who
 /// has never signed in on the wrist is usually online, and the sign-in chip
 /// immediately below is the thing they need. [queuedCount] carries no such
-/// gate on purpose: a queue that survived a sign-out is a fact whether or not
-/// there is a session to drain it with, and the chip disables itself.
+/// gate on purpose: a run recorded signed out is waiting whether or not there is
+/// a session to drain it with, and the chip disables itself. A run kept for
+/// another account is not in the count (`runsUploadableBy`): nobody but that
+/// account can act on it, and it is not this runner's to see.
 fun syncChipState(
     queueUnreadable: Boolean,
     rejectedCount: Int,

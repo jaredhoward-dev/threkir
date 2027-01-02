@@ -131,6 +131,35 @@ class RequestCancellationTest {
         assertEquals(listOf("run-1.json"), folder.root.list()?.toList())
     }
 
+    private fun raceClient() = RaceSessionClient("http://localhost", "anon", http)
+
+    @Test fun `a cancelled race read ends at once`() {
+        val ended = cancelledMidRequest { raceClient().fetchActive("access", "user-a") }
+        assertTrue("got $ended", ended is CancellationException)
+    }
+
+    @Test fun `a cancelled race ping ends at once`() {
+        val ended = cancelledMidRequest {
+            raceClient().pushPing(
+                accessToken = "access",
+                eventId = "event-1",
+                instanceStart = "2026-01-01T00:00:00+00:00",
+                userId = "user-a",
+                lat = 1.0,
+                lng = 1.0,
+                distanceM = 10.0,
+                elapsedS = 5,
+                bpm = null,
+            )
+        }
+        assertTrue("got $ended", ended is CancellationException)
+    }
+
+    @Test fun `a cancelled clock sample ends at once`() {
+        val ended = cancelledMidRequest { raceClient().sampleServerNow("access") }
+        assertTrue("got $ended", ended is CancellationException)
+    }
+
     @Test fun `an answered request returns its body and closes it`() = runBlocking {
         answer.countDown()
         assertEquals(emptyList<SavedRoute>(), client().fetchRoutes())

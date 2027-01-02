@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.runapp.watchwear.claimedFor
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -79,6 +80,10 @@ data class Checkpoint(
     // recovered run keeps its link to the plan workout and reads `partial`.
     // Null on a free run or an older checkpoint.
     val workoutReview: com.runapp.watchwear.workout.WorkoutReview? = null,
+    // The account signed in when the recording started, so a recovered run
+    // uploads to it and no other. Null on a run started signed out or an older
+    // checkpoint: see `runOwner`.
+    val ownerUserId: String? = null,
 )
 
 @Serializable
@@ -111,6 +116,18 @@ class CheckpointStore(private val context: Context) {
     suspend fun save(checkpoint: Checkpoint) {
         context.checkpointDataStore.edit { prefs ->
             prefs[KEY_CHECKPOINT] = json.encodeToString(Checkpoint.serializer(), checkpoint)
+        }
+    }
+
+    /// Name the account another one is replacing on a checkpoint that names none.
+    suspend fun claimFor(leavingUserId: String) {
+        context.checkpointDataStore.edit { prefs ->
+            prefs[KEY_CHECKPOINT]
+                ?.let { raw -> runCatching { json.decodeFromString(Checkpoint.serializer(), raw) }.getOrNull() }
+                ?.let { cp ->
+                    prefs[KEY_CHECKPOINT] =
+                        json.encodeToString(Checkpoint.serializer(), cp.claimedFor(leavingUserId))
+                }
         }
     }
 

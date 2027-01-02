@@ -53,9 +53,11 @@ class SignOutLifecycleWiringTest {
         )
         assertTrue("and before the queue is cleared", end in 0 until body.indexOf("store.clear("))
         assertTrue(
-            "the leaving account is read while the client still knows it",
-            body.indexOf("val leavingUserId = supabase.authedUserId") in
-                0 until body.indexOf("supabase.clearCredentials()"),
+            "the leaving account is read under the lock a restore holds, before it is cleared",
+            Regex(
+                "val leavingUserId = sessionMutex\\.withLock \\{[^}]*" +
+                    "leavingAccount\\(sessionUserId, storedUserIdOrNull\\(\\)\\)\\s+supabase\\.clearCredentials\\(\\)",
+            ).containsMatchIn(body),
         )
         assertTrue(functionBody(src, "private fun endDrains(").contains("drains.end()"))
         assertTrue(
@@ -83,9 +85,41 @@ class SignOutLifecycleWiringTest {
             !push.substring(check, push.indexOf("supabase.saveRun(")).contains("withContext"),
         )
         assertEquals(
-            "the finished run and the recovered one are both saved with their account",
-            2,
-            Regex("""ownerUserId = (uidForRace|supabase\.authedUserId),""").findAll(src).count(),
+            "the recovered run is saved with the account it was recorded under",
+            1,
+            Regex("ownerUserId = runOwner\\(cp\\.ownerUserId, signedInAtTap\\),").findAll(src).count(),
+        )
+        val finished = functionBody(src, "private suspend fun handleFinishedRun(")
+        assertTrue(finished.contains("val owner = runOwner(m.ownerUserId, sessionUserId)"))
+        assertTrue("and so is the finished one", finished.contains("ownerUserId = owner,"))
+    }
+
+    /// What an account change does to a run is `RunOwnershipTest`; this pins
+    /// that it happens before the next account can upload one.
+    @Test
+    fun `an account that replaces another claims for it before taking over`() {
+        val src = read("RunViewModel.kt")
+        val adopt = functionBody(src, "private suspend fun adoptSession(")
+        assertTrue(
+            adopt.indexOf("claimForReplacedAccount(s.userId)") in
+                adopt.indexOf("sessionMutex.withLock {") until adopt.indexOf("sessionStore.save("),
+        )
+        val claim = functionBody(src, "private suspend fun claimForReplacedAccount(")
+        for (holder in listOf("RecordingRepository", "checkpoints", "store")) {
+            assertTrue("$holder must be claimed", claim.contains("$holder.claimFor(leaving)"))
+        }
+        assertTrue(
+            "no drain runs between a direct sign-in and its adoption",
+            functionBody(src, "private suspend fun drainQueueLocked(")
+                .contains("val uid = sessionUserId?.takeIf { it == supabase.authedUserId } ?: return"),
+        )
+        assertTrue(
+            functionBody(src, "fun start(").contains("ownerUserId = sessionUserId,"),
+        )
+        val service = read("recording/RunRecordingService.kt")
+        assertTrue(
+            "the checkpoint names the recording's account as it is now, a claim included",
+            service.contains("ownerUserId = RecordingRepository.metrics.value.ownerUserId,"),
         )
     }
 

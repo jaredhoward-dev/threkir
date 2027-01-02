@@ -79,6 +79,7 @@ apps/watch_wear/
             │   ├── SessionStore.kt          # EncryptedSharedPreferences cache of the auth session (tokens encrypted at rest)
             │   ├── SingleFlight.kt          # coalesces concurrent token refreshes (rotating refresh token)
             │   ├── OneAtATime.kt            # one job at a time, cancellable: the deleted-run check
+            │   ├── RunOwnership.kt          # whose a run is when another account signs in
             │   ├── EndableWork.kt           # work a sign-out ends without cancelling its callers: the drain
             │   ├── OkHttpAwait.kt           # a request that is cancelled with its coroutine
             │   ├── PostRunDeletedRun.kt     # pure: the summary a run deleted elsewhere leaves behind
@@ -187,11 +188,14 @@ access token automatically, and `drainQueue` retries once on HTTP 401 by
 refreshing then re-pushing. Renewals are shared through one `SingleFlight` per
 session: `SupabaseClient` replaces it when the account leaves or changes, so the
 next account never joins a renewal made for the last one, and a late answer for
-a session that has ended is dropped.
+a session that has ended is dropped. When the phone pushes the same account other
+tokens while a renewal is out, the pair the server issued later is kept
+(`issuedLater`, by the access token's `iat`).
 
 **Requests end with their coroutine** ([decisions § 3759](../../docs/architecture/decisions.md)).
-`SupabaseClient.execute` goes through `Call.await` (`OkHttpAwait.kt`): cancelling
-the coroutine cancels the OkHttp call and returns at once. So every `catch` of
+`SupabaseClient` and `RaceSessionClient` go through `Call.await`
+(`OkHttpAwait.kt`): cancelling the coroutine cancels the OkHttp call and returns
+at once. So every `catch` of
 `Throwable` around a client call must rethrow `CancellationException` first; a
 cancelled upload is not a failed one.
 
@@ -231,10 +235,18 @@ It also ends the running drain (`endDrains`; every drain runs inside
 `EndableWork`), so the next account's sign-in does not wait for a request on a
 dead network. The run that drain was uploading is the one exception to the wipe:
 it stays queued with its track. Each `QueuedRun` carries `ownerUserId`, the
-account it was saved under, and `runsUploadableBy` is what a drain uploads and
+account it was recorded under, and `runsUploadableBy` is what a drain uploads and
 the Sync chip counts, so a kept run waits for its own account and is neither
-uploaded nor shown under another. A run with no owner (saved signed out, or
+uploaded nor shown under another. A run with no owner (started signed out, or
 queued by an older build) goes to whoever is signed in.
+
+**An account can change with no sign-out.** The phone replaces one data item, so
+the watch may see only the new session. The owner is therefore set when the
+recording starts and carried in `Metrics` and `Checkpoint`; Stop and Recover
+save the run for that account (`runOwner`), not the one signed in by then. Before
+a new account is adopted, `claimForReplacedAccount` names the old one on every
+queued run, checkpoint and live recording that names none. Do not read
+`supabase.authedUserId` to decide whose run something is.
 
 **At-rest / cloud backup.** The manifest sets `android:allowBackup="false"`,
 so none of the on-device data (the queued-run track files, the DataStore

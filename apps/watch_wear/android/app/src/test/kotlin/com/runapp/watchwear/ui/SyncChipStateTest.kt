@@ -204,8 +204,8 @@ class SyncChipStateTest {
     }
 
     @Test
-    fun `a queue that survived a sign-out is still stated`() {
-        // The count is a fact about the file whether or not there is a session
+    fun `a run recorded signed out is still stated`() {
+        // The run is waiting whether or not there is a session
         // to drain it with, and the chip disables itself.
         assertEquals(
             SyncChipState.Queued,
