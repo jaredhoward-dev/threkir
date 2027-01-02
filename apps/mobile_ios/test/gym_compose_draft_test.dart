@@ -88,6 +88,76 @@ void main() {
     expect((await store.read())?.title, 'Leg day');
   });
 
+  group('a draft the open form could not be offered', () {
+    late File file;
+    void lock() => Process.runSync('chmod', ['000', file.path]);
+    void unlock() {
+      for (final f in dir.listSync()) {
+        Process.runSync('chmod', ['600', f.path]);
+      }
+    }
+
+    setUp(() async {
+      file = File('${dir.path}/draft.json');
+      await store.write(_draft());
+      lock();
+      expect(await store.read(), isNull);
+    });
+
+    test('is left when that form is done', () async {
+      await store.discard(null);
+      unlock();
+      expect((await store.read())?.title, 'Leg day');
+      await store.discard(null);
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('waits behind what that form writes, and goes once it was offered',
+        () async {
+      await store.write(_draft(title: 'Arms'));
+      await store.write(_draft(title: 'Arms and back'));
+      unlock();
+      expect((await store.read())?.title, 'Arms and back');
+      await store.discard(null);
+      expect((await store.read())?.title, 'Leg day');
+      await store.write(_draft(title: 'Legs again'));
+      expect((await store.read())?.title, 'Legs again');
+      await store.discard(null);
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('goes with its account', () async {
+      await store.write(_draft(title: 'Arms'));
+      expect(dir.listSync(), hasLength(2));
+      await store.clear();
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('is never offered to another account', () async {
+      unlock();
+      await store.clear();
+      String? user = 'a';
+      store.currentUserIdProvider = () => user;
+      await store.write(_draft(ownerId: 'a'));
+      lock();
+      await store.read();
+      await store.write(_draft(title: 'Arms', ownerId: 'a'));
+      unlock();
+      user = 'b';
+      expect(await store.read(), isNull);
+      expect(dir.listSync(), isEmpty);
+    });
+  });
+
+  test('a form closed before its draft was read still discards it', () async {
+    await store.write(_draft());
+    final read = store.read();
+    final done = store.discard(null);
+    expect((await read)?.title, 'Leg day');
+    await done;
+    expect(dir.listSync(), isEmpty);
+  });
+
   test('bytes that are not text are cleared, not re-read forever', () async {
     final file = File('${dir.path}/draft.json')
       ..writeAsBytesSync([0x7b, 0xff, 0xfe, 0x7d]);

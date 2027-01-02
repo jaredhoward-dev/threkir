@@ -7,6 +7,7 @@
 /// partial with any distance or a minute of time is offered back
 /// instead of discarded.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:core_models/core_models.dart';
@@ -423,7 +424,7 @@ void main() {
     test('is saved, and the new one has a checkpoint of its own', () async {
       final store = await open();
       await store.saveInProgress(run('waiting', owner: 'a'));
-      store.setInProgressAside();
+      await store.setInProgressAside();
       await store.saveInProgress(run('new', owner: 'a', minutes: 1));
       await keepSetAsideRecordings(store);
 
@@ -438,7 +439,7 @@ void main() {
     test('is saved at the next launch when it could not be then', () async {
       var store = await open();
       await store.saveInProgress(run('waiting', owner: 'b'));
-      store.setInProgressAside();
+      await store.setInProgressAside();
       Process.runSync('chmod', ['500', dir.path]);
       await keepSetAsideRecordings(store);
       expect(store.setAsideRecordings, hasLength(1));
@@ -453,12 +454,51 @@ void main() {
       expect(store.runs.single.id, 'waiting');
     });
 
+    test('is not one the runner has just discarded', () async {
+      final store = await open();
+      await store.saveInProgress(run('discarded', owner: 'a'));
+      unawaited(store.clearInProgress());
+      await store.setInProgressAside();
+      await keepSetAsideRecordings(store);
+      expect(store.runs, isEmpty);
+      expect(store.setAsideRecordings, isEmpty);
+    });
+
+    test('is not a discarded one whose file could not be deleted', () async {
+      final store = await open();
+      await store.saveInProgress(run('discarded', owner: 'a'));
+      Process.runSync('chmod', ['500', dir.path]);
+      await store.clearInProgress();
+      Process.runSync('chmod', ['700', dir.path]);
+      expect(File('${dir.path}/in_progress.json').existsSync(), isTrue);
+      expect(await loadUnfinishedRecording(await open()), isNull);
+    });
+
+    test('is not a discarded one that could not be touched at all', () async {
+      final store = await open();
+      final file = File('${dir.path}/in_progress.json');
+      await store.saveInProgress(run('discarded', owner: 'a'));
+      Process.runSync('chmod', ['400', file.path]);
+      Process.runSync('chmod', ['500', dir.path]);
+      await store.clearInProgress();
+      Process.runSync('chmod', ['700', dir.path]);
+      Process.runSync('chmod', ['600', file.path]);
+      expect(file.lengthSync(), greaterThan(0));
+      await store.setInProgressAside();
+      await keepSetAsideRecordings(store);
+      expect(store.runs, isEmpty);
+      await store.saveInProgress(run('new', owner: 'a'));
+      await store.setInProgressAside();
+      await keepSetAsideRecordings(store);
+      expect(store.runs.single.id, 'new');
+    });
+
     test('does not write over a fuller copy already saved', () async {
       user = null;
       final store = await open();
       await store.save(run('waiting', minutes: 41));
       await store.saveInProgress(run('waiting'));
-      store.setInProgressAside();
+      await store.setInProgressAside();
       await keepSetAsideRecordings(store);
       expect(store.runs.single.duration, const Duration(minutes: 41));
     });
@@ -466,9 +506,9 @@ void main() {
     test('goes with its account when that is deleted', () async {
       final store = await open();
       await store.saveInProgress(run('hers', owner: 'b'));
-      store.setInProgressAside();
+      await store.setInProgressAside();
       await store.saveInProgress(run('mine', owner: 'a'));
-      store.setInProgressAside();
+      await store.setInProgressAside();
       await store.eraseOwner('a');
       expect(store.setAsideRecordings.map(checkpointOwner), ['b']);
     });
