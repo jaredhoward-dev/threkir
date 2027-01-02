@@ -109,9 +109,11 @@ export function policyNoticesStage() {
 	return {
 		id: 'policy-notices',
 		title: 'Policy change notices',
-		note: 'Read-only. sent_on is empty until every account has been dealt with; it is the day a notice_sent_on must carry.',
+		note: 'Read-only. sent_on is empty until every account has been dealt with; it is the day a notice_sent_on must carry. Accounts created from new_accounts_from are left out, and left_out counts them.',
 		sql:
 			"select n.key as notice, s.status ->> 'state' as state, s.status ->> 'sent_on' as sent_on,\n" +
+			"       s.status ->> 'new_accounts_from' as new_accounts_from, s.status ->> 'new_accounts_included' as new_accounts_included,\n" +
+			"       s.status -> 'counts' ->> 'left_out' as left_out,\n" +
 			"       s.status ->> 'accounts_left' as accounts_left, s.status ->> 'test_emails_sent' as test_emails_sent,\n" +
 			"       s.status -> 'counts' ->> 'in_app' as in_app, s.status -> 'counts' ->> 'emailed' as emailed,\n" +
 			"       s.status -> 'counts' ->> 'email_waiting' as email_waiting, s.status -> 'counts' ->> 'email_failed' as email_failed,\n" +

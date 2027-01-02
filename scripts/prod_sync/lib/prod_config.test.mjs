@@ -475,9 +475,18 @@ test('the policy notice drafts are outside the folder the sync runs, and ready t
 		[],
 	);
 	assert.match(body('policy_notice_connector_test.sql'), /private\.send_policy_notice_test\('connector_changes'\)/);
-	const signoff = /private\.start_policy_notice\('connector_changes', '([^']*)'\)/.exec(body('policy_notice_connector_start.sql'))?.[1];
+	const start = /private\.start_policy_notice\(\s*'connector_changes', '([^']*)', p_new_accounts_from => '(\d{4}-\d{2}-\d{2})'\)/.exec(body('policy_notice_connector_start.sql'));
+	const signoff = start?.[1];
 	assert.ok(signoff !== undefined);
 	// start_policy_notice's own pattern (migration 20280422120200): the draft
 	// copied without a real link is refused by the database.
 	assert.doesNotMatch(signoff, /^https:\/\/github\.com\/[^\s]+$/);
+
+	// An account a switch is already on for must not be told that nothing has
+	// started, and one that agreed to older wording must be told (§ 3757).
+	const { feature_flags: flags } = JSON.parse(fs.readFileSync(paths().config, 'utf8'));
+	const days = Object.values(flags).map((f) => f.new_accounts_from).filter(Boolean).sort();
+	const day = start?.[2] ?? '';
+	assert.ok(day >= CONNECTOR_WORDING_LIVE, `${day} leaves out accounts from before the wording was live`);
+	assert.ok(days.length === 0 || day === days[0], `the draft leaves out accounts from ${day}, the first switch is on from ${days[0]}`);
 });
