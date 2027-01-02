@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 import {
 	kindTakesSteps,
 	readWorkoutStructure,
+	resizedEasyRun,
 	shorterSession,
 	structureAfterTargetEdit,
 	unknownPaceWord,
 	workoutStructureError
 } from './workout_structure.ts';
-import { generatePlan } from './training.ts';
+import { generatePlan, type WorkoutStructure } from './training.ts';
 import { instantiateStarter, STARTER_PLANS } from './starter_plans.ts';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
@@ -235,4 +236,97 @@ rollback;
 `;
 	if (process.env.WORKOUT_STRUCTURE_WRITE) writeFileSync(SHORTER_PGTAP, expected);
 	assert.equal(readFileSync(SHORTER_PGTAP, 'utf-8'), expected);
+});
+
+interface EasyCase {
+	name: string;
+	structure: unknown;
+	full_m: number | null;
+	new_m: number;
+	pace_sec_per_km: number | null;
+	expect: WorkoutStructure | null;
+}
+const easyRuns = (
+	JSON.parse(readFileSync(join(REPO, 'fixtures/workout_structure_cases.json'), 'utf-8')) as {
+		easy_runs: EasyCase[];
+	}
+).easy_runs;
+const EASY_PGTAP = join(REPO, 'apps/backend/supabase/tests/workout_resized_easy_run_test.sql');
+
+test('resizedEasyRun gives every shared case its answer', () => {
+	assert.ok(easyRuns.length >= 35);
+	for (const c of easyRuns) {
+		assert.deepEqual(resizedEasyRun(c.structure, c.full_m, c.new_m, c.pace_sec_per_km), c.expect, c.name);
+	}
+});
+
+test('a resized run adds up to its new distance and is never a harder share than a fifth or its own', () => {
+	let kept = 0;
+	for (const warmup of [3000, 6300.5, 16093.44]) {
+		for (const count of [0, 2, 6, 10]) {
+			for (const finish of [0, 1609.34, 5000]) {
+				for (const cooldown of [0, 500, 4000]) {
+					const sum = (s: WorkoutStructure) => {
+						const r = s.repeats;
+						const extra = (r ? r.count * ((r.distance_m ?? 0) + (r.recovery_distance_m ?? 0)) : 0) + (s.steady?.distance_m ?? 0);
+						const total = (s.warmup?.distance_m ?? 0) + extra + (s.cooldown?.distance_m ?? 0);
+						return { extra, total: Math.round(total * 100) / 100 };
+					};
+					const run: WorkoutStructure = { warmup: { distance_m: warmup, pace: 'easy' } };
+					if (count) run.repeats = { count, distance_m: 100, recovery_distance_m: 100, recovery_pace: 'jog' };
+					if (finish) run.steady = { distance_m: finish, pace_sec_per_km: 290 };
+					if (cooldown) run.cooldown = { distance_m: cooldown, pace: 'easy' };
+					const was = sum(run);
+					for (let scale = 30; scale <= 130; scale += 5) {
+						const to = Math.round(was.total * scale) / 100;
+						const got = resizedEasyRun(run, was.total, to, 330);
+						if (!got) continue;
+						kept++;
+						assert.equal(workoutStructureError(got), null);
+						const now = sum(got);
+						assert.equal(now.total, to);
+						assert.ok(now.extra <= was.extra);
+						assert.ok(now.extra / to <= Math.max(was.extra / was.total, 0.2) + 1e-9);
+					}
+				}
+			}
+		}
+	}
+	assert.ok(kept > 1000);
+});
+
+test('the database suite for resized easy runs is this fixture', () => {
+	const json = (v: unknown) => (v == null ? 'null' : `${q(JSON.stringify(v))}`);
+	const rows = easyRuns
+		.map(
+			(c) =>
+				`  (${q(c.name)}, ${json(c.structure)}, ${c.full_m ?? 'null'}, ${c.new_m}, ${c.pace_sec_per_km ?? 'null'}, ${json(c.expect)})`
+		)
+		.join(',\n');
+	const expected = `-- GENERATED from fixtures/workout_structure_cases.json by
+-- apps/web/src/lib/training/workout_structure.test.ts — never hand-edit.
+-- Regenerate: cd apps/web && WORKOUT_STRUCTURE_WRITE=1 npx tsx --test src/lib/training/workout_structure.test.ts
+--
+-- private.resized_easy_run (migration 20280902100000, decisions § 3758) gives
+-- every case the answer the web and phone engines give.
+
+begin;
+select plan(${easyRuns.length + 1});
+
+create temp table wer_cases (
+  name text, steps jsonb, full_m numeric, new_m numeric, pace integer, want_steps jsonb);
+insert into wer_cases values
+${rows};
+
+select is(private.resized_easy_run(c.steps, c.full_m, c.new_m, c.pace), c.want_steps, c.name)
+from wer_cases c;
+select ok(
+  not has_function_privilege('authenticated', 'private.resized_easy_run(jsonb, numeric, numeric, integer)', 'execute'),
+  'a client cannot call it');
+
+select * from finish();
+rollback;
+`;
+	if (process.env.WORKOUT_STRUCTURE_WRITE) writeFileSync(EASY_PGTAP, expected);
+	assert.equal(readFileSync(EASY_PGTAP, 'utf-8'), expected);
 });
