@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_erasure_markers.dart';
 import 'gym_compose_draft.dart';
-import 'in_progress_recovery.dart' show keepPartialFor;
+import 'in_progress_recovery.dart'
+    show keepPartialFor, keepSetAsideRecordings;
 import 'last_browse_fix.dart';
 import 'local_crossings_store.dart';
 import 'local_run_store.dart';
@@ -92,6 +93,9 @@ Future<void> keepInProgressRecording(
   if (orphan != null) {
     final owner = recordingOwner(orphan) ?? departing;
     if (owner != null) await keepPartialFor(store, orphan, owner);
+  }
+  if (departing != null) {
+    await keepSetAsideRecordings(store, departing: departing);
   }
   if (recording) return;
   final partial = await store.loadInProgress();

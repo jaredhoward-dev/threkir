@@ -494,6 +494,37 @@ void main() {
       await drainAndUnmount(tester);
     });
 
+    testWidgets('a save that fails keeps the checkpoint past the summary',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.runStore.failSave = true;
+      await finishAndSettle(tester, () => find.text('Done').evaluate().isNotEmpty,
+          describe: 'the summary');
+      await tester.ensureVisible(find.text('Done'));
+      await tester.tap(find.text('Done'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('START'), findsOneWidget);
+      expect(s.runStore.clears, 0,
+          reason: 'the summary said to reopen the app to recover this run');
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a new start puts a waiting checkpoint out of its way',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await tester.runAsync(() => File('${runsDir.path}/in_progress.json')
+          .writeAsString('{"h":{"id":"waiting"},"w":[]}\n'));
+      await shareAndRecord(tester, s.api);
+      expect(File('${runsDir.path}/in_progress.json').existsSync(), isFalse);
+      expect(
+          runsDir
+              .listSync()
+              .where((f) => f.path.endsWith('_in_progress.json')),
+          hasLength(1));
+      await drainAndUnmount(tester);
+    });
+
     testWidgets('with nobody signed in, the summary says how to see it',
         (tester) async {
       final s = await pumpLiveRunScreen(tester);

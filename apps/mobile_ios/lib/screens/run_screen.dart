@@ -77,7 +77,11 @@ import '../hold_to_stop_hint.dart';
 import '../hr_prescription_gate.dart';
 import '../workout_target_label.dart';
 import '../in_progress_recovery.dart'
-    show finishedFromPartial, inProgressStats, keepPartialFor;
+    show
+        finishedFromPartial,
+        inProgressStats,
+        keepPartialFor,
+        keepSetAsideRecordings;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
 import '../local_route_store.dart';
@@ -973,7 +977,7 @@ class _RunScreenState extends State<RunScreen>
     if (question != null && question.isActive) {
       question.navigator?.removeRoute(question);
     }
-    _discard(keepCheckpoint: !_finishedRunSaved);
+    _discard();
   }
 
   /// The chip says positions are going out, so it follows what [_onSnapshot]
@@ -3323,6 +3327,10 @@ class _RunScreenState extends State<RunScreen>
       _startRequested = false;
       return;
     }
+    // Before anything of this recording can write over or clear it: a run
+    // whose save failed, or one left at the Resume question.
+    widget.runStore.setInProgressAside();
+    unawaited(keepSetAsideRecordings(widget.runStore));
     setState(() {
       _setScreenState(_ScreenState.countdown);
       _countdownValue = 3;
@@ -6397,6 +6405,11 @@ class _RunScreenState extends State<RunScreen>
   }
 
   void _discard({bool keepCheckpoint = false}) {
+    // The summary of a run that could not be saved says it is still to be
+    // recovered, and the checkpoint is the only copy left to recover.
+    if (_state == _ScreenState.finished && !_finishedRunSaved) {
+      keepCheckpoint = true;
+    }
     // A finished run has spent its workout; keeping the runner would write
     // its plan_workout_id and step results into the next run's metadata. A
     // false start (countdown cancel, mid-run discard) keeps the choice the

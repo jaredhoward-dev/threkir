@@ -7,7 +7,8 @@ import 'gym_discards_owed.dart';
 import 'local_food_store.dart';
 import 'local_gear_store.dart';
 import 'local_gym_store.dart';
-import 'local_run_store.dart' show checkpointOwner;
+import 'local_run_store.dart' 
+    show checkpointOwner, setAsideIn;
 import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 
@@ -276,6 +277,8 @@ class AccountErasureMarkers {
             File('${documents.path}/runs/in_progress_route.json'),
           ]);
         }
+        files.addAll(setAsideIn(Directory('${documents.path}/runs'))
+            .where((f) => checkpointOwner(f) == null));
       } catch (e) {
         debugPrint('Account erasure: checkpoint not read: $e');
         complete = false;

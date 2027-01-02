@@ -280,11 +280,12 @@ is not stored. Run detail reads it back on web (`/runs/[id]`) and on the phone
 
 ## Persistence and crash recovery
 
-`LocalRunStore` keeps three kinds of files in `runs/`:
+`LocalRunStore` keeps four kinds of recording files in `runs/`:
 
 - `<run-id>.json` — one per completed run
 - `in_progress.json` — at most one, rewritten every 10 seconds during a recording
 - `in_progress_route.json` — the line that run is following, written after its first checkpoint and again only if the route is changed
+- `<time>_in_progress.json` — an earlier run's checkpoint a new start moved aside, until it is saved (below)
 
 ### Heart rate and health-data consent
 
@@ -319,7 +320,11 @@ Each tick appends one line to `in_progress.json`: the run's header and the waypo
 - `_stop saves the run BEFORE clearing the in-progress recovery file`
 - `_stop does not gate the local save on \`mounted\``
 
-If the local save throws (disk full, isolate crash, plugin failure), `_stop` deliberately skips `clearInProgress` so the next launch promotes the partial via the crash-recovery path below — and skips the cloud push so a row whose authoritative copy isn't on disk doesn't diverge web from mobile.
+If the local save throws (disk full, isolate crash, plugin failure), `_stop` deliberately skips `clearInProgress` so the next launch promotes the partial via the crash-recovery path below — and skips the cloud push so a row whose authoritative copy isn't on disk doesn't diverge web from mobile. Closing that run's summary, by Done or any other way, leaves the checkpoint too (decisions § 3766).
+
+### A new start never costs a waiting run (decisions § 3766)
+
+A checkpoint can still be there when the runner taps Start: its save failed, or the Resume question was closed with the system back gesture. The recorder has one checkpoint file, so before the countdown `setInProgressAside` renames the waiting one, at once and without needing free space, and `keepSetAsideRecordings` saves it as a finished run of whoever started it. If that save fails the file stays, and the next launch or sign-out tries again before it looks for an unfinished run. A fuller copy already saved is never written over, and deleting an account removes its set-aside files with its checkpoint.
 
 ### Whose run it is (decisions § 3476)
 
