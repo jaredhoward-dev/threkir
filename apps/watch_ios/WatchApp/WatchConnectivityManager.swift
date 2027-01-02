@@ -242,8 +242,18 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
         sendRacePing(payload)
     }
 
+    /// The finisher time `finish` earns. The event is also kept with the
+    /// run's checkpoint, because `state` does not outlive the app.
+    static func report(_ finish: RaceFinish, in state: inout LiveRaceState) -> [String: Any]? {
+        guard let payload = state.finish(finish) else { return nil }
+        if let eventId = state.eventId(forRunId: finish.runId) {
+            CheckpointStore.stampRace(eventId: eventId, runId: finish.runId)
+        }
+        return payload
+    }
+
     private func reportRaceFinish(_ finish: RaceFinish) {
-        guard let payload = raceState.finish(finish) else { return }
+        guard let payload = Self.report(finish, in: &raceState) else { return }
         LiveRaceStore.clear()
         let published = raceState.race
         DispatchQueue.main.async { self.liveRace = published }
@@ -293,6 +303,24 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
         outstanding > 0 ? .pending : .idle
     }
 
+    /// Runs still on their way to the phone: those in the outbox and those it
+    /// gave up on that wait to be queued again. Counted by file name, one per
+    /// run. `finished` is the transfer a callback is reporting, left out
+    /// because the platform does not say whether its list still holds it.
+    static func waitingCount(outstanding: [URL], failed: [URL], finished: URL? = nil) -> Int {
+        var names = Set(outstanding.map(\.lastPathComponent))
+        if let finished { names.remove(finished.lastPathComponent) }
+        return names.union(failed.map(\.lastPathComponent)).count
+    }
+
+    private static func waitingCount(on session: WCSession, finished: URL? = nil) -> Int {
+        waitingCount(
+            outstanding: session.outstandingFileTransfers.map { $0.file.fileURL },
+            failed: FailedRunTransferStore.fileURLs(),
+            finished: finished
+        )
+    }
+
     /// Hand a finished run off to the phone. Returns `true` only when the file
     /// was handed to WCSession's outbox (queued for delivery); `false` when the
     /// session isn't activated yet and nothing was queued. A `false` MUST be
@@ -310,8 +338,7 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
             // already holds the transfer just handed to it, and a private
             // tally seeded at zero on every launch is what made the count a
             // claim about this app session rather than about the queue.
-            self.queuedCount = WCSession.default.outstandingFileTransfers.count
-                + FailedRunTransferStore.fileURLs().count
+            self.queuedCount = Self.waitingCount(on: WCSession.default)
             self.transferState = .pending
         }
         return true
@@ -321,11 +348,11 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         guard Self.canTransfer(activationState: activationState) else { return }
-        requeueFailedRuns(on: session)
-        let outstanding = session.outstandingFileTransfers.count
+        resendWaiting(on: session)
+        let waiting = Self.waitingCount(on: session)
         DispatchQueue.main.async {
-            self.queuedCount = outstanding
-            self.transferState = Self.stateOnActivation(outstanding: outstanding)
+            self.queuedCount = waiting
+            self.transferState = Self.stateOnActivation(outstanding: waiting)
         }
         // The settings the phone last wrote, which the platform retains for
         // us. Nothing calls `didReceiveApplicationContext` for a value that
@@ -334,60 +361,74 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
         // change on a charger is the value the runner replaced.
         let context = session.receivedApplicationContext
         if !context.isEmpty { receive(context) }
-        // A finisher time that ended up on disk because the session was not
-        // activated yet. Auxiliary, and kept out of the run outbox's own
-        // re-seed above: a race result that will not send must not cost the
-        // count of runs that are still waiting.
-        for payload in PendingRaceResultStore.drain() {
-            session.transferUserInfo(payload)
-        }
     }
 
-    /// A phone back in reach is when a run it could not take is worth
+    /// A phone back in reach is when what it could not take is worth
     /// offering again. Never from `didFinish` itself: a transfer that fails at
     /// once would then be queued and failed in a loop.
     func sessionReachabilityDidChange(_ session: WCSession) {
         guard session.isReachable,
               Self.canTransfer(activationState: session.activationState) else { return }
-        guard requeueFailedRuns(on: session) else { return }
-        let outstanding = session.outstandingFileTransfers.count
+        guard resendWaiting(on: session) else { return }
+        let waiting = Self.waitingCount(on: session)
         DispatchQueue.main.async {
-            self.queuedCount = outstanding
-            self.transferState = Self.stateOnActivation(outstanding: outstanding)
+            self.queuedCount = waiting
+            self.transferState = Self.stateOnActivation(outstanding: waiting)
         }
     }
 
     @discardableResult
-    private func requeueFailedRuns(on session: WCSession) -> Bool {
+    private func resendWaiting(on session: WCSession) -> Bool {
+        Self.resendWaiting(
+            queueRun: { session.transferFile($0, metadata: $1) },
+            queueRaceResult: { session.transferUserInfo($0) }
+        )
+    }
+
+    /// Everything on disk that the outbox would not take or gave up on: runs,
+    /// and finisher times, which also land there when a race ends before the
+    /// session has activated. True when a run was among them.
+    @discardableResult
+    static func resendWaiting(
+        defaults: UserDefaults = .standard,
+        directory: URL = RunPayloadStorage.directory,
+        queueRun: (URL, [String: Any]) -> Void,
+        queueRaceResult: ([String: Any]) -> Void
+    ) -> Bool {
         var requeued = false
-        FailedRunTransferStore.requeue { fileURL, metadata in
-            session.transferFile(fileURL, metadata: metadata)
+        FailedRunTransferStore.requeue(defaults: defaults, directory: directory) { fileURL, metadata in
+            queueRun(fileURL, metadata)
             requeued = true
+        }
+        for payload in PendingRaceResultStore.drain(defaults: defaults) {
+            queueRaceResult(payload)
         }
         return requeued
     }
 
     /// The only user info this watch sends is a finisher time, and one that
-    /// finishes with an error has left the outbox. It goes back to disk for
-    /// the next activation.
+    /// finishes with an error has left the outbox. It goes back to disk to be
+    /// sent again with the runs.
     func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
         guard error != nil, userInfoTransfer.userInfo["race_result_event_id"] != nil else { return }
         PendingRaceResultStore.append(userInfoTransfer.userInfo)
     }
 
     func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
-        let kept = error != nil && FailedRunTransferStore.keep(
-            fileURL: fileTransfer.file.fileURL,
-            metadata: fileTransfer.file.metadata
-        )
-        if error == nil {
+        if error != nil {
+            FailedRunTransferStore.keep(
+                fileURL: fileTransfer.file.fileURL,
+                metadata: fileTransfer.file.metadata
+            )
+        } else {
             // Only now is the run somewhere other than this watch. Deleting
             // the export any earlier — at reset(), say — would pull the file
             // out from under a transfer WCSession is still reading.
             try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
         }
+        let waiting = Self.waitingCount(on: session, finished: fileTransfer.file.fileURL)
         DispatchQueue.main.async {
-            if !kept, self.queuedCount > 0 { self.queuedCount -= 1 }
+            self.queuedCount = waiting
             if let error = error {
                 self.transferState = .failed(error.localizedDescription)
             } else if self.queuedCount == 0 {

@@ -297,6 +297,9 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         /// `runs.route_id`: the saved route the run followed. Nil on a free
         /// run. The phone checks it before it reaches the row.
         var routeId: String? = nil
+        /// `runs.event_id`, for a run saved from its checkpoint after a
+        /// relaunch; otherwise `WatchConnectivityManager` still knows it.
+        var raceEventId: String? = nil
     }
 
     /// A track point in the wire shape the phone, web and mobile clients
@@ -435,7 +438,11 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         state = .recovering
     }
 
+    /// Does nothing unless the app is idle with no run waiting to be saved:
+    /// starting deletes every other track file and takes the one checkpoint.
     func start() {
+        checkForPendingRecovery()
+        guard state == .idle else { return }
         let runId = UUID().uuidString.lowercased()
         currentRunId = runId
         trackPointCount = 0
@@ -1481,12 +1488,20 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             distanceSegments: segments > 0 ? segments : nil,
             trackComplete: (cp.trackComplete ?? false) && count > 0,
             workoutReview: cp.workoutReview,
-            routeId: cp.routeId
+            routeId: cp.routeId,
+            raceEventId: cp.raceEventId
         )
     }
 
-    /// The run is with the phone, or the runner threw it away.
+    /// The runner threw the waiting run away.
     func clearRecovery() {
+        CheckpointStore.clearStatic()
+    }
+
+    /// Run `id` has been handed over. Another run's checkpoint is left alone:
+    /// an upload can finish after the next run has started.
+    func clearRecovery(ofRun id: String) {
+        guard CheckpointStore.peekCheckpoint()?.id == id else { return }
         CheckpointStore.clearStatic()
     }
 

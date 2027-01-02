@@ -20,15 +20,15 @@ actor SupabaseService {
     // scheme's environment — the public local demo JWT, the same value
     // committed in `apps/mobile_ios/.env.local`. GoTrue rejects an empty
     // `apikey` with 401, so a build with no key fails loudly instead of
-    // silently pointing at a baked-in default. In production the paired iPhone
-    // overrides both via `applyCredentials(...)` from the WCSession handover.
-    private var baseURL = "http://127.0.0.1:24321"
-    private var anonKey = ""
+    // silently pointing at a baked-in default. A runner signed in on the watch
+    // replaces both through `applyCredentials(...)`.
+    private var baseURL = SupabaseService.seedEnvironment().baseURL
+    private var anonKey = SupabaseService.seedEnvironment().anonKey
 
-    init() {
+    private static func seedEnvironment() -> (baseURL: String, anonKey: String) {
         let env = ProcessInfo.processInfo.environment
-        if let url = env["SUPABASE_URL"], !url.isEmpty { baseURL = url }
-        if let key = env["SUPABASE_ANON_KEY"], !key.isEmpty { anonKey = key }
+        let url = env["SUPABASE_URL"].flatMap { $0.isEmpty ? nil : $0 }
+        return (url ?? "http://127.0.0.1:24321", env["SUPABASE_ANON_KEY"] ?? "")
     }
 
     private var accessToken: String?
@@ -36,12 +36,20 @@ actor SupabaseService {
 
     // MARK: - Credentials handoff
 
-    /// Apply credentials handed over from the paired iPhone via WCSession.
+    /// Upload as the runner signed in on this watch.
     func applyCredentials(accessToken: String, userId: String, baseURL: String, anonKey: String) {
         self.accessToken = accessToken
         self.userId = userId
         self.baseURL = baseURL
         self.anonKey = anonKey
+    }
+
+    /// Drop whoever uploaded last, and their project with them: the seed
+    /// sign-in belongs to the dev one.
+    func clearCredentials() {
+        accessToken = nil
+        userId = nil
+        (baseURL, anonKey) = Self.seedEnvironment()
     }
 
     // MARK: - Auth
@@ -68,10 +76,6 @@ actor SupabaseService {
         self.accessToken = authResponse.access_token
         self.userId = authResponse.user.id
         return authResponse.user.id
-    }
-
-    var isAuthenticated: Bool {
-        accessToken != nil
     }
 
     // MARK: - Sync Run
@@ -333,15 +337,23 @@ private func crc32(_ data: Data) -> UInt32 {
     return ~crc
 }
 
-/// Convenience for the DEBUG fallback: sign in with the seed user and sync
-/// the finished run directly to the local Supabase instance, bypassing the
-/// phone. Used when the watch simulator is running alone.
+/// Sync the finished run directly to Supabase, bypassing the phone: as the
+/// runner signed in on this watch, or as the seed user when nobody is. Used
+/// when the watch simulator is running alone.
 func syncRunDirectDebug(
     _ run: WorkoutManager.FinishedRun,
     trackJSONURL: URL,
     raceEventId: String? = nil
 ) async throws {
-    if await !SupabaseService.shared.isAuthenticated {
+    if let signedIn = try await WatchAuth.shared.directSyncSession() {
+        await SupabaseService.shared.applyCredentials(
+            accessToken: signedIn.session.accessToken,
+            userId: signedIn.session.userId,
+            baseURL: signedIn.environment.baseURL,
+            anonKey: signedIn.environment.anonKey
+        )
+    } else {
+        await SupabaseService.shared.clearCredentials()
         _ = try await SupabaseService.shared.signIn(email: "runner@test.com", password: "testtest")
     }
     try await SupabaseService.shared.syncRun(

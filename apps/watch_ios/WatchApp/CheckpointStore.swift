@@ -100,6 +100,10 @@ struct RunCheckpoint: Codable {
     // or discarded, never continued. Nil on a run in progress and from an
     // older build, which wrote no checkpoint at the stop.
     let finished: Bool?
+    // The event the run was a race in, set once its finisher time has been
+    // reported (`CheckpointStore.stampRace`). Nil on any other run and from an
+    // older build.
+    var raceEventId: String?
 
     init(
         id: String,
@@ -125,6 +129,7 @@ struct RunCheckpoint: Codable {
         workoutReview: WorkoutReview? = nil,
         routeId: String? = nil,
         finished: Bool? = nil,
+        raceEventId: String? = nil,
         version: Int = RunCheckpoint.currentVersion
     ) {
         self.version = version
@@ -151,6 +156,7 @@ struct RunCheckpoint: Codable {
         self.workoutReview = workoutReview
         self.routeId = routeId
         self.finished = finished
+        self.raceEventId = raceEventId
     }
 
     /// Every field is decoded with a fallback default rather than the
@@ -189,6 +195,7 @@ struct RunCheckpoint: Codable {
         workoutReview = try? c.decodeIfPresent(WorkoutReview.self, forKey: .workoutReview)
         routeId = try c.decodeIfPresent(String.self, forKey: .routeId)
         finished = try c.decodeIfPresent(Bool.self, forKey: .finished)
+        raceEventId = try c.decodeIfPresent(String.self, forKey: .raceEventId)
     }
 }
 
@@ -402,6 +409,15 @@ class CheckpointStore {
         guard let data = UserDefaults.standard.data(forKey: defaultsKey) else { return nil }
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(RunCheckpoint.self, from: data)
+    }
+
+    /// Keep the race a run belonged to with the run, so one saved after a
+    /// relaunch still links to its event.
+    static func stampRace(eventId: String, runId: String) {
+        guard var checkpoint = peekCheckpoint(), checkpoint.id == runId else { return }
+        checkpoint.raceEventId = eventId
+        guard let data = try? encoder.encode(checkpoint) else { return }
+        UserDefaults.standard.set(data, forKey: defaultsKey)
     }
 
     static func clearStatic() {

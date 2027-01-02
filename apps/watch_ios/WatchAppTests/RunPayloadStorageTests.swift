@@ -178,6 +178,39 @@ final class RunPayloadStorageTests: XCTestCase {
         }
     }
 
+    /// Both stores are sent from one place, which activation and a phone back
+    /// in reach share, so a finisher time does not wait for the next launch.
+    func testAFailedFinisherTimeIsSentAgainWithTheFailedRuns() throws {
+        let export = durable.appendingPathComponent("run-a.json")
+        write(export, "[]")
+        try withDefaults { defaults in
+            FailedRunTransferStore.keep(
+                fileURL: export, metadata: ["id": "run-a"], defaults: defaults, directory: durable
+            )
+            PendingRaceResultStore.append(["race_result_event_id": "event-1"], defaults: defaults)
+            var runs: [String] = []
+            var results: [String] = []
+            func resend() -> Bool {
+                WatchConnectivityManager.resendWaiting(
+                    defaults: defaults,
+                    directory: durable,
+                    queueRun: { url, _ in runs.append(url.lastPathComponent) },
+                    queueRaceResult: { results.append($0["race_result_event_id"] as? String ?? "") }
+                )
+            }
+            XCTAssertTrue(resend())
+            XCTAssertEqual(runs, ["run-a.json"])
+            XCTAssertEqual(results, ["event-1"])
+
+            XCTAssertFalse(resend(), "both are the outbox's now")
+            XCTAssertEqual(results.count, 1)
+
+            PendingRaceResultStore.append(["race_result_event_id": "event-2"], defaults: defaults)
+            XCTAssertFalse(resend(), "no run was waiting")
+            XCTAssertEqual(results, ["event-1", "event-2"], "and the finisher time goes all the same")
+        }
+    }
+
     func testTheSameRunFailingTwiceIsKeptOnce() throws {
         let export = durable.appendingPathComponent("run-a.json")
         write(export, "[]")
