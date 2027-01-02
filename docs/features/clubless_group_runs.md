@@ -2,7 +2,7 @@
 
 Issue #1623 (split from #1596), decisions § 2982. A runner posts a public recurring group run without creating a club, the way "Add a race" accepts an unverified listing. It is what fills Near you where no club is on Threkir yet. Linking a run to a park course is #1627.
 
-A run deleted or hidden while its page is open keeps its page, on web and phone: the page says it was deleted or can no longer be seen, holds what would write, and Retry or coming back brings it back if it can be read again. On web an open page asks every two minutes while its tab is visible ([decisions § 3768](../architecture/decisions.md)). Only a read that worked and found no run counts. That includes a blocked runner who has just dropped out, whose place is what kept the run readable ([decisions § 3480](../architecture/decisions.md)).
+A run deleted or hidden while its page is open keeps its page, on web and phone: the page says it was deleted or can no longer be seen, holds what would write, and Retry or coming back brings it back if it can be read again. An open page asks every two minutes: on web while its tab is visible ([decisions § 3768](../architecture/decisions.md)), on the phone while it is on top and the app is in front ([decisions § 3770](../architecture/decisions.md)). Only a read that worked and found no run counts. That includes a blocked runner who has just dropped out, whose place is what kept the run readable ([decisions § 3480](../architecture/decisions.md)).
 
 ## What the runner sees (owner, 2026-12-14: direction A plus a public-place tick)
 

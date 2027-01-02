@@ -14,6 +14,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show IdentityAvatar;
 
+import '../lib/race_results_poll.dart';
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart' show formatDistanceForPref;
@@ -88,8 +89,12 @@ class _Social extends SocialService {
   bool? there = true;
 
   @override
-  Future<bool> canReadEvent(String eventId) async =>
-      there ?? (throw StateError('event unreadable'));
+  Future<bool> canReadEvent(String eventId) async {
+    looks++;
+    return there ?? (throw StateError('event unreadable'));
+  }
+
+  int looks = 0;
 
   Object? deleteError;
 
@@ -1218,6 +1223,45 @@ void main() {
       await comeBack();
       expect(gone, findsNothing);
       expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
+    });
+
+    testWidgets('a run nobody touches is asked for while it is on top',
+        (tester) async {
+      RaceResultsPoll.clock = tester.binding.clock.now;
+      addTearDown(() => RaceResultsPoll.clock = DateTime.now);
+      final social = _Social(
+        viewer: 'stranger-1',
+        ref: (slug: 'host-0123456789ab', kind: 'host', name: 'Sam'),
+        event: _run(),
+        point: (lat: 37.55, lng: -77.45),
+      );
+      await tester
+          .pumpWidget(_app(GroupRunScreen(social: social, eventId: 'e1')));
+      await tester.pumpAndSettle();
+      final gone = find.byKey(const ValueKey('group-run-gone'));
+      expect(social.looks, 0);
+
+      social.there = null;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(minutes: 1));
+      }
+      expect(social.looks, inInclusiveRange(5, 8));
+      expect(gone, findsNothing);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const SizedBox())));
+      await tester.pumpAndSettle();
+      final asked = social.looks;
+      await tester.pump(const Duration(minutes: 30));
+      expect(social.looks, asked);
+
+      social.there = false;
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(social.looks, asked + 1);
+      expect(gone, findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-meet-label')), findsOneWidget);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {
