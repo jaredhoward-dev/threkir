@@ -118,6 +118,14 @@ class ParkCourseBridgeTest {
         }
     }
 
+    @Test
+    fun `a push names the account it is for, or nobody`() {
+        fun owner(id: String?) = ParkCourseBridge.parseParkCoursesPush(1, "[]", 1L, ownerUserId = id)!!.ownerUserId
+        assertEquals("user-a", owner("user-a"))
+        assertNull(owner(""))
+        assertNull(owner(null))
+    }
+
     /// The phone's master voice switch (decisions § 2656): the push carries
     /// it under the fixture's `master_voice.key`, independent of the park
     /// course switch, and the watch prefers it to its universal-bag read.

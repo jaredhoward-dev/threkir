@@ -218,8 +218,13 @@ class WatchParkCourses {
   String? _lastPushed;
   bool? _lastVoice;
   bool? _lastMasterVoice;
+  String? _lastOwner;
 
   Preferences? _preferences;
+
+  /// The signed-in account. Every push names it, and the watch lists the
+  /// courses only for that account (decisions § 3759).
+  String? Function()? currentUserIdProvider;
 
   /// The last operation asked for; the next one starts when it settles.
   Future<void> _tail = Future<void>.value();
@@ -242,11 +247,14 @@ class WatchParkCourses {
     _lastPushed = null;
     _lastVoice = null;
     _lastMasterVoice = null;
+    _lastOwner = null;
+    currentUserIdProvider = null;
     _tail = Future<void>.value();
   }
 
   /// State the stored list to the Wear OS watch, and follow [preferences]'s
-  /// park course voice switch from now on. Called once at startup.
+  /// park course voice switch from now on. Called at startup, and again at a
+  /// sign-in so the list names the account that has arrived.
   Future<void> attach({Preferences? preferences}) {
     if (preferences != null && !identical(preferences, _preferences)) {
       _preferences?.removeListener(_onPreferences);
@@ -256,6 +264,7 @@ class WatchParkCourses {
       _lastPushed = null;
       _lastVoice = null;
       _lastMasterVoice = null;
+      _lastOwner = null;
       await _publishWear(await _load());
     });
   }
@@ -461,9 +470,12 @@ class WatchParkCourses {
     final json = jsonEncode(list);
     final voice = _voice;
     final master = _masterVoice;
+    final viewerId = currentUserIdProvider?.call();
+    final owner = viewerId == null || viewerId.isEmpty ? null : viewerId;
     if (json == _lastPushed &&
         voice == _lastVoice &&
-        master == _lastMasterVoice) {
+        master == _lastMasterVoice &&
+        owner == _lastOwner) {
       return;
     }
     try {
@@ -472,10 +484,12 @@ class WatchParkCourses {
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
         'park_course_voice': ?voice,
         'voice_feedback_enabled': ?master,
+        'user_id': ?owner,
       });
       _lastPushed = json;
       _lastVoice = voice;
       _lastMasterVoice = master;
+      _lastOwner = owner;
     } on MissingPluginException catch (e) {
       debugPrint('wear park courses push has no native side: $e');
     } on PlatformException catch (e) {

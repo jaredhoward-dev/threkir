@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /// One `event_results` row the watch owes the server. Persisted, because the
 /// moment it is produced — the finish line — is the moment a watch is least
@@ -156,7 +159,8 @@ internal fun KeptRaceStart.toStart(): RaceFinish.Start? {
 /// entry, keyed to its recording: [runId] is the recording, [eventId] /
 /// [instanceStart] the race, [undoneFinishMs] the finish taken back on the
 /// device clock and [start] the committed start it was measured from (null for
-/// the Start press).
+/// the Start press). [userId] is the account whose run it is, null from a build
+/// that did not keep it.
 @Serializable
 data class UndoneRaceFinish(
     val runId: String,
@@ -164,6 +168,7 @@ data class UndoneRaceFinish(
     val instanceStart: String,
     val undoneFinishMs: Long,
     val start: KeptRaceStart? = null,
+    val userId: String? = null,
 )
 
 /// What an undo keeps, or null when there is no race, recording or finish to
@@ -173,21 +178,30 @@ internal fun undoneRaceFinishEntry(
     runId: String?,
     undoneFinishMs: Long?,
     start: RaceFinish.Start?,
+    userId: String? = null,
 ): UndoneRaceFinish? {
     val r = race ?: return null
     val id = runId ?: return null
     val at = undoneFinishMs ?: return null
-    return UndoneRaceFinish(id, r.eventId, r.instanceStart, at, start?.let(::keptRaceStart))
+    return UndoneRaceFinish(id, r.eventId, r.instanceStart, at, start?.let(::keptRaceStart), userId)
 }
 
 /// The kept undo if it belongs to the recording [runId], else null.
 internal fun undoneFinishFor(entry: UndoneRaceFinish?, runId: String?): UndoneRaceFinish? =
     entry?.takeIf { runId != null && it.runId == runId }
 
-/// Whether a poll that found [active] while no recording is bound leaves the
-/// kept undo standing: only while it still finds that undo's race.
-internal fun undoneFinishOutlivesPoll(entry: UndoneRaceFinish?, active: ActiveRaceState?): Boolean =
-    entry != null && active != null && active.eventId == entry.eventId && active.instanceStart == entry.instanceStart
+/// Whether a poll by [account] that found [active] while no recording is bound
+/// leaves the kept undo standing: only while it still finds that undo's race.
+/// Another account's undo always stands: this poll never asked about its race.
+internal fun undoneFinishOutlivesPoll(
+    entry: UndoneRaceFinish?,
+    active: ActiveRaceState?,
+    account: String?,
+): Boolean {
+    val e = entry ?: return false
+    if (staysThroughSignOut(e.userId, account)) return true
+    return active != null && active.eventId == e.eventId && active.instanceStart == e.instanceStart
+}
 
 /// The race a restarted recording binds to: [active], and for the race its
 /// undone finish was on, a self-timed window's attempt armed again, since this
@@ -472,9 +486,9 @@ class RaceResultStore internal constructor(
     }
 
     /// Sign-out of [leavingUserId]: its queued results and withdrawn finishes,
-    /// and whatever can be read again (the cached course and race, the undone
-    /// finish, the clock offset). A result another account owes stays, and is
-    /// only ever sent under that account (`RaceResultOutbox.replay`).
+    /// its cached course and race, its undone finish, and the clock offset.
+    /// What names another account stays: a result it owes is only ever sent
+    /// under it (`RaceResultOutbox.replay`), and its run may still be recording.
     suspend fun clearFor(leavingUserId: String?) {
         dataStore.edit { prefs ->
             val results = decodeOrEmpty(prefs[KEY_PENDING], warn).filter { it.userId != leavingUserId }
@@ -489,12 +503,20 @@ class RaceResultStore internal constructor(
             } else {
                 prefs[KEY_VOIDS] = pendingJson.encodeToString(voidSerializer, voids)
             }
-            prefs.remove(KEY_COURSE)
-            prefs.remove(KEY_ACTIVE)
+            for (key in listOf(KEY_COURSE, KEY_ACTIVE, KEY_UNDONE)) {
+                if (!staysThroughSignOut(ownerOf(prefs[key]), leavingUserId)) prefs.remove(key)
+            }
             prefs.remove(KEY_CLOCK)
-            prefs.remove(KEY_UNDONE)
         }
     }
+}
+
+/// The account a kept entry names, or null for one that names none or cannot
+/// be read.
+private fun ownerOf(raw: String?): String? = raw?.let {
+    runCatching {
+        pendingJson.parseToJsonElement(it).jsonObject["userId"]?.jsonPrimitive?.contentOrNull
+    }.getOrNull()
 }
 
 private fun decodeVoids(raw: String?, warn: (String, Throwable) -> Unit): List<PendingRaceVoid> {

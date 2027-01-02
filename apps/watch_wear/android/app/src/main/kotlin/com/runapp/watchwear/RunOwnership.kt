@@ -65,6 +65,17 @@ internal class AccountEpoch {
     }
 }
 
+/// Whether something the phone sent, or the watch kept, is [account]'s to see.
+/// A value that names no account is nobody's: it is fetched again, never
+/// guessed at.
+internal fun ownedBy(ownerUserId: String?, account: String?): Boolean =
+    ownerUserId != null && ownerUserId == account
+
+/// Whether a kept value outlives the sign-out of [leavingUserId]: only one that
+/// names another account.
+internal fun staysThroughSignOut(ownerUserId: String?, leavingUserId: String?): Boolean =
+    ownerUserId != null && ownerUserId != leavingUserId
+
 /// The screen once another account has replaced the one it was showing. A run
 /// being recorded stays on it, with its route.
 internal fun UiState.forNextAccount(): UiState {
@@ -89,5 +100,13 @@ internal fun UiState.forNextAccount(): UiState {
         voiceFeedbackVerbosity = fresh.voiceFeedbackVerbosity,
         workoutStepCuesEnabled = fresh.workoutStepCuesEnabled,
         parkCourseCuesEnabled = fresh.parkCourseCuesEnabled,
+        phoneParkCourseVoice = null,
+        phoneVoiceFeedbackEnabled = null,
+        todaysWorkout = null,
+        followWorkout = fresh.followWorkout,
+        courses = emptyList(),
+        targetPaceSecPerKm = if (recording) targetPaceSecPerKm else null,
+        activityType = if (recording) activityType else fresh.activityType,
+        preferredUnit = if (recording) preferredUnit else fresh.preferredUnit,
     )
 }

@@ -82,6 +82,6 @@ class TodayGlanceWiringTest {
         val remember = Regex("""private suspend fun rememberLastRun\([\s\S]*?\n    \}""").find(viewModel)?.value
             ?: error("no rememberLastRun in RunViewModel")
         assertTrue(remember.contains("planWorkoutId = m.workoutReview?.planWorkoutId"))
-        assertTrue(remember.contains("ActiveRunTileService.requestUpdate("))
+        assertTrue(remember.contains("requestGlanceUpdates()"))
     }
 }

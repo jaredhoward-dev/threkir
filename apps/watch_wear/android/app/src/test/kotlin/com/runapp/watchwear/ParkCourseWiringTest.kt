@@ -110,14 +110,14 @@ class ParkCourseWiringTest {
         assertTrue(settings.contains("parkCourseCuesEnabled = settings.parkCourseCuesEnabled"))
         // The phone's own switch, carried by the `/park_courses` push, wins
         // over the universal bag at the start (decisions § 2652).
-        assertTrue(body(vm, "private fun applyParkCourses(").contains("phoneParkCourseVoice = push.parkCourseVoice"))
+        assertTrue(body(vm, "private fun refreshParkCourses(").contains("phoneParkCourseVoice = push?.parkCourseVoice"))
         val start = body(vm, "fun start(")
         assertTrue(start.contains("parkCourseCuesEnabled = parkCourseCuesEnabled("))
         assertTrue(start.contains("phoneVoice = _state.value.phoneParkCourseVoice"))
         assertTrue(start.contains("universal = _state.value.parkCourseCuesEnabled"))
         // The phone's master switch rides the same push and wins over the
         // universal `voice_feedback_enabled` at the start (decisions § 2656).
-        assertTrue(body(vm, "private fun applyParkCourses(").contains("phoneVoiceFeedbackEnabled = push.voiceFeedbackEnabled"))
+        assertTrue(body(vm, "private fun refreshParkCourses(").contains("phoneVoiceFeedbackEnabled = push?.voiceFeedbackEnabled"))
         assertTrue(start.contains("voiceFeedbackEnabled = masterVoiceEnabled("))
         assertTrue(start.contains("phoneVoice = _state.value.phoneVoiceFeedbackEnabled"))
         assertTrue(start.contains("universal = _state.value.voiceFeedbackEnabled"))

@@ -252,8 +252,8 @@ Nothing one account does may erase, show or overwrite what another is owed. A
 crashed run is offered only to its own account (`crashedRunFate`); under another
 it is queued for its owner with no prompt, and if that fails or the next account
 starts a run first, `CheckpointStore.save` parks it beside the new checkpoint. A
-sign-out drops only the leaving account's checkpoint and race results
-(`clearFor`). On a switch the old account's routes, map tiles, last run and
+sign-out drops only the leaving account's checkpoint, race results, cached race
+and undone finish (`clearFor`). On a switch the old account's routes, map tiles, last run and
 settings are wiped as at sign-out (`forNextAccount`), and a run keeps the race of
 the account it started under.
 
@@ -262,6 +262,17 @@ field or a store for one account takes `accountEpoch.mark()` before it asks and
 drops the answer when `isLate`, or uses `accountEpoch.answer { }`. A late
 settings read would otherwise give the next account the last one's public
 default.
+
+**What the phone sends names its account.** `/todays_workout` (`user_id` inside
+the JSON), `/saved_routes` and `/park_courses` (a `user_id` key) each stay in the
+Data Layer after a sign-out or a switch, so the watch reads them through
+`ownedBy(ownerUserId, sessionUserId)`: another account's push is neither shown
+nor started, and one with no account is nobody's. `applySession` reads all three
+again, since a push can land before the session it belongs to. The tile and the
+complication apply the same rule with the account in `SessionStore`, and a run
+finished after its account left does not become the face's last run. Anything new
+the phone sends, or the watch keeps about a person, needs the same owner
+(decisions § 3759).
 
 **At-rest / cloud backup.** The manifest sets `android:allowBackup="false"`,
 so none of the on-device data (the queued-run track files, the DataStore
@@ -891,7 +902,7 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   `/saved_routes` on the Wearable Data Layer whenever the phone's
   `LocalRouteStore` changes. `RunViewModel.observeRoutesBridge()`
   overwrites the watch's DataStore cache + live picker on every
-  push — run-start works without watch connectivity as long as the
+  push for the signed-in account — run-start works without watch connectivity as long as the
   phone has wifi/LTE. The phone fits the push to 80,000 bytes
   (`fitRoutesForWatch`): a line is thinned to at most 512 points, fewer
   when the list is long, both ends kept, so the lines here may be coarser
