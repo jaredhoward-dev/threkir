@@ -23,8 +23,7 @@ test.describe('the setup card on a phone', () => {
 				);
 				for (const width of [320, 390, 412]) {
 					await page.setViewportSize({ width, height: 800 });
-					await openAtTextSize(page, '/settings/licenses', text);
-					await expect(page.locator('.finish-setup')).toBeVisible({ timeout: 15_000 });
+					await openAtTextSize(page, '/settings/licenses', text, '.finish-setup');
 					await expectNoSidewaysScroll(page, `${locale}, ${width} px, ${text} px text`);
 				}
 			});

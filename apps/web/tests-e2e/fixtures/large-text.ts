@@ -1,15 +1,18 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { pageSettled } from './settled';
 
 /**
- * Open a route with the browser's own text size set, once its reads have
- * landed. The size is set where a reader sets it, in the browser: a font size
- * put on <html> scales the rems but not the media query the shell answers with.
+ * Open a route with the browser's own text size set, once `shows` is drawn and
+ * the page has settled (`pageSettled` says what to pass). The size is set where
+ * a reader sets it, in the browser: a font size put on <html> scales the rems
+ * but not the media query the shell answers with.
  */
-export async function openAtTextSize(page: Page, route: string, px: number) {
+export async function openAtTextSize(page: Page, route: string, px: number, shows: string | Locator) {
 	const client = await page.context().newCDPSession(page);
 	await client.send('Page.setFontSizes', { fontSizes: { standard: px } });
 	await page.goto(route);
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page, shows, `${route} at ${px} px text`);
 	const root = await page.evaluate(() =>
 		parseFloat(getComputedStyle(document.documentElement).fontSize)
 	);

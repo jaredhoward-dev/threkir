@@ -11,9 +11,8 @@ test.use({ storageState: USER_B.storageStatePath, viewport: { width: 390, height
 
 for (const px of [16, 24, 32]) {
 	test(`a message can be typed in on a phone at ${px} px text`, async ({ page }) => {
-		await openAtTextSize(page, `/messages/${USER_A.id}`, px);
 		const box = page.locator('.composer textarea');
-		await expect(box).toBeVisible({ timeout: 15_000 });
+		await openAtTextSize(page, `/messages/${USER_A.id}`, px, box);
 		expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(8 * px);
 		const send = (await page.locator('.composer .btn-primary').boundingBox())!;
 		expect(send.x + send.width).toBeLessThanOrEqual(390);

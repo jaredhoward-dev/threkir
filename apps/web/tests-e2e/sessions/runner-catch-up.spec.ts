@@ -185,7 +185,7 @@ test.describe('/sessions/[id] — catch up, and stop for now', () => {
 	}) => {
 		const planId = await seedPlan(PIGEON, FROG);
 		await page.setViewportSize({ width: 320, height: 640 });
-		await openAtTextSize(page, `/sessions/${planId}`, 32);
+		await openAtTextSize(page, `/sessions/${planId}`, 32, page.getByTestId('session-start'));
 		const runner = await start(page);
 		const skipAll = async () => {
 			for (let i = 0; i < 3; i++) await pressSkip(runner);
@@ -302,7 +302,7 @@ test.describe('/sessions/[id] — catch up, and stop for now', () => {
 	test('the summary and the choice fit a 320 px screen at twice the text size', async ({ page }) => {
 		const planId = await seedPlan(PIGEON, FROG);
 		await page.setViewportSize({ width: 320, height: 640 });
-		await openAtTextSize(page, `/sessions/${planId}`, 32);
+		await openAtTextSize(page, `/sessions/${planId}`, 32, page.getByTestId('session-start'));
 		const runner = await start(page);
 		await pressDone(runner);
 		await runner.getByTestId('session-abandon').click();

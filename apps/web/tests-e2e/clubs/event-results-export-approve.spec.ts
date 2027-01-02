@@ -184,9 +184,8 @@ test.describe('/clubs/[slug]/events/[id] — bib-only approval', () => {
 			for (const width of [320, 360, 390]) {
 				const at = `${width} px at ${px} px text`;
 				await page.setViewportSize({ width, height: 800 });
-				await openAtTextSize(page, `/clubs/richmond-run-club/events/${eventId}`, px);
 				const row = page.locator('li.result', { hasText: name });
-				await expect(row, at).toBeVisible({ timeout: 10_000 });
+				await openAtTextSize(page, `/clubs/richmond-run-club/events/${eventId}`, px, row);
 				const { cut, over } = await row.evaluate((li) => {
 					const edge = li.getBoundingClientRect();
 					const parts = [...li.querySelectorAll('strong, .pending-tag, .time, .dist, button')].map((el) => {

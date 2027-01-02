@@ -113,8 +113,7 @@ for (const size of SIZES) {
 			try {
 				await acceptCookieConsent(ctx);
 				const page = await ctx.newPage();
-				await openAtTextSize(page, route, size.px);
-				await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 15_000 });
+				await openAtTextSize(page, route, size.px, page.getByTestId(testId));
 				const { wide, cut } = await itemsWiderThanScreen(page);
 				expect(wide, `${who === coach ? 'coach' : 'athlete'} ${route}:\n${wide.join('\n')}`).toEqual([]);
 				const words = cut.filter((line) => line.includes('"') && !line.includes('.visually-hidden'));
@@ -172,7 +171,7 @@ for (const size of [{ name: '100 % on 320 px', width: 320, height: 640, px: 16 }
 				await acceptCookieConsent(ctx);
 				await setStorageOnLoad(ctx, { local: { locale } });
 				const page = await ctx.newPage();
-				await openAtTextSize(page, `/plans/${planId}`, size.px);
+				await openAtTextSize(page, `/plans/${planId}`, size.px, '.calendar-section');
 				await expect(page.locator('html')).toHaveAttribute('lang', locale);
 				const cal = page.locator('.cal');
 				if (!(await cal.isVisible())) await page.locator('.calendar-section summary').click();

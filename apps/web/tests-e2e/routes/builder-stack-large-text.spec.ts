@@ -35,7 +35,7 @@ test.describe('/routes/new: the map buttons and the place search', () => {
 
 			test(`${what}: every map button is on the map, clear of the search`, async ({ page }) => {
 				await page.setViewportSize({ width, height });
-				await openAtTextSize(page, '/routes/new', px);
+				await openAtTextSize(page, '/routes/new', px, '.map-wrapper .maplibregl-canvas');
 				await expect(page.getByTestId('route-builder-zoom-in')).toBeAttached({ timeout: 10_000 });
 				await expectStackOnVisibleMap(page, STACK, what);
 			});

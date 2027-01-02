@@ -57,7 +57,7 @@ test.describe('/clubs/[slug] Templates tab on a phone', () => {
 			await acceptCookieConsent(context);
 			for (const width of [320, 390]) {
 				await page.setViewportSize({ width, height: 844 });
-				await openAtTextSize(page, '/clubs/richmond-run-club', px);
+				await openAtTextSize(page, '/clubs/richmond-run-club', px, page.getByTestId('club-invite-card'));
 				await page.getByRole('tab', { name: /^Templates/ }).click();
 				await expect(page.locator('.template-row', { hasText: named })).toBeVisible({ timeout: 10_000 });
 				const faults = await page.locator('.template-row').evaluateAll((rows) =>
