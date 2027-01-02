@@ -736,7 +736,7 @@
 		if (plan && isOwner && missedPromptOpen) {
 			openPreviewLink(() => {
 				if (!missedPromptOpen) return;
-				const p = missedPromptFromRows(weeks, workouts, today);
+				const p = missedPromptFromRows(weeks, workouts, today, undefined, stretchedIds);
 				if (p) void chooseMakeUp(p);
 				else showToast(m('missedPrompt.nothingToMakeUp'));
 			});
@@ -1029,7 +1029,7 @@
 		const input = buildReplanInput();
 		const changes = preferVolumeAnchor(
 			volumeAnchor(input),
-			replanRemaining({ weeks: input, today }).changes
+			replanRemaining({ weeks: input, today, stretchedIds }).changes
 		);
 		if (changes.length === 0) {
 			showToast(m('planDetail.replanOnTrack'));
@@ -1062,7 +1062,8 @@
 		const r = adaptiveReplanRemaining({
 			weeks: input,
 			today,
-			fitness: adaptiveFitnessInput()
+			fitness: adaptiveFitnessInput(),
+			stretchedIds
 		});
 		const reason = r.reason;
 		if (reason === 'deload_fatigue') {
@@ -1125,10 +1126,11 @@
 	async function applyReplan(): Promise<void> {
 		if (!plan || !replanPreview || bulkBusy) return;
 		bulkBusy = true;
-		const answers = makeUpAnswers;
+		const fromPrompt = makeUpAnswers != null;
+		const answers = makeUpAnswers ?? replanPreview.flatMap((c) => c.makesUp ?? []);
 		try {
 			const changes = replanPreview.map((c) => ({ id: c.workoutId, target_distance_m: c.toMetres }));
-			if (answers) await answerMissedWorkouts(plan.id, answers, changes);
+			if (answers.length > 0) await answerMissedWorkouts(plan.id, answers, changes);
 			else await applyWorkoutAdjustments(plan.id, changes);
 			showToast(m('planDetail.replanApplied', { n: replanPreview.length }));
 			replanPreview = null;
@@ -1137,7 +1139,7 @@
 			await load({ inPlace: true });
 		} catch (e) {
 			showToast(
-				answers
+				fromPrompt
 					? m('missedPrompt.saveFailed', { error: errorCopy(e, m, 'missedPrompt.saveFailed') })
 					: m('planDetail.bulkFailed', { error: errorCopy(e, m, 'planDetail.bulkFailed') }),
 				'error'
@@ -1572,6 +1574,9 @@
 	/// Misses "Let it go" answered since the rows were read: with the rows'
 	/// own `missed_ack_at`, what the engine must start nothing for.
 	let letGoIds = $state<string[]>([]);
+	/// The long runs the plan's own adjustments made longer and nobody put back:
+	/// no re-plan offers to stretch one again.
+	let stretchedIds = $state<string[]>([]);
 	let planAdjustAnswered = $derived([...new Set([...answeredWorkoutIds(workouts), ...letGoIds])]);
 
 	/// A link that opens a re-plan preview (`?makeup=1`, `?review=`) yields to
@@ -2210,6 +2215,7 @@
 					{weeks}
 					{workouts}
 					{today}
+					{stretchedIds}
 					onmakeup={chooseMakeUp}
 					onletgo={(workoutId) => (letGoIds = [...letGoIds, workoutId])}
 				/>
@@ -2227,6 +2233,7 @@
 			pauseIfSpent={planAdjustPauseIfSpent}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}
+			onstretched={(ids) => (stretchedIds = ids)}
 			coachId={isOwner ? plan.assigned_by_coach_id : null}
 		/>
 

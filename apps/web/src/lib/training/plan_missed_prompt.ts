@@ -74,6 +74,8 @@ export function missedWorkoutPrompt(input: {
 	/// The runner's local today (YYYY-MM-DD).
 	today: string;
 	windowDays?: number;
+	/// The long runs already stretched for a miss (`replanRemaining`).
+	stretchedIds?: readonly string[];
 }): MissedPrompt | null {
 	const { today } = input;
 	const windowStart = isoMinusDays(today, input.windowDays ?? MISSED_PROMPT_WINDOW_DAYS);
@@ -96,13 +98,11 @@ export function missedWorkoutPrompt(input: {
 	}
 	if (pick === null) return null;
 
-	const adviceFor = (kind: string, idx: number) =>
-		missedWorkoutAdvice({
-			kind,
-			isTaper: TAPER_PHASES.has(weeks[idx].phase),
-			recoveryWeekImminent: recoveryWeekImminent(replanWeeks, idx)
-		});
-	const advice = adviceFor(pick.wo.kind, pick.idx);
+	const advice = missedWorkoutAdvice({
+		kind: pick.wo.kind,
+		isTaper: TAPER_PHASES.has(weeks[pick.idx].phase),
+		recoveryWeekImminent: recoveryWeekImminent(replanWeeks, pick.idx)
+	});
 	const result: MissedPrompt = {
 		workoutId: pick.wo.id,
 		scheduledDate: pick.wo.scheduledDate,
@@ -128,17 +128,9 @@ export function missedWorkoutPrompt(input: {
 				isPast: wo.scheduledDate < today
 			}))
 		})),
-		today
+		today,
+		stretchedIds: input.stretchedIds
 	});
 	const makeUp = changes.find((c) => c.reason === 'make_up_long') ?? null;
-	if (makeUp === null) return result;
-
-	const answers: string[] = [];
-	for (let i = 0; i < weeks.length; i++) {
-		for (const wo of weeks[i].workouts) {
-			if (wo.kind !== 'long' || wo.answered || !missed(wo, today)) continue;
-			if (adviceFor('long', i).recommendation === 'make_up') answers.push(wo.id);
-		}
-	}
-	return { ...result, makeUp, makeUpAnswers: answers };
+	return makeUp === null ? result : { ...result, makeUp, makeUpAnswers: makeUp.makesUp ?? [] };
 }

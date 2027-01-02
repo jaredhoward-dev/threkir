@@ -101,6 +101,9 @@ export interface AutoAdjustInput {
 	/// The missed workouts the runner already answered through the missed
 	/// workout prompt ("Let it go" or "Make it up"). They start nothing.
 	answeredIds?: readonly string[];
+	/// The long runs an adjustment of this plan already stretched, reverted or
+	/// not (`stretchedLongIds`). None is stretched again.
+	stretchedIds?: readonly string[];
 	/// The workouts already eased for this pause (`plan_return_state`). They
 	/// are not eased again: whoever changed one since owns it.
 	easedIds?: readonly string[];
@@ -144,6 +147,7 @@ interface Frame {
 	pause: { fromIso: string; untilIso: string; days: number } | null;
 	handled: ReadonlySet<string>;
 	answered: ReadonlySet<string>;
+	stretched: ReadonlySet<string>;
 	eased: ReadonlySet<string>;
 	structures: Readonly<Record<string, unknown>>;
 	/// The past days a plan workout was done on.
@@ -362,29 +366,34 @@ function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 			lastLongDone = wo.scheduledDate;
 		}
 	}
+	let latest = '';
+	let latestMakesUp = false;
 	let missed: ReplanWorkout | null = null;
-	let missedWeek = 0;
-	let makeUp = false;
+	let key = '';
 	for (let i = 0; i < f.weeks.length; i++) {
 		const week = f.weeks[i];
 		if (week.weekIndex < cur.weekIndex - 1) continue;
 		for (const wo of week.workouts) {
 			if (wo.kind !== 'long' || !isMissed(f, wo) || inMissedDays(f, wo)) continue;
 			if (wo.scheduledDate < lastLongDone) continue;
-			if (missed !== null && wo.scheduledDate <= missed.scheduledDate) continue;
-			missed = wo;
-			missedWeek = week.weekIndex;
-			makeUp =
+			const makesUp =
 				missedWorkoutAdvice({
 					kind: 'long',
 					isTaper: isTaper(week),
 					recoveryWeekImminent: recoveryWeekImminent(f.weeks, i),
 				}).recommendation === 'make_up';
+			if (wo.scheduledDate > latest) {
+				latest = wo.scheduledDate;
+				latestMakesUp = makesUp;
+			}
+			const weekKey = autoAdjustKey(f.planId, 'missed_long_run', week.weekIndex);
+			if (!makesUp || f.handled.has(weekKey) || gapSince(f, wo.scheduledDate)) continue;
+			if (missed !== null && (wo.targetDistanceM ?? 0) <= (missed.targetDistanceM ?? 0)) continue;
+			missed = wo;
+			key = weekKey;
 		}
 	}
-	if (!missed || !makeUp || gapSince(f, missed.scheduledDate)) return null;
-	const key = autoAdjustKey(f.planId, 'missed_long_run', missedWeek);
-	if (f.handled.has(key)) return null;
+	if (!missed || !latestMakesUp) return null;
 
 	let next: Slot | null = null;
 	for (const slot of f.slots) {
@@ -392,7 +401,7 @@ function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 		if (wo.kind !== 'long' || !canChange(f, week, wo) || !((wo.targetDistanceM ?? 0) > 0)) continue;
 		if (next === null || wo.scheduledDate < next.wo.scheduledDate) next = slot;
 	}
-	if (!next) return null;
+	if (!next || f.stretched.has(next.wo.id)) return null;
 
 	const planned = next.wo.targetDistanceM ?? 0;
 	const plannedHundredths = toHundredths(planned);
@@ -480,6 +489,7 @@ export function autoAdjustPlan(input: AutoAdjustInput): AutoAdjustResult | null 
 				: null,
 		handled: new Set(input.handledKeys ?? []),
 		answered: new Set(input.answeredIds ?? []),
+		stretched: new Set(input.stretchedIds ?? []),
 		eased: new Set(input.easedIds ?? []),
 		structures: input.structures ?? {},
 		doneDays: [],
