@@ -2,8 +2,9 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
@@ -57,7 +58,7 @@
 	let route = $state<Route | null>(null);
 	let savedMarkers = $state<RouteMarker[]>([]);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	// The signed-in user's fueling-rate defaults (Settings → Preferences). The
 	// roadbook can override these per-page via ?carbs= / ?fluid= (shareable),
 	// falling back to these prefs, then the fuel_plan.ts constants when unset.
@@ -86,7 +87,7 @@
 
 	async function load() {
 		loading = true;
-		loadFailed = false;
+		loadFailed = null;
 		try {
 			route = await fetchRouteById(data.id);
 			savedMarkers = route ? await fetchRouteMarkers(data.id) : [];
@@ -95,7 +96,7 @@
 			console.error('roadbook route load failed', e);
 			route = null;
 			savedMarkers = [];
-			loadFailed = true;
+			loadFailed = loadFailedKey(e, 'routeDetail.loadFailedBody');
 		} finally {
 			loading = false;
 		}
@@ -446,7 +447,7 @@
 		<p class="muted">{m('roadbook.loading')}</p>
 	{:else if loadFailed}
 		<p class="muted load-error" role="alert" data-testid="roadbook-load-error">
-			{m('routeDetail.loadFailedBody')}
+			{m(loadFailed)}
 			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="roadbook-load-error"] button', '#main-content h1', '[data-testid="roadbook-not-found"]'])}>
 				{m('routeDetail.retry')}
 			</button>

@@ -21,8 +21,9 @@
 	import { fmtCompactDistance } from '#lib/format/units.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 
 	let query = $state('');
 	let results = $state<PeopleSuggestion[]>([]);
@@ -50,16 +51,16 @@
 	let visible = $derived(hasQuery ? results : suggestions);
 
 	// Neither list is drawn as "nobody" when its read failed (decisions § 3436).
-	let suggestionsFailed = $state(false);
-	let nearbyFailed = $state(false);
+	let suggestionsFailed = $state<MessageKey | null>(null);
+	let nearbyFailed = $state<MessageKey | null>(null);
 
 	async function loadSuggestions() {
 		try {
 			suggestions = await fetchSuggestedPeople(12);
-			suggestionsFailed = false;
+			suggestionsFailed = null;
 		} catch (e) {
 			console.warn('suggested people read failed', e);
-			suggestionsFailed = true;
+			suggestionsFailed = loadFailedKey(e, 'profile.sectionLoadError');
 		} finally {
 			loadingSuggestions = false;
 		}
@@ -68,10 +69,10 @@
 	async function loadNearby() {
 		try {
 			nearby = await fetchNearbyRunners();
-			nearbyFailed = false;
+			nearbyFailed = null;
 		} catch (e) {
 			console.warn('nearby runners read failed', e);
-			nearbyFailed = true;
+			nearbyFailed = loadFailedKey(e, 'profile.sectionLoadError');
 		} finally {
 			loadingNearby = false;
 		}
@@ -160,8 +161,8 @@
 
 </script>
 
-{#snippet listFailed(retry: () => Promise<void>, testid: string)}
-	<EmptyState icon="cloud_off" tone="danger" headingLevel={3} title={m('profile.sectionLoadError')} role="alert" data-testid={testid}>
+{#snippet listFailed(why: MessageKey, retry: () => Promise<void>, testid: string)}
+	<EmptyState icon="cloud_off" tone="danger" headingLevel={3} title={m('profile.sectionLoadError')} text={why === 'profile.sectionLoadError' ? undefined : m(why)} role="alert" data-testid={testid}>
 		{#snippet actions()}
 			<button class="btn btn-primary" type="button" onclick={handsFocus(retry, `[data-testid="${testid}"] button`)}>
 				{m('clubHome.retry')}
@@ -233,7 +234,7 @@
 			</div>
 			<p class="visually-hidden" role="status">{m('socialPeople.loadingSuggestions')}</p>
 		{:else if suggestionsFailed}
-			{@render listFailed(loadSuggestions, 'people-suggestions-error')}
+			{@render listFailed(suggestionsFailed, loadSuggestions, 'people-suggestions-error')}
 		{:else if suggestions.length === 0}
 			<EmptyState
 				icon="groups"
@@ -311,7 +312,7 @@
 			{#if loadingNearby}
 				<!-- Said in the live region above. -->
 			{:else if nearbyFailed}
-				{@render listFailed(loadNearby, 'people-nearby-error')}
+				{@render listFailed(nearbyFailed, loadNearby, 'people-nearby-error')}
 			{:else if nearby.length === 0}
 				<EmptyState
 					icon="near_me"

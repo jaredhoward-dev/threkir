@@ -27,9 +27,10 @@
 	import PlanOverlapDialog, { trimBlockedMessage } from '#lib/components/PlanOverlapDialog.svelte';
 	import { attemptPlanCreate, clonedPlanEndIso, type OverlapPlan } from '#lib/training/plan_overlap.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { ClubWithMeta, TrainingPlan, PlanWeek, PlanWorkout } from '#lib/types.ts';
@@ -46,7 +47,7 @@
 	let workouts = $state<PlanWorkout[]>([]);
 	let authorHandle = $state<string | null>(null);
 	let loading = $state(true);
-	let loadError = $state<string | null>(null);
+	let loadError = $state<MessageKey | null>(null);
 	let notFound = $state(false);
 	let cloning = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
@@ -105,7 +106,7 @@
 		notFound = false;
 		const res = await fetchPlan(planId);
 		if (res.error) {
-			loadError = errorCopy(res.error, m, 'plans/library/[id]: loadError');
+			loadError = loadFailedKey(res.error, 'planLibrary.planLoadError');
 			loading = false;
 			return;
 		}
@@ -189,7 +190,7 @@
 		<p class="state">{m('planLibrary.loading')}</p>
 	{:else if loadError}
 		<div class="state error">
-			<p>{m('planLibrary.planLoadError')}</p>
+			<p>{m(loadError)}</p>
 			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['.state.error button', '#main-content h1'])}>
 				{m('planLibrary.retry')}
 			</button>

@@ -41,7 +41,7 @@ const STUBS: [RegExp, string][] = [
 		/i18n\/store\.svelte\.ts$/,
 		"export const m = (key, params) => (params ? key + JSON.stringify(params) : key); export const currentLocale = () => 'en';",
 	],
-	[/i18n\/error_copy\.ts$/, 'export const errorCopy = (e) => String(e?.message ?? e);'],
+	[/i18n\/error_copy\.ts$/, 'export const errorCopy = (e) => String(e?.message ?? e); export const loadFailedKey = (_, own) => own;'],
 	[/core\/data\.ts$/, DATA],
 	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true, ready: async () => {} };"],
 	[/stores\/toast\.svelte\.ts$/, 'export const showToast = (text) => void globalThis.toasts.push(text);'],

@@ -8,6 +8,8 @@
 	import { effective, loadSettings, peekCachedSettings } from '#lib/settings/settings.ts';
 	import type { LoadedSettings } from '#lib/settings/settings.ts';
 	import { formatISO } from '#lib/training/training.ts';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import PeriodSummary from '#lib/components/PeriodSummary.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -47,7 +49,7 @@
 
 	let runs = $state<PeriodSummaryRun[]>([]);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let weekStartDay = $state<'monday' | 'sunday'>('monday');
 
 	let cameFromDashboard = $state(false);
@@ -78,8 +80,8 @@
 		const settings = uid ? loadSettings(uid).catch(() => null) : Promise.resolve(null);
 		try {
 			runs = await fetchRunsForPeriodSummary();
-		} catch (_) {
-			loadFailed = true;
+		} catch (e) {
+			loadFailed = loadFailedKey(e, 'periodSummary.historyFailed');
 		}
 		const loaded = await settings;
 		if (loaded) applyWeekStart(loaded);
@@ -121,7 +123,7 @@
 		</div>
 		<p class="sr-only" role="status">{m('period.loading')}</p>
 	{:else if loadFailed}
-		<p class="load-error" role="alert">{m('periodSummary.historyFailed')}</p>
+		<p class="load-error" role="alert">{m(loadFailed)}</p>
 	{:else}
 		<PeriodSummary
 			{runs}

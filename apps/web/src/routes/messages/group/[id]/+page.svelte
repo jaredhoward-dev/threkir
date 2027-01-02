@@ -15,8 +15,9 @@
 	import { hashHue } from '#lib/format/avatar.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { messagesInbox } from '#lib/stores/messages_inbox.svelte.ts';
 	import { dmUnreadStore } from '#lib/stores/dm_unread.svelte.ts';
@@ -73,7 +74,7 @@
 	let reactions = $state<DmReactionRow[]>([]);
 	let hasMore = $state(false);
 	let loading = $state(true);
-	let loadError = $state(false);
+	let loadError = $state<MessageKey | null>(null);
 	let loadingEarlier = $state(false);
 	let earlierError = $state(false);
 	let scroller = $state<HTMLDivElement | null>(null);
@@ -208,7 +209,7 @@
 
 	async function open(id: string) {
 		loading = true;
-		loadError = false;
+		loadError = null;
 		membership = 'unknown';
 		members = [];
 		messages = [];
@@ -231,9 +232,9 @@
 			localWrites++;
 			messages = first.messages;
 			hasMore = first.hasMore;
-		} catch {
+		} catch (e) {
 			if (id !== groupId) return;
-			loadError = true;
+			loadError = loadFailedKey(e, 'messages.threadLoadFailed');
 			return;
 		} finally {
 			if (id === groupId) loading = false;
@@ -556,7 +557,7 @@
 			<p class="muted center">{tr('shell.loading')}</p>
 		{:else if loadError}
 			<p class="muted center" role="alert">
-				{tr('messages.threadLoadFailed')}
+				{tr(loadError)}
 				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => open(groupId), ['.messages [role="alert"] button', '.composer textarea'])}>
 					{tr('messages.retry')}
 				</button>

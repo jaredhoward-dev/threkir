@@ -13,7 +13,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { activeFormatLocale, formatDate, formatDuration } from '#lib/format/time.ts';
 	import { formatDistance, formatWeight } from '#lib/format/units.svelte.ts';
-	import { errorCopy, errorCopyKey } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, errorCopyKey, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
@@ -44,6 +44,7 @@
 	type Press = 'approve' | 'refuse' | 'undo';
 
 	let view = $state<'loading' | 'off' | 'failed' | 'ready'>('loading');
+	let why = $state<MessageKey>('waiting.loadFailed');
 	let items = $state<ChangeRequest[]>([]);
 	/// The press being sent. One at a time, and until the list is read again, so
 	/// a second press cannot act on a request already answered.
@@ -77,6 +78,7 @@
 				return true;
 			}
 			console.error('waiting for you: load failed', e);
+			why = loadFailedKey(e, 'waiting.loadFailed');
 			return false;
 		}
 	}
@@ -315,7 +317,7 @@
 		{:else if view === 'off'}
 			<EmptyState icon="hourglass_empty" title={m('waiting.off')} data-testid="waiting-off" />
 		{:else if view === 'failed'}
-			<EmptyState icon="error" tone="danger" role="alert" title={m('waiting.loadFailed')} data-testid="waiting-load-error">
+			<EmptyState icon="error" tone="danger" role="alert" title={m('waiting.loadFailed')} text={why === 'waiting.loadFailed' ? undefined : m(why)} data-testid="waiting-load-error">
 				{#snippet actions()}
 					<button type="button" class="btn btn-outline tall" onclick={retry} data-testid="waiting-retry">
 						{m('settingsAccount.retry')}

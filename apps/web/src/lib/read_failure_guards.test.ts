@@ -83,7 +83,7 @@ test('/challenges/[id] keeps not-found and could-not-load apart', () => {
 	const source = read('src/routes/challenges/[id]/+page.svelte');
 	const loader = source.match(/async function load\(\)[\s\S]*?\n\t\}/);
 	assert.ok(loader, 'load body missing — rename?');
-	assert.match(loader![0], /loadFailed = true;/, 'the catch must set loadFailed');
+	assert.match(loader![0], /loadFailed = loadFailedKey\(/, 'the catch must set loadFailed');
 	assert.doesNotMatch(
 		loader![0],
 		/catch[\s\S]*?notFound = true;/,
@@ -430,7 +430,7 @@ test('every fetchRouteMarkers caller decides what a failed read means', () => {
 
 	const load = roadbook.match(/async function load\(\)[\s\S]*?\n\t\}/);
 	assert.ok(load, 'roadbook load body missing — rename?');
-	assert.match(load![0], /try \{[\s\S]*?await fetchRouteMarkers\(data\.id\)[\s\S]*?\} catch[\s\S]*?loadFailed = true;/);
+	assert.match(load![0], /try \{[\s\S]*?await fetchRouteMarkers\(data\.id\)[\s\S]*?\} catch[\s\S]*?loadFailed = loadFailedKey\(/);
 	assert.match(
 		roadbook,
 		/\{:else if loadFailed\}[\s\S]*?onclick=\{handsFocus\(load,[\s\S]*?\{:else if !route\}/,
@@ -592,8 +592,8 @@ test('the messages inbox keeps its error through a poll, and hands a held Retry\
 	const store = stripComments(read('src/lib/stores/messages_inbox.svelte.ts'));
 	const poll = loaderBody(`\t${store.slice(store.indexOf('async poll()')).replace('async poll', 'async function poll')}`, 'poll');
 	assert.doesNotMatch(poll, /this\.loadThreads\(\)/, 'a poll must not start the press\'s load, which clears the error first');
-	assert.match(poll, /this\.#apply\(await fetchDmThreads\(\)[^;]*;[^;]*this\.threadsError = false;/);
-	assert.match(store, /catch \{\s*if \(userId === this\.#userId\) this\.threadsError = true;\s*\} finally \{\s*if \(userId === this\.#userId\) this\.threadsLoading = false;/);
+	assert.match(poll, /this\.#apply\(await fetchDmThreads\(\)[^;]*;[^;]*this\.threadsError = null;/);
+	assert.match(store, /catch \(e\) \{\s*if \(userId === this\.#userId\) this\.threadsError = loadFailedKey\(e, 'messages\.threadsLoadFailed'\);\s*\} finally \{\s*if \(userId === this\.#userId\) this\.threadsLoading = false;/);
 	const layout = stripComments(read('src/routes/messages/+layout.svelte'));
 	assert.match(layout, /\$effect\.pre\(\(\) => \{[\s\S]*?threadsLoading[\s\S]*?closest\('\[data-testid="inbox-threads-error"\]'\)[\s\S]*?landFocus\(retry, /);
 	assert.match(layout, /threadsLoading \? m\('shell\.loading'\) : m\('messages\.emptyThreads'\)/);
