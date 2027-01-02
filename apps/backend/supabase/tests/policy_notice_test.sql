@@ -16,7 +16,7 @@
 
 begin;
 
-select plan(74);
+select plan(77);
 
 -- West of UTC, where midnight comes hours later: only the UTC day may count.
 set local timezone = 'America/Los_Angeles';
@@ -37,6 +37,9 @@ select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', v.conf
 
 create temporary table cutoff as
   select (now() at time zone 'UTC')::date - 5 as day;
+update private.feature_flags set new_accounts_from = null;
+update private.feature_flags set enabled = false, testers = true, new_accounts_from = (select day from cutoff)
+ where name = 'mcp_training_write';
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, created_at, instance_id, aud, role)
 select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', now(),
        (c.day::timestamp at time zone 'UTC') + v.after_midnight,
@@ -150,6 +153,18 @@ select throws_ok(
 select throws_ok(
   $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', '-infinity') $$,
   '22023', null, 'and the day is a real one');
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day - 1 from cutoff)) $$,
+  '%the first switch on for new accounts is on from%', 'a day before any switch was on would leave out people nobody told');
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day + 1 from cutoff)) $$,
+  '%the first switch on for new accounts is on from%', 'a later day would mail people a switch is already on for');
+savepoint no_switch;
+update private.feature_flags set new_accounts_from = null;
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff)) $$,
+  '%is on from no day', 'with no such switch there is nobody to leave out');
+rollback to savepoint no_switch;
 select throws_ok(
   $$ update private.policy_notices set started_at = now(), signoff = 'https://github.com/jaredhoward-dev/threkir/issues/1684' where key = 'connector_changes' $$,
   '23514', null, 'nor does the table take a start without the choice');

@@ -14,7 +14,9 @@
 --
 --   * private.start_policy_notice takes one of the two and refuses to start
 --     with neither or both; a CHECK holds the same for any other writer. The
---     old two-argument call still resolves, and is refused.
+--     day must be the earliest one a switch is on from for new accounts: an
+--     earlier day would leave out people who were never told, for good. The old
+--     two-argument call still resolves, and is refused.
 --   * A trigger keeps the choice, and the start time, as they were once started.
 --   * private.policy_notice_accounts_left applies the day, so the batches, the
 --     progress and the completion all follow it. The counts gain `left_out`.
@@ -27,7 +29,12 @@
 
 alter table private.policy_notices
   add column new_accounts_from date,
-  add column new_accounts_included boolean not null default false,
+  add column new_accounts_included boolean not null default false;
+
+-- A notice started before this file left nobody out.
+update private.policy_notices set new_accounts_included = true where started_at is not null;
+
+alter table private.policy_notices
   add constraint policy_notices_one_audience
     check (new_accounts_from is null or not new_accounts_included),
   add constraint policy_notices_started_with_audience
@@ -183,6 +190,7 @@ set search_path = ''
 as $$
 declare
   v_notice private.policy_notices;
+  v_first_day date;
 begin
   select * into v_notice from private.policy_notices n where n.key = p_key for update;
   if not found then
@@ -199,6 +207,11 @@ begin
     end if;
     if not isfinite(coalesce(p_new_accounts_from, current_date)) then
       raise exception 'policy notice: % needs a real day, not %', p_key, p_new_accounts_from using errcode = '22023';
+    end if;
+    select min(f.new_accounts_from) into v_first_day from private.feature_flags f;
+    if p_new_accounts_from is distinct from v_first_day and p_new_accounts_from is not null then
+      raise exception 'policy notice: % cannot leave out accounts from %: the first switch on for new accounts is on from %',
+        p_key, p_new_accounts_from, coalesce(v_first_day::text, 'no day') using errcode = '22023';
     end if;
     if not exists (
       select 1 from private.policy_notice_deliveries d
