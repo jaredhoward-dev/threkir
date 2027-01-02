@@ -1,7 +1,8 @@
--- Pins 20280905100000 (decisions § 3764): when a short map may be completed.
+-- Pins 20280905100000 and 20280905110000 (decisions § 3764): when a short map
+-- may be completed.
 
 begin;
-select plan(17);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
   ('1f000000-0000-0000-0000-0000000000a1', 'authenticated', 'authenticated', 'short@strava.local', '', now(), now()),
@@ -56,12 +57,21 @@ update runs set followers_only = false where id = '1f000000-0000-0000-0000-00000
 select is(strava_map_completion('1f000000-0000-0000-0000-00000000f001'), 'allowed', 'a run made private again');
 
 reset role;
+update private.feature_flags set enabled = false where name in ('audience_sharing', 'coach_run_map');
+insert into run_shares (run_id, owner_id, recipient_id)
+values ('1f000000-0000-0000-0000-00000000f001', '1f000000-0000-0000-0000-0000000000a1', '1f000000-0000-0000-0000-0000000000a2');
+set local role authenticated;
+select is(strava_map_completion('1f000000-0000-0000-0000-00000000f001'), 'shared', 'a private run shared with one person, even while sharing is off');
+reset role;
+delete from run_shares where run_id = '1f000000-0000-0000-0000-00000000f001';
+set local role authenticated;
+select is(strava_map_completion('1f000000-0000-0000-0000-00000000f001'), 'allowed', 'and no longer once that person is taken off');
+
+reset role;
 insert into coach_athletes (coach_id, athlete_id, status, invite_token)
 values ('1f000000-0000-0000-0000-0000000000a2', '1f000000-0000-0000-0000-0000000000a1', 'active', 'short-map-coach');
-insert into private.feature_flags (name, enabled) values ('coach_run_map', true)
-on conflict (name) do update set enabled = true;
 set local role authenticated;
-select is(strava_map_completion('1f000000-0000-0000-0000-00000000f001'), 'shared', 'a run a coach may see');
+select is(strava_map_completion('1f000000-0000-0000-0000-00000000f001'), 'shared', 'a run of a coached runner, even while coaches get no map');
 set local request.jwt.claims = '{"sub":"1f000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select is(strava_map_completion('1f000000-0000-0000-0000-00000000f001'), null, 'someone else is told nothing');
 
@@ -86,6 +96,30 @@ select ok(
   and has_function_privilege('authenticated', 'public.strava_map_completion(uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.settle_strava_track(uuid, text, jsonb)', 'execute'),
   'only a signed-in runner may ask');
+
+-- A new way to read a run's map needs a clause in strava_map_completion.
+select set_eq(
+  $$select c.relname::text from pg_class c
+     where c.relkind in ('v', 'm') and c.relnamespace = 'public'::regnamespace
+       and has_table_privilege('authenticated', c.oid, 'select')
+       and pg_get_viewdef(c.oid) ~ '\mruns r\M'
+       and not coalesce(c.reloptions, '{}') && array['security_invoker=true', 'security_invoker=on']$$,
+  array['public_runs', 'shared_runs', 'coached_runs'],
+  'the views that show a run to somebody else are the three the gate knows');
+select is_empty(
+  $$select policyname from pg_policies
+     where schemaname = 'storage' and tablename = 'objects' and permissive = 'PERMISSIVE'
+       and cmd in ('SELECT', 'ALL') and coalesce(qual, '') ~ '''runs'''
+       and qual !~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'$$,
+  'only the owner reads the stored file itself');
+select is_empty(
+  $$select p.oid::regprocedure::text from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.prosecdef
+       and p.prorettype <> 'trigger'::regtype
+       and p.prosrc ~ 'track_url'
+       and has_function_privilege('authenticated', p.oid, 'execute')
+       and p.prosrc !~ 'auth\.uid\(\)'$$,
+  'no function a client can call reads the track of a run without asking who is calling');
 
 select * from finish();
 rollback;
