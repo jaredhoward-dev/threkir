@@ -69,6 +69,9 @@ class _Server extends ApiClient {
   final Map<String, Map<String, dynamic>> figures = {};
   bool consent = true;
 
+  /// Others can see the run, so a short map stays.
+  bool keptShort = false;
+
   @override
   Future<Map<String, DoubtfulMap>> fetchDoubtfulMaps(String prefix) async =>
       doubtful;
@@ -96,6 +99,7 @@ class _Server extends ApiClient {
     if (!ApiClient.mapFitsRun(row, from, elapsed)) {
       return TrackAttach.unfit;
     }
+    if (keptShort && firstTrack != null) return TrackAttach.shared;
     given[runId] = from;
     firstTracks[runId] = firstTrack;
     hasMap[from.externalId!] = true;
@@ -637,7 +641,23 @@ void main() {
     expect(offline.missingMaps.isEmpty, isTrue);
     expect((await store.runById(id))!.track, hasLength(3));
 
-    server.uploadsFail = false;
+    server
+      ..uploadsFail = false
+      ..keptShort = true;
+    final shared = await import([row], {'activities/1.gpx': utf8.encode(joined)});
+    expect(shared.sharedMaps.items.map((f) => f.name), ['Run 1']);
+    expect(shared.unfitMaps.isEmpty, isTrue);
+    expect(shared.progress.filledMaps, 0);
+    expect((await store.runById(id))!.track, hasLength(3));
+    StravaImportService.debugUseStateFile(
+        store, File('${dir.path}/strava_import.json'));
+    final reopened = StravaImportService.of(store);
+    await reopened.resume();
+    expect(reopened.sharedMaps.total, 1);
+    await reopened.dismiss();
+    expect(reopened.sharedMaps.isEmpty, isTrue);
+
+    server.keptShort = false;
     for (final (local, kept, gz) in [(first, 6, true), (whole, 3, false)]) {
       server.given.clear();
       await store.delete(id);

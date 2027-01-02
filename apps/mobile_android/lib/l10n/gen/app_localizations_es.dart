@@ -694,6 +694,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras conservan mapas más cortos que los del archivo, porque otras personas pueden ver las carreras. Para tener los mapas completos, haz que solo tú puedas ver las carreras y elige de nuevo el archivo.',
+      one:
+          '$count carrera conserva un mapa más corto que el del archivo, porque otras personas pueden ver la carrera. Para tener el mapa completo, haz que solo tú puedas ver la carrera y elige de nuevo el archivo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4294,6 +4307,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Nombre de la ruta';
+
+  @override
+  String get runDetailMapFileMissing =>
+      'Falta el archivo del mapa de esta carrera';
 
   @override
   String get runDetailNoGpsTrack => 'Sin traza GPS para esta carrera';

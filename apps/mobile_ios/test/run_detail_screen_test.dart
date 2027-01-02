@@ -3661,6 +3661,7 @@ void main() {
               .hasTrack,
           isFalse,
           reason: 'nothing will time a run whose map is gone');
+      expect(find.text(l10n.runDetailMapFileMissing), findsOneWidget);
     });
 
     testWidgets('on a short map Re-match sits under it, at full size',

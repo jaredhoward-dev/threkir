@@ -120,6 +120,7 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final toUpload = widget.service.toUpload;
     final unreadable = widget.service.unreadableMaps;
     final unfit = widget.service.unfitMaps;
+    final shared = widget.service.sharedMaps;
     final tooLarge = widget.service.tooLargeMaps;
     final missing = widget.service.missingMaps.total;
     final missingPhotos = widget.service.missingPhotos;
@@ -206,6 +207,14 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
                 unfit,
                 l10n.importResultUnfitMaps(unfit.total),
                 const Key('strava-import-unfit-maps')),
+          if (shared.isNotEmpty)
+            ..._mapless(
+                l10n,
+                theme,
+                tag,
+                shared,
+                l10n.importResultSharedMaps(shared.total),
+                const Key('strava-import-shared-maps')),
           if (tooLarge.isNotEmpty)
             ..._mapless(
                 l10n,

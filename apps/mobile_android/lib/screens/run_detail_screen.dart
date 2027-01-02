@@ -1971,6 +1971,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final milestone = _milestone;
     return [
       _buildHero(l10n),
+      if (_mapLost)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter, 16, AppInsets.gutter, 0),
+          child: Text(
+            l10n.runDetailMapFileMissing,
+            key: const Key('run-detail-map-missing'),
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
       // Never beside a blocked sync or a DNF: Grisnir stays out of every
       // failure state.
       if (milestone != null &&

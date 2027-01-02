@@ -600,6 +600,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは、ほかの人も見られるため、ファイルより短い地図のままです。地図全体を取り込むには、ランを自分だけが見られるようにしてから、ファイルをもう一度選んでください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4010,6 +4021,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'ルート名';
+
+  @override
+  String get runDetailMapFileMissing => 'このランの地図ファイルが見つかりません';
 
   @override
   String get runDetailNoGpsTrack => 'このランにGPSトラックがありません';

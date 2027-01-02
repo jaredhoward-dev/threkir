@@ -75,10 +75,23 @@ class _FakeServer extends http.BaseClient {
   List<Map<String, dynamic>> trackless = [];
   http.BaseRequest? tracklessRead;
 
+  /// What `strava_map_completion` answers; null for a server without it.
+  String? completion = 'allowed';
+  bool writesFail = false;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     await during?.call(request);
+    if (path.endsWith('/rpc/strava_map_completion')) {
+      return completion == null
+          ? _json(const {'code': 'PGRST202', 'message': 'no such function'},
+              404, request)
+          : _json(completion!, 200, request);
+    }
+    if (writesFail && request.method == 'PATCH') {
+      return _json(const {'message': 'down'}, 403, request);
+    }
     if (path.endsWith('/rpc/save_imported_runs')) {
       return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
     }
@@ -723,9 +736,15 @@ void main() {
       Future<TrackAttach> give([Run? run]) => api.attachImportedTrack(
           runId: 'web-2', from: run ?? file(), firstTrack: firstTrack);
 
-      hold(firstTrack,
-          {'fastest_5k_s': 1600, 'fastest_10k_s': 3500, 'is_public': true});
-      expect(await give(), TrackAttach.storedAndShown);
+      hold(firstTrack, {'fastest_5k_s': 1600, 'fastest_10k_s': 3500});
+      fake.writesFail = true;
+      await expectLater(give(), throwsA(anything));
+      expect(fake.uploadBodies, isEmpty,
+          reason: 'the map stays short, so the next import tries again');
+      fake
+        ..writesFail = false
+        ..runWrites.clear();
+      expect(await give(), TrackAttach.stored);
       expect(fake.uploadBodies, hasLength(1));
       expect(jsonDecode(fake.runWrites.single.body), {'fastest_5k_s': 1500},
           reason: 'the quicker of the two');
@@ -750,6 +769,12 @@ void main() {
           {'import_provenance': 'recorded'},
           file(),
         ),
+        (
+          'given Strava\'s own track by a sync',
+          firstTrack,
+          {'strava_track': 'stored'},
+          file(),
+        ),
         ('cropped, its figures with it', firstTrack, {'duration_s': 600}, file()),
         (
           'an archive that states the crop',
@@ -763,6 +788,39 @@ void main() {
         expect(fake.uploadBodies, isEmpty, reason: what);
         expect(fake.runWrites, isEmpty, reason: what);
       }
+
+      for (final (answer, found) in [
+        ('shared', TrackAttach.shared),
+        ('unclear', TrackAttach.alreadyThere),
+      ]) {
+        hold(firstTrack, {'fastest_5k_s': 1600});
+        fake.completion = answer;
+        expect(await give(), found);
+        expect(fake.uploadBodies, isEmpty, reason: answer);
+        expect(fake.runWrites, isEmpty, reason: answer);
+      }
+      fake.completion = null;
+      await expectLater(give(), throwsA(isA<PostgrestException>()),
+          reason: 'a server that cannot say');
+      expect(fake.uploadBodies, isEmpty);
+      fake.completion = 'allowed';
+
+      hold(firstTrack, {'strava_track': 'stored'});
+      fake
+        ..mapBytes = null
+        ..files = []
+        ..mapAnswer = (
+          status: 400,
+          body: {
+            'statusCode': '404',
+            'error': 'not_found',
+            'message': 'Object not found',
+          },
+        );
+      expect(await give(), TrackAttach.unfit,
+          reason: 'a lost map that was Strava\'s own is not put back');
+      expect(fake.uploadBodies, isEmpty);
+      fake.mapAnswer = null;
 
       hold(firstTrack);
       var lists = 0;
@@ -781,7 +839,8 @@ void main() {
               {int? bpm,
               String? series,
               String source = 'strava',
-              String? provenance = 'recorded'}) =>
+              String? provenance = 'recorded',
+              String? stravaTrack}) =>
           {
             'id': id,
             'started_at': '2026-04-09T07:00:00Z',
@@ -790,6 +849,7 @@ void main() {
             'avg_bpm': bpm,
             'source': source,
             'import_provenance': provenance,
+            'strava_track': stravaTrack,
           };
       fake
         ..mapped = [
@@ -798,10 +858,13 @@ void main() {
           row('silent'),
           row('indoor', series: 'x'),
           row('archive', bpm: 150, provenance: null),
+          row('synced', bpm: 150, provenance: null, stravaTrack: 'stored'),
           row('app', bpm: 150, source: 'app', provenance: null),
         ]
         ..files = [
-          for (final id in ['here', 'silent', 'indoor', 'archive', 'app'])
+          for (final id in [
+            'here', 'silent', 'indoor', 'archive', 'synced', 'app', //
+          ])
             '$id.json.gz',
         ]
         ..listedSize = 400;

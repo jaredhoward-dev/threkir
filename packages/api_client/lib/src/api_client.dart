@@ -91,7 +91,7 @@ typedef OwnedRunIdentity = ({
 /// has none, which a map that cannot be read hides. [mayBeShort]: the run came
 /// from an archive, so its map may be the first track alone of a file that
 /// holds several (decisions § 3764). One the server brought over the runner's
-/// Strava link is not: a crop that got half-way would look the same.
+/// Strava link, or later gave Strava's own track, is not: that may be cropped.
 typedef DoubtfulMap = ({
   String id,
   bool missing,
@@ -146,8 +146,10 @@ enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 
 /// What [ApiClient.attachImportedTrack] found. [storedAndShown]: stored, on a
 /// run that people other than the runner can see. [unfit]: the run has no map,
-/// or has lost it, and the track is not one it may be given.
-enum TrackAttach { stored, storedAndShown, alreadyThere, unfit, noRun }
+/// or has lost it, and the track is not one it may be given. [shared]: the run
+/// has only the first of the file's tracks as its map, and keeps it because
+/// people other than the runner can see the run.
+enum TrackAttach { stored, storedAndShown, alreadyThere, unfit, shared, noRun }
 
 /// What [ApiClient.addImportedRunPhoto] did. [unusable]: Storage will never
 /// take this file, for its size or its type.
@@ -2292,6 +2294,7 @@ class ApiClient {
     if (userId == null) throw Exception('Not authenticated');
     const average = MetadataKeys.avgBpm;
     const provenance = MetadataKeys.importProvenance;
+    const stravaTrack = MetadataKeys.stravaTrack;
     final rows = await _walk(
       _runRowsOrder,
       () => _client
@@ -2300,7 +2303,8 @@ class ApiClient {
               '${RunRow.colExternalId}, ${RunRow.colHrSeriesUrl}, '
               '${RunRow.colSource}, '
               '$average:${RunRow.colMetadata}->$average, '
-              '$provenance:${RunRow.colMetadata}->$provenance')
+              '$provenance:${RunRow.colMetadata}->$provenance, '
+              '$stravaTrack:${RunRow.colMetadata}->$stravaTrack')
           .eq(RunRow.colUserId, userId)
           .not(RunRow.colTrackUrl, 'is', null)
           .matchRegex(
@@ -2326,7 +2330,8 @@ class ApiClient {
           missing: !stored.contains('${r[RunRow.colId]}.json.gz'),
           noHeartRate: r[average] == null && r[RunRow.colHrSeriesUrl] == null,
           mayBeShort: _runSource(r[RunRow.colSource]) == RunSource.strava &&
-              r[provenance] == null,
+              r[provenance] == null &&
+              r[stravaTrack] != 'stored',
         )
             case final map
             when map.missing || map.noHeartRate || map.mayBeShort)
@@ -4022,7 +4027,8 @@ class ApiClient {
   /// and a run that has a map, or is not the caller's, is left alone. A map
   /// whose file is gone or corrupt is none, and one that is only [firstTrack],
   /// the first of the tracks [from]'s was joined from, is replaced
-  /// (decisions § 3764). A run from Strava is given only a
+  /// when the server allows it (`strava_map_completion`, decisions § 3764). A
+  /// run from Strava is given only a
   /// track that fits it, and is otherwise left alone too, which
   /// [TrackAttach.unfit] says when it has no map ([mapFitsRun],
   /// decisions § 3657); [elapsed] is how long [from] took with its stops, when
@@ -4060,6 +4066,8 @@ class ApiClient {
               '${RunRow.colMetadata}->${MetadataKeys.distanceRecordedM}',
           '${MetadataKeys.importProvenance}:'
               '${RunRow.colMetadata}->${MetadataKeys.importProvenance}',
+          '${MetadataKeys.stravaTrack}:'
+              '${RunRow.colMetadata}->${MetadataKeys.stravaTrack}',
           RunRow.colIsPublic,
           RunRow.colFollowersOnly,
           ..._bestColumns,
@@ -4091,7 +4099,10 @@ class ApiClient {
 
     if (held[RunRow.colTrackUrl] case final String url) {
       if (url != _trackPath(userId, runId)) return TrackAttach.alreadyThere;
+      // Strava's own track, maybe cropped, under figures that did not follow.
+      final stravaMap = held[MetadataKeys.stravaTrack] == 'stored';
       final mayBeShort = firstTrack != null &&
+          !stravaMap &&
           _runSource(held[RunRow.colSource]) == RunSource.strava &&
           held[MetadataKeys.importProvenance] == null;
       final listed = mayBeShort ? await _listedTrack(userId, runId) : null;
@@ -4101,12 +4112,32 @@ class ApiClient {
           listed?.updatedAt != null &&
           isSameTrack(map.points!, firstTrack!);
       if (map.points != null && !short) return TrackAttach.alreadyThere;
+      if (stravaMap) return TrackAttach.unfit;
+      if (short) {
+        final answer = await _client.rpc('strava_map_completion',
+            params: {'p_run_id': runId}, get: true);
+        sameUser();
+        if (answer == 'shared') return TrackAttach.shared;
+        if (answer != 'allowed') return TrackAttach.alreadyThere;
+      }
       final replaced = short ? listed : map.corrupt;
       if (replaced case final read?) {
         final now = await _listedTrack(userId, runId);
         if (now?.updatedAt != read.updatedAt) return TrackAttach.alreadyThere;
       }
       sameUser();
+      // The bests go first: once the map is whole no import looks at the run
+      // again. The whole run holds every stretch the first track had, and may
+      // have a quicker one.
+      final bests = lackedBests(url, orQuicker: short);
+      if (bests.isNotEmpty) {
+        await _client
+            .from(RunRow.table)
+            .update(bests)
+            .eq(RunRow.colId, runId)
+            .eq(RunRow.colUserId, userId);
+        sameUser();
+      }
       try {
         await upload(replace: replaced != null);
       } on StorageException catch (e) {
@@ -4118,20 +4149,6 @@ class ApiClient {
       if (!await _runNamesMap(userId, runId, url)) {
         await _client.storage.from(StorageBuckets.runs).remove([url]);
         return TrackAttach.noRun;
-      }
-      // The whole run holds every stretch the first track had, and may have a
-      // quicker one.
-      final bests = lackedBests(url, orQuicker: short);
-      if (bests.isNotEmpty) {
-        try {
-          await _client
-              .from(RunRow.table)
-              .update(bests)
-              .eq(RunRow.colId, runId)
-              .eq(RunRow.colUserId, userId);
-        } catch (e) {
-          debugPrint('bests of a map put back not saved: ${safeErrorLabel(e)}');
-        }
       }
       return held[RunRow.colIsPublic] == true ||
               held[RunRow.colFollowersOnly] == true

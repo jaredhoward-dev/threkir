@@ -693,6 +693,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe behalten Karten, die kürzer sind als die in der Datei, weil andere die Läufe sehen können. Für die ganzen Karten stelle die Läufe so ein, dass nur du sie siehst, und wähle die Datei noch einmal aus.',
+      one:
+          '$count Lauf behält eine Karte, die kürzer ist als die in der Datei, weil andere den Lauf sehen können. Für die ganze Karte stelle den Lauf so ein, dass nur du ihn siehst, und wähle die Datei noch einmal aus.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4298,6 +4311,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Routenname';
+
+  @override
+  String get runDetailMapFileMissing => 'Die Kartendatei für diesen Lauf fehlt';
 
   @override
   String get runDetailNoGpsTrack => 'Keine GPS-Aufzeichnung für diesen Lauf';
