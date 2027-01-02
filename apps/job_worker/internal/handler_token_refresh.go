@@ -226,8 +226,7 @@ func (w *Worker) refreshOne(ctx context.Context, userID string) error {
 	// is silently fine: another caller already rotated, the new
 	// tokens are in vault. We log so the metric can pick it up.
 	expiry := time.Unix(fresh.ExpiresAt, 0).UTC()
-	applied, err := w.Backend.SetIntegrationTokensCAS(ctx, userID, "strava",
-		tokens.RefreshToken, fresh.AccessToken, fresh.RefreshToken, expiry)
+	applied, err := w.storeRefreshedStravaPair(ctx, userID, tokens.RefreshToken, fresh, expiry)
 	if err != nil {
 		return fmt.Errorf("set_integration_tokens_cas: %w", err)
 	}
@@ -236,4 +235,30 @@ func (w *Worker) refreshOne(ctx context.Context, userID string) error {
 			"user_id", userID)
 	}
 	return nil
+}
+
+// storeRefreshedStravaPair saves the pair Strava issued in place of expected,
+// trying again after short waits. Strava has already replaced the old refresh
+// token, so nothing later can save the link if this does not. Repeating the
+// compare-and-set is safe: one that landed unheard only makes the next report
+// false.
+func (w *Worker) storeRefreshedStravaPair(ctx context.Context, userID, expected string, fresh *StravaTokenResponse, expiry time.Time) (bool, error) {
+	wait := w.TokenSaveWait
+	if wait <= 0 {
+		wait = 250 * time.Millisecond
+	}
+	for attempt := 1; ; attempt++ {
+		applied, err := w.Backend.SetIntegrationTokensCAS(ctx, userID, "strava", expected,
+			fresh.AccessToken, fresh.RefreshToken, expiry)
+		if err == nil {
+			return applied, nil
+		}
+		if attempt == 4 || ctx.Err() != nil {
+			w.Log.Error("strava: a refreshed pair was not stored; the link may have to be connected again",
+				"err", err, "user_id", userID)
+			return false, err
+		}
+		sleep(ctx, wait)
+		wait *= 4
+	}
 }

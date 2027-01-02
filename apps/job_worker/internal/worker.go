@@ -437,6 +437,10 @@ type Worker struct {
 	// Wired in main.go when STRAVA_CLIENT_ID + STRAVA_CLIENT_SECRET
 	// are both set.
 	Strava StravaIngestor
+	// TokenSaveWait is the first wait before a refreshed Strava pair that could
+	// not be stored is saved again; each later one is four times longer. Zero is
+	// 250 ms.
+	TokenSaveWait time.Duration
 	// Email is the transport for kind='notification_email' jobs. Nil
 	// disables the send path — the handler finishes those jobs done but
 	// leaves the notification rows pending so a later email-enabled

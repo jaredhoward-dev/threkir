@@ -2246,6 +2246,7 @@ func keys[K comparable, V any](m map[K]V) []K {
 func newTokenRefreshWorker(be Backend, st StravaIngestor) *Worker {
 	w := newTestWorker(be, nil)
 	w.Strava = st
+	w.TokenSaveWait = time.Millisecond
 	return w
 }
 
@@ -2579,7 +2580,9 @@ func TestTokenRefresh_SupabaseWriteFailureDoesNotDisconnect(t *testing.T) {
 		"frank": &HTTPError{StatusCode: 400, Method: "POST", Endpoint: "/rest/v1/rpc/set_integration_tokens_cas"},
 	}
 	be.jobs = []*Job{{ID: 10, Kind: "token_refresh", Payload: []byte(`{}`)}}
-	w := newTokenRefreshWorker(be, &fakeStrava{})
+	w := newTokenRefreshWorker(be, &fakeStrava{byToken: map[string]StravaTokenResponse{
+		"rt-frank": {AccessToken: "fresh", RefreshToken: "rt-next", ExpiresAt: 1_900_000_000},
+	}})
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_ = w.Run(ctx)
