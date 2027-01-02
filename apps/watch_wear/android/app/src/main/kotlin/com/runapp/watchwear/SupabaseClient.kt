@@ -2,6 +2,7 @@ package com.runapp.watchwear
 
 import com.runapp.watchwear.generated.RunRow
 import com.runapp.watchwear.workout.VoiceVerbosity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -416,6 +417,7 @@ class SupabaseClient(
         accessToken = null
         refreshToken = null
         userId = null
+        refreshFlight = SingleFlight()
     }
 
     /// Apply a session delivered by the paired phone via the Wearable Data
@@ -428,6 +430,7 @@ class SupabaseClient(
         baseUrl: String,
         anonKey: String,
     ) {
+        if (userId != this.userId) refreshFlight = SingleFlight()
         this.accessToken = accessToken
         this.refreshToken = refreshToken
         this.userId = userId
@@ -435,7 +438,10 @@ class SupabaseClient(
         this.anonKey = anonKey
     }
 
-    private val refreshFlight = SingleFlight<RefreshedSession>()
+    /// One per session, replaced when the account leaves or changes, so the next
+    /// account never joins a renewal still in flight for the last one, and an
+    /// answer whose flight is no longer this one is dropped (decisions § 3759).
+    private var refreshFlight = SingleFlight<RefreshedSession>()
 
     /// Exchange the cached refresh token for a fresh access token. Returns
     /// the new access + refresh token pair and the absolute expiry (ms since
@@ -444,14 +450,15 @@ class SupabaseClient(
     /// Single-flighted: GoTrue rotates the refresh token, so a second
     /// concurrent call would present one the first has already spent and get
     /// a 400 back — see [SingleFlight].
-    suspend fun refreshAccessToken(): RefreshedSession = refreshFlight.run {
-        refreshAccessTokenOnce()
+    suspend fun refreshAccessToken(): RefreshedSession {
+        val flight = refreshFlight
+        return flight.run { refreshAccessTokenOnce(flight) }
     }
 
-    private suspend fun refreshAccessTokenOnce(): RefreshedSession {
+    private suspend fun refreshAccessTokenOnce(flight: SingleFlight<RefreshedSession>): RefreshedSession {
+        if (refreshFlight !== flight) throw IllegalStateException("session ended before the token refresh")
         val refresh = refreshToken
             ?: throw IllegalStateException("no refresh token cached")
-        val uid = userId
 
         // Wire shape lives in `SupabaseUrlBuilders.kt` so the URL +
         // body keys can be unit-tested (see `SupabaseUrlBuildersTest`).
@@ -470,9 +477,9 @@ class SupabaseClient(
         val newRefresh = parsed["refresh_token"]?.toString()?.trim('"') ?: refresh
         val expiresInSec = (parsed["expires_in"]?.toString()?.toLongOrNull())
 
-        // A sign-out does not wait for this answer, and the next account must
-        // not be given it (decisions § 3649).
-        if (userId != uid) throw IllegalStateException("session ended during the token refresh")
+        // A sign-out does not wait for this answer, and the next session, the
+        // same account's included, must not be given it (decisions § 3649).
+        if (refreshFlight !== flight) throw IllegalStateException("session ended during the token refresh")
         accessToken = newAccess
         refreshToken = newRefresh
         val expiresAtMs = computeRefreshExpiryMs(System.currentTimeMillis(), expiresInSec)
@@ -518,6 +525,7 @@ class SupabaseClient(
         val uid = user["id"]?.toString()?.trim('"')
             ?: throw IllegalStateException("auth response missing user.id")
 
+        refreshFlight = SingleFlight()
         accessToken = access
         refreshToken = refresh
         userId = uid
@@ -563,6 +571,8 @@ class SupabaseClient(
             .build()
         val body = try {
             execute(req)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             return emptyList()
         }
@@ -609,6 +619,8 @@ class SupabaseClient(
             .build()
         val body = try {
             execute(req)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             return null
         }
@@ -668,16 +680,22 @@ class SupabaseClient(
         val token = accessToken ?: throw IllegalStateException("not authenticated")
         val uid = userId ?: throw IllegalStateException("not authenticated")
 
-        val gzFile = trackFile?.let { withContext(Dispatchers.IO) { gzipTrackToTempFile(it) } }
-        // Auxiliary to the save: the server fills a climb the watch did not send.
-        val climbM = trackFile?.let { file ->
-            withContext(Dispatchers.IO) {
-                runCatching { file.reader().use { trackClimbMetres(it) } }
-                    .onFailure { android.util.Log.w("SupabaseClient", "run $runId climb not computed", it) }
-                    .getOrNull()
-            }
-        }
+        // Assigned inside the block: a cancelled `withContext` drops its result,
+        // and the copy of the track would stay on disk.
+        var tempGz: File? = null
         try {
+            if (trackFile != null) {
+                withContext(Dispatchers.IO) { tempGz = gzipTrackToTempFile(trackFile) }
+            }
+            val gzFile = tempGz
+            // Auxiliary to the save: the server fills a climb the watch did not send.
+            val climbM = trackFile?.let { file ->
+                withContext(Dispatchers.IO) {
+                    runCatching { file.reader().use { trackClimbMetres(it) } }
+                        .onFailure { android.util.Log.w("SupabaseClient", "run $runId climb not computed", it) }
+                        .getOrNull()
+                }
+            }
             var path: String? = null
             if (gzFile != null) {
                 path = "$uid/$runId.json.gz"
@@ -715,7 +733,7 @@ class SupabaseClient(
                 execute(insert(null))
             }
         } finally {
-            gzFile?.delete()
+            tempGz?.delete()
         }
     }
 
@@ -743,18 +761,14 @@ class SupabaseClient(
         execute(req)
     }
 
-    /// Always suspends onto the IO dispatcher — OkHttp's `newCall().execute()`
-    /// is a blocking call, and the ViewModel's `viewModelScope.launch {}`
-    /// defaults to the Main dispatcher, which throws
-    /// `NetworkOnMainThreadException` on any blocking network op.
-    private suspend fun execute(req: Request): String = withContext(Dispatchers.IO) {
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body.string()
-            if (!resp.isSuccessful) {
-                throw HttpException(resp.code, humanErrorMessage(resp.code, body))
-            }
-            body
+    /// Blocks an IO thread, never the caller's, and ends with the coroutine that
+    /// asked: see [await].
+    private suspend fun execute(req: Request): String = http.newCall(req).await { resp ->
+        val body = resp.body.string()
+        if (!resp.isSuccessful) {
+            throw HttpException(resp.code, humanErrorMessage(resp.code, body))
         }
+        body
     }
 
     /// Encode a `Map<String, Any?>` from [RunRow.toJsonMap] to a JSON string.
