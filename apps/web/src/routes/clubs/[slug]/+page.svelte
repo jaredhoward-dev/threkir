@@ -3359,4 +3359,12 @@
 	.name-hint p {
 		margin: 0;
 	}
+	@media (max-width: 17rem) {
+		.member {
+			flex-wrap: wrap;
+		}
+		.member-link {
+			flex-basis: 100%;
+		}
+	}
 </style>

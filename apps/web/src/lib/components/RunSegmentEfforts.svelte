@@ -459,4 +459,15 @@
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 	}
+	@media (max-width: 17rem) {
+		.effort-row {
+			flex-wrap: wrap;
+		}
+		.effort-meta {
+			flex-basis: 100%;
+		}
+		.effort-meta strong {
+			white-space: normal;
+		}
+	}
 </style>

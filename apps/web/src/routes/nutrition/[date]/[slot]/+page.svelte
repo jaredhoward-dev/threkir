@@ -355,4 +355,13 @@
 		color: var(--color-danger-text);
 		font-size: 1.4rem;
 	}
+	@media (max-width: 17rem) {
+		.item-row {
+			flex-wrap: wrap;
+		}
+		.item-name {
+			flex-basis: 100%;
+			white-space: normal;
+		}
+	}
 </style>

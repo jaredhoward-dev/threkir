@@ -746,6 +746,15 @@
 		margin-block: -0.75rem;
 		margin-inline-end: calc(var(--space-sm) * -1);
 	}
+	/* Very large text: the name keeps the line with the menu, the status goes under. */
+	@media (max-width: 17rem) {
+		.card-head h3 {
+			flex-basis: calc(100% - var(--tap-target-min) - var(--space-sm));
+		}
+		.card-head .badge {
+			order: 1;
+		}
+	}
 
 	.badge {
 		display: inline-flex;
