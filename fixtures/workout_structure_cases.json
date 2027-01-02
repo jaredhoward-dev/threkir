@@ -154,6 +154,7 @@
     {"name": "broken steps can't be resized", "structure": {"reps": 6}, "full_m": 8000, "new_m": 6800, "pace_sec_per_km": 360, "expect": null},
     {"name": "a run with no steps has none", "structure": null, "full_m": 8000, "new_m": 6800, "pace_sec_per_km": 360, "expect": null},
     {"name": "a run of no distance holds none", "structure": {"warmup": {"distance_m": 6300, "pace": "easy"}, "repeats": {"count": 6, "distance_m": 100, "recovery_distance_m": 100, "recovery_pace": "jog"}, "cooldown": {"distance_m": 500, "pace": "easy"}}, "full_m": 8000, "new_m": 0, "pace_sec_per_km": 360, "expect": null},
-    {"name": "past 500 km nothing is resized", "structure": {"warmup": {"distance_m": 6300, "pace": "easy"}, "repeats": {"count": 6, "distance_m": 100, "recovery_distance_m": 100, "recovery_pace": "jog"}, "cooldown": {"distance_m": 500, "pace": "easy"}}, "full_m": 8000, "new_m": 500001, "pace_sec_per_km": 360, "expect": null}
+    {"name": "past 500 km nothing is resized", "structure": {"warmup": {"distance_m": 6300, "pace": "easy"}, "repeats": {"count": 6, "distance_m": 100, "recovery_distance_m": 100, "recovery_pace": "jog"}, "cooldown": {"distance_m": 500, "pace": "easy"}}, "full_m": 8000, "new_m": 500001, "pace_sec_per_km": 360, "expect": null},
+    {"name": "a recovery of 0 m with a time is sized by its time", "structure": {"warmup": {"distance_m": 6000, "pace": "easy"}, "repeats": {"count": 4, "distance_m": 200, "recovery_distance_m": 0, "recovery_duration_s": 60, "recovery_pace": "walk"}}, "full_m": 8000, "new_m": 6800, "pace_sec_per_km": 360, "expect": {"warmup": {"distance_m": 5166.67, "pace": "easy"}, "repeats": {"count": 3, "distance_m": 200, "recovery_distance_m": 0, "recovery_duration_s": 60, "recovery_pace": "walk"}}}
   ]
 }

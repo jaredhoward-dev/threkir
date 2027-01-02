@@ -6,7 +6,7 @@
 -- every case the answer the web and phone engines give.
 
 begin;
-select plan(42);
+select plan(43);
 
 create temp table wer_cases (
   name text, steps jsonb, full_m numeric, new_m numeric, pace integer, want_steps jsonb);
@@ -51,7 +51,8 @@ insert into wer_cases values
   ('broken steps can''t be resized', '{"reps":6}', 8000, 6800, 360, null),
   ('a run with no steps has none', null, 8000, 6800, 360, null),
   ('a run of no distance holds none', '{"warmup":{"distance_m":6300,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"},"cooldown":{"distance_m":500,"pace":"easy"}}', 8000, 0, 360, null),
-  ('past 500 km nothing is resized', '{"warmup":{"distance_m":6300,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"},"cooldown":{"distance_m":500,"pace":"easy"}}', 8000, 500001, 360, null);
+  ('past 500 km nothing is resized', '{"warmup":{"distance_m":6300,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"},"cooldown":{"distance_m":500,"pace":"easy"}}', 8000, 500001, 360, null),
+  ('a recovery of 0 m with a time is sized by its time', '{"warmup":{"distance_m":6000,"pace":"easy"},"repeats":{"count":4,"distance_m":200,"recovery_distance_m":0,"recovery_duration_s":60,"recovery_pace":"walk"}}', 8000, 6800, 360, '{"warmup":{"distance_m":5166.67,"pace":"easy"},"repeats":{"count":3,"distance_m":200,"recovery_distance_m":0,"recovery_duration_s":60,"recovery_pace":"walk"}}');
 
 select is(private.resized_easy_run(c.steps, c.full_m, c.new_m, c.pace), c.want_steps, c.name)
 from wer_cases c;
