@@ -93,6 +93,9 @@ test.describe('onboarding → first run → dashboard journey', () => {
 	});
 
 	test.afterEach(async () => {
+		// Nothing was snapshotted, so there is nothing to put back: writing the
+		// fallbacks here blanks the shared seed user's name for every later spec.
+		if (!savedProfile) return;
 		const admin = getAdminClient();
 		await admin
 			.from('user_profiles')

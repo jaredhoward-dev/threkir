@@ -1484,10 +1484,12 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-sm);
+		flex-wrap: wrap;
+		max-width: 100%;
 		padding: var(--space-xs) var(--space-md);
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
-		border-radius: 999px;
+		border-radius: 1.5rem;
 	}
 	.status-dot {
 		display: inline-block;
@@ -1809,7 +1811,7 @@
 
 	@media (max-width: 48rem) {
 		.runner {
-			grid-template-columns: 1.8rem 1.8rem 1fr;
+			grid-template-columns: 1.8rem 1.8rem minmax(0, 1fr);
 			grid-template-areas:
 				'pos avatar name'
 				'. . stats';
@@ -1835,7 +1837,7 @@
 	 * stacked grid as the mobile rule. */
 	@container leaderboard (max-width: 380px) {
 		.runner {
-			grid-template-columns: 1.8rem 1.8rem 1fr;
+			grid-template-columns: 1.8rem 1.8rem minmax(0, 1fr);
 			grid-template-areas:
 				'pos avatar name'
 				'. . stats';
@@ -1851,6 +1853,15 @@
 			align-items: center;
 			gap: 0 var(--space-md);
 			min-width: 0;
+		}
+	}
+	/* Large text on a phone: the room left beside the avatar is narrower than
+	 * one pace, so the numbers take the row's whole width. */
+	@container leaderboard (max-width: 14rem) {
+		.runner {
+			grid-template-areas:
+				'pos avatar name'
+				'stats stats stats';
 		}
 	}
 	.error-banner {
