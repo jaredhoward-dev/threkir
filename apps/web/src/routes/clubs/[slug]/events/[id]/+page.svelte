@@ -150,6 +150,7 @@
 	import EventParkCourse from '#lib/components/EventParkCourse.svelte';
 	import { expandInstances, describeRecurrence } from '#lib/social/recurrence.ts';
 	import { isAthleticCategory } from '#lib/social/event_category.ts';
+	import { startEventCheck } from '#lib/social/event_check.ts';
 	import type { FinisherStatus } from '#lib/types.ts';
 	import { sameInstant } from '#lib/social/event_instance.ts';
 	import { courseTimesPickedOccurrence } from '#lib/social/event_park_course.ts';
@@ -973,10 +974,13 @@
 		return there;
 	}
 
+	let eventAskedAt = 0;
+
 	/// Throws when the check itself fails: that is not an answer. A hidden
 	/// event's races, results and roster read as empty, so an empty answer may
 	/// replace what is on screen only once this says true.
 	async function stillThere(id: string): Promise<boolean> {
+		eventAskedAt = Date.now();
 		const turn = reads.begin();
 		const there = await canReadEvent(id);
 		return lifetime.aborted ? there : landEvent(turn, there);
@@ -2273,6 +2277,12 @@
 				}
 			})
 		});
+	});
+
+	let eventCheckFor = $derived(racePolling && event ? event.id : null);
+	$effect(() => {
+		const id = eventCheckFor;
+		if (id) return startEventCheck({ askedAt: () => eventAskedAt, ask: () => stillThere(id) });
 	});
 
 	/**
