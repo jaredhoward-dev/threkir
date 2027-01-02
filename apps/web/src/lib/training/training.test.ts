@@ -534,6 +534,20 @@ test('generatePlan: a 3-day plan in base phase still includes a tempo workout', 
 	);
 });
 
+test('generatePlan: the steps of a session add up to its distance, the taper tempo included', () => {
+	for (const [goalEvent, goalDistanceM] of [['distance_full', undefined], ['custom', 50_000], ['custom', 161_000]] as const) {
+		const plan = generatePlan({ goalEvent, goalDistanceM, startDate: '2026-06-07', daysPerWeek: 5, recent5kSec: 1500 });
+		const stepped = plan.weeks.flatMap((w) => w.workouts).filter((w) => w.structure);
+		assert.ok(plan.weeks.some((w) => w.phase === 'taper' && w.workouts.some((x) => x.kind === 'tempo')));
+		for (const w of stepped) {
+			const s = w.structure!;
+			const reps = s.repeats ? s.repeats.count * (s.repeats.distance_m! + s.repeats.recovery_distance_m!) : 0;
+			const steps = s.warmup!.distance_m! + reps + (s.steady?.distance_m ?? 0) + s.cooldown!.distance_m!;
+			assert.equal(steps, w.target_distance_m, `${w.scheduled_date} ${w.kind}`);
+		}
+	}
+});
+
 test('generatePlan: a 3-day plan in build phase includes intervals', () => {
 	const plan = generatePlan({
 		goalEvent: 'distance_full',

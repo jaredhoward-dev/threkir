@@ -702,6 +702,39 @@ void main() {
       );
     });
 
+    test('the steps of a session add up to its distance, the taper tempo included', () {
+      for (final (goal, metres) in [
+        (GoalEvent.distanceFull, null),
+        (GoalEvent.custom, 50000.0),
+        (GoalEvent.custom, 161000.0),
+      ]) {
+        final plan = generatePlan(GeneratePlanInput(
+          goalEvent: goal,
+          goalDistanceM: metres,
+          startDate: DateTime(2026, 6, 7),
+          daysPerWeek: 5,
+          recent5kSec: 1500,
+        ));
+        expect(
+          plan.weeks.any((w) =>
+              w.phase == PlanPhase.taper && w.workouts.any((x) => x.kind == WorkoutKind.tempo)),
+          isTrue,
+        );
+        for (final w in plan.weeks.expand((w) => w.workouts)) {
+          final s = w.structure;
+          if (s == null) continue;
+          num metresOf(Map<String, dynamic>? part, String key) => (part?[key] as num?) ?? 0;
+          final repeats = metresOf(s.repeats, 'count') *
+              (metresOf(s.repeats, 'distance_m') + metresOf(s.repeats, 'recovery_distance_m'));
+          final steps = metresOf(s.warmup, 'distance_m') +
+              repeats +
+              metresOf(s.steady, 'distance_m') +
+              metresOf(s.cooldown, 'distance_m');
+          expect(steps, w.targetDistanceM, reason: '${w.scheduledDate} ${w.kind}');
+        }
+      }
+    });
+
     test('3-day plan in build phase includes intervals', () {
       final plan = generatePlan(GeneratePlanInput(
         goalEvent: GoalEvent.distanceFull,
