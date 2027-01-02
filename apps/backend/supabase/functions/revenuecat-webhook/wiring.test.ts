@@ -19,7 +19,9 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { ACTIVATING_EVENTS, DEACTIVATING_EVENTS, mapEventToTier } from './lib.ts';
 
-const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+const SRC = (await Promise.all(
+  ['./index.ts', './apply.ts'].map((f) => Deno.readTextFile(new URL(f, import.meta.url))),
+)).join('\n');
 
 Deno.test('the current tier is resolved for every event that can move the tier', () => {
   // The two lists together are exactly the set `mapEventToTier` answers
