@@ -875,6 +875,79 @@ final class WatchIngestBridgeTests: XCTestCase {
         XCTAssertEqual(bridge.runIds, ["a"])
     }
 
+    // MARK: - An account deletion
+
+    private func call(_ bridge: WatchIngestBridge, _ method: String, _ arguments: Any? = nil) -> Any? {
+        var answer: Any?
+        bridge.handleIngestCall(FlutterMethodCall(methodName: method, arguments: arguments)) {
+            answer = $0
+        }
+        return answer
+    }
+
+    func testDartIsToldWhenEachFileStartedAndWhichAreSetAside() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox, ready: false)
+        XCTAssertEqual((call(bridge, "inbox") as? [[String: Any]])?.count, 0)
+
+        bridge.receiveRun(fileAt: try watchFile(Data("[]".utf8)), metadata: fullMetadata)
+        bridge.receiveRun(fileAt: try watchFile(Data([0xFF, 0xFE, 0xFF])), metadata: nil)
+        var broken = raceResult()
+        broken.removeValue(forKey: "race_result_run_id")
+        broken["race_result_started_at"] = "2026-05-22T18:03:00Z"
+        bridge.receiveUserInfo(broken)
+        // What a kill half way through a write can leave.
+        try Data("x".utf8).write(to: inbox.directory.appendingPathComponent(".dat.nosync1"))
+
+        let items = try XCTUnwrap(call(bridge, "inbox") as? [[String: Any]])
+        XCTAssertEqual(items.count, 4)
+        let waiting = items.filter { $0["set_aside"] as? Bool == false }
+        XCTAssertEqual(waiting.compactMap { $0["started_at"] as? String }, ["2026-09-20T06:30:00Z"])
+        let aside = items.filter { $0["set_aside"] as? Bool == true }
+        XCTAssertEqual(aside.compactMap { $0["started_at"] as? String }, ["2026-05-22T18:03:00Z"])
+        XCTAssertTrue(items.allSatisfy { $0["arrived_at"] is String })
+    }
+
+    func testATrackThatIsNotTextIsSetAsideWithWhenItsRunStarted() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        bridge.receiveRun(fileAt: try watchFile(Data([0xFF, 0xFE, 0xFF])), metadata: fullMetadata)
+        XCTAssertEqual(
+            try inbox.inventory().compactMap { $0["started_at"] as? String },
+            ["2026-09-20T06:30:00Z"]
+        )
+    }
+
+    func testErasingTakesTheNamedFilesFromBothFoldersAndNoOther() throws {
+        let inbox = temporaryInbox()
+        let kept = try store(watchRun("kept"), in: inbox, age: 2)
+        let gone = try store(watchRun("gone"), in: inbox, age: 1)
+        inbox.setAside(contents: ["n": 1])
+        let bridge = recordingBridge(inbox, ready: false)
+        let names = [gone, try XCTUnwrap(setAsideNames(inbox).first)]
+        XCTAssertNil(call(bridge, "eraseInbox", names))
+        XCTAssertEqual(inbox.entries(), [kept])
+        XCTAssertTrue(setAsideNames(inbox).isEmpty)
+        XCTAssertNil(call(bridge, "eraseInbox", names), "already gone is done")
+    }
+
+    func testErasingNeverLeavesTheInbox() throws {
+        let inbox = temporaryInbox()
+        try store(watchRun("a"), in: inbox, age: 0)
+        inbox.setAside(contents: ["n": 1])
+        let bridge = recordingBridge(inbox, ready: false)
+        for name in ["", ".", "..", "set_aside", "../watch_inbox"] {
+            XCTAssertTrue(call(bridge, "eraseInbox", [name]) is FlutterError, name)
+        }
+        XCTAssertEqual(inbox.entries().count, 1)
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testAnInboxThatCannotBeListedIsAnErrorNotAnEmptyOne() throws {
+        let bridge = recordingBridge(try brokenInbox(), ready: false)
+        XCTAssertTrue(call(bridge, "inbox") is FlutterError)
+    }
+
     // MARK: - Waiting for Dart
 
     func testAttachingAnEngineDoesNotDispatchBeforeDartIsReady() throws {

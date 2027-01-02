@@ -150,13 +150,80 @@ struct WatchInbox {
         ], ofItemAtPath: target.path)
     }
 
-    func setAside(contents: [String: Any]) {
+    /// Whether it is now on disk.
+    @discardableResult
+    func setAside(contents: [String: Any]) -> Bool {
         do {
             try write(contents, to: setAsideDirectory, as: "\(UUID().uuidString).plist")
             Self.log("set aside a payload that could not be used")
+            return true
         } catch {
             Self.log("could not set a payload aside", error)
+            return false
         }
+    }
+
+    /// Every file here, for Dart to say which an account deletion takes. Dart
+    /// knows who had the phone when; this knows when each run started.
+    ///
+    /// Throws when something cannot be listed or read now, so the deletion is
+    /// tried again rather than counted as done. A file that is no entry, such
+    /// as what a kill leaves of a write, counts as set aside.
+    func inventory() throws -> [[String: Any]] {
+        var items: [[String: Any]] = []
+        for url in try Self.contents(of: directory) {
+            let setAside = Self.kind(of: url.lastPathComponent) == nil
+            if let item = try describe(url, setAside: setAside) { items.append(item) }
+        }
+        for url in try Self.contents(of: setAsideDirectory) {
+            if let item = try describe(url, setAside: true) { items.append(item) }
+        }
+        return items
+    }
+
+    private func describe(_ url: URL, setAside: Bool) throws -> [String: Any]? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+        let object = try? PropertyListSerialization.propertyList(
+            from: data, options: [], format: nil
+        )
+        var item: [String: Any] = [
+            "name": url.lastPathComponent,
+            "set_aside": setAside,
+            "arrived_at": ISO8601DateFormatter().string(from: Self.modified(url)),
+        ]
+        if let payload = object as? [String: Any],
+           let startedAt = payload["started_at"] ?? payload["race_result_started_at"] {
+            item["started_at"] = startedAt
+        }
+        return item
+    }
+
+    /// Delete a file `inventory` named. One already gone is no failure.
+    func erase(_ name: String) throws {
+        guard !name.isEmpty, name != ".", name != "..", name != setAsideDirectory.lastPathComponent,
+              !name.contains("/")
+        else { throw CocoaError(.fileNoSuchFile) }
+        for folder in [directory, setAsideDirectory] {
+            do {
+                try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            } catch CocoaError.fileNoSuchFile {
+                continue
+            }
+        }
+    }
+
+    /// The files in a folder, throwing where `files(in:)` answers none.
+    private static func contents(of folder: URL) throws -> [URL] {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey]
+        ).filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true }
     }
 
     func sweepSetAside(now: Date = Date()) {
@@ -335,12 +402,7 @@ struct WatchInbox {
             binaryMessenger: binaryMessenger
         )
         ingest.setMethodCallHandler { call, result in
-            guard call.method == "ready" else {
-                result(FlutterMethodNotImplemented)
-                return
-            }
-            self.markDartReady()
-            result(nil)
+            self.handleIngestCall(call, result: result)
         }
         let routes = FlutterMethodChannel(
             name: "run_app/watch_route",
@@ -380,6 +442,31 @@ struct WatchInbox {
             _raceChannel = race
             _inFlight.removeAll()
             _rewritten.removeAll()
+        }
+    }
+
+    func handleIngestCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        do {
+            switch call.method {
+            case "ready":
+                markDartReady()
+                result(nil)
+            case "inbox":
+                // Inside `state`, so no write is half done while it is listed.
+                result(try state.sync { try inbox.inventory() })
+            case "eraseInbox":
+                let names = call.arguments as? [String] ?? []
+                try state.sync { for name in names { try inbox.erase(name) } }
+                result(nil)
+            default:
+                result(FlutterMethodNotImplemented)
+            }
+        } catch {
+            result(FlutterError(
+                code: "inbox_unavailable",
+                message: "The watch inbox could not be read or cleared",
+                details: nil
+            ))
         }
     }
 
@@ -979,12 +1066,17 @@ struct WatchInbox {
             inbox.setAside(fileAt: url)
             return
         }
+        let data = try? Data(contentsOf: url)
         let track: String
-        if let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) {
+        if let data, let text = String(data: data, encoding: .utf8) {
             track = text
         } else {
+            // With the run's own fields where they fit: when it started is what
+            // says whose it is if an account is deleted.
+            var whole = fields
+            whole["track_data"] = data
+            if data == nil || !inbox.setAside(contents: whole) { inbox.setAside(fileAt: url) }
             // The run still counts without its map, but not as a whole trace.
-            inbox.setAside(fileAt: url)
             fields.removeValue(forKey: "track_complete")
             track = "[]"
         }

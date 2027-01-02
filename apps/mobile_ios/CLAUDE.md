@@ -58,7 +58,7 @@ Flutter iOS app. **`lib/`, `test/` and `integration_test/` are byte-for-byte ide
 
 ## Native tests
 
-`ios/RunnerTests/` carries 145 XCTest cases (counted 2027-01-02) over the live bridges, the share extension handoff, `DocumentOpenHandoff` and the Today widget's snapshot decoder. It
+`ios/RunnerTests/` carries 150 XCTest cases (counted 2027-01-02) over the live bridges, the share extension handoff, `DocumentOpenHandoff` and the Today widget's snapshot decoder. It
 replaced the stock `RunnerTests.swift` template stub (`testExample`, empty
 body), which had been the entirety of iOS native coverage while the Android
 twin shipped three Kotlin bridge suites.
@@ -80,7 +80,10 @@ died with the process. Each run or finisher time is one atomically written
 property list in Application Support (`watch_inbox`), named by the run's id or
 the race, readable while the phone is locked after its first unlock, and out of
 backups. Race pings are still never kept. An entry that cannot be read moves to
-`watch_inbox/set_aside` (newest 20, 30 days) and holds up no other. Runs are
+`watch_inbox/set_aside` (newest 20, 30 days) and holds up no other. A confirmed
+account deletion clears both folders of that account's files, and of set-aside
+ones nobody can be named for (`WatchIngest.eraseInbox`): Dart asks for `inbox`
+and answers with `eraseInbox`. Runs are
 never dropped for room; finisher times keep the newest 20.
 
 Entries go to Dart when it says `ready`, which a new engine always has to say
