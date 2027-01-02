@@ -7,11 +7,14 @@
 /// partial with any distance or a minute of time is offered back
 /// instead of discarded.
 
+import 'dart:io';
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/in_progress_recovery.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_run_store.dart';
 
 Run _partial({
   required double distanceMetres,
@@ -385,6 +388,118 @@ void main() {
         final r = evaluateInProgressPartial(partial, now: now);
         expect(r.outcome, InProgressOutcome.recovered);
       });
+    });
+  });
+
+  group('a run waiting when another is started', () {
+    late Directory dir;
+    String? user;
+
+    Run run(String id, {String? owner, int minutes = 40}) => Run(
+          id: id,
+          startedAt: DateTime.utc(2026, 4, 1),
+          duration: Duration(minutes: minutes),
+          distanceMetres: 8000,
+          track: const [Waypoint(lat: 47.37, lng: 8.54)],
+          source: RunSource.app,
+          metadata: {'created_by_user_id': ?owner},
+        );
+
+    Future<LocalRunStore> open() async {
+      final store = LocalRunStore()..currentUserIdProvider = () => user;
+      await store.init(overrideDirectory: dir);
+      return store;
+    }
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('run_set_aside');
+      user = 'a';
+    });
+    tearDown(() {
+      Process.runSync('chmod', ['-R', 'u+rwx', dir.path]);
+      dir.deleteSync(recursive: true);
+    });
+
+    test('is saved, and the new one has a checkpoint of its own', () async {
+      final store = await open();
+      await store.saveInProgress(run('waiting', owner: 'a'));
+      store.setInProgressAside();
+      await store.saveInProgress(run('new', owner: 'a', minutes: 1));
+      await keepSetAsideRecordings(store);
+
+      final kept = store.unsyncedRuns.single;
+      expect(kept.id, 'waiting');
+      expect(kept.track, hasLength(1));
+      expect(kept.metadata?['recovered_from_crash'], isTrue);
+      expect((await store.loadInProgress())?.id, 'new');
+      expect(store.setAsideRecordings, isEmpty);
+    });
+
+    test('is saved at the next launch when it could not be then', () async {
+      var store = await open();
+      await store.saveInProgress(run('waiting', owner: 'b'));
+      store.setInProgressAside();
+      Process.runSync('chmod', ['500', dir.path]);
+      await keepSetAsideRecordings(store);
+      expect(store.setAsideRecordings, hasLength(1));
+      Process.runSync('chmod', ['700', dir.path]);
+
+      store = await open();
+      expect(store.summaries, isEmpty);
+      await keepSetAsideRecordings(store);
+      expect(store.setAsideRecordings, isEmpty);
+      expect(store.runs, isEmpty, reason: "it is b's");
+      user = 'b';
+      expect(store.runs.single.id, 'waiting');
+    });
+
+    test('does not write over a fuller copy already saved', () async {
+      user = null;
+      final store = await open();
+      await store.save(run('waiting', minutes: 41));
+      await store.saveInProgress(run('waiting'));
+      store.setInProgressAside();
+      await keepSetAsideRecordings(store);
+      expect(store.runs.single.duration, const Duration(minutes: 41));
+    });
+
+    test('goes with its account when that is deleted', () async {
+      final store = await open();
+      await store.saveInProgress(run('hers', owner: 'b'));
+      store.setInProgressAside();
+      await store.saveInProgress(run('mine', owner: 'a'));
+      store.setInProgressAside();
+      await store.eraseOwner('a');
+      expect(store.setAsideRecordings.map(checkpointOwner), ['b']);
+    });
+
+    test('a finished run the app was killed in before clearing is not offered',
+        () async {
+      var store = await open();
+      await store.saveInProgress(run('done', owner: 'a', minutes: 40));
+      await store.saveRecording(run('done', owner: 'a', minutes: 41),
+          owner: 'a');
+
+      store = await open();
+      expect(await loadUnfinishedRecording(store), isNull);
+      expect(await store.loadInProgress(), isNull);
+      expect(store.runs.single.duration, const Duration(minutes: 41));
+    });
+
+    test('a run that went on past its saved copy is still offered', () async {
+      final store = await open();
+      await store.saveRecording(run('live', owner: 'a', minutes: 39),
+          owner: 'a');
+      await store.saveInProgress(run('live', owner: 'a', minutes: 40));
+      expect((await loadUnfinishedRecording(store))?.id, 'live');
+    });
+
+    test('is put away before the launch looks for an unfinished run', () {
+      final main = File('lib/main.dart').readAsStringSync();
+      expect(
+          main.indexOf('keepSetAsideRecordings(store)'),
+          allOf(greaterThan(0),
+              lessThan(main.indexOf('loadUnfinishedRecording(store)'))));
     });
   });
 

@@ -280,11 +280,12 @@ is not stored. Run detail reads it back on web (`/runs/[id]`) and on the phone
 
 ## Persistence and crash recovery
 
-`LocalRunStore` keeps three kinds of files in `runs/`:
+`LocalRunStore` keeps four kinds of recording files in `runs/`:
 
 - `<run-id>.json` — one per completed run
 - `in_progress.json` — at most one, rewritten every 10 seconds during a recording
 - `in_progress_route.json` — the line that run is following, written after its first checkpoint and again only if the route is changed
+- `<time>_in_progress.json` — an earlier run's checkpoint a new start moved aside, until it is saved (below)
 
 ### Heart rate and health-data consent
 
@@ -310,7 +311,7 @@ Since [decisions § 828](../architecture/decisions.md) every other `LocalRunStor
 
 The **terminal** save (`LocalRunStore.saveRecording`, called from `_stop`) encodes the full `Run` — including the entire multi-day track — off the UI isolate via `compute()`, joining `saveInProgress`/`loadInProgress` in offloading heavy JSON work so finishing a 150-300k-point ultra doesn't freeze the app. The atomic tmp+rename write stays on the calling isolate. An architecture guard pins that `save` uses `compute(` and not the on-isolate `writeJsonAtomic`.
 
-Writes go through `in_progress.json.tmp` followed by an atomic POSIX `rename`. The previous in-place `writeAsString` truncated the canonical file before writing the new payload — a process killed mid-write left a partial file behind and the run was lost. With atomic rename, a crash during the new write leaves `in_progress.json` pointing at the last-known-good checkpoint until the new file is fully flushed + renamed.
+Each tick appends one line to `in_progress.json`: the run's header and the waypoints since the last line. A kill or a full disk mid-append leaves half a line, which the reader skips; the next append starts a line of its own, so the points it carries are not lost with it (decisions § 3766). `loadInProgress` deletes a file with no readable line in it, never one it merely failed to read.
 
 ### Stop-button ordering: save before clearing the recovery file
 
@@ -319,7 +320,11 @@ Writes go through `in_progress.json.tmp` followed by an atomic POSIX `rename`. T
 - `_stop saves the run BEFORE clearing the in-progress recovery file`
 - `_stop does not gate the local save on \`mounted\``
 
-If the local save throws (disk full, isolate crash, plugin failure), `_stop` deliberately skips `clearInProgress` so the next launch promotes the partial via the crash-recovery path below — and skips the cloud push so a row whose authoritative copy isn't on disk doesn't diverge web from mobile.
+If the local save throws (disk full, isolate crash, plugin failure), `_stop` deliberately skips `clearInProgress` so the next launch promotes the partial via the crash-recovery path below — and skips the cloud push so a row whose authoritative copy isn't on disk doesn't diverge web from mobile. Closing that run's summary, by Done or any other way, leaves the checkpoint too (decisions § 3766).
+
+### A new start never costs a waiting run (decisions § 3766)
+
+A checkpoint can still be there when the runner taps Start: its save failed, or the Resume question was closed with the system back gesture. The recorder has one checkpoint file, so before the countdown `setInProgressAside` renames the waiting one, at once and without needing free space, and `keepSetAsideRecordings` saves it as a finished run of whoever started it. If that save fails the file stays, and the next launch or sign-out tries again before it looks for an unfinished run. A fuller copy already saved is never written over, and deleting an account removes its set-aside files with its checkpoint.
 
 ### Whose run it is (decisions § 3476)
 
@@ -334,7 +339,7 @@ A recording belongs to whoever was signed in when it **started** (`_startedBy`, 
 
 ### Recovery on next launch (`main.dart`)
 
-Immediately after `LocalRunStore.init()` and before `runApp`, the app checks for a leftover `in_progress.json`. `evaluateInProgressPartial` returns one of these outcomes, or `none` (decisions §230, thresholds amended by § 2355):
+Immediately after `LocalRunStore.init()` and before `runApp`, the app checks for a leftover `in_progress.json`. `evaluateInProgressPartial` returns one of these outcomes, or `none` (decisions §230, thresholds amended by § 2355). `loadUnfinishedRecording` first drops a checkpoint whose run is already saved with no less in it: the app was killed between Stop's save and its clear, and **Finish now** would write the shorter checkpoint over the finished run (decisions § 3766).
 
 - **`resumable`** — the partial was last saved within the 48 h `kResumableWindow` (`in_progress_saved_at`) *and* has **any distance or ≥ 60 s elapsed** (`kResumableMinElapsed`). Cold start jumps to the run screen and offers **Resume** / **Finish now** / **Discard**; the prompt states the partial's distance in the runner's unit (`UnitFormat`, `~` when pedometer-estimated) and its elapsed time as a clock (`inProgressStats`). The bar is low on purpose: a runner who stood still or was indoors for 11 minutes has ~11 m of GPS jitter, which the old 50 m floor discarded silently (BUG-006, #1300), so anything that is not empty is the runner's call. Resume calls `RunRecorder.resumeSession(...)`, which re-hydrates the track, distance, prior elapsed (`_elapsedOffset`), original `startedAt`, and restored laps (`lapsFromCanonicalJson`), then continues appending to the *same* NDJSON file — one continuous run, not a second record. The dead-process gap is deliberately **not** credited to elapsed (monotonic-clock honesty). This is the fix for a multi-day ultra whose process is killed mid-run.
   The route model's state (the place, direction of travel and lap, the reason distance-remaining cannot jump on a loop or an out-and-back — see row 24) is **rebuilt** on resume by `RouteFollower.replay` over the seeded track. `prepare()` builds a fresh model, so without the rebuild a resumed run had no memory of the ground already covered: on a route that doubles back it would place the runner on the outbound leg and distance-remaining would roughly double.

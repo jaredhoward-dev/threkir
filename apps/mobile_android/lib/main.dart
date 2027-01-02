@@ -470,8 +470,9 @@ void main() async {
   // first left the run untagged, which `filterRunsForCurrentUser` reads
   // as adoptable — so on a shared device the next account to sign in
   // would push a previous user's crashed run as its own (§67).
+  await keepSetAsideRecordings(store);
   try {
-    var partial = await store.loadInProgress();
+    var partial = await loadUnfinishedRecording(store);
     final owner = partial == null ? null : recordingOwner(partial);
     final ownerErased =
         partial == null ? store.erasedRecordingLeft : store.isErased(owner);

@@ -709,16 +709,21 @@ class LocalRunStore extends ChangeNotifier {
   /// left as it is. Asked in turn, so a Stop still saving comes first.
   Future<Run?> saveRecording(Run run,
       {required String? owner, bool unlessHeld = false}) {
-    if (owner == null || owner.isEmpty) return save(run);
+    if (owner == null || owner.isEmpty) {
+      if (!unlessHeld) return save(run);
+      return _serialised(
+          () async => holdsAllOf(run) ? run : await _save(run));
+    }
     return _serialised(() async {
       if (isErased(owner)) return null;
-      if (unlessHeld &&
-          _summaries.any((s) => s.id == run.id && s.duration >= run.duration)) {
-        return run;
-      }
+      if (unlessHeld && holdsAllOf(run)) return run;
       return _save(run, owner: owner);
     });
   }
+
+  /// Whether a copy no shorter than [checkpoint] is already saved.
+  bool holdsAllOf(Run checkpoint) => _summaries.any(
+      (s) => s.id == checkpoint.id && s.duration >= checkpoint.duration);
 
   final Set<String> _erasedOwners = {};
 
@@ -2023,6 +2028,12 @@ class LocalRunStore extends ChangeNotifier {
     try {
       // An append past its guard still writes the owner.
       await _inFlightSave;
+      for (final aside in setAsideRecordings) {
+        final startedBy = checkpointOwner(aside);
+        if (startedBy == null ? orNobodys : startedBy == userId) {
+          aside.deleteSync();
+        }
+      }
       final file = _inProgressFile;
       if (!file.existsSync()) return true;
       // Not [loadInProgress]: it moves the cursor a live recording appends by.
@@ -2326,8 +2337,10 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run?> loadInProgress() async {
     final file = _inProgressFile;
     if (!file.existsSync()) return null;
+    var read = false;
     try {
       final data = await compute(_readInProgress, file.path);
+      read = true;
       if (data == null) {
         // File existed but had no parseable record (truly corrupt
         // or empty). Delete so the next session doesn't keep
@@ -2349,6 +2362,8 @@ class LocalRunStore extends ChangeNotifier {
       }));
     } catch (e) {
       debugPrint('Failed to load in-progress run: $e');
+      // A read that failed may work next time; the run is still in the file.
+      if (!read) return null;
       try {
         await file.delete();
       } catch (e2) {
@@ -2404,6 +2419,37 @@ class LocalRunStore extends ChangeNotifier {
         debugPrint('Failed to delete the erased recording note: $e');
       }
     }
+  }
+
+  /// Move the checkpoint of an earlier recording out of the way of one about
+  /// to start, which would otherwise write over it or clear it. A rename, so it
+  /// is done before the new recording's first write and needs no free space.
+  /// `keepSetAsideRecordings` then saves it as a finished run.
+  void setInProgressAside() {
+    if (_dirOrNull == null || !_inProgressFile.existsSync()) return;
+    try {
+      _inProgressFile.renameSync('${_dir.path}/'
+          '${DateTime.now().microsecondsSinceEpoch}$kSetAsideSuffix');
+      _inProgressRunId = null;
+      _inProgressWaypointsWritten = 0;
+    } catch (e) {
+      debugPrint('Unfinished run not set aside: $e');
+    }
+  }
+
+  /// What [setInProgressAside] moved and nothing has saved yet, oldest first.
+  List<File> get setAsideRecordings =>
+      _dirOrNull == null ? const [] : setAsideIn(_dir);
+
+  /// The run in one of [setAsideRecordings], or null when no line of it is
+  /// readable. Throws when the file could not be read.
+  Future<Run?> readSetAside(File file) async {
+    final data = await compute(_readInProgress, file.path);
+    if (data == null) return null;
+    return _withCanonicalRoute(Run.fromJson({
+      ...?(data['header'] as Map<String, dynamic>?),
+      'track': data['waypoints'],
+    }));
   }
 
   /// Save runs a bulk import read, without holding them in memory: each goes
@@ -4165,15 +4211,44 @@ Future<void> _appendInProgressLine(Map<String, dynamic> args) async {
   final path = args['path'] as String;
   final data = args['data'] as Map<String, dynamic>;
   final f = File(path);
+  final cutShort = await _endsMidLine(f);
   // FileMode.writeOnlyAppend creates the file if missing.
   final sink = f.openWrite(mode: FileMode.writeOnlyAppend);
   try {
+    // Joined to half a line, this record would be as unreadable as that one.
+    if (cutShort) sink.writeln();
     sink.writeln(jsonEncode(data));
     await sink.flush();
   } finally {
     await sink.close();
   }
 }
+
+Future<bool> _endsMidLine(File file) async {
+  if (!file.existsSync()) return false;
+  final reader = await file.open();
+  try {
+    final length = await reader.length();
+    if (length == 0) return false;
+    await reader.setPosition(length - 1);
+    return await reader.readByte() != 0x0A;
+  } finally {
+    await reader.close();
+  }
+}
+
+/// Ends like the checkpoint's own name, which the walk over the run files
+/// leaves out.
+const String kSetAsideSuffix = '_in_progress.json';
+
+List<File> setAsideIn(Directory runs) => !runs.existsSync()
+    ? const []
+    : (runs
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith(kSetAsideSuffix))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path)));
 
 /// Who the checkpoint in [file] was started under, or null when it names
 /// nobody. Reads the file alone, for the sweep that runs before any store has
@@ -4206,7 +4281,7 @@ String? checkpointOwner(File file) {
 Future<Map<String, dynamic>?> _readInProgress(String path) async {
   final file = File(path);
   if (!file.existsSync()) return null;
-  final raw = await file.readAsString();
+  final raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
   if (raw.isEmpty) return null;
   Map<String, dynamic>? header;
   final waypoints = <dynamic>[];

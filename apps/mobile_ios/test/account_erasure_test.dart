@@ -1008,6 +1008,16 @@ void main() {
     }
   });
 
+  test('a run set aside that names nobody goes too, another account\'s stays',
+      () async {
+    for (final owner in [_other, null]) {
+      await runs.saveInProgress(_run('live', owner: owner));
+      runs.setInProgressAside();
+    }
+    markers.sweepDeviceWide(DateTime.now().add(const Duration(minutes: 1)));
+    expect(runs.setAsideRecordings.map(checkpointOwner), [_other]);
+  });
+
   test('a checkpoint names its account by its last whole line', () {
     final file = File('${root.path}/checkpoint.json');
     String line(String owner) => jsonEncode({
@@ -1031,7 +1041,7 @@ void main() {
         inExclusiveRange(0, main.indexOf('store.init()')));
     expect(register, isNonNegative);
     expect(resume, greaterThan(register));
-    expect(main.indexOf('store.loadInProgress()'), greaterThan(resume));
+    expect(main.indexOf('loadUnfinishedRecording(store)'), greaterThan(resume));
 
     final background = File('lib/background_sync.dart').readAsStringSync();
     expect(background, contains('if (erasures.any) return true;'));

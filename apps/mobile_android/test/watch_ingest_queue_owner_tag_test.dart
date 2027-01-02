@@ -425,6 +425,39 @@ void main() {
       expect(queue.rejectedCount, 1);
     });
 
+    test('a run whose file cannot be read right now stays queued', () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.enqueue(_payload(id: 'a-run-1'));
+      final file = Directory('${tempDir.path}/watch_ingest_queue')
+          .listSync()
+          .whereType<File>()
+          .singleWhere((f) => f.path.endsWith('.json'));
+      Process.runSync('chmod', ['000', file.path]);
+
+      final api = _FakeApiClient()..fakeUserId = 'user-a';
+      await queue.drain(api);
+
+      expect(api.saved, isEmpty);
+      expect(queue.rejectedCount, 0);
+      expect(queue.pendingCount, 1);
+
+      Process.runSync('chmod', ['600', file.path]);
+      await queue.drain(api);
+      expect(api.saved.single.id, 'a-run-1');
+      expect(queue.pendingCount, 0);
+    });
+
+    test('bytes that are not text are quarantined, not retried forever',
+        () async {
+      File('${tempDir.path}/watch_ingest_queue/garbled.json')
+          .writeAsBytesSync([0x7b, 0xff, 0xfe, 0x7d]);
+
+      await queue.drain(_FakeApiClient()..fakeUserId = 'user-a');
+
+      expect(queue.pendingCount, 0);
+      expect(queue.rejectedCount, 1);
+    });
+
     test('a payload with no id is quarantined, never uploaded', () async {
       // L4: `raw['id'] as String? ?? ''` made a missing id decode "cleanly",
       // so the failure surfaced on the upload side — where every error is

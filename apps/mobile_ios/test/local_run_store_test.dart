@@ -853,6 +853,62 @@ void main() {
       expect(f.existsSync(), isFalse);
     });
 
+    Waypoint trackPoint(int i) => Waypoint(
+          lat: 51.5 + i * 0.001,
+          lng: -0.1,
+          timestamp: DateTime(2026, 4, 10, 8, 0, i),
+        );
+
+    test('a line cut short does not take the next checkpoint with it',
+        () async {
+      // A full disk or a kill mid-append leaves half a line with no newline.
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      final track = [for (var i = 0; i < 6; i++) trackPoint(i)];
+      await store
+          .saveInProgress(makeRun(id: 'live', track: track.sublist(0, 2)));
+      final f = File('${tempDir.path}/in_progress.json');
+      f.writeAsStringSync('{"h":{"id":"live","dur', mode: FileMode.append);
+
+      final resumed = LocalRunStore();
+      await resumed.init(overrideDirectory: tempDir);
+      expect((await resumed.loadInProgress())!.track, hasLength(2));
+      await resumed
+          .saveInProgress(makeRun(id: 'live', track: track.sublist(0, 4)));
+      await resumed.saveInProgress(makeRun(id: 'live', track: track));
+
+      final loaded = await resumed.loadInProgress();
+      expect(loaded!.track.map((w) => w.timestamp!.second), [0, 1, 2, 3, 4, 5]);
+    });
+
+    test('a line cut inside a character leaves the rest readable', () async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.saveInProgress(
+          makeRun(id: 'live', track: [trackPoint(0), trackPoint(1)]));
+      final f = File('${tempDir.path}/in_progress.json');
+      f.writeAsBytesSync([...'{"h":{"id":"C'.codeUnits, 0xC3],
+          mode: FileMode.append);
+
+      expect((await store.loadInProgress())?.track, hasLength(2));
+      expect(f.existsSync(), isTrue);
+    });
+
+    test('a checkpoint that cannot be read just now is not deleted', () async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.saveInProgress(makeRun(id: 'live', track: [trackPoint(0)]));
+      final f = File('${tempDir.path}/in_progress.json');
+      Process.runSync('chmod', ['000', f.path]);
+      addTearDown(() => Process.runSync('chmod', ['600', f.path]));
+
+      expect(await store.loadInProgress(), isNull);
+      expect(f.existsSync(), isTrue);
+
+      Process.runSync('chmod', ['600', f.path]);
+      expect((await store.loadInProgress())?.id, 'live');
+    });
+
     test('saveInProgress overwrites previous content', () async {
       final store = LocalRunStore();
       await store.init(overrideDirectory: tempDir);
