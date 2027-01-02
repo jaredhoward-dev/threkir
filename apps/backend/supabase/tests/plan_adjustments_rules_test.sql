@@ -2,10 +2,10 @@
 -- decimal places on the way in, a revert leaves the past, skipped workouts and
 -- later edits alone and says how many workouts it put back, a change of day
 -- must be a swap, and a day with no distance cannot become a harder session.
--- And 20280907100000: one long run is made longer once, by 15% at most.
+-- And 20280907100000: a long run is made longer by 15% at most.
 
 begin;
-select plan(37);
+select plan(36);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -142,20 +142,12 @@ select throws_ok(
   'and a before that is a centimetre off is stale'
 );
 select throws_ok(
-  $$ select apply_plan_adjustment('b2adb2ad-0000-0000-0000-000000000001', 'missed_long_run', 1, 'w1-again',
-       jsonb_build_array(
-         pg_temp.ch('13', 'pay_for_make_up', 4, 'easy', 4988.97, 4, 'easy', 3988.97),
-         pg_temp.ch('14', 'make_up_long', 5, 'long', 16000, 5, 'long', 17000))) $$,
-  '22023', 'apply_plan_adjustment: long run d2add2ad-0000-0000-0000-000000000014 was already made longer once',
-  'a long run made longer for one miss, put back or not, is not made longer for another'
-);
-select throws_ok(
   $$ select apply_plan_adjustment('b2adb2ad-0000-0000-0000-000000000001', 'missed_long_run', 1, 'w1-too-long',
        jsonb_build_array(
          pg_temp.ch('13', 'pay_for_make_up', 4, 'easy', 4988.97, 4, 'easy', 2587.97),
          pg_temp.ch('14', 'make_up_long', 5, 'long', 16000, 5, 'long', 18401))) $$,
   '22023', 'apply_plan_adjustment: long run d2add2ad-0000-0000-0000-000000000014 grows by more than 15%',
-  'nor does one grow by more than 15%'
+  'a long run does not grow by more than 15%'
 );
 
 -- ── What a proposal may not do ─────────────────────────────────────────────

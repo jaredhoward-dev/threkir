@@ -249,6 +249,7 @@ test('every plan_workouts column is either copied on publish or excused', () => 
 		['manually_completed', 'completion state — a template starts fresh'],
 		['skipped_at', 'completion state — a template starts fresh'],
 		['missed_ack_at', "the publisher's answer to a missed workout — a template starts fresh (decisions § 2122)"],
+		['lengthened_from_m', 'what one runner made up for a missed long run — a template starts fresh (decisions § 3769)'],
 		['updated_at', 'server-maintained'],
 		['updated_by', 'server-maintained'],
 		['target_hr_min_bpm', "Art 9: one person's heart-rate prescription, refused on a template (decisions § 2092)"],
