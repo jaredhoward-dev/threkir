@@ -48,7 +48,7 @@ List<NudgeInputWeek> _plan(
         phase: 'build',
         targetVolumeM: volumes[1],
         workouts: [
-          _wo('l1', '2026-06-14', 'long', 20000, completed: true),
+          _wo('l1', '2026-06-14', 'long', 20000),
           _wo('e1', '2026-06-09', 'easy', 8000),
         ],
       ),
@@ -57,7 +57,7 @@ List<NudgeInputWeek> _plan(
         phase: 'build',
         targetVolumeM: volumes[2],
         workouts: [
-          _wo('l2', '2026-06-21', 'long', 20000, completed: true),
+          _wo('l2', '2026-06-21', 'long', 20000),
           _wo('e2', '2026-06-16', 'easy', 8000),
         ],
       ),

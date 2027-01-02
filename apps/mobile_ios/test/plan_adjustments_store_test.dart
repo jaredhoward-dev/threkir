@@ -235,4 +235,41 @@ void main() {
           proFromEitherSource(server: fails, store: fails), throwsStateError);
     });
   });
+
+  test('the engine is asked knowing every long run made longer, the re-plan only those not put back', () async {
+    PlanAdjustmentRecord longer(String id, DateTime? revertedAt) => PlanAdjustmentRecord(
+          id: 'adj-$id',
+          trigger: AutoAdjustTrigger.missedLongRun.wire,
+          weekIndex: 1,
+          occurrenceKey: 'k-$id',
+          createdAt: _now,
+          revertedAt: revertedAt,
+          lines: planAdjustmentLinesFromJson([
+            {
+              'workout_id': id,
+              'reason': 'make_up_long',
+              'before': {'scheduled_date': '2026-03-15', 'kind': 'long', 'target_distance_m': 15000},
+              'after': {'scheduled_date': '2026-03-15', 'kind': 'long', 'target_distance_m': 17000},
+            },
+          ]),
+        );
+    final api = _Api()..rows.addAll([longer('standing', null), longer('put-back', _now)]);
+    final c = PlanAdjustmentsController(
+      api: api,
+      loadPro: () async => true,
+      onChanged: () {},
+      onApplyFailed: (_) {},
+    );
+    Set<String>? asked;
+    await c.sync(
+        planId: 'p',
+        now: _now,
+        propose: (_) {
+          asked = c.stretchedIds;
+          return null;
+        });
+    expect(asked, {'standing', 'put-back'});
+    expect(c.standingStretchedIds, {'standing'});
+    c.dispose();
+  });
 }

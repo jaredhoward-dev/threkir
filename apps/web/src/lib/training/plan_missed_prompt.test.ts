@@ -197,3 +197,27 @@ test('a missed walk-run session is answered with repeating the week, never a mak
 	assert.equal(p?.makeUp, null);
 	assert.deepEqual(p?.makeUpAnswers, []);
 });
+
+test('a missed long run from before the last one done is neither made up nor answered', () => {
+	const weeks = [
+		week(0, 'build', 40000, [wo('old', '2026-02-22', 'long', 22000)]),
+		week(1, 'build', 41000, [wo('done', '2026-03-01', 'long', 17000, { completed: true })]),
+		week(2, 'build', 42000, [wo('new', '2026-03-08', 'long', 19000)]),
+		week(3, 'build', 44000, [wo('next', '2026-03-15', 'long', 18000)])
+	];
+	const p = missedWorkoutPrompt({ weeks, today: TODAY });
+	assert.equal(p?.makeUp?.toMetres, 19000);
+	assert.deepEqual(p?.makeUpAnswers, ['new']);
+});
+
+test('a next long run already made longer once asks with no make-up', () => {
+	const weeks = [
+		week(0, 'build', 42000, [wo('new', '2026-03-08', 'long', 19000)]),
+		week(1, 'build', 44000, [wo('next', '2026-03-15', 'long', 18000)])
+	];
+	assert.ok(missedWorkoutPrompt({ weeks, today: TODAY })?.makeUp);
+	const p = missedWorkoutPrompt({ weeks, today: TODAY, stretchedIds: ['next'] });
+	assert.equal(p?.workoutId, 'new');
+	assert.equal(p?.makeUp, null);
+	assert.deepEqual(p?.makeUpAnswers, []);
+});

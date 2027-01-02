@@ -1132,6 +1132,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
   }
 
+  Set<String> get _stretchedIds =>
+      _adjustments?.standingStretchedIds ?? const {};
+
   AutoAdjustResult? _proposeAutoAdjust(
       TrainingPlanRow p, Set<String> handledKeys, EngineReturn back) {
     return widget.autoAdjust(AutoAdjustInput(
@@ -1143,6 +1146,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       easedIds: back.easedIds,
       handledKeys: handledKeys,
       answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
+      stretchedIds: _adjustments?.stretchedIds ?? const {},
       structures: {
         for (final wo in _byWeek.values.expand((x) => x)) wo.id: wo.structure,
       },
@@ -1179,6 +1183,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         weeks: _weeks,
         workouts: _byWeek.values.expand((x) => x).toList(),
         now: widget.now(),
+        stretchedIds: _stretchedIds,
       );
 
   /// The missed-workout prompt's "Make it up" (decisions § 2122): the
@@ -1219,7 +1224,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final input = _buildReplanInput(plan);
     final changes = preferVolumeAnchor(
       _volumeAnchor(input),
-      replanRemaining(weeks: input, today: toIsoDate(widget.now())).changes,
+      replanRemaining(
+        weeks: input,
+        today: toIsoDate(widget.now()),
+        stretchedIds: _stretchedIds,
+      ).changes,
     );
     if (changes.isEmpty) {
       setState(() => _replanPreview = null);
@@ -1286,6 +1295,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       weeks: input,
       today: toIsoDate(widget.now()),
       fitness: _adaptiveFitnessInput(),
+      stretchedIds: _stretchedIds,
     );
     if (res.reason == AdaptiveReason.deloadFatigue) {
       // P2 arm 2: the load signal overrode the direction. Volume is never added
@@ -1590,10 +1600,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final changes = _replanPreview;
     if (changes == null || _bulkBusy) return;
     final l10n = AppLocalizations.of(context);
-    final answers = _makeUpAnswers;
+    final fromPrompt = _makeUpAnswers != null;
+    final answers = _makeUpAnswers ??
+        [
+          if (plan.status == 'active')
+            for (final c in changes) ...c.makesUp,
+        ];
     setState(() => _bulkBusy = true);
     try {
-      await (answers != null
+      await (answers.isNotEmpty
               ? widget.training.answerMissedWorkouts(
                   planId: plan.id,
                   workoutIds: answers,
@@ -1624,7 +1639,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       });
       showTopBanner(
           context,
-          answers != null
+          fromPrompt
               ? l10n.missedPromptSaveFailed(friendlyError(l10n, e))
               : l10n.planDetailBulkFailed(friendlyError(l10n, e)));
       await _load();

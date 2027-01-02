@@ -49,6 +49,8 @@ AutoAdjustInput _plan({
   List<String> removed = const [],
   List<String> revertedKeys = const [],
   Map<String, Object?> structures = const {},
+  Map<String, double> secondLongs = const {},
+  Map<String, String> moved = const {},
 }) {
   final weeks = <ReplanWeek>[];
   for (var i = 0; i < 6; i++) {
@@ -57,12 +59,17 @@ AutoAdjustInput _plan({
       final id = 'w${i}d$d';
       if (removed.contains(id)) continue;
       final scheduledDate = shiftIsoDate(_start, i * 7 + d);
-      final kind = i == 5 && d == 6 && !noRace ? 'race' : _dayKinds[d];
+      final second = secondLongs[id];
+      final kind = i == 5 && d == 6 && !noRace
+          ? 'race'
+          : second != null
+              ? 'long'
+              : _dayKinds[d];
       final easy = easyMetres != null && kind == 'easy' ? easyMetres : _dayMetres[d];
       final double? distance = kind == 'race'
           ? 21097
           : kind == 'long'
-              ? (i < longs.length ? longs[i] : 10000)
+              ? second ?? (i < longs.length ? longs[i] : 10000)
               : easy;
       final targetDistanceM = untimed.contains(id) ? null : distance;
       var now = AutoAdjustWorkoutState(scheduledDate: scheduledDate, kind: kind, targetDistanceM: targetDistanceM);
@@ -75,11 +82,12 @@ AutoAdjustInput _plan({
           now = c.after;
         }
       }
-      final isPast = now.scheduledDate.compareTo(today) < 0;
+      final date = moved[id] ?? now.scheduledDate;
+      final isPast = date.compareTo(today) < 0;
       final isSkipped = skipped.contains(id);
       workouts.add(ReplanWorkout(
         id: id,
-        scheduledDate: now.scheduledDate,
+        scheduledDate: date,
         kind: now.kind,
         targetDistanceM: now.targetDistanceM,
         completed: (isPast && now.kind != 'rest' && !isSkipped && !missed.contains(id)) || doneToday.contains(id),
@@ -113,9 +121,16 @@ AutoAdjustInput _plan({
       ...revertedKeys,
     },
     answeredIds: answered.toSet(),
+    stretchedIds: applied.expand(_stretchedBy).toSet(),
     structures: structures,
   );
 }
+
+/// The long runs a result makes longer.
+List<String> _stretchedBy(AutoAdjustResult result) => [
+      for (final c in result.changes)
+        if (c.after.kind == 'long' && (c.after.targetDistanceM ?? 0) > (c.before.targetDistanceM ?? 0)) c.workoutId,
+    ];
 
 /// The rules `apply_plan_adjustment` refuses a result on.
 void _expectServerRules(AutoAdjustInput input, AutoAdjustResult result) {
@@ -143,6 +158,10 @@ void _expectServerRules(AutoAdjustInput input, AutoAdjustResult result) {
     expect(c.before.scheduledDate, isNot(lastDay));
     expect(c.after.scheduledDate, isNot(lastDay));
     expect(week.workouts.any((x) => x.scheduledDate == c.after.scheduledDate), isTrue);
+    if (_stretchedBy(result).contains(c.workoutId)) {
+      expect(input.stretchedIds.contains(c.workoutId), isFalse);
+      expect(c.after.targetDistanceM! <= (c.before.targetDistanceM! * 1.15).round(), isTrue);
+    }
     before += c.before.targetDistanceM ?? 0;
     after += c.after.targetDistanceM ?? 0;
   }
@@ -995,5 +1014,128 @@ void main() {
       }
     }
     expect(counts, {'none': 1165, 'missed_session': 107, 'missed_days': 14, 'missed_long_run': 256});
+  });
+
+  const movedDates = {'w1d6': '2031-03-12', 'w1d2': '2031-03-16'};
+
+  test('autoAdjustPlan: a long run already made longer for one miss is not made longer for another', () {
+    AutoAdjustInput on(String today, {List<AutoAdjustResult> applied = const [], bool handled = true}) => _plan(
+          today: today,
+          missed: ['w0d6', 'w1d6'],
+          longs: [20000, 18000, 16000, 16000, 12000],
+          secondLongs: {'w1d5': 15000, 'w2d5': 12000},
+          applied: applied,
+          handled: handled,
+          moved: applied.isEmpty ? const {} : movedDates,
+        );
+    final first = autoAdjustPlan(on('2031-03-10'))!;
+    expect(_summary(first).first, 'w1d5 make_up_long 2031-03-15 long 15000 -> 2031-03-15 long 17250');
+    expect(autoAdjustPlan(on('2031-03-13', applied: [first])), isNull);
+    expect(autoAdjustPlan(on('2031-03-13', applied: [first], handled: false)), isNull);
+  });
+
+  test('autoAdjustPlan: two missed long runs make the next one longer once, for the longer of them', () {
+    final input = _plan(
+      today: '2031-03-13',
+      missed: ['w0d6', 'w1d6'],
+      longs: [17000, 16000, 16000, 16000, 12000],
+      secondLongs: {'w1d5': 15000, 'w2d5': 12000},
+      moved: movedDates,
+    );
+    final result = autoAdjustPlan(input)!;
+    _expectServerRules(input, result);
+    expect(result.occurrenceKey, 'missed_long_run:plan-1:w0');
+    expect(_summary(result), [
+      'w1d5 make_up_long 2031-03-15 long 15000 -> 2031-03-15 long 17000',
+      'w1d2 make_up_long 2031-03-16 easy 6000 -> 2031-03-16 easy 4000',
+    ]);
+  });
+
+  test('autoAdjustPlan: no mix of moved and missed long runs stretches one twice', () {
+    const longIds = ['w0d6', 'w1d5', 'w1d6', 'w2d5'];
+    final start = _plan(
+      today: _start,
+      longs: [20000, 18000, 16000, 16000, 12000],
+      secondLongs: {'w1d5': 15000, 'w2d5': 14000},
+    );
+    final rows = [for (final w in start.weeks) ...w.workouts];
+    final counts = <String, int>{};
+    for (var moves = 0; moves < 49; moves++) {
+      final a = moves % 7;
+      final b = moves ~/ 7;
+      for (var mask = 1; mask < 16; mask++) {
+        final missed = {
+          for (var i = 0; i < longIds.length; i++)
+            if (mask & (1 << i) != 0) longIds[i],
+        };
+        final now = {
+          for (final wo in rows)
+            wo.id: AutoAdjustWorkoutState(
+                scheduledDate: wo.scheduledDate, kind: wo.kind, targetDistanceM: wo.targetDistanceM),
+        };
+        final handledKeys = <String>{};
+        final stretchedIds = <String>{};
+        for (var n = 7; n <= 21; n++) {
+          final today = shiftIsoDate(_start, n);
+          bool past(String id) => now[id]!.scheduledDate.compareTo(today) < 0;
+          void moveTo(String id, int day) {
+            final date = shiftIsoDate(_start, int.parse(id[1]) * 7 + day);
+            if (past(id) || date.compareTo(today) < 0) return;
+            final from = now[id]!;
+            final thereId = now.keys.firstWhere((k) => now[k]!.scheduledDate == date);
+            final there = now[thereId]!;
+            now[thereId] = AutoAdjustWorkoutState(
+                scheduledDate: from.scheduledDate, kind: there.kind, targetDistanceM: there.targetDistanceM);
+            now[id] = AutoAdjustWorkoutState(
+                scheduledDate: date, kind: from.kind, targetDistanceM: from.targetDistanceM);
+          }
+
+          if (n == 8 || n == 15) moveTo('w${n ~/ 7}d6', a);
+          if (n == 9 || n == 16) moveTo('w${n ~/ 7}d5', b);
+          final input = AutoAdjustInput(
+            planId: start.planId,
+            todayIso: today,
+            handledKeys: {...handledKeys},
+            stretchedIds: {...stretchedIds},
+            weeks: [
+              for (final w in start.weeks)
+                ReplanWeek(
+                  weekIndex: w.weekIndex,
+                  phase: w.phase,
+                  plannedMetres: w.plannedMetres,
+                  actualMetres: 0,
+                  isComplete: w.isComplete,
+                  workouts: [
+                    for (final wo in w.workouts)
+                      ReplanWorkout(
+                        id: wo.id,
+                        scheduledDate: now[wo.id]!.scheduledDate,
+                        kind: now[wo.id]!.kind,
+                        targetDistanceM: now[wo.id]!.targetDistanceM,
+                        completed: past(wo.id) && now[wo.id]!.kind != 'rest' && !missed.contains(wo.id),
+                        skipped: false,
+                        isPast: past(wo.id),
+                      ),
+                  ],
+                ),
+            ],
+          );
+          final result = autoAdjustPlan(input);
+          if (result == null) continue;
+          _expectServerRules(input, result);
+          counts.update(result.trigger.wire, (c) => c + 1, ifAbsent: () => 1);
+          for (final c in result.changes) {
+            now[c.workoutId] = c.after;
+            if (c.after.kind != 'long') continue;
+            final original = rows.firstWhere((wo) => wo.id == c.workoutId).targetDistanceM!;
+            expect(c.after.targetDistanceM! <= (original * 1.15).round(), isTrue,
+                reason: '$a $b $missed $today ${c.workoutId}');
+          }
+          handledKeys.add(result.occurrenceKey);
+          stretchedIds.addAll(_stretchedBy(result));
+        }
+      }
+    }
+    expect(counts, {'missed_long_run': 746});
   });
 }

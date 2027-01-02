@@ -134,11 +134,22 @@ pub fn replan_remaining<'a>(input: &ReplanInput<'a>) -> ReplanResult<'a> {
     // ── 1. Missed long runs in past weeks → make up in the future ──
     // The missed run itself is FROZEN (past); it only triggers a forward
     // make-up. With several outstanding misses the make-up honours the LARGEST
-    // one (the most demanding session to recover), not whichever came first.
+    // one (the most demanding session to recover), not whichever came first. A
+    // miss is let go once a later long run is done.
+    let last_long_done = weeks
+        .iter()
+        .flat_map(|w| w.workouts)
+        .filter(|wo| wo.kind == "long" && wo.completed)
+        .map(|wo| wo.scheduled_date)
+        .max()
+        .unwrap_or("");
     let mut max_missed_long = 0.0_f64;
     for (i, week) in weeks.iter().enumerate() {
         for wo in week.workouts {
             if wo.kind != "long" || !wo.is_past || wo.completed || wo.skipped {
+                continue;
+            }
+            if wo.scheduled_date < last_long_done {
                 continue;
             }
             let advice = missed_workout_advice(&MissedWorkoutInput {
@@ -954,7 +965,10 @@ mod tests {
                 today: "2026-06-08",
             });
             assert!(find(&r, "next").is_none());
-            assert_eq!(find(&r, "after").unwrap().to_metres, 23_000.0);
+            assert_eq!(
+                find(&r, "after").map(|c| c.to_metres),
+                skipped.then_some(23_000.0)
+            );
         }
     }
 
@@ -1191,5 +1205,33 @@ mod tests {
             find(&r, "first").map(|c| c.reason),
             Some(ReplanReason::MakeUpLong)
         );
+    }
+
+    #[test]
+    fn a_missed_long_run_is_let_go_once_a_later_one_is_done() {
+        let long = |id, date, m, completed, is_past| {
+            [wo(id, date, "long", Some(m), completed, false, is_past)]
+        };
+        let w0 = long("m0", "2026-06-07", 24_000.0, false, true);
+        let w1 = long("m1", "2026-06-14", 30_000.0, false, true);
+        let w3 = long("next", "2026-06-28", 20_000.0, false, false);
+        for (completed, is_past, want) in [
+            (true, true, None),
+            (true, false, None),
+            (false, true, Some(23_000.0)),
+        ] {
+            let w2 = long("later", "2026-06-21", 18_000.0, completed, is_past);
+            let weeks = [
+                week(0, "build", 40_000.0, 0.0, false, &w0),
+                week(1, "build", 40_000.0, 0.0, false, &w1),
+                week(2, "build", 40_000.0, 0.0, false, &w2),
+                week(3, "build", 40_000.0, 0.0, false, &w3),
+            ];
+            let r = replan_remaining(&ReplanInput {
+                weeks: &weeks,
+                today: "2026-06-22",
+            });
+            assert_eq!(find(&r, "next").map(|c| c.to_metres), want);
+        }
     }
 }

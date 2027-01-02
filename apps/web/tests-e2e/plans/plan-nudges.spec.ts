@@ -190,10 +190,15 @@ test.describe('Home plan card and the over-run status', () => {
 			{ volume: 40_000, longM: 22_000 },
 			{ volume: 40_000, longM: 22_000 }
 		]);
-		await run(day(1, 3), 8_000);
-		await run(day(1, 6), 20_000);
-		await run(day(2, 3), 8_000);
-		await run(day(2, 6), 20_000);
+		// A later long run done would let week 0's miss go (decisions § 3769), so
+		// the next two are missed and answered, and the easy days carry the volume.
+		const { error } = await getAdminClient()
+			.from('plan_workouts')
+			.update({ missed_ack_at: new Date().toISOString() })
+			.in('id', [workoutIds.get('long1')!, workoutIds.get('long2')!]);
+		if (error) throw error;
+		await run(day(1, 3), 28_000);
+		await run(day(2, 3), 28_000);
 
 		const page = await openHome();
 		const card = page.getByTestId('plan-nudge');

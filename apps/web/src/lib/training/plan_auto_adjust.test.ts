@@ -93,6 +93,10 @@ function plan(opts: {
 	revertedKeys?: string[];
 	/// Stored steps by workout id.
 	structures?: AutoAdjustInput['structures'];
+	/// Days of the plan that hold a second long run of this many metres.
+	secondLongs?: Record<string, number>;
+	/// The dates the runner moved workouts to, after the applied results.
+	moved?: Record<string, string>;
 }): AutoAdjustInput {
 	const longs = opts.longs ?? [16000, 18000, 20000, 22000, 12000];
 	const weeks: ReplanWeek[] = [];
@@ -101,9 +105,10 @@ function plan(opts: {
 			const id = `w${i}d${d}`;
 			if ((opts.removed ?? []).includes(id)) return [];
 			const scheduledDate = shiftIsoDate(START, i * 7 + d);
-			const kind = i === 5 && d === 6 && !opts.noRace ? 'race' : dayKind;
+			const second = opts.secondLongs?.[id];
+			const kind = i === 5 && d === 6 && !opts.noRace ? 'race' : second ? 'long' : dayKind;
 			const easy = opts.easyMetres != null && kind === 'easy' ? opts.easyMetres : DAY_METRES[d];
-			const distance = kind === 'race' ? 21097 : kind === 'long' ? longs[i] ?? 10000 : easy;
+			const distance = kind === 'race' ? 21097 : kind === 'long' ? second ?? longs[i] ?? 10000 : easy;
 			const targetDistanceM = (opts.untimed ?? []).includes(id) ? null : distance;
 			const now = { scheduledDate, kind, targetDistanceM };
 			for (const c of (opts.applied ?? []).flatMap((r) => r.changes)) {
@@ -111,6 +116,7 @@ function plan(opts: {
 				assert.deepEqual(c.before, now);
 				Object.assign(now, c.after);
 			}
+			now.scheduledDate = opts.moved?.[id] ?? now.scheduledDate;
 			const isPast = now.scheduledDate < opts.today;
 			const skipped = (opts.skipped ?? []).includes(id);
 			const completed =
@@ -137,8 +143,16 @@ function plan(opts: {
 			...(opts.revertedKeys ?? []),
 		],
 		answeredIds: opts.answered ?? [],
+		stretchedIds: (opts.applied ?? []).flatMap(stretchedBy),
 		structures: opts.structures,
 	};
+}
+
+/// The long runs a result makes longer.
+function stretchedBy(result: AutoAdjustResult): string[] {
+	return result.changes
+		.filter((c) => c.after.kind === 'long' && (c.after.targetDistanceM ?? 0) > (c.before.targetDistanceM ?? 0))
+		.map((c) => c.workoutId);
 }
 
 /// The rules `apply_plan_adjustment` refuses a result on.
@@ -164,6 +178,10 @@ function assertServerRules(input: AutoAdjustInput, result: AutoAdjustResult): vo
 		assert.ok(c.before.kind !== 'race' && c.after.kind !== 'race');
 		assert.ok(c.before.scheduledDate !== lastDay && c.after.scheduledDate !== lastDay);
 		assert.ok(week.workouts.some((x) => x.scheduledDate === c.after.scheduledDate));
+		if (stretchedBy(result).includes(c.workoutId)) {
+			assert.ok(!(input.stretchedIds ?? []).includes(c.workoutId));
+			assert.ok((c.after.targetDistanceM ?? 0) <= Math.round((c.before.targetDistanceM ?? 0) * 1.15));
+		}
 		before += c.before.targetDistanceM ?? 0;
 		after += c.after.targetDistanceM ?? 0;
 	}
@@ -863,4 +881,86 @@ test('autoAdjustPlan: no mix of missed days in a fortnight breaks a rule', () =>
 		}
 	}
 	assert.deepEqual(counts, { none: 1165, missed_session: 107, missed_days: 14, missed_long_run: 256 });
+});
+
+const MOVED = { w1d6: '2031-03-12', w1d2: '2031-03-16' };
+
+test('autoAdjustPlan: a long run already made longer for one miss is not made longer for another', () => {
+	const opts = { longs: [20000, 18000, 16000, 16000, 12000], secondLongs: { w1d5: 15000, w2d5: 12000 }, missed: ['w0d6', 'w1d6'] };
+	const first = autoAdjustPlan(plan({ ...opts, today: '2031-03-10' }));
+	assert.ok(first);
+	assert.equal(summary(first)[0], 'w1d5 make_up_long 2031-03-15 long 15000 -> 2031-03-15 long 17250');
+	const later = { ...opts, today: '2031-03-13', applied: [first], moved: MOVED };
+	assert.equal(autoAdjustPlan(plan(later)), null);
+	assert.equal(autoAdjustPlan(plan({ ...later, handled: false })), null);
+});
+
+test('autoAdjustPlan: two missed long runs make the next one longer once, for the longer of them', () => {
+	const input = plan({
+		today: '2031-03-13',
+		missed: ['w0d6', 'w1d6'],
+		longs: [17000, 16000, 16000, 16000, 12000],
+		secondLongs: { w1d5: 15000, w2d5: 12000 },
+		moved: MOVED,
+	});
+	const result = autoAdjustPlan(input);
+	assert.ok(result);
+	assertServerRules(input, result);
+	assert.equal(result.occurrenceKey, 'missed_long_run:plan-1:w0');
+	assert.deepEqual(summary(result), [
+		'w1d5 make_up_long 2031-03-15 long 15000 -> 2031-03-15 long 17000',
+		'w1d2 make_up_long 2031-03-16 easy 6000 -> 2031-03-16 easy 4000',
+	]);
+});
+
+test('autoAdjustPlan: no mix of moved and missed long runs stretches one twice', () => {
+	const counts: Record<string, number> = {};
+	const longIds = ['w0d6', 'w1d5', 'w1d6', 'w2d5'];
+	for (let moves = 0; moves < 49; moves++) {
+		const [a, b] = [moves % 7, Math.floor(moves / 7)];
+		for (let mask = 1; mask < 16; mask++) {
+			const missed = longIds.filter((_, i) => mask & (1 << i));
+			const input = plan({
+				today: START,
+				longs: [20000, 18000, 16000, 16000, 12000],
+				secondLongs: { w1d5: 15000, w2d5: 14000 },
+			});
+			const all = input.weeks.flatMap((w) => w.workouts);
+			const original = new Map(all.map((wo) => [wo.id, wo.targetDistanceM ?? 0]));
+			const handledKeys: string[] = [];
+			const stretchedIds: string[] = [];
+			for (let n = 7; n <= 21; n++) {
+				const todayIso = shiftIsoDate(START, n);
+				const moveTo = (id: string, day: number) => {
+					const wo = all.find((x) => x.id === id);
+					const date = shiftIsoDate(START, Number(id[1]) * 7 + day);
+					const there = all.find((x) => x.scheduledDate === date);
+					if (!wo || !there || date < todayIso || wo.scheduledDate < todayIso) return;
+					[wo.scheduledDate, there.scheduledDate] = [there.scheduledDate, wo.scheduledDate];
+				};
+				if (n === 8 || n === 15) moveTo(`w${Math.floor(n / 7)}d6`, a);
+				if (n === 9 || n === 16) moveTo(`w${Math.floor(n / 7)}d5`, b);
+				for (const wo of all) {
+					wo.isPast = wo.scheduledDate < todayIso;
+					wo.completed = wo.isPast && wo.kind !== 'rest' && !missed.includes(wo.id);
+				}
+				const now = { ...input, todayIso, handledKeys, stretchedIds };
+				const result = autoAdjustPlan(now);
+				if (!result) continue;
+				assertServerRules(now, result);
+				counts[result.trigger] = (counts[result.trigger] ?? 0) + 1;
+				for (const c of result.changes) {
+					const wo = all.find((x) => x.id === c.workoutId);
+					assert.ok(wo);
+					Object.assign(wo, c.after);
+					if (wo.kind !== 'long') continue;
+					const most = Math.round((original.get(wo.id) ?? 0) * 1.15);
+					assert.ok((wo.targetDistanceM ?? 0) <= most, `${a} ${b} ${missed} ${todayIso} ${wo.id}`);
+				}
+				handledKeys.push(result.occurrenceKey);
+				stretchedIds.push(...stretchedBy(result));
+			}
+		}
+	}
+	assert.deepEqual(counts, { missed_long_run: 746 });
 });

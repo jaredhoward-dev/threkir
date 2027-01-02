@@ -570,10 +570,10 @@ test('replanRemaining: a long run already done today, or skipped, is never stret
 			workouts: [wo('next', '2026-06-08', 'long', 22_000, next), wo('after', '2026-06-14', 'long', 20_000)],
 		},
 	];
-	for (const next of [{ completed: true }, { skipped: true }]) {
-		const r = replanRemaining({ weeks: weeks(next), today: '2026-06-08' });
-		assert.deepEqual(r.changes.map((c) => [c.workoutId, c.toMetres]), [['after', 23_000]]);
-	}
+	const changes = (next: { completed?: boolean; skipped?: boolean }) =>
+		replanRemaining({ weeks: weeks(next), today: '2026-06-08' }).changes.map((c) => [c.workoutId, c.toMetres]);
+	assert.deepEqual(changes({ completed: true }), []);
+	assert.deepEqual(changes({ skipped: true }), [['after', 23_000]]);
 });
 
 test('easeOffNextWeek: a workout already done or skipped keeps its distance', () => {
@@ -590,4 +590,46 @@ test('easeOffNextWeek: a workout already done or skipped keeps its distance', ()
 		],
 	};
 	assert.deepEqual(easeOffNextWeek([week], 0).map((c) => [c.workoutId, c.toMetres]), [['ahead', 8_500]]);
+});
+
+/// Two missed long runs, then a third that was run or not, then one ahead.
+function missedLongs(later: { completed?: boolean; isPast?: boolean }): ReplanWeek[] {
+	const base = { phase: 'build', plannedMetres: 40_000, actualMetres: 0, isComplete: false };
+	return [
+		{ ...base, weekIndex: 0, workouts: [wo('m0', '2026-06-07', 'long', 24_000, { isPast: true })] },
+		{ ...base, weekIndex: 1, workouts: [wo('m1', '2026-06-14', 'long', 30_000, { isPast: true })] },
+		{ ...base, weekIndex: 2, workouts: [wo('later', '2026-06-21', 'long', 18_000, later)] },
+		{ ...base, weekIndex: 3, workouts: [wo('next', '2026-06-28', 'long', 20_000)] },
+	];
+}
+
+test('replanRemaining: a missed long run is let go once a later one is done', () => {
+	assert.equal(
+		replanRemaining({ weeks: missedLongs({ completed: true, isPast: true }), today: '2026-06-22' }).onTrack,
+		true,
+	);
+	assert.equal(replanRemaining({ weeks: missedLongs({ completed: true }), today: '2026-06-21' }).onTrack, true);
+	const r = replanRemaining({ weeks: missedLongs({ isPast: true }), today: '2026-06-22' });
+	assert.deepEqual(r.changes.map((c) => [c.workoutId, c.toMetres]), [['next', 23_000]]);
+});
+
+test('replanRemaining: a make-up names every miss it answers, and applied with them is not offered again', () => {
+	const weeks = missedLongs({ isPast: true });
+	const [first] = replanRemaining({ weeks, today: '2026-06-22' }).changes;
+	assert.deepEqual(first.makesUp, ['m0', 'm1', 'later']);
+	const answered = weeks.map((w) => ({
+		...w,
+		workouts: w.workouts.map((x) => ({
+			...x,
+			targetDistanceM: x.id === first.workoutId ? first.toMetres : x.targetDistanceM,
+			skipped: first.makesUp?.includes(x.id) ?? false,
+		})),
+	}));
+	assert.equal(replanRemaining({ weeks: answered, today: '2026-06-22' }).onTrack, true);
+});
+
+test('replanRemaining: a long run an adjustment already made longer is left alone', () => {
+	const weeks = missedLongs({ isPast: true });
+	assert.equal(replanRemaining({ weeks, today: '2026-06-22', stretchedIds: ['next'] }).onTrack, true);
+	assert.equal(replanRemaining({ weeks, today: '2026-06-22', stretchedIds: ['other'] }).changes.length, 1);
 });

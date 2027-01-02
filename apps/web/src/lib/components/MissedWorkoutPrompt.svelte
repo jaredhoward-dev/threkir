@@ -9,7 +9,8 @@
 		weeks: PlanWeek[],
 		workouts: PlanWorkout[],
 		today: string,
-		answeredHere: ReadonlySet<string> = new Set()
+		answeredHere: ReadonlySet<string> = new Set(),
+		stretchedIds: readonly string[] = []
 	): MissedPrompt | null {
 		const byWeek = new Map<string, PlanWorkout[]>();
 		for (const wo of workouts) {
@@ -19,6 +20,7 @@
 		}
 		return missedWorkoutPrompt({
 			today,
+			stretchedIds,
 			weeks: weeks.map((w) => {
 				const list = byWeek.get(w.id) ?? [];
 				const declared = w.target_volume_m ?? 0;
@@ -74,8 +76,10 @@
 		/// Told the workout whose miss "Let it go" just answered: the host's
 		/// rows still read it as unanswered until they are loaded again.
 		onletgo?: (workoutId: string) => void;
+		/// The long runs already stretched for a miss, on the plan page.
+		stretchedIds?: readonly string[];
 	}
-	let { planId, weeks, workouts, today, onmakeup, makeUpHref, onletgo }: Props = $props();
+	let { planId, weeks, workouts, today, onmakeup, makeUpHref, onletgo, stretchedIds = [] }: Props = $props();
 
 	let answered = $state<Set<string>>(new Set());
 	let busy = $state(false);
@@ -84,7 +88,7 @@
 	/// nothing to ask.
 	let prompt = $derived.by((): MissedPrompt | null => {
 		try {
-			return missedPromptFromRows(weeks, workouts, today, answered);
+			return missedPromptFromRows(weeks, workouts, today, answered, stretchedIds);
 		} catch (e) {
 			console.error('Reading the missed-workout prompt failed', { message: thrownMessage(e) });
 			return null;

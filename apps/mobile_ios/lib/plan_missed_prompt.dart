@@ -104,6 +104,9 @@ MissedPrompt? missedWorkoutPrompt({
   /// The runner's local today (YYYY-MM-DD).
   required String today,
   int windowDays = missedPromptWindowDays,
+
+  /// The long runs already stretched for a miss ([replanRemaining]).
+  Set<String> stretchedIds = const {},
 }) {
   final windowStart = _isoMinusDays(today, windowDays);
   final sorted = [...weeks]..sort((a, b) => a.weekIndex.compareTo(b.weekIndex));
@@ -136,13 +139,11 @@ MissedPrompt? missedWorkoutPrompt({
   }
   if (pick == null) return null;
 
-  MissedWorkoutAdvice adviceFor(String kind, int idx) =>
-      missedWorkoutAdvice(MissedWorkoutInput(
-        kind: kind,
-        isTaper: _taperPhases.contains(sorted[idx].phase),
-        recoveryWeekImminent: recoveryWeekImminent(replanWeeks, idx),
-      ));
-  final advice = adviceFor(pick.kind, pickIdx);
+  final advice = missedWorkoutAdvice(MissedWorkoutInput(
+    kind: pick.kind,
+    isTaper: _taperPhases.contains(sorted[pickIdx].phase),
+    recoveryWeekImminent: recoveryWeekImminent(replanWeeks, pickIdx),
+  ));
   final result = MissedPrompt(
     workoutId: pick.id,
     scheduledDate: pick.scheduledDate,
@@ -177,6 +178,7 @@ MissedPrompt? missedWorkoutPrompt({
         ),
     ],
     today: today,
+    stretchedIds: stretchedIds,
   );
   ReplanChange? makeUp;
   for (final c in res.changes) {
@@ -187,21 +189,12 @@ MissedPrompt? missedWorkoutPrompt({
   }
   if (makeUp == null) return result;
 
-  final answers = <String>[];
-  for (var i = 0; i < sorted.length; i++) {
-    for (final wo in sorted[i].workouts) {
-      if (wo.kind != 'long' || wo.answered || !_missed(wo, today)) continue;
-      if (adviceFor('long', i).recommendation == MakeUpRecommendation.makeUp) {
-        answers.add(wo.id);
-      }
-    }
-  }
   return MissedPrompt(
     workoutId: result.workoutId,
     scheduledDate: result.scheduledDate,
     kind: result.kind,
     advice: advice,
     makeUp: makeUp,
-    makeUpAnswers: answers,
+    makeUpAnswers: makeUp.makesUp,
   );
 }

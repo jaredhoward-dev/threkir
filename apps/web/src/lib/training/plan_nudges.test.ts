@@ -41,13 +41,13 @@ function plan(volumes: [number, number, number], extra: Partial<NudgeInputWeek>[
 			weekIndex: 1,
 			phase: 'build',
 			targetVolumeM: volumes[1],
-			workouts: [wo('l1', '2026-06-14', 'long', 20_000, { completed: true }), wo('e1', '2026-06-09', 'easy', 8_000)],
+			workouts: [wo('l1', '2026-06-14', 'long', 20_000), wo('e1', '2026-06-09', 'easy', 8_000)],
 		},
 		{
 			weekIndex: 2,
 			phase: 'build',
 			targetVolumeM: volumes[2],
-			workouts: [wo('l2', '2026-06-21', 'long', 20_000, { completed: true }), wo('e2', '2026-06-16', 'easy', 8_000)],
+			workouts: [wo('l2', '2026-06-21', 'long', 20_000), wo('e2', '2026-06-16', 'easy', 8_000)],
 		},
 		{
 			weekIndex: 3,
