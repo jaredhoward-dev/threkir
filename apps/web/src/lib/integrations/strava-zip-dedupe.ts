@@ -41,6 +41,7 @@ export function toExistingRun(row: StoredRunRow, storedMaps: ReadonlySet<string>
 		duration_s: row.duration_s,
 		stravaId: tagged ? String(tagged) : external || null,
 		hasTrack: row.track_url !== null,
+		linked: metadata[METADATA_KEYS.import_provenance] != null,
 		mapMayBeLost: row.track_url !== null && storedMaps !== null && !storedMaps.has(row.id),
 		hasAverageHeartRate: metadata[METADATA_KEYS.avg_bpm] != null,
 		hasHeartRateSeries: row.hr_series_url != null,

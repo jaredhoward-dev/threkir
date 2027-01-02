@@ -31,7 +31,9 @@ import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
 import {
 	attachTrackWhereNone,
+	isSameTrack,
 	mapFitsRun,
+	mapMayBeCompleted,
 	mapMayBePutBack,
 	repairTrack,
 	sendTrack,
@@ -1118,10 +1120,28 @@ export async function fetchRunById(
 			track = await fetchOwnerTrack(data.track_url, data.user_id, data.id, data.metadata);
 		} catch (e) {
 			console.warn('Failed to fetch track', e);
+			if (await ownTrackIsGone(e, userId, id, data.track_url)) {
+				return { run: { ...asRun(data, null), map_lost: true }, error: null };
+			}
 			return { run: { ...asRun(data, null), line_unavailable: true }, error: null, trackUnread: true };
 		}
 	}
 	return { run: asRun(data, track), error: null };
+}
+
+/// Whether the map run [id] names at [url] is gone from Storage, by the answer
+/// [error] to its download. Not being able to tell is no.
+async function ownTrackIsGone(error: unknown, userId: string, id: string, url: string): Promise<boolean> {
+	try {
+		return await storedTrackIsGone(error, {
+			own: url === `${userId}/${id}.json.gz`,
+			listed: async () => (await listedTrack(userId, id)) !== null,
+			named: async () => (await fetchRunTrackFigures(id))?.track_url === url,
+		});
+	} catch (e) {
+		console.warn('whether the map is gone was not read', e);
+		return false;
+	}
 }
 
 /// What says whether the track a page holds of this run is still the run's
@@ -2239,7 +2259,7 @@ async function readStoredMap(
 	runId: string,
 	url: string,
 	named: () => Promise<boolean>,
-): Promise<{ points: { bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
+): Promise<{ points: { lat: number; lng: number; ts?: string; bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
 	const own = url === `${userId}/${runId}.json.gz`;
 	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url, {}, STORED_NOW);
 	if (error || !stored) {
@@ -2295,7 +2315,9 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// Give a run that was saved without its map the track an import found for it
 /// later, and the bests read from it where it has none. With `recorded`, the
 /// figures the track goes with, a run whose stored map is gone or corrupt is
-/// given it too. A run from Strava is given only a track that fits it
+/// given it too, and with `firstTrack` so is one whose map is only that track
+/// of a file that holds several (`mapMayBeCompleted`, decisions § 3764). A run
+/// from Strava is given only a track that fits it
 /// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone, 'unfit' when it has none and this track was
@@ -2308,6 +2330,8 @@ export async function attachRunTrack(
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 		recorded?: RecordedFigures;
+		/// The first of the tracks `track` was joined from.
+		firstTrack?: Array<{ lat: number; lng: number; ts?: string }>;
 	},
 ): Promise<boolean | 'shown' | 'unfit'> {
 	const userId = auth.user?.id;
@@ -2319,6 +2343,8 @@ export async function attachRunTrack(
 	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
+	const quicker = { ...input.embedded_bests };
+	let mayBeShort = false;
 	let shown = false;
 	let unfit = false;
 	let lostMap = null as 'repair' | 'refuse' | null;
@@ -2341,7 +2367,7 @@ export async function attachRunTrack(
 			const { data, error } = await supabase
 				.from(TABLES.runs)
 				.select(
-					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
+					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, import_provenance:metadata->>import_provenance, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
 				)
 				.eq('id', runId)
 				.eq('user_id', userId)
@@ -2350,14 +2376,20 @@ export async function attachRunTrack(
 			if (!data) return 'gone';
 			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
 				if (data[best] !== null) delete bests[best];
+				if (data[best] !== null && data[best] <= quicker[best]!) delete quicker[best];
 			}
 			// A recompute here keeps the distance the run came with.
 			const { distance_recorded_m: before } = data;
-			const run = { ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] };
+			const run = {
+				...data,
+				distances_m: [data.distance_m, typeof before === 'number' ? before : null],
+				linked: data.import_provenance !== null,
+			};
 			unfit = data.track_url === null && !mapFitsRun(run, track, input.recorded);
 			if (data.track_url === null) return unfit ? 'mapped' : 'no_map';
 			if (data.track_url === path && input.recorded) {
 				lostMap = mapMayBePutBack(run, track, input.recorded) ? 'repair' : 'refuse';
+				mayBeShort = input.firstTrack !== undefined && mapMayBeCompleted(run, track, input.recorded);
 			}
 			shown = data.is_public === true || data.followers_only === true;
 			return 'mapped';
@@ -2397,9 +2429,16 @@ export async function attachRunTrack(
 		return data?.track_url === path;
 	};
 	let readAt: string | null = null;
+	let short = false;
 	const map = async () => {
+		const before = mayBeShort ? await listedTrack(userId, runId) : null;
 		const stored = await readStoredMap(userId, runId, path, named);
-		if ('points' in stored) return 'good';
+		if ('points' in stored) {
+			if (!before?.at || !isSameTrack(stored.points, input.firstTrack!)) return 'good';
+			readAt = before.at;
+			short = true;
+			return 'short';
+		}
 		readAt = stored.at;
 		return stored.lost;
 	};
@@ -2411,8 +2450,11 @@ export async function attachRunTrack(
 		named,
 		remove,
 	});
-	if (repaired && Object.keys(bests).length > 0) {
-		const { error } = await supabase.from(TABLES.runs).update(bests).eq('id', runId).eq('user_id', userId);
+	// The whole run holds every stretch the first track had, and may have a
+	// quicker one.
+	const found = short ? quicker : bests;
+	if (repaired && Object.keys(found).length > 0) {
+		const { error } = await supabase.from(TABLES.runs).update(found).eq('id', runId).eq('user_id', userId);
 		if (error) console.warn('the bests of a map put back were not saved', error.message);
 	}
 	return repaired && shown ? 'shown' : repaired;
