@@ -4,7 +4,7 @@
 import { supabase } from '../core/supabase';
 import { TABLES } from '../core/schema';
 import { dbError } from '../core/supabase_error';
-import { markListsStale } from '../core/list_freshness';
+import { listsShowing, markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import {
 	atRunVersion,
@@ -14,6 +14,7 @@ import {
 	parseRestoreResult,
 	runDelete,
 	runsInTrash,
+	TABLE_BY_KIND,
 	type DeleteChoice,
 	type DeletedRun,
 	type DeletedItem,
@@ -139,8 +140,7 @@ export async function fetchDeletedItems(before: string | null): Promise<DeletedI
 /// Safe to send again after a lost reply: the second answer is
 /// `already_restored`.
 export async function restoreDeletedItem(item: DeletedItem): Promise<RestoreResult> {
-	if (item.kind === 'run') markListsStale('runs', 'history', 'routes');
-	else markListsStale('history');
+	markListsStale(...listsShowing(TABLE_BY_KIND[item.kind]));
 	const { data, error } = await supabase.rpc('restore_deleted_item', { p_kind: item.kind, p_id: item.id });
 	if (error) throw dbError(error);
 	const result = parseRestoreResult(data);
