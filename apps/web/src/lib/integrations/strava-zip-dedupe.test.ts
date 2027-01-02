@@ -54,6 +54,14 @@ test('a run says whether it still lacks its map or photos', () => {
 	assert.deepEqual(toExistingRun(row({ metadata: { import_pending_photos: 'media/a.jpg' } })).pendingPhotos, []);
 });
 
+test('a run Strava gave its map is told from one only an archive brought (decisions § 3764)', () => {
+	const linked = (metadata: Record<string, unknown>) => toExistingRun(row({ metadata })).linked;
+	assert.equal(linked({ strava_id: '1' }), false);
+	assert.equal(linked({ strava_track: 'none' }), false);
+	assert.equal(linked({ import_provenance: 'recorded' }), true);
+	assert.equal(linked({ strava_track: 'stored' }), true, 'a sync stored the track later');
+});
+
 test('a run whose map file is not in the folder is one to look at', () => {
 	const lost = (track_url: string | null, maps: ReadonlySet<string> | null) => toExistingRun(row({ track_url }), maps).mapMayBeLost;
 	const id = row({}).id;

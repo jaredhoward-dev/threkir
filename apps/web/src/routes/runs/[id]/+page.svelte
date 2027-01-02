@@ -2456,13 +2456,13 @@
 				<span class="material-symbols">map</span>
 				{#if run.line_unavailable}
 					<p class="map-empty-title">{m('routeDetail.lineLoadFailed')}</p>
+				{:else if run.map_lost}
+					<p class="map-empty-title">{m('runDetail.mapFileMissing')}</p>
 				{:else}
 					<p class="map-empty-title">{m('runDetail.noGpsTrack')}</p>
-					{#if !run.map_lost}
-						<p class="map-empty-sub">
-							{m('runDetail.noGpsTrackSub')}
-						</p>
-					{/if}
+					<p class="map-empty-sub">
+						{m('runDetail.noGpsTrackSub')}
+					</p>
 				{/if}
 			</div>
 		{/if}

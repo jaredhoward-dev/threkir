@@ -1,6 +1,7 @@
 <script lang="ts">
 	/// The runs an import left on the account without their map, which can be
-	/// tried again and which cannot, and those given one others can see.
+	/// tried again and which cannot, those given one others can see, and those that
+	/// kept a short one because others can.
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -68,6 +69,7 @@
 {/if}
 {@render mapless(report.tooLargeMaps, 'settingsIntegrations.stravaResultTooLargeMaps', 'too-large-maps')}
 {@render mapless(report.unfitMaps, 'settingsIntegrations.importUnfitMaps', 'unfit-maps')}
+{@render mapless(report.sharedMaps, 'settingsIntegrations.importSharedMaps', 'shared-maps')}
 
 <style>
 	p {

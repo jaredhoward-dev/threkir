@@ -188,7 +188,8 @@ async function attachMap(
 			return false;
 		}
 		mapsTried.add(id);
-		if (!attached) return false;
+		// Only asked of a file with a first track, which a Strava archive has.
+		if (!attached || attached === 'shared') return false;
 		countFilledMap(maps, attached);
 		withdrawReport();
 		return true;

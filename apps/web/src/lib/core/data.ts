@@ -2316,7 +2316,9 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// later, and the bests read from it where it has none. With `recorded`, the
 /// figures the track goes with, a run whose stored map is gone or corrupt is
 /// given it too, and with `firstTrack` so is one whose map is only that track
-/// of a file that holds several (`mapMayBeCompleted`, decisions § 3764). A run
+/// of a file that holds several (`mapMayBeCompleted`, `strava_map_completion`,
+/// decisions § 3764); 'shared' when it keeps that one because others can see
+/// the run. A run
 /// from Strava is given only a track that fits it
 /// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
@@ -2333,7 +2335,7 @@ export async function attachRunTrack(
 		/// The first of the tracks `track` was joined from.
 		firstTrack?: Array<{ lat: number; lng: number; ts?: string }>;
 	},
-): Promise<boolean | 'shown' | 'unfit'> {
+): Promise<boolean | 'shown' | 'unfit' | 'shared'> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
@@ -2367,7 +2369,7 @@ export async function attachRunTrack(
 			const { data, error } = await supabase
 				.from(TABLES.runs)
 				.select(
-					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, import_provenance:metadata->>import_provenance, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
+					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, import_provenance:metadata->>import_provenance, strava_track:metadata->>strava_track, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
 				)
 				.eq('id', runId)
 				.eq('user_id', userId)
@@ -2384,6 +2386,7 @@ export async function attachRunTrack(
 				...data,
 				distances_m: [data.distance_m, typeof before === 'number' ? before : null],
 				linked: data.import_provenance !== null,
+				stravaMap: data.strava_track === 'stored',
 			};
 			unfit = data.track_url === null && !mapFitsRun(run, track, input.recorded);
 			if (data.track_url === null) return unfit ? 'mapped' : 'no_map';
@@ -2430,11 +2433,16 @@ export async function attachRunTrack(
 	};
 	let readAt: string | null = null;
 	let short = false;
+	let shared = false;
 	const map = async () => {
 		const before = mayBeShort ? await listedTrack(userId, runId) : null;
 		const stored = await readStoredMap(userId, runId, path, named);
 		if ('points' in stored) {
 			if (!before?.at || !isSameTrack(stored.points, input.firstTrack!)) return 'good';
+			const { data, error } = await supabase.rpc('strava_map_completion', { p_run_id: runId }, { get: true });
+			if (error) throw dbError(error);
+			shared = data === 'shared';
+			if (data !== 'allowed') return 'good';
 			readAt = before.at;
 			short = true;
 			return 'short';
@@ -2446,17 +2454,21 @@ export async function attachRunTrack(
 	const repaired = await repairTrack({
 		map,
 		unchanged: async () => (await listedTrack(userId, runId))?.at === readAt,
-		upload,
+		// The bests go first: once the map is whole no import looks at the run
+		// again. The whole run holds every stretch the first track had, and may
+		// have a quicker one.
+		upload: async (replace) => {
+			const found = short ? quicker : bests;
+			if (Object.keys(found).length > 0) {
+				const { error } = await supabase.from(TABLES.runs).update(found).eq('id', runId).eq('user_id', userId);
+				if (error) throw dbError(error);
+			}
+			return upload(replace);
+		},
 		named,
 		remove,
 	});
-	// The whole run holds every stretch the first track had, and may have a
-	// quicker one.
-	const found = short ? quicker : bests;
-	if (repaired && Object.keys(found).length > 0) {
-		const { error } = await supabase.from(TABLES.runs).update(found).eq('id', runId).eq('user_id', userId);
-		if (error) console.warn('the bests of a map put back were not saved', error.message);
-	}
+	if (shared) return 'shared';
 	return repaired && shown ? 'shown' : repaired;
 }
 

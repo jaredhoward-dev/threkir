@@ -39,7 +39,7 @@ import type { RecordedFigures, RunFigures } from '../core/run_track_attach';
 import { haversineMetres } from '../runs/run_stats';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
-import { countFilledMap, recordMapNotStored, recordUnfitMap } from './import_maps';
+import { countFilledMap, recordMapNotStored, recordSharedMap, recordUnfitMap } from './import_maps';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isStoredCopy } from './garmin_dedupe';
@@ -105,6 +105,7 @@ export interface StravaZipProgress {
 	/// Runs that are here without a map because the archive's is not the one of a
 	/// run with this start, time and distance. Another go changes nothing.
 	unfitMaps: ImportFailureLog;
+	sharedMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	/// Those of `filledMaps` that people other than the runner can see.
@@ -187,8 +188,11 @@ export interface StravaArchiveStore {
 		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | AlreadyHere | null
 	>;
 	/// False when the run has a map by now, or is gone. A map whose file is gone
-	/// or corrupt is none, and one that is only `firstTrack` is not the run's. 'unfit' when the run has none and may not have this
-	/// one (`mapFitsRun`). 'shown' when it was given the map and people other than the runner can see the run.
+	/// or corrupt is none, and one that is only `firstTrack` is not the run's.
+	/// 'unfit' when the run has none and may not have this one (`mapFitsRun`).
+	/// 'shared' when it has only `firstTrack` and keeps it because people other
+	/// than the runner can see the run, 'shown' when it was given the map and
+	/// they can.
 	attachTrack(
 		runId: string,
 		input: {
@@ -199,7 +203,7 @@ export interface StravaArchiveStore {
 			/// that one is replaced.
 			firstTrack?: TrackPoint[];
 		},
-	): Promise<boolean | 'shown' | 'unfit'>;
+	): Promise<boolean | 'shown' | 'unfit' | 'shared'>;
 	/// True when the run was given heart rate it did not have. [putBack] is
 	/// called when its own map is lost, and answers whether the one put there
 	/// has heart rate.
@@ -233,6 +237,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		unreadableMaps: newImportFailureLog(),
 		tooLargeMaps: newImportFailureLog(),
 		unfitMaps: newImportFailureLog(),
+		sharedMaps: newImportFailureLog(),
 		filledMaps: 0,
 		shownMaps: 0,
 		filledPhotos: 0,
@@ -689,6 +694,10 @@ async function fillGaps(
 		});
 		if (attached === 'unfit') {
 			if (!archive.mapless.has(existing.id)) archive.mapless.set(existing.id, recordUnfitMap(progress, entry));
+			return false;
+		}
+		if (attached === 'shared') {
+			recordSharedMap(progress, entry);
 			return false;
 		}
 		if (!attached) return false;

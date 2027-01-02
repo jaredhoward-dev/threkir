@@ -279,6 +279,8 @@ test('a readable map is completed only on a Strava run nothing but an archive br
 	const track = [at(0), at(1800)];
 	assert.equal(mapMayBeCompleted(run, track, archive), true);
 	assert.equal(mapMayBeCompleted({ ...run, linked: true }, track, archive), false, 'a crop may have got half-way');
+	assert.equal(mapMayBeCompleted({ ...run, stravaMap: true }, track, archive), false, 'a sync stored Strava\'s own track');
+	assert.equal(mapMayBePutBack({ ...run, stravaMap: true }, track, archive), false);
 	assert.equal(mapMayBeCompleted({ ...run, duration_s: 1740 }, track, archive), false);
 	assert.equal(mapMayBeCompleted(run, [at(0), at(1900)], archive), false, 'the archive states a crop');
 	assert.equal(mapMayBeCompleted({ ...run, source: 'garmin' }, track, archive), false);

@@ -114,6 +114,9 @@ interface StoredFigures {
 	/// The server brought it over the runner's Strava link, so a crop made there
 	/// has rewritten its map.
 	linked?: boolean;
+	/// Its map is the track a later sync took from Strava, maybe cropped, under
+	/// figures that did not follow (`metadata.strava_track`).
+	stravaMap?: boolean;
 }
 
 /// Whether [run] still starts, lasts and measures what [from] states.
@@ -147,9 +150,10 @@ export function mapFitsRun(run: StoredFigures, track: readonly MeasuredPoint[], 
 
 /// Whether [track] may stand in for a map the run has lost. Besides fitting,
 /// a run from the service the file is from must still have the file's figures:
-/// one edited here since is not repaired.
+/// one edited here since is not repaired. Nor is one whose lost map was
+/// Strava's own: the file may hold what a crop took off.
 export function mapMayBePutBack(run: StoredFigures, track: readonly MeasuredPoint[], from: RecordedFigures): boolean {
-	return mapFitsRun(run, track, from) && (run.source !== from.source || hasFigures(run, from));
+	return !run.stravaMap && mapFitsRun(run, track, from) && (run.source !== from.source || hasFigures(run, from));
 }
 
 /// Whether [track] may stand in for a map that can be read and is only the

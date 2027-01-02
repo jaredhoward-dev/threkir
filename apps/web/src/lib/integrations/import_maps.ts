@@ -12,6 +12,9 @@ export interface MapReport {
 	/// The run has no map, and the file's was refused: it is not the one of a run
 	/// with this start, time and distance (`mapFitsRun`).
 	unfitMaps: ImportFailureLog;
+	/// The run has a map that is only the first track of the file's, and other
+	/// people can see the run, so it keeps that one (decisions § 3764).
+	sharedMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	/// Those of `filledMaps` that people other than the runner can see.
@@ -23,6 +26,7 @@ export function newMapReport(): MapReport {
 		missingMaps: newImportFailureLog(),
 		tooLargeMaps: newImportFailureLog(),
 		unfitMaps: newImportFailureLog(),
+		sharedMaps: newImportFailureLog(),
 		filledMaps: 0,
 		shownMaps: 0,
 	};
@@ -39,6 +43,13 @@ export function recordUnfitMap(
 	entry: { name: string; startedAt: string | null },
 ): RecordedImportFailure {
 	return recordImportFailure(report.unfitMaps, entry, new Error('the track does not match the run'));
+}
+
+export function recordSharedMap(
+	report: MapReport,
+	entry: { name: string; startedAt: string | null },
+): RecordedImportFailure {
+	return recordImportFailure(report.sharedMaps, entry, new Error('others can see the run, so its short map was kept'));
 }
 
 export function recordMapNotStored(
