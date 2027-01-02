@@ -240,8 +240,9 @@ test.describe('onboarding → first run → dashboard journey', () => {
 				await page.waitForURL(/\/runs\/[0-9a-f-]+$/, { timeout: 10_000 });
 				runId = page.url().match(/\/runs\/([0-9a-f-]+)$/)![1];
 
-				// Settle the INSERT before the service-role read.
-				await page.waitForLoadState('networkidle');
+				// The notes come from the stored row, so the INSERT has landed
+				// before the service-role read.
+				await expect(page.locator('.run-notes')).toHaveText(runNotes, { timeout: 10_000 });
 				const row = await readRow(
 					'runs by id',
 					admin
