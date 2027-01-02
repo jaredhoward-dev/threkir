@@ -1174,14 +1174,35 @@ void main() {
       expect(stale, findsOneWidget);
     });
 
+    _tallTest('a race row that is there needs no look of its own',
+        (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      late int races;
+      final hold = await loadThenCheck(tester, social, () {
+        races = social.raceReads;
+        social.lookFails = true;
+      });
+      expect(social.raceReads, races + 1);
+      expect(social.looks, 1, reason: "the page's own check, also due");
+      expect(find.byKey(const Key('event-results-stale')), findsNothing);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
     _tallTest('nor one whose race read came back with no row', (tester) async {
       final social = await pumpWith(tester, 'finished');
+      late int races;
       final hold = await loadThenCheck(tester, social, () {
+        races = social.raceReads;
         social
           ..raceStatus = null
           ..lookFails = true;
       });
-      expect(social.looks, 1);
+      expect(social.raceReads, races + 1);
+      const ownCheck = 1;
+      expect(social.looks - ownCheck, 1,
+          reason: 'no race row is believed only once the event is looked for');
       final stale = find.byKey(const Key('event-results-stale'));
       expect(stale, findsOneWidget);
       hold.complete();
@@ -1790,13 +1811,21 @@ void main() {
       addTearDown(() => RaceResultsPoll.clock = DateTime.now);
       final social = await pumpOpen(tester,
           startsAt: DateTime.now().add(const Duration(days: 3)));
+      List<String?> failures() => [
+            for (final t in tester.widgetList<Text>(
+                find.textContaining("Couldn't", skipOffstage: false)))
+              t.data,
+          ];
+      // The photos have no storage to be read from here.
+      final before = failures();
+      expect(before, ["Couldn't load the photos."]);
       social.lookFails = true;
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(minutes: 1));
       }
       expect(social.looks, inInclusiveRange(5, 8));
       expect(gone, findsNothing);
-      expect(find.textContaining("Couldn't load"), findsNothing);
+      expect(failures(), before);
       expect(find.text('Saturday Long Run'), findsWidgets);
     });
 
