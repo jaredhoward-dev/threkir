@@ -149,9 +149,18 @@ The send, once that email has arrived and been read:
 
 ```sql
 select private.set_ops_task_result(
-  private.start_policy_notice('connector_changes', '<GitHub link to the sign-off>')
+  private.start_policy_notice(
+    'connector_changes', '<GitHub link to the sign-off>', p_new_accounts_from => '2027-01-02')
 );
 ```
+
+`p_new_accounts_from` is the earliest `new_accounts_from` of the connector
+switches above. An account created at or after 00:00 UTC that day agreed to the
+new wording at sign-up, so it gets neither the inbox row nor the email. The
+start is refused without a day, unless it says
+`p_include_new_accounts => true` instead, which leaves nobody out; that is only
+right when no switch is on for new accounts. Neither can change once the notice
+has started (decisions § 3757).
 
 Both are written out, with their comments, in [`drafts/`](drafts/): copy one into
 `tasks/` under a timestamp to run it. The sync reads `tasks/` only, so a file in
@@ -159,7 +168,9 @@ Both are written out, with their comments, in [`drafts/`](drafts/): copy one int
 [deployment.md § The notice comes first](../../../docs/ops/deployment.md#the-notice-comes-first).
 
 Every sync ends its prod config stages with a "Policy change notices" table:
-each notice's `state`, `sent_on`, `accounts_left`, `test_emails_sent` and email
+each notice's `state`, `sent_on`, `new_accounts_from`,
+`new_accounts_included`, `left_out` (how many accounts the day left out),
+`accounts_left`, `test_emails_sent` and email
 counts. A dry-run dispatch prints it without changing anything, which is how to
 check that a test arrived or how far a send has got.
 
@@ -167,7 +178,7 @@ A dry-run dispatch rolls both back and sends nothing. The rest, when needed:
 
 | Call | What it does |
 |---|---|
-| `private.policy_notice_status('connector_changes')` | Read-only progress: `state` (`not_started`, `sending`, `paused`, `needs_attention`, `sent`), `accounts_left`, `counts`, and `sent_on`, null until everyone has been dealt with. Safe to run by hand. |
+| `private.policy_notice_status('connector_changes')` | Read-only progress: `state` (`not_started`, `sending`, `paused`, `needs_attention`, `sent`), `new_accounts_from`, `accounts_left`, `counts` (`left_out` among them), and `sent_on`, null until everyone has been dealt with. Safe to run by hand. |
 | `private.set_policy_notice_paused('connector_changes', true)` | Holds it; `false` goes on from where it stopped. In an emergency run it by hand, as under Emergency fallback. |
 | `private.retry_policy_notice_failures('connector_changes')` | Tries the `failed` emails again, after five refusals each. |
 | `private.give_up_policy_notice_failures('connector_changes')` | Counts them as not reached, so the notice can finish. |

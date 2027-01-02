@@ -262,7 +262,7 @@ Shared pieces:
 The Privacy Policy promises a notice in the app and by email at least 30 days
 before a material change. `private.policy_notices` holds one row per notice;
 today only `connector_changes`, for what a connected AI assistant may do (issue
-#1684, decisions § 3204). Migration `20280422120200`.
+#1684, decisions § 3204). Migrations `20280422120200` and `20280901100000`.
 
 **Who gets what**
 
@@ -271,8 +271,15 @@ today only `connector_changes`, for what a connected AI assistant may do (issue
 | Existed when the send started, confirmed address | yes | yes, whatever `email_notifications` or a marketing unsubscribe says |
 | No address, or one nobody confirmed (it may be a stranger's) | yes | no, counted `no_address` / `unverified` |
 | Address that bounced, complained or was blocked by hand | yes | no, counted `suppressed` |
+| Created at or after 00:00 UTC on the notice's `new_accounts_from` | no | no, counted `left_out`: they agreed to the new wording at sign-up, and a switch may already be on for them |
 | Created after the send started | no | no: the new text is what they see at sign-up |
 | Deleted | no | no; a deletion later removes the delivery row |
+
+The operator gives `new_accounts_from` when starting the notice, as the earliest
+day any connector switch is on for new accounts. Starting is refused without it,
+or without the plain choice `p_include_new_accounts => true`, and neither changes
+once the notice has started (decisions § 3757). A test goes to the account it
+names whenever that was created, and that account then counts as told.
 
 No push is sent, so quiet hours do not come into it. The email has no
 unsubscribe or preferences link, because neither would stop it.
@@ -300,7 +307,8 @@ day. Count the 30 days from it.
 3. Send the test to the one admin account, and read it in the inbox and the
    mailbox. If the text changes, release it and send the test again; the start
    waits for that email.
-4. Start it with the link to the sign-off. It is refused before a test email has
+4. Start it with the link to the sign-off and the day from which new accounts
+   are left out. It is refused before a test email has
    been sent.
 5. Read the progress until `state` is `sent`, then record `sent_on`: it goes
    in each connector switch's `notice_sent_on` in `prod_config.json`, which
@@ -310,6 +318,7 @@ The two tasks are drafted in `apps/backend/ops/drafts/`, which the sync never
 reads, and the same steps written for the owner are in
 [deployment.md § The notice comes first](../ops/deployment.md#the-notice-comes-first).
 Every sync prints a "Policy change notices" table (state, `sent_on`,
+`new_accounts_from`, `left_out`,
 `test_emails_sent`, counts), and refuses a `notice_sent_on` that is not a
 recorded `sent_on` (decisions § 3574). Both of those read-only stages are run
 against a database by `prod_config_notice_stages_test.sql`, from the SQL the
