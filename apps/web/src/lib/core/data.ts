@@ -9070,8 +9070,8 @@ export interface ProfileSummary extends PublicProfile {
 /// User profile lookup. The counts and the viewer's own follow / request
 /// state come from `profile_follow_summary`, because on a private profile the
 /// follow rows behind the counts are closed to a viewer who is not an
-/// approved follower. Returns null when the user doesn't exist, is hidden, or
-/// a block stands between the two.
+/// approved follower. Returns null when the user doesn't exist or is hidden. A
+/// block does not hide the page: the blocker unblocks from it (decisions § 3761).
 export async function fetchPublicProfile(
 	userId: string
 ): Promise<{ profile: ProfileSummary | null; error: Error | null }> {
