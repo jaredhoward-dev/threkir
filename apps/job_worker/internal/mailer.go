@@ -106,6 +106,23 @@ type unansweredSendError struct{ err error }
 func (e *unansweredSendError) Error() string { return "no answer after the message: " + e.err.Error() }
 func (e *unansweredSendError) Unwrap() error { return e.err }
 
+var recordSentBackoff = 500 * time.Millisecond
+
+// recordSent writes down that a message went out, trying three times: failing
+// the job over a dropped connection here would send the message again. The
+// job's own context may have ended during the send, so the write outlives it.
+func recordSent(ctx context.Context, record func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	for attempt := 1; ; attempt++ {
+		err := record(ctx)
+		if err == nil || attempt == 3 {
+			return err
+		}
+		sleep(ctx, time.Duration(attempt)*recordSentBackoff)
+	}
+}
+
 // watchedConn remembers a failed write. net/smtp buffers the message and drops
 // the error of the flush that sends it.
 type watchedConn struct {

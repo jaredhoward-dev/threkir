@@ -268,8 +268,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 			// Compare-and-set, as every refresh: it never replaces a newer pair,
 			// and it takes back an end the sweep wrote when it lost this race
 			// (decisions § 3366).
-			if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, userID, "strava", tokens.RefreshToken,
-				fresh.AccessToken, fresh.RefreshToken, expiry); setErr != nil {
+			if _, setErr := w.storeRefreshedStravaPair(ctx, userID, tokens.RefreshToken, fresh, expiry); setErr != nil {
 				w.Log.Warn("strava_event: token persist after refresh failed",
 					"err", setErr, "user_id", userID)
 			}
@@ -744,8 +743,7 @@ func (w *Worker) settleDeauthorizedLink(ctx context.Context, p StravaEventPayloa
 		}
 		fresh, err := w.Strava.Refresh(ctx, tokens.RefreshToken)
 		if err == nil {
-			if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, link.UserID, "strava", tokens.RefreshToken,
-				fresh.AccessToken, fresh.RefreshToken, time.Unix(fresh.ExpiresAt, 0).UTC()); setErr != nil {
+			if _, setErr := w.storeRefreshedStravaPair(ctx, link.UserID, tokens.RefreshToken, fresh, time.Unix(fresh.ExpiresAt, 0).UTC()); setErr != nil {
 				w.Log.Warn("strava_event: token persist after refresh failed", "err", setErr, "user_id", link.UserID)
 			}
 			return "kept", nil

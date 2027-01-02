@@ -33,7 +33,7 @@ insert into jobs (kind, status, attempts, max_attempts, last_error, payload) val
    jsonb_build_object('tag', 'plain_error', 'template', 'finish', 'contact_user_id', pg_temp.u('c1'), 'contact_email', 'c1@contactgone.local')),
   ('safety_email', 'queued',  0, 5, null,
    jsonb_build_object('tag', 'waiting', 'template', 'overdue', 'contact_user_id', pg_temp.u('c1'), 'contact_email', 'c1@contactgone.local')),
-  ('safety_sms',   'running', 5, 5, null,
+  ('safety_sms',   'running', 30, 30, null,
    jsonb_build_object('tag', 'text', 'template', 'overdue', 'contact_user_id', pg_temp.u('c1'), 'contact_phone', '+15550003487')),
   ('safety_email', 'running', 1, 5, null,
    jsonb_build_object('tag', 'lost', 'template', 'overdue', 'contact_user_id', pg_temp.u('c1'), 'contact_email', 'c1@contactgone.local')),

@@ -106,7 +106,8 @@ different transport:
   independent — muting one channel doesn't mute the other), then POSTs an
   encrypted Web Push message (RFC 8291) to each of the user's subscribed
   browsers, signed with the operator's VAPID key (RFC 8292). A dead endpoint
-  (404/410) is pruned via the `clear_push_subscription` RPC; a 429/5xx defers.
+  (404/410) is pruned via the `clear_push_subscription` RPC; a 429/5xx defers,
+  and so does a 401, which refuses our VAPID key and not the browser (below).
   `web_push_sent_at` is the per-channel idempotency guard. The crypto is
   stdlib + the worker's existing `golang-jwt` (package `internal/webpush/`) —
   no third-party web-push library.
@@ -121,7 +122,11 @@ different transport:
   package `internal/nativepush/`, stdlib + `golang-jwt`, no Firebase Admin SDK;
   `decisions.md § 1682`).
   A dead token (FCM `UNREGISTERED` 404) is pruned via
-  `clear_device_token`; a 429/5xx defers. Gated on operator-supplied
+  `clear_device_token`; a 429/5xx defers. FCM refusing our own credentials (a
+  401, or a 403 that is not `SENDER_ID_MISMATCH`) is never stamped as sent: the
+  job is retried and then fails, where `jobs-failed-alert` reports it. If another
+  of the runner's devices did get the push it fails at once, because every retry
+  would alert that device again (`decisions.md § 3767`). Gated on operator-supplied
   Firebase/APNs credentials (below) — unset → jobs finish done, rows stay
   pending. `decisions.md § 161`.
 
@@ -402,6 +407,8 @@ They are now rendered and sent by the `auth-email` Edge Function
 **send-email auth hook** (`config.toml [auth.hook.send_email]` locally;
 Dashboard → Auth → Hooks in prod):
 
+- **Accepted means sent** — once the mail server has taken the message, a
+  connection that drops before `QUIT` is not reported as a failed send.
 - **Trust boundary** — GoTrue signs each hook POST per the Standard Webhooks
   spec (`webhook-id` / `webhook-timestamp` / `webhook-signature` over the raw
   body, HMAC-SHA256 keyed by the base64 payload of the `v1,whsec_…` secret in
