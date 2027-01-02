@@ -1449,6 +1449,53 @@ void main() {
       }
     });
 
+    for (final typed in [false, true]) {
+      testWidgets(
+          'a draft that could not be read is offered by the next form, this one '
+          '${typed ? 'typed in' : 'opened and closed'}', (tester) async {
+        final f = await _store('unread_');
+        final d = await drafts('unread_');
+        String titleOf(FileSystemEntity f) =>
+            jsonDecode((f as File).readAsStringSync())['title'] as String;
+        try {
+          d.file.writeAsStringSync(jsonEncode({
+            '_v': 1,
+            'title': 'Leg day',
+            'is_public': false,
+            'saved_at': '2026-09-17T10:30:00.000Z',
+            'exercises': const [],
+          }));
+          Process.runSync('chmod', ['000', d.file.path]);
+
+          await pumpComposer(tester, f.store, d.store);
+          await pumpUntilStoreWritesSettle(tester);
+          expect(find.text('Unfinished workout'), findsNothing);
+          if (typed) {
+            await tester.enterText(find.byType(TextField).at(0), 'Arms');
+            await tester.pump(const Duration(seconds: 11));
+            await pumpUntilStoreWritesSettle(tester);
+            expect(titleOf(d.file), 'Arms');
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
+          await pumpUntilStoreWritesSettle(tester);
+
+          final left = d.dir.listSync().single;
+          Process.runSync('chmod', ['600', left.path]);
+          expect(titleOf(left), 'Leg day');
+          await pumpComposer(tester, f.store, d.store);
+          await pumpUntil(
+              tester, () => find.text('Resume').evaluate().isNotEmpty,
+              describe: 'the recover card to read the draft off disk');
+          await tester.pumpWidget(const SizedBox.shrink());
+          await pumpUntilStoreWritesSettle(tester);
+          expect(d.dir.listSync(), isEmpty);
+        } finally {
+          f.dir.deleteSync(recursive: true);
+          d.dir.deleteSync(recursive: true);
+        }
+      });
+    }
+
     testWidgets('discarding the offer clears the draft off disk',
         (tester) async {
       final f = await _store('discard_');
