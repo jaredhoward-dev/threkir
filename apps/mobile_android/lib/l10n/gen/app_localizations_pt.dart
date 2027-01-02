@@ -706,9 +706,9 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count corridas mantêm mapas mais curtos do que os do ficheiro, porque outras pessoas podem ver as corridas. Para ter os mapas completos, torne as corridas visíveis só para si e escolha novamente o ficheiro.',
+          '$count corridas mantêm mapas mais curtos do que os do ficheiro, porque outras pessoas podem ver as corridas. Para ter os mapas completos, torne as corridas visíveis só para si e escolha novamente o ficheiro. Se tiver um treinador associado à sua conta, ele também pode ver as suas corridas.',
       one:
-          '$count corrida mantém um mapa mais curto do que o do ficheiro, porque outras pessoas podem ver a corrida. Para ter o mapa completo, torne a corrida visível só para si e escolha novamente o ficheiro.',
+          '$count corrida mantém um mapa mais curto do que o do ficheiro, porque outras pessoas podem ver a corrida. Para ter o mapa completo, torne a corrida visível só para si e escolha novamente o ficheiro. Se tiver um treinador associado à sua conta, ele também pode ver as suas corridas.',
     );
     return '$_temp0';
   }
@@ -31008,9 +31008,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count corridas mantêm mapas mais curtos que os do arquivo, porque outras pessoas podem ver as corridas. Para ter os mapas completos, deixe as corridas visíveis só para você e escolha o arquivo de novo.',
+          '$count corridas mantêm mapas mais curtos que os do arquivo, porque outras pessoas podem ver as corridas. Para ter os mapas completos, deixe as corridas visíveis só para você e escolha o arquivo de novo. Se você tiver um treinador vinculado à sua conta, ele também pode ver suas corridas.',
       one:
-          '$count corrida mantém um mapa mais curto que o do arquivo, porque outras pessoas podem ver a corrida. Para ter o mapa completo, deixe a corrida visível só para você e escolha o arquivo de novo.',
+          '$count corrida mantém um mapa mais curto que o do arquivo, porque outras pessoas podem ver a corrida. Para ter o mapa completo, deixe a corrida visível só para você e escolha o arquivo de novo. Se você tiver um treinador vinculado à sua conta, ele também pode ver suas corridas.',
     );
     return '$_temp0';
   }

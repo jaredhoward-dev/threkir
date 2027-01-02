@@ -699,9 +699,9 @@ class AppLocalizationsEs extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count carreras conservan mapas más cortos que los del archivo, porque otras personas pueden ver las carreras. Para tener los mapas completos, haz que solo tú puedas ver las carreras y elige de nuevo el archivo.',
+          '$count carreras conservan mapas más cortos que los del archivo, porque otras personas pueden ver las carreras. Para tener los mapas completos, haz que solo tú puedas ver las carreras y elige de nuevo el archivo. Si tienes un entrenador vinculado a tu cuenta, también puede ver tus carreras.',
       one:
-          '$count carrera conserva un mapa más corto que el del archivo, porque otras personas pueden ver la carrera. Para tener el mapa completo, haz que solo tú puedas ver la carrera y elige de nuevo el archivo.',
+          '$count carrera conserva un mapa más corto que el del archivo, porque otras personas pueden ver la carrera. Para tener el mapa completo, haz que solo tú puedas ver la carrera y elige de nuevo el archivo. Si tienes un entrenador vinculado a tu cuenta, también puede ver tus carreras.',
     );
     return '$_temp0';
   }

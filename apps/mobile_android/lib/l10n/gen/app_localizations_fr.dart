@@ -701,9 +701,9 @@ class AppLocalizationsFr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count courses gardent des cartes plus courtes que celles du fichier, car d\'autres personnes peuvent voir les courses. Pour avoir les cartes entières, rendez les courses visibles par vous seul et choisissez à nouveau le fichier.',
+          '$count courses gardent des cartes plus courtes que celles du fichier, car d\'autres personnes peuvent voir les courses. Pour avoir les cartes entières, rendez les courses visibles par vous seul et choisissez à nouveau le fichier. Si un coach est associé à votre compte, il peut aussi voir vos courses.',
       one:
-          '$count course garde une carte plus courte que celle du fichier, car d\'autres personnes peuvent voir la course. Pour avoir la carte entière, rendez la course visible par vous seul et choisissez à nouveau le fichier.',
+          '$count course garde une carte plus courte que celle du fichier, car d\'autres personnes peuvent voir la course. Pour avoir la carte entière, rendez la course visible par vous seul et choisissez à nouveau le fichier. Si un coach est associé à votre compte, il peut aussi voir vos courses.',
     );
     return '$_temp0';
   }

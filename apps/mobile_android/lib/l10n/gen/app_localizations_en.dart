@@ -693,9 +693,9 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count runs keep maps that are shorter than the ones in the file, because other people can see the runs. To get the whole maps, make the runs visible only to you and choose the file again.',
+          '$count runs keep maps that are shorter than the ones in the file, because other people can see the runs. To get the whole maps, make the runs visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.',
       one:
-          '$count run keeps a map that is shorter than the one in the file, because other people can see the run. To get the whole map, make the run visible only to you and choose the file again.',
+          '$count run keeps a map that is shorter than the one in the file, because other people can see the run. To get the whole map, make the run visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.',
     );
     return '$_temp0';
   }

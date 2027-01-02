@@ -776,7 +776,7 @@ abstract class AppLocalizations {
   /// Runs from a Strava archive whose map here is only the first part of the one in the file, and that keep it because other people can see the run: the rest may be something the runner took off on Strava
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} run keeps a map that is shorter than the one in the file, because other people can see the run. To get the whole map, make the run visible only to you and choose the file again.} other{{count} runs keep maps that are shorter than the ones in the file, because other people can see the runs. To get the whole maps, make the runs visible only to you and choose the file again.}}'**
+  /// **'{count, plural, one{{count} run keeps a map that is shorter than the one in the file, because other people can see the run. To get the whole map, make the run visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.} other{{count} runs keep maps that are shorter than the ones in the file, because other people can see the runs. To get the whole maps, make the runs visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.}}'**
   String importResultSharedMaps(int count);
 
   /// Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help

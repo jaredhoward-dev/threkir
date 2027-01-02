@@ -698,9 +698,9 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Läufe behalten Karten, die kürzer sind als die in der Datei, weil andere die Läufe sehen können. Für die ganzen Karten stelle die Läufe so ein, dass nur du sie siehst, und wähle die Datei noch einmal aus.',
+          '$count Läufe behalten Karten, die kürzer sind als die in der Datei, weil andere die Läufe sehen können. Für die ganzen Karten stelle die Läufe so ein, dass nur du sie siehst, und wähle die Datei noch einmal aus. Ist ein Coach mit deinem Konto verknüpft, kann er deine Läufe ebenfalls sehen.',
       one:
-          '$count Lauf behält eine Karte, die kürzer ist als die in der Datei, weil andere den Lauf sehen können. Für die ganze Karte stelle den Lauf so ein, dass nur du ihn siehst, und wähle die Datei noch einmal aus.',
+          '$count Lauf behält eine Karte, die kürzer ist als die in der Datei, weil andere den Lauf sehen können. Für die ganze Karte stelle den Lauf so ein, dass nur du ihn siehst, und wähle die Datei noch einmal aus. Ist ein Coach mit deinem Konto verknüpft, kann er deine Läufe ebenfalls sehen.',
     );
     return '$_temp0';
   }
