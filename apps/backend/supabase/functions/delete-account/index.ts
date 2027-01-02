@@ -355,10 +355,14 @@ async function invalidatePushTokens(
   let androidTokens: string[] = [];
   let iosCount = 0;
   try {
-    const { data } = await adminClient
+    const { data, error } = await adminClient
       .from('device_tokens')
       .select('token, platform')
       .eq('user_id', userId);
+    if (error) {
+      console.error('delete-account: device_tokens lookup failed (code):', error.code ?? 'unknown');
+      return 'failed';
+    }
     for (const row of (data ?? []) as { token: string; platform: string }[]) {
       if (row.platform === 'android') androidTokens.push(row.token);
       else if (row.platform === 'ios') iosCount++;

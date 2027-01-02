@@ -501,6 +501,17 @@ Deno.test('the Vault cleanup is the last step that can abort, so a retry can sti
 	}
 });
 
+Deno.test('push tokens that could not be read are recorded as failed, not skipped', () => {
+	// supabase-js answers a failed read with `error`, it does not throw, so the
+	// catch alone let an unread list pass for a runner with no phones.
+	const at = SRC.indexOf(".from('device_tokens')\n      .select('token, platform')");
+	assert(at !== -1, 'the push token read must exist');
+	const statement = SRC.slice(SRC.lastIndexOf('const {', at), at);
+	assert(/\berror\b/.test(statement), 'the push token read must take its error');
+	const after = SRC.slice(at, SRC.indexOf('for (const row of', at));
+	assert(/if \(error\) \{[\s\S]*?return 'failed';/.test(after), 'a failed read must return failed');
+});
+
 Deno.test('the rate-limit slot is spent with a ticket, fail-closed, and refunded on a 5xx', () => {
 	// A plain checkRateLimit spend cannot be given back, so three transient
 	// server-side failures locked the user out of erasure for an hour.
