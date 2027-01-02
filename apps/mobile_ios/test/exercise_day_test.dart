@@ -6,12 +6,49 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/diary_day.dart';
 import '../lib/exercise_calories.dart';
 import '../lib/exercise_day.dart';
+import '../lib/local_gym_store.dart';
+import '../lib/offline_sync_store.dart' show SyncState;
 
 /// The day reduction behind the nutrition exercise add-on. Moved here with the
 /// helper when it left `screens/nutrition_screen.dart` (decisions § 695) —
 /// these cases never needed a screen mounted, which is why they were pulled
 /// out of the widget path in the first place.
+StoredGymWorkout _workout(int seconds,
+        {SyncState state = SyncState.synced, String? title}) =>
+    StoredGymWorkout(
+      row: {
+        'id': 'g1',
+        'title': title,
+        'started_at': DateTime(2026, 8, 12, 18).toUtc().toIso8601String(),
+        'duration_s': seconds,
+      },
+      sets: const [],
+      syncState: state,
+    );
+
 void main() {
+  test('a gym workout changes its day when the account has the change', () {
+    final gym = LocalGymStore();
+    final days = AccountWorkoutDays(runs: null, gym: gym);
+    void hold(StoredGymWorkout? workout) =>
+        workout == null ? gym.rowsById.clear() : gym.rowsById['g1'] = workout;
+
+    hold(_workout(1800, state: SyncState.pendingCreate));
+    expect(days.takeChanged(), isEmpty);
+    hold(_workout(1800));
+    expect(days.takeChanged(), {'2026-08-12'});
+    for (final state in [SyncState.pendingUpdate, SyncState.pendingDelete]) {
+      hold(_workout(3600, state: state));
+      expect(days.takeChanged(), isEmpty, reason: '$state');
+    }
+    hold(_workout(1800, title: 'Named'));
+    expect(days.takeChanged(), isEmpty);
+    hold(_workout(3600));
+    expect(days.takeChanged(), {'2026-08-12'});
+    hold(null);
+    expect(days.takeChanged(), {'2026-08-12'});
+  });
+
   group('exerciseInputsForDay', () {
     ActivityRow row(String kind, DateTime at, Map<String, dynamic> summary) =>
         ActivityRow(id: kind, kind: kind, startedAt: at, summary: summary);

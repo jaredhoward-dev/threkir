@@ -203,6 +203,95 @@ void main() {
     expect(await held(), (2, true));
   });
 
+  test('a short track is marked when the row moves, and is replaced by the '
+      "account's once (decisions § 3770)", () async {
+    final at = DateTime.utc(2026, 4, 10, 8);
+    List<Waypoint> line(int minutes) => [
+          Waypoint(lat: 1, lng: 1, timestamp: at),
+          Waypoint(
+              lat: 1 + minutes * 0.0018,
+              lng: 1,
+              timestamp: at.add(Duration(minutes: minutes))),
+        ];
+    Run run(String updated,
+            {List<Waypoint> track = const [],
+            RunSource source = RunSource.strava,
+            String? title}) =>
+        Run(
+          id: 'R',
+          startedAt: at,
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          track: track,
+          source: source,
+          externalId: 'strava:1',
+          metadata: {
+            MetadataKeys.trackUrl: 'user-1/R.json.gz',
+            MetadataKeys.serverUpdatedAt: updated,
+            MetadataKeys.title: ?title,
+          },
+        );
+    late LocalRunStore store;
+    late Directory dir;
+    Future<void> start(Run held) async {
+      store = LocalRunStore();
+      dir = tempDir.createTempSync();
+      await store.init(overrideDirectory: dir);
+      await store.saveFromRemote(held);
+    }
+
+    Future<(int, bool)> held() async {
+      final run = (await store.runById('R'))!;
+      return (run.track.last.timestamp!.difference(at).inMinutes,
+          trackIsOutdated(run));
+    }
+
+    for (final (had, pulled, marked) in [
+      (run('1', track: line(9)), run('2'), true),
+      (run('1', track: line(9)), run('1', title: 'Same version'), false),
+      (run('1', track: line(25)), run('2'), false),
+      (
+        run('1', track: line(9), source: RunSource.app),
+        run('2', source: RunSource.app),
+        false
+      ),
+    ]) {
+      await start(had);
+      await store.saveManyFromRemote([pulled]);
+      expect((await held()).$2, marked, reason: '$pulled');
+    }
+
+    await start(run('1', track: line(9)));
+    expect(await store.takeAccountTrack(run('1'), line(25)), isNull,
+        reason: 'not marked');
+    await store.saveFromRemote(run('2'));
+    await store.update(
+        (await store.runById('R'))!..metadata![MetadataKeys.title] = 'Mine');
+    final seen = (await store.runById('R'))!;
+    expect(await store.takeAccountTrack(seen, const []), isNull);
+    expect(await held(), (9, true));
+
+    // A row that moved while the file was read may speak of a later file.
+    await store.saveFromRemote(run('3'));
+    await store.takeAccountTrack(seen, line(20));
+    expect(await held(), (20, true));
+    await store.takeAccountTrack((await store.runById('R'))!, line(25));
+    expect(await held(), (25, false));
+    await store.saveFromRemote(run('4'));
+    expect(await held(), (25, false));
+
+    final reopened = LocalRunStore();
+    await reopened.init(overrideDirectory: dir);
+    expect((await reopened.runById('R'))!.track, hasLength(2));
+
+    // A track the account has not been sent is never replaced.
+    await start(run('1', track: line(9)));
+    await store.saveFromRemote(run('2'));
+    final own = (await store.runById('R'))!;
+    await store.save(own);
+    expect(await store.takeAccountTrack(own, line(25)), isNull);
+  });
+
   group('a local edit is durably pending', () {
     test('update() of a synced run survives a cold reload as a pending edit',
         () async {
@@ -1968,7 +2057,7 @@ void main() {
         final writes = RegExp(
           r"write(?:Json|String)Atomic\(\s*(?:file\b|_files\.of\(|File\('\$\{_dir\.path\}/\$)",
         ).allMatches(source).toList();
-        expect(writes, hasLength(7));
+        expect(writes, hasLength(8));
         for (final w in writes) {
           final before = source.substring(0, w.start).split('\n');
           final near = before.skip(before.length - 12).join('\n');

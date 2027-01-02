@@ -363,6 +363,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _loadLinkedRoute();
     _loadRouteAttempts();
     _maybeFetchTrack();
+    _maybeReplaceOutdatedTrack();
     _maybeMergeLocalSidecar();
     _maybeFetchHrSeries();
     _maybeFetchMatchedTrack();
@@ -976,6 +977,32 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       }
     } finally {
       if (mounted) setState(() => _loadingTrack = false);
+    }
+  }
+
+  /// The account may hold a longer map than this phone draws (decisions
+  /// § 3764). Read once; until it is here, or when it cannot be had, the line
+  /// on the page stays.
+  Future<void> _maybeReplaceOutdatedTrack() async {
+    final api = widget.apiClient;
+    final seen = run;
+    final url = seen.metadata?[MetadataKeys.trackUrl];
+    if (api == null ||
+        url is! String ||
+        seen.track.isEmpty ||
+        !trackIsOutdated(seen)) {
+      return;
+    }
+    try {
+      final track =
+          await api.fetchTrackByPath(url).timeout(kBackendLoadTimeout);
+      final now = await widget.runStore.takeAccountTrack(seen, track);
+      if (!mounted || now == null) return;
+      _showRunNow(now);
+      unawaited(_maybeMergeLocalSidecar());
+      unawaited(_loadRouteAttempts());
+    } catch (e) {
+      debugPrint('track of run ${seen.id} not read again: $e');
     }
   }
 

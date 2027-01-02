@@ -48,6 +48,7 @@ const Set<String> kRunClientOnlyMetadataKeys = <String>{
   MetadataKeys.lastModifiedAt,
   MetadataKeys.editedHere,
   MetadataKeys.trackHeldBack,
+  MetadataKeys.trackOutdated,
   MetadataKeys.exportedRunId,
   MetadataKeys.uploadAsked,
 };

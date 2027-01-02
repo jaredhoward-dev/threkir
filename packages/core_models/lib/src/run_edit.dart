@@ -28,6 +28,7 @@ const Set<String> kRunEditIgnoredMetadataKeys = <String>{
   MetadataKeys.lastModifiedAt,
   MetadataKeys.editedHere,
   MetadataKeys.trackHeldBack,
+  MetadataKeys.trackOutdated,
   MetadataKeys.exportedRunId,
   MetadataKeys.uploadAsked,
 };

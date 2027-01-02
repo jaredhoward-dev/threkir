@@ -21,8 +21,10 @@ import '../health_consent.dart';
 import '../hydration.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
+import '../local_gym_store.dart';
 import '../local_meal_template_store.dart';
 import '../local_recipe_store.dart';
+import '../local_run_store.dart';
 import '../offline_sync_store.dart';
 import '../nutrition_day_range.dart';
 import '../nutrition_saved_foods.dart';
@@ -78,7 +80,15 @@ Future<NutritionTargets?> readNutritionTargets(
   ApiClient api,
   SettingsService? settings, {
   double exerciseKcal = 0,
-}) async {
+}) async =>
+    (await readTargetsByExercise(api, settings))(exerciseKcal);
+
+/// [readNutritionTargets] for any amount of exercise, so a day whose workouts
+/// change needs no second read of the body metrics.
+Future<NutritionTargets? Function(double exerciseKcal)> readTargetsByExercise(
+  ApiClient api,
+  SettingsService? settings,
+) async {
   final profile = await api.fetchMyProfile();
   final weightKg = await api.fetchLatestBodyWeightKg();
   // The settings-bag mirror already follows consent in both directions;
@@ -86,16 +96,19 @@ Future<NutritionTargets?> readNutritionTargets(
   // Art 9 term (§ 718 / § 722).
   final dobIso = settings?.effective<String>(SettingsKeys.dateOfBirth) ??
       healthUseDob(profile);
-  return computeNutritionTargets(BodyMetricsInput(
+  final ageYears = ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch);
+  final activityLevel =
+      settings?.effective<String>(SettingsKeys.nutritionActivityLevel) ??
+          'moderate';
+  final goal =
+      settings?.effective<String>(SettingsKeys.nutritionGoal) ?? 'maintain';
+  return (exerciseKcal) => computeNutritionTargets(BodyMetricsInput(
     weightKg: weightKg,
     heightCm: profile?.heightCm,
-    ageYears: ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch),
+    ageYears: ageYears,
     sex: profile?.gender,
-    activityLevel:
-        settings?.effective<String>(SettingsKeys.nutritionActivityLevel) ??
-            'moderate',
-    goal: settings?.effective<String>(SettingsKeys.nutritionGoal) ??
-        'maintain',
+    activityLevel: activityLevel,
+    goal: goal,
     exerciseKcal: exerciseKcal,
   ));
 }
@@ -136,6 +149,10 @@ const _waterUnitMl = 250;
 /// refresh goes on without it. Well inside [_kRefreshTimeout].
 const _kPushQuiet = Duration(seconds: 10);
 
+/// How long the run and gym stores must be quiet before the workouts are read
+/// again.
+const _kWorkoutsQuiet = Duration(seconds: 2);
+
 const _kDisclosureScope = 'nutrition';
 const _kMacrosKey = 'macros';
 
@@ -163,6 +180,17 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// `workoutsRead` and a null `exercise` record that they could not be read.
   ({String day, NutritionTargets? targets, bool workoutsRead})? _dayTargets;
   ({String day, DayExercise? exercise})? _dayExercise;
+
+  /// The targets for any amount of exercise, from the last read of the body
+  /// metrics.
+  NutritionTargets? Function(double exerciseKcal)? _targetsFor;
+
+  final _runStore = LocalRunStore.app;
+  final _gymStore = LocalGymStore.app;
+  late AccountWorkoutDays _workoutDays;
+  final _changedWorkoutDays = <String>{};
+  Timer? _workoutsQuiet;
+  int _workoutReads = 0;
 
   NutritionTargets? get _targets =>
       _targetsKnown ? _dayTargets!.targets : null;
@@ -237,6 +265,9 @@ class _NutritionScreenState extends State<NutritionScreen>
       readActivities: (api, {required from, required to}) =>
           api.fetchActivitiesBetween(from: from, to: to),
     )..addListener(_onDaysChange);
+    _workoutDays = AccountWorkoutDays(runs: _runStore, gym: _gymStore);
+    _runStore?.addListener(_onWorkoutsChange);
+    _gymStore?.addListener(_onWorkoutsChange);
     unawaited(recentlyDeletedSwitch.ask(widget.api));
     _loadWater();
     _initOwnedStores();
@@ -313,9 +344,50 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (mounted) setState(() {});
   }
 
+  /// A sync writes many times in a row, so the account is asked once they
+  /// stop. A failed read leaves its days to go with the next change.
+  void _onWorkoutsChange() {
+    final changed = _workoutDays.takeChanged();
+    if (changed.isEmpty) return;
+    _changedWorkoutDays.addAll(changed);
+    _workoutsQuiet?.cancel();
+    _workoutsQuiet = Timer(_kWorkoutsQuiet, _followWorkouts);
+  }
+
+  Future<void> _followWorkouts() async {
+    final account = widget.api?.userId;
+    if (account == null) return;
+    final days = {..._changedWorkoutDays};
+    _changedWorkoutDays.clear();
+    final read = await _days.rereadExercise(days);
+    if (!mounted || widget.api?.userId != account) return;
+    if (!read) {
+      _changedWorkoutDays.addAll(days);
+      return;
+    }
+    final day = _viewDate;
+    if (!days.contains(day)) return;
+    final exercise = _days.exerciseOf(day, weightKg: _weightKg);
+    if (exercise == null) return;
+    _workoutReads++;
+    setState(() {
+      _dayExercise = (day: day, exercise: exercise);
+      if (_targetsFor case final targetsFor? when _targetsKnown) {
+        _dayTargets = (
+          day: day,
+          targets: targetsFor(exercise.kcal.toDouble()),
+          workoutsRead: true,
+        );
+      }
+    });
+  }
+
   @override
   void dispose() {
     _midnightRoll?.cancel();
+    _workoutsQuiet?.cancel();
+    _runStore?.removeListener(_onWorkoutsChange);
+    _gymStore?.removeListener(_onWorkoutsChange);
     WidgetsBinding.instance.removeObserver(this);
     _water.removeListener(_onWaterChange);
     _days
@@ -371,10 +443,14 @@ class _NutritionScreenState extends State<NutritionScreen>
     setState(() {
       _dayTargets = null;
       _dayExercise = null;
+      _targetsFor = null;
       _weightKg = null;
       _macrosOpen = false;
       _pinnedDate = null;
     });
+    _workoutsQuiet?.cancel();
+    _changedWorkoutDays.clear();
+    _workoutDays = AccountWorkoutDays(runs: _runStore, gym: _gymStore);
     unawaited(_days.reset());
     _loadWater();
     _refresh();
@@ -567,21 +643,26 @@ class _NutritionScreenState extends State<NutritionScreen>
         final weightKg = await api.fetchLatestBodyWeightKg();
         if (superseded()) return;
         _weightKg = weightKg;
-        final exercise = await readDayExercise(
+        final reads = _workoutReads;
+        final answer = await readDayExercise(
             api, diaryWindow(day) ?? _dayWindow, weightKg);
         if (superseded()) return;
+        // Asked before a workout changed, answered after that was followed.
+        final exercise = reads != _workoutReads && _dayExercise?.day == day
+            ? _dayExercise!.exercise
+            : answer;
         _dayExercise = (day: day, exercise: exercise);
         try {
-          final targets = await readNutritionTargets(
-            api,
-            widget.settingsSync?.service,
-            exerciseKcal: (exercise?.kcal ?? 0).toDouble(),
-          );
+          final targetsFor =
+              await readTargetsByExercise(api, widget.settingsSync?.service);
           if (superseded()) return;
+          final done = _dayExercise?.exercise;
+          final targets = targetsFor((done?.kcal ?? 0).toDouble());
+          _targetsFor = targetsFor;
           _dayTargets = (
             day: day,
             targets: targets,
-            workoutsRead: exercise != null,
+            workoutsRead: done != null,
           );
           _days.setTargets(targets, weightKg: weightKg);
         } catch (e) {

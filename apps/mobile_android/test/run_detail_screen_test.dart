@@ -520,6 +520,15 @@ class _CloudTrackApi extends ApiClient {
       const RunMatchInfo(status: MatchStatus.skipped);
 }
 
+/// An account that holds a longer track of a run than this phone.
+class _LongerTrackApi extends _CloudTrackApi {
+  @override
+  Future<List<Waypoint>> fetchTrackByPath(String path) {
+    reads++;
+    return track.future;
+  }
+}
+
 /// [_CloudTrackApi] whose social section loads with no kudos or comments.
 class _SocialApi extends _CloudTrackApi {
   @override
@@ -722,6 +731,7 @@ Future<void> _pump(WidgetTester tester, Run run,
     Locale locale = const Locale('en'),
     RunPushBlockReason? blocked,
     DeletedItemsApi? deletedItemsApi,
+    LocalRunStore? runStore,
     ThemeData? theme}) async {
   SharedPreferences.setMockInitialValues({
     if (bodyWeightKg != null) 'body_weight_kg': bodyWeightKg,
@@ -732,11 +742,13 @@ Future<void> _pump(WidgetTester tester, Run run,
   await prefs.init();
 
   _runsDir = Directory.systemTemp.createTempSync('run_detail_screen_test_');
-  final runStore = LocalRunStore();
-  await runStore.init(overrideDirectory: _runsDir);
+  if (runStore == null) {
+    runStore = LocalRunStore();
+    await runStore.init(overrideDirectory: _runsDir);
+  }
   if (blocked != null) {
     await tester.runAsync(() async {
-      await runStore.save(run);
+      await runStore!.save(run);
       await runStore.markBlocked({run.id: blocked});
     });
   }
@@ -1987,6 +1999,64 @@ void main() {
       expect(find.textContaining('as a route'), findsOneWidget);
 
     });
+
+    for (final fails in [false, true]) {
+      testWidgets(
+          'a line the account may have a longer one of is '
+          '${fails ? 'kept when that cannot be read' : 'replaced by it'} '
+          '(decisions § 3770)', (tester) async {
+        const connectivityChannel =
+            EventChannel('dev.fluttercommunity.plus/connectivity_status');
+        final messenger = tester.binding.defaultBinaryMessenger
+          ..setMockStreamHandler(connectivityChannel,
+              MockStreamHandler.inline(onListen: (_, sink) {}));
+        addTearDown(
+            () => messenger.setMockStreamHandler(connectivityChannel, null));
+        final api = _LongerTrackApi();
+        Run run(String updated, {bool withTrack = false}) =>
+            _run(withTrack: withTrack, source: RunSource.strava, metadata: {
+              MetadataKeys.trackUrl: 'user-1/run-1.json.gz',
+              MetadataKeys.serverUpdatedAt: updated,
+            });
+        final dir = Directory.systemTemp.createTempSync('run_detail_longer_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final store = LocalRunStore();
+        late Run marked;
+        await tester.runAsync(() async {
+          await store.init(overrideDirectory: dir);
+          await store.saveFromRemote(run('1', withTrack: true));
+          await store.saveFromRemote(run('2'));
+          marked = (await store.runById('run-1'))!;
+        });
+        int drawn() =>
+            tester.widget<LiveRunMap>(find.byType(LiveRunMap)).track.length;
+        await _pump(tester, marked, apiClient: api, runStore: store);
+        expect(api.reads, 1);
+        expect(drawn(), 2, reason: 'the old line stays meanwhile');
+
+        if (fails) {
+          api.track.completeError(StateError('offline'));
+        } else {
+          api.track.complete([
+            for (var i = 0; i < 26; i++)
+              Waypoint(
+                  lat: -37.8136 + i * 0.0018,
+                  lng: 144.9631,
+                  timestamp: DateTime.utc(2026, 4, 15, 7, 30 + i)),
+          ]);
+        }
+        await tester.pump();
+        if (!fails) {
+          await pumpUntil(tester, () => drawn() == 26,
+              describe: 'the longer line to be drawn');
+        }
+        await pumpUntilStoreWritesSettle(tester);
+        expect(drawn(), fails ? 2 : 26);
+        final kept = (await tester.runAsync(() => store.runById('run-1')))!;
+        expect(kept.track, hasLength(fails ? 2 : 26));
+        expect(trackIsOutdated(kept), fails);
+      });
+    }
 
     testWidgets('a track held back is not made a route (decisions § 3657)',
         (tester) async {

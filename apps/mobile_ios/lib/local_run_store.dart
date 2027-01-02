@@ -13,6 +13,7 @@ import 'legacy_route_id.dart';
 import 'row_file.dart';
 import 'run_delete_log.dart';
 import 'run_notice_log.dart';
+import 'run_stats.dart' show haversineMetres;
 import 'run_upload_signal.dart';
 
 /// The account a recording's checkpoint says it was started under, null for
@@ -1250,6 +1251,7 @@ class LocalRunStore extends ChangeNotifier {
     final moved = local != null &&
         _trackWasReplaced(local, run, pending?.fields ?? const {});
     if (local != null) local = _underPulled(local, run, moved: moved);
+    final outdated = local != null && _trackMayBeOutdated(local, run);
     final now = DateTime.now();
     if (pending != null && local != null) {
       _pendingEdits[run.id] = PendingRunEdit(
@@ -1258,21 +1260,25 @@ class LocalRunStore extends ChangeNotifier {
       );
       return (
         merged: _withLastModified(
-            _heldBackAs(
-                local,
-                applyRunEditFields(
-                    local: local, server: run, fields: pending.fields)),
+            _outdatedIf(
+                outdated,
+                _heldBackAs(
+                    local,
+                    applyRunEditFields(
+                        local: local, server: run, fields: pending.fields))),
             now),
         windowedOut: windowedOut,
       );
     }
     if (local != null &&
         !moved &&
+        !outdated &&
         pulledChangesOnlyClimb(local: local, pulled: run)) {
       return null;
     }
     final merged = (run.track.isEmpty && local != null && local.track.isNotEmpty)
-        ? _heldBackAs(local, _withTrack(run, local.track))
+        ? _outdatedIf(
+            outdated, _heldBackAs(local, _withTrack(run, local.track)))
         : run;
     return (merged: _withLastModified(merged, now), windowedOut: windowedOut);
   }
@@ -1316,6 +1322,67 @@ class LocalRunStore extends ChangeNotifier {
         ? _withTrack(local, const [])
         : _withMetadata(local, {MetadataKeys.trackHeldBack: true});
   }
+
+  /// Whether the account may hold a longer track of [local] than this phone
+  /// does. Another client completes a short map at the same address, and the
+  /// pulled row says so only by its `updated_at`, which the server stamps once
+  /// the new file is stored (decisions § 3764). That moves for other reasons
+  /// too, so only a run whose track falls short of its figures
+  /// ([trackFallsShort]) is marked, [MetadataKeys.trackOutdated], and the mark
+  /// stays until the account's track has been read ([takeAccountTrack]).
+  static bool _trackMayBeOutdated(Run local, Run pulled) {
+    if (pulled.track.isNotEmpty ||
+        pulled.source != RunSource.strava ||
+        _isHeldBack(local)) {
+      return false;
+    }
+    final map = pulled.metadata?[MetadataKeys.trackUrl];
+    if (map is! String || map.isEmpty) return false;
+    return trackIsOutdated(local) ||
+        serverUpdatedAtOf(local) != serverUpdatedAtOf(pulled) &&
+            trackFallsShort(local);
+  }
+
+  static Run _outdatedIf(bool outdated, Run run) =>
+      outdated && run.track.isNotEmpty
+          ? _withMetadata(run, {MetadataKeys.trackOutdated: true})
+          : run;
+
+  /// Put [track], the account's, in place of the one held for [seen], a run
+  /// marked as maybe outdated, and answer the run as it now is. Null, with
+  /// nothing changed, when that run is gone, has a track of its own to send or
+  /// is no longer marked. A row pulled since [seen] keeps the mark: the file
+  /// may have been read before that change.
+  Future<Run?> takeAccountTrack(Run seen, List<Waypoint> track) =>
+      _serialised(() async {
+        final local = await _runByIdRaw(seen.id);
+        if (track.length < 2 ||
+            local == null ||
+            !_syncedIds.contains(seen.id) ||
+            _isHeldBack(local) ||
+            !trackIsOutdated(local)) {
+          return null;
+        }
+        final read = serverUpdatedAtOf(local) == serverUpdatedAtOf(seen);
+        final taken = _withLastModified(
+            _withMetadata(_withTrack(local, track), const {},
+                without: read ? MetadataKeys.trackOutdated : null),
+            DateTime.now());
+        await _writeRunFiles(
+            [taken],
+            () => writeJsonAtomic(_files.of(taken.id), {
+                  kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+                  'run': taken.toJson(),
+                  'synced': true,
+                  _ownerKey: ?_indexOwners[taken.id],
+                }));
+        final idx = _runs.indexWhere((r) => r.id == taken.id);
+        if (idx >= 0) _runs[idx] = taken;
+        _upsertSummary(taken, synced: true);
+        await _persistIndex();
+        notifyListeners();
+        return taken;
+      });
 
   static bool _isHeldBack(Run run) =>
       run.metadata?[MetadataKeys.trackHeldBack] == true;
@@ -1768,6 +1835,7 @@ class LocalRunStore extends ChangeNotifier {
     local = _underPulled(local, server,
         moved: _trackWasReplaced(
             local, server, {...?current?.fields, ...?landed?.fields}));
+    final outdated = _trackMayBeOutdated(local, server);
     final pending = _pendingEdits[id];
     final Run adopted;
     if (pending != null) {
@@ -1784,7 +1852,8 @@ class LocalRunStore extends ChangeNotifier {
           ? _heldBackAs(local, _withTrack(server, local.track))
           : server;
     }
-    final merged = _withLastModified(adopted, DateTime.now());
+    final merged =
+        _withLastModified(_outdatedIf(outdated, adopted), DateTime.now());
     await _writeRunFiles(
         [merged],
         () => writeJsonAtomic(_files.of(id), {
@@ -4330,6 +4399,30 @@ Future<Map<String, dynamic>?> _readInProgress(String path) async {
     'header': header,
     'waypoints': waypoints,
   };
+}
+
+/// Whether the phone should read [run]'s track from the account again.
+bool trackIsOutdated(Run run) =>
+    run.metadata?[MetadataKeys.trackOutdated] == true;
+
+/// Whether [run]'s track covers less than the run did: it ends before the
+/// moving time alone would, or is over 3% shorter than the distance.
+bool trackFallsShort(Run run) {
+  final track = run.track;
+  if (track.length < 2) return false;
+  final end = track.last.timestamp;
+  if (end != null &&
+      end.isBefore(run.startedAt
+          .add(run.duration)
+          .subtract(const Duration(seconds: 5)))) {
+    return true;
+  }
+  var metres = 0.0;
+  for (var i = 1; i < track.length; i++) {
+    metres += haversineMetres(track[i - 1].lat, track[i - 1].lng,
+        track[i].lat, track[i].lng);
+  }
+  return metres < run.distanceMetres * 0.97;
 }
 
 /// Whether [pulled] differs from the synced [local] copy only in what the
