@@ -209,6 +209,7 @@ struct ContentView: View {
             // Run again rather than silently dropping the run.
             if connectivity.transferRun(fileURL: fileURL, metadata: metadata) {
                 thisRunSynced = true
+                workoutManager.clearRecovery()
                 if payloadMissing {
                     syncError = String(localized: "GPS track unavailable — synced without it")
                 }
@@ -240,6 +241,7 @@ struct ContentView: View {
                 )
                 await MainActor.run {
                     thisRunSynced = true
+                    workoutManager.clearRecovery()
                     connectivity.transferState = .completed
                 }
             } catch {
@@ -260,12 +262,13 @@ struct ContentView: View {
         }
     }
 
+    /// The checkpoint stays until the saved run is handed to the phone or
+    /// discarded, as a stopped run's does.
     private func recoverRun() {
         guard let run = workoutManager.recoverRun() else {
             discardRecovery()
             return
         }
-        workoutManager.clearRecovery()
         workoutManager.finishedRun = run
         workoutManager.distanceMetres = run.distanceMetres
         workoutManager.elapsedSeconds = TimeInterval(run.durationSeconds)

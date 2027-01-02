@@ -80,6 +80,72 @@ enum PhonePreferences {
     }
 }
 
+/// Runs whose transfer `WCSession` gave up on.
+///
+/// A transfer that finishes with an error has left the outbox for good: the
+/// platform retries an unreachable phone by itself, and reports only what it
+/// will not retry. The export is still on disk then, but the run's distance,
+/// times and id are in the transfer's metadata and nowhere else once the
+/// runner has moved on, so both are kept until the run can be queued again.
+/// The file is kept by name because the app's container can move between
+/// launches.
+enum FailedRunTransferStore {
+    private static let key = "failed_run_transfers_v1"
+    private static let fileField = "file"
+    private static let metadataField = "metadata"
+
+    /// False when there is nothing that could be sent again.
+    @discardableResult
+    static func keep(
+        fileURL: URL,
+        metadata: [String: Any]?,
+        defaults: UserDefaults = .standard,
+        directory: URL = RunPayloadStorage.directory
+    ) -> Bool {
+        let name = fileURL.lastPathComponent
+        guard let metadata,
+              PropertyListSerialization.propertyList(metadata, isValidFor: .binary),
+              FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path)
+        else { return false }
+        var kept = load(defaults: defaults).filter { $0[fileField] as? String != name }
+        kept.append([fileField: name, metadataField: metadata])
+        defaults.set(kept, forKey: key)
+        return true
+    }
+
+    static func fileURLs(
+        defaults: UserDefaults = .standard,
+        directory: URL = RunPayloadStorage.directory
+    ) -> [URL] {
+        load(defaults: defaults)
+            .compactMap { $0[fileField] as? String }
+            .map { directory.appendingPathComponent($0) }
+    }
+
+    /// Hands every kept run to `queue` and forgets it: from there the outbox
+    /// holds it, and a second failure keeps it again.
+    static func requeue(
+        defaults: UserDefaults = .standard,
+        directory: URL = RunPayloadStorage.directory,
+        queue: (URL, [String: Any]) -> Void
+    ) {
+        let kept = load(defaults: defaults)
+        guard !kept.isEmpty else { return }
+        for entry in kept {
+            guard let name = entry[fileField] as? String,
+                  let metadata = entry[metadataField] as? [String: Any] else { continue }
+            let url = directory.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            queue(url, metadata)
+        }
+        defaults.removeObject(forKey: key)
+    }
+
+    private static func load(defaults: UserDefaults) -> [[String: Any]] {
+        (defaults.array(forKey: key) as? [[String: Any]]) ?? []
+    }
+}
+
 class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchConnectivityManager()
 
@@ -245,6 +311,7 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
             // tally seeded at zero on every launch is what made the count a
             // claim about this app session rather than about the queue.
             self.queuedCount = WCSession.default.outstandingFileTransfers.count
+                + FailedRunTransferStore.fileURLs().count
             self.transferState = .pending
         }
         return true
@@ -254,6 +321,7 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         guard Self.canTransfer(activationState: activationState) else { return }
+        requeueFailedRuns(on: session)
         let outstanding = session.outstandingFileTransfers.count
         DispatchQueue.main.async {
             self.queuedCount = outstanding
@@ -275,7 +343,43 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
+    /// A phone back in reach is when a run it could not take is worth
+    /// offering again. Never from `didFinish` itself: a transfer that fails at
+    /// once would then be queued and failed in a loop.
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        guard session.isReachable,
+              Self.canTransfer(activationState: session.activationState) else { return }
+        guard requeueFailedRuns(on: session) else { return }
+        let outstanding = session.outstandingFileTransfers.count
+        DispatchQueue.main.async {
+            self.queuedCount = outstanding
+            self.transferState = Self.stateOnActivation(outstanding: outstanding)
+        }
+    }
+
+    @discardableResult
+    private func requeueFailedRuns(on session: WCSession) -> Bool {
+        var requeued = false
+        FailedRunTransferStore.requeue { fileURL, metadata in
+            session.transferFile(fileURL, metadata: metadata)
+            requeued = true
+        }
+        return requeued
+    }
+
+    /// The only user info this watch sends is a finisher time, and one that
+    /// finishes with an error has left the outbox. It goes back to disk for
+    /// the next activation.
+    func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        guard error != nil, userInfoTransfer.userInfo["race_result_event_id"] != nil else { return }
+        PendingRaceResultStore.append(userInfoTransfer.userInfo)
+    }
+
     func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        let kept = error != nil && FailedRunTransferStore.keep(
+            fileURL: fileTransfer.file.fileURL,
+            metadata: fileTransfer.file.metadata
+        )
         if error == nil {
             // Only now is the run somewhere other than this watch. Deleting
             // the export any earlier — at reset(), say — would pull the file
@@ -283,7 +387,7 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
             try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
         }
         DispatchQueue.main.async {
-            if self.queuedCount > 0 { self.queuedCount -= 1 }
+            if !kept, self.queuedCount > 0 { self.queuedCount -= 1 }
             if let error = error {
                 self.transferState = .failed(error.localizedDescription)
             } else if self.queuedCount == 0 {
@@ -292,11 +396,13 @@ class WatchConnectivityManager: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    /// Files WCSession is still holding for delivery. Survives app launches,
-    /// so it is the authoritative keep-set for the stale-export sweep.
+    /// Files WCSession is still holding for delivery, and those it gave up on
+    /// that are waiting to be queued again. Both survive app launches, so this
+    /// is the authoritative keep-set for the stale-export sweep.
     func pendingTransferURLs() -> Set<URL> {
-        guard WCSession.isSupported() else { return [] }
-        return Set(WCSession.default.outstandingFileTransfers.map { $0.file.fileURL })
+        let failed = Set(FailedRunTransferStore.fileURLs())
+        guard WCSession.isSupported() else { return failed }
+        return failed.union(WCSession.default.outstandingFileTransfers.map { $0.file.fileURL })
     }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {

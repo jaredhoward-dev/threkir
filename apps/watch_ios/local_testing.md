@@ -130,8 +130,8 @@ Unit coverage for the pieces, runnable without a paired pair: `xcodebuild test �
 
 Since [decisions.md § 467](../../docs/architecture/decisions.md) the finished run's NDJSON *is* its payload — nothing holds the track in memory — so it survives `stop()` and is deleted at `reset()`:
 
-1. Record a short run and stop. `run_checkpoint/<id>.ndjson` must still exist, and re-launching must **not** offer "Recover unsaved run?"
-2. Tap Sync Run, then Next. The `.ndjson` must be gone
+1. Record a short run and stop. `run_checkpoint/<id>.ndjson` must still exist. Re-launch without syncing: the recovery screen offers **Save run** and Discard, and not Continue run. Save run brings back the same distance, time, laps and points
+2. Tap Sync Run, then Start next run. The `.ndjson` must be gone, and re-launching must **not** offer the run again
 3. Long-run smoke: record 30+ minutes, stop, sync. Watch memory in Instruments across the stop → Sync transition — the streaming read + streaming serialize should hold flat regardless of track length. This is the measurement the § 467 figures are *derived* rather than taken from
 
 ### GPS simulation on watch

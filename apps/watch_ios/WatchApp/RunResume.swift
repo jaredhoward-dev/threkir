@@ -50,9 +50,11 @@ struct RunResumePlan: Equatable {
     ///
     /// A checkpoint written by a clock ahead of `now` (the wrist's time was
     /// corrected between the crash and the relaunch) is continued: the gap is
-    /// read as zero, not as a reason to lose the run.
+    /// read as zero, not as a reason to lose the run. A run the runner stopped
+    /// is never continued, a workout session that outlived the stop included.
     static func canContinue(_ cp: RunCheckpoint, now: Date) -> Bool {
-        guard !cp.id.isEmpty,
+        guard cp.finished != true,
+              !cp.id.isEmpty,
               cp.activeDurationSeconds.isFinite,
               cp.pausedIntervalSeconds.isFinite else { return false }
         let gap = now.timeIntervalSince(checkpointedAt(cp))

@@ -139,7 +139,7 @@ final class RunLifecycleTests: XCTestCase {
         XCTAssertEqual(run?.trackPointCount, 32, "both halves of the run are in one track")
         XCTAssertEqual(run?.distanceMetres ?? -1, live, accuracy: 0.0001)
         XCTAssertFalse(run?.laps.isEmpty ?? true)
-        XCTAssertNil(CheckpointStore.peekCheckpoint(), "a stopped run is not offered back as unsaved")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.finished, true, "kept until the phone has the run")
     }
 
     func testStoppingFromPauseFinishesTheRun() {
@@ -154,7 +154,55 @@ final class RunLifecycleTests: XCTestCase {
         XCTAssertEqual(wm.state, .finished, "the paused screen's hold-to-stop ends the run")
         XCTAssertEqual(wm.finishedRun?.id, "lifecycle-stop-paused")
         XCTAssertEqual(wm.finishedRun?.distanceMetres ?? -1, banked, accuracy: 0.0001)
-        XCTAssertNil(CheckpointStore.peekCheckpoint())
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.finished, true)
+        XCTAssertNil(CheckpointStore.peekCheckpoint()?.pausedAt)
+    }
+
+    // MARK: - Stopped, and the app ended before the sync
+
+    /// The finished run is in memory only, so an app ended on the summary
+    /// screen used to lose it. A second manager stands in for the relaunch.
+    func testAStoppedRunThatWasNeverSyncedIsOfferedBackWhole() throws {
+        let wm = newManager()
+        let store = beginRun(
+            on: wm,
+            id: "lifecycle-ended-on-summary",
+            distance: 5_000,
+            laps: [LapMark(index: 1, atSeconds: 300, distanceMetres: 1_000)],
+            steps: 6_000
+        )
+        feed(wm, leg(from: 51.5, at: 0, seconds: 10))
+        wm.stop()
+        let stopped = try XCTUnwrap(wm.finishedRun)
+
+        let relaunched = newManager()
+        relaunched.checkForPendingRecovery()
+
+        XCTAssertEqual(relaunched.state, .recovering)
+        XCTAssertFalse(relaunched.canContinueRecoveredRun, "the runner ended this run; it is saved or discarded")
+        XCTAssertFalse(relaunched.continueRecoveredRun())
+        let saved = try XCTUnwrap(relaunched.recoverRun())
+        XCTAssertEqual(saved.id, stopped.id)
+        XCTAssertEqual(saved.trackFileURL, store.trackFileURL)
+        XCTAssertEqual(saved.trackPointCount, stopped.trackPointCount)
+        XCTAssertEqual(saved.distanceMetres, stopped.distanceMetres, accuracy: 0.0001)
+        XCTAssertEqual(saved.durationSeconds, stopped.durationSeconds)
+        XCTAssertEqual(saved.laps, stopped.laps)
+        XCTAssertEqual(saved.steps, stopped.steps)
+        XCTAssertEqual(saved.trackComplete, stopped.trackComplete)
+        XCTAssertNotNil(CheckpointStore.peekCheckpoint(), "still kept: saving it has not handed it to the phone")
+    }
+
+    func testASyncedRunIsNotOfferedBack() {
+        let wm = newManager()
+        beginRun(on: wm)
+        wm.stop()
+
+        wm.clearRecovery()
+
+        let relaunched = newManager()
+        relaunched.checkForPendingRecovery()
+        XCTAssertEqual(relaunched.state, .idle)
     }
 
     // MARK: - Finished, then the next run
