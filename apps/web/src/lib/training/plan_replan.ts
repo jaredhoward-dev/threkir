@@ -9,7 +9,8 @@
  * rules are the safe, defensible ones a coach would actually use, not an
  * aggressive optimiser:
  *
- *  - The past is frozen. Nothing dated before today is touched.
+ *  - The past is frozen. Nothing dated before today is touched, nor a
+ *    workout already done or skipped.
  *  - The taper is sacred. Weeks in the `taper` / `race` phase are never
  *    modified — freshness for race day beats any make-up.
  *  - Missed *easy* volume is let go (you don't cram missed easy miles —
@@ -104,7 +105,7 @@ export function easeOffNextWeek(
 	if (!nextWeek) return [];
 	const changes: ReplanChange[] = [];
 	for (const wo of nextWeek.workouts) {
-		if (wo.isPast || wo.kind === 'rest' || wo.kind === 'long') continue;
+		if (wo.isPast || wo.completed || wo.skipped || wo.kind === 'rest' || wo.kind === 'long') continue;
 		if (wo.targetDistanceM == null || wo.targetDistanceM <= 0) continue;
 		if (skipWorkoutIds.has(wo.id)) continue;
 		changes.push({
@@ -148,7 +149,7 @@ export function replanRemaining(input: {
 	for (const week of weeks) {
 		if (isTaper(week.phase)) continue;
 		for (const wo of week.workouts) {
-			if (wo.isPast || wo.kind !== 'long') continue;
+			if (wo.isPast || wo.completed || wo.skipped || wo.kind !== 'long') continue;
 			if (nextLong === null || wo.scheduledDate < nextLong.scheduledDate) nextLong = wo;
 		}
 	}
