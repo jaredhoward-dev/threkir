@@ -21,7 +21,7 @@ import 'watch_sent_routes.dart';
 /// run is written to the [WatchIngestQueue] on disk FIRST and the bridge is
 /// answered `true` the moment that write lands — signed in or not, online or
 /// not. The upload is then the queue's job, retried on its own triggers. The
-/// Swift side holds a run only until it hears `true`, so `true` has to mean
+/// Swift side keeps a run only until it hears `true`, so `true` has to mean
 /// "this survives the process dying", and only a disk write can promise that.
 class WatchIngest {
   static const _channel = MethodChannel('run_app/watch_ingest');

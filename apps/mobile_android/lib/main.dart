@@ -526,7 +526,8 @@ void main() async {
   // closed is there to be read.
   unawaited(StravaImportService.of(store).resume(api: api));
 
-  final raceController = RaceController(social);
+  final raceController = RaceController(social)
+    ..watchRunOwner = watchQueue.ownerAt;
   // start() -> _refresh() reads Supabase.instance.client, which throws until
   // init resolves; the unawaited call would otherwise abort the isolate.
   if (hasSupabase && api != null) {

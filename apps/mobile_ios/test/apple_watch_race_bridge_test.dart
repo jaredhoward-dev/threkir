@@ -234,6 +234,18 @@ void main() {
       expect(r.distanceM, 10000.0);
     });
 
+    test('reads when the run started, and needs nothing of the sort', () {
+      expect(WatchRaceResult.decode(_result())!.startedAt, isNull);
+      final timed = _result()
+        ..['race_result_started_at'] = '2026-05-22T18:03:00Z';
+      expect(WatchRaceResult.decode(timed)!.startedAt,
+          DateTime.utc(2026, 5, 22, 18, 3));
+      timed['race_result_started_at'] = 'soon';
+      final unread = WatchRaceResult.decode(timed)!;
+      expect(unread.startedAt, isNull);
+      expect(unread.runId, 'run-1');
+    });
+
     test('every field is required', () {
       for (final bad in <Map<Object?, Object?>>[
         _result(eventId: null),
@@ -360,10 +372,36 @@ void main() {
       expect(await send('raceResult', _result(runId: 'run-2')), isFalse);
     });
 
-    test('an undecodable payload is refused without calling the handler',
+    test('the native side is told when a handler is there to take a time',
         () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final calls = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel(kAppleWatchRaceChannel);
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      AppleWatchRaceBridge.attach(
+          onPing: (_) {}, onResult: (_) async => true);
+      await pumpEventQueue();
+      expect(calls, ['ready']);
+
+      calls.clear();
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      AppleWatchRaceBridge.attach(
+          onPing: (_) {}, onResult: (_) async => true);
+      await pumpEventQueue();
+      expect(calls, isEmpty);
+    });
+
+    test('an undecodable payload never reaches the handler, and a time is '
+        'named unreadable so it is set aside', () async {
       expect(await send('racePing', _ping(lat: null)), isFalse);
-      expect(await send('raceResult', _result(runId: '')), isFalse);
+      expect(await send('raceResult', _result(runId: '')), 'unreadable');
       expect(pings, isEmpty);
       expect(results, isEmpty);
     });

@@ -266,6 +266,28 @@ void main() {
       expect(await drainedBy('user-a'), {'late'});
     });
 
+    test('a finisher time is asked about the same way', () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.setLastKnownOwner('user-b');
+      expect(queue.ownerAt(DateTime.utc(2026, 4, 10), 'user-b'),
+          (owner: 'user-a', erased: false));
+      await queue.eraseOwner('user-a');
+      expect(queue.ownerAt(DateTime.utc(2026, 4, 10), 'user-b'),
+          (owner: null, erased: true));
+    });
+
+    test('a run the bridge hands over twice is sent as the one run', () async {
+      // The bridge deletes its copy after the answer, so a kill between the
+      // two brings the run again at the next launch.
+      await queue.setLastKnownOwner('user-a');
+      final api = _FakeApiClient()..fakeUserId = 'user-a';
+      await queue.enqueue(_payload(), owner: 'user-a');
+      await queue.enqueue(_payload(), owner: 'user-a');
+      await queue.drain(api);
+      expect(api.saved.map((r) => r.id).toSet(), {'watch-1'});
+      expect(queue.pendingCount, 0);
+    });
+
     test('the history survives a restart', () async {
       await queue.setLastKnownOwner('user-a');
       await queue.setLastKnownOwner('user-b');
