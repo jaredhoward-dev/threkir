@@ -19,6 +19,10 @@
 -- turn the standing grant live and make those rows anon-writable /
 -- anon-readable. This test fails the moment such a policy lands.
 --
+-- Since 20280903100000 `anon` holds no write grant (anon_write_grants_test.sql
+-- pins that), so `authenticated` is the role this reads today; `anon` stays in
+-- the list for the day a table grants it one.
+--
 -- Detecting "satisfiable for anon" in full generality is undecidable in
 -- SQL, so this uses the tractable, high-value heuristic the audit calls
 -- for: flag a policy whose governing predicate is the literal `true`.

@@ -7,9 +7,10 @@ final _storage = RegExp('/storage/v1/');
 
 /// Refuses a change to rows that would go out with nobody signed in. When the
 /// server refuses to renew an expired sign-in, the SDK signs the runner out
-/// and sends the request it was renewing for with the anon key; row-level
-/// security then changes no row and says nothing, so a delete or an edit read
-/// as saved. No table takes a write from a visitor (decisions § 3535). Web's
+/// and sends the request it was renewing for with the anon key. No table takes
+/// a write from a visitor: the database refuses it (decisions § 3760), which a
+/// store would take for an answer about the runner's own change, and Storage
+/// drops a delete without saying so (decisions § 3535). Web's
 /// `core/visitor_fetch.ts`.
 ///
 /// It throws, as the SDK does when it cannot reach the server to renew: the
