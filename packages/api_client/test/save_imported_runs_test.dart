@@ -690,13 +690,106 @@ void main() {
       expect(fake.uploadBodies, isEmpty);
     });
 
+    test('replaces a map that is only the first track of its file, and no '
+        'other (decisions § 3764)', () async {
+      Waypoint at(int minute) => Waypoint(
+          lat: 1 + minute / 1000,
+          lng: 2,
+          timestamp: DateTime.utc(2026, 4, 9, 7, minute));
+      final firstTrack = [at(0), at(5), at(10)];
+      Run file({int seconds = 1800, double metres = 5000}) => Run(
+            id: from.id,
+            startedAt: from.startedAt,
+            duration: Duration(seconds: seconds),
+            distanceMetres: metres,
+            track: [...firstTrack, at(12), at(30)],
+            source: RunSource.strava,
+            externalId: from.externalId,
+            metadata: const {'fastest_5k_s': 1500, 'fastest_10k_s': 3600},
+          );
+      void hold(List<Waypoint> points, [Map<String, dynamic> over = const {}]) {
+        final blob = ApiClient.encodeTrackBlob(points);
+        fake
+          ..uploadBodies.clear()
+          ..runWrites.clear()
+          ..namedMap = 'user-1/web-2.json.gz'
+          ..files = ['web-2.json.gz']
+          ..trackStoredAt = '2026-04-09T08:00:00Z'
+          ..mapBytes = blob
+          ..listedSize = blob.length
+          ..trackRow = lost({'fastest_10k_s': null, ...over});
+      }
+
+      Future<TrackAttach> give([Run? run]) => api.attachImportedTrack(
+          runId: 'web-2', from: run ?? file(), firstTrack: firstTrack);
+
+      hold(firstTrack,
+          {'fastest_5k_s': 1600, 'fastest_10k_s': 3500, 'is_public': true});
+      expect(await give(), TrackAttach.storedAndShown);
+      expect(fake.uploadBodies, hasLength(1));
+      expect(jsonDecode(fake.runWrites.single.body), {'fastest_5k_s': 1500},
+          reason: 'the quicker of the two');
+
+      for (final (what, points, over, run) in [
+        ('the whole map', file().track, <String, dynamic>{}, file()),
+        (
+          'cropped inside the first track',
+          firstTrack.sublist(0, 2),
+          <String, dynamic>{},
+          file(),
+        ),
+        (
+          'cropped inside the second',
+          file().track.sublist(0, 4),
+          <String, dynamic>{},
+          file(),
+        ),
+        (
+          'brought over the Strava link',
+          firstTrack,
+          {'import_provenance': 'recorded'},
+          file(),
+        ),
+        ('cropped, its figures with it', firstTrack, {'duration_s': 600}, file()),
+        (
+          'an archive that states the crop',
+          firstTrack,
+          {'duration_s': 600, 'distance_m': 1100},
+          file(seconds: 600, metres: 1100),
+        ),
+      ]) {
+        hold(points, over);
+        expect(await give(run), TrackAttach.alreadyThere, reason: what);
+        expect(fake.uploadBodies, isEmpty, reason: what);
+        expect(fake.runWrites, isEmpty, reason: what);
+      }
+
+      hold(firstTrack);
+      var lists = 0;
+      fake.during = (request) async {
+        if (request.url.path.contains('/object/list/') && ++lists == 2) {
+          fake.trackStoredAt = '2026-04-09T09:00:00Z';
+        }
+      };
+      expect(await give(), TrackAttach.alreadyThere,
+          reason: 'another client wrote one meanwhile');
+      expect(fake.uploadBodies, isEmpty);
+    });
+
     test('lists the runs whose map may be lost', () async {
-      Map<String, dynamic> row(String id, {int? bpm, String? series}) => {
+      Map<String, dynamic> row(String id,
+              {int? bpm,
+              String? series,
+              String source = 'strava',
+              String? provenance = 'recorded'}) =>
+          {
             'id': id,
             'started_at': '2026-04-09T07:00:00Z',
             'external_id': 'strava:$id',
             'hr_series_url': series,
             'avg_bpm': bpm,
+            'source': source,
+            'import_provenance': provenance,
           };
       fake
         ..mapped = [
@@ -704,16 +797,37 @@ void main() {
           row('here', bpm: 150),
           row('silent'),
           row('indoor', series: 'x'),
+          row('archive', bpm: 150, provenance: null),
+          row('app', bpm: 150, source: 'app', provenance: null),
         ]
-        ..files = ['here.json.gz', 'silent.json.gz', 'indoor.json.gz']
+        ..files = [
+          for (final id in ['here', 'silent', 'indoor', 'archive', 'app'])
+            '$id.json.gz',
+        ]
         ..listedSize = 400;
       expect(await api.fetchDoubtfulMaps('strava:'), {
-        'strava:gone': (id: 'gone', missing: true),
-        'strava:silent': (id: 'silent', missing: false),
+        'strava:gone': (
+          id: 'gone',
+          missing: true,
+          noHeartRate: false,
+          mayBeShort: false,
+        ),
+        'strava:silent': (
+          id: 'silent',
+          missing: false,
+          noHeartRate: true,
+          mayBeShort: false,
+        ),
+        'strava:archive': (
+          id: 'archive',
+          missing: false,
+          noHeartRate: false,
+          mayBeShort: true,
+        ),
       });
       fake.listedSize = 20;
-      expect((await api.fetchDoubtfulMaps('strava:'))['strava:here'],
-          (id: 'here', missing: true),
+      expect((await api.fetchDoubtfulMaps('strava:'))['strava:here']!.missing,
+          isTrue,
           reason: 'too small to be a track');
     });
 

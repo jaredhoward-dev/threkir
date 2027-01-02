@@ -147,6 +147,9 @@ export type Run = Omit<RunRow, 'source' | 'metadata' | 'activity_type'> & {
 	/// Client-only, never a column: the run has a GPS track, but the download
 	/// failed, so `track` is null without the run being one that has none.
 	line_unavailable?: boolean;
+	/// Client-only, never a column: the run names a map whose file is gone from
+	/// Storage, so loading again will not bring it.
+	map_lost?: boolean;
 };
 
 // `shadow_hidden` is omitted, not narrowed: it is server-/trigger-owned

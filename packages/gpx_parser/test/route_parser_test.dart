@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:core_models/core_models.dart' show Route;
+import 'package:core_models/core_models.dart' show Route, Waypoint;
 import 'package:gpx_parser/gpx_parser.dart';
 import 'package:test/test.dart';
 
@@ -596,7 +596,8 @@ void main() {
       ].join()}</trkseg></trk>';
     }
 
-    ({Route route, String? exportedRunId}) read(List<String> tracks) =>
+    ({Route route, String? exportedRunId, List<Waypoint>? firstTrack}) read(
+            List<String> tracks) =>
         RouteParser.recordingFromGpx('<gpx>${tracks.join()}</gpx>');
 
     test('joins tracks that carry each other on, across several pauses', () {
@@ -609,6 +610,7 @@ void main() {
       expect(r.route.waypoints.last.timestamp,
           DateTime.utc(2026, 4, 10, 10, 16));
       expect(r.route.distanceMetres, closeTo(756, 5));
+      expect(r.firstTrack, r.route.waypoints.sublist(0, 3));
     });
 
     test('keeps apart tracks that anything tells apart', () {
@@ -624,6 +626,7 @@ void main() {
         final r = read([trk(0), next]);
         expect(r.route.waypoints, hasLength(3), reason: why);
         expect(r.route.waypoints.first.lat, 51.5, reason: why);
+        expect(r.firstTrack, isNull, reason: why);
         expect(r.exportedRunId, isNull, reason: why);
       }
     });

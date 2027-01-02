@@ -111,6 +111,9 @@ interface StoredFigures {
 	started_at: string;
 	duration_s: number | null;
 	distances_m: (number | null)[];
+	/// The server brought it over the runner's Strava link, so a crop made there
+	/// has rewritten its map.
+	linked?: boolean;
 }
 
 /// Whether [run] still starts, lasts and measures what [from] states.
@@ -149,6 +152,34 @@ export function mapMayBePutBack(run: StoredFigures, track: readonly MeasuredPoin
 	return mapFitsRun(run, track, from) && (run.source !== from.source || hasFigures(run, from));
 }
 
+/// Whether [track] may stand in for a map that can be read and is only the
+/// first track of the same file. Not on a run from the Strava link: a crop that
+/// stored its track and not its figures would look the same.
+export function mapMayBeCompleted(run: StoredFigures, track: readonly MeasuredPoint[], from: RecordedFigures): boolean {
+	return run.source === 'strava' && from.source === 'strava' && !run.linked && mapMayBePutBack(run, track, from);
+}
+
+/// Room for a position written out with fewer decimals, about a centimetre.
+const SAME_DEGREES = 1e-7;
+
+/// Whether the map [stored] is [part] and nothing else: every point, at its
+/// place and its time. The phone's `isSameTrack` has the same rule.
+export function isSameTrack(stored: readonly MeasuredPoint[], part: readonly MeasuredPoint[]): boolean {
+	const time = (p: MeasuredPoint) => (p.ts ? Date.parse(p.ts) : NaN);
+	return (
+		part.length >= 2 &&
+		stored.length === part.length &&
+		part.every((p, i) => {
+			const s = stored[i];
+			return (
+				Math.abs(s.lat - p.lat) <= SAME_DEGREES &&
+				Math.abs(s.lng - p.lng) <= SAME_DEGREES &&
+				Object.is(time(s), time(p))
+			);
+		})
+	);
+}
+
 /// The fewest bytes a gzipped track can have: an empty gzip stream is 20.
 export const SMALLEST_TRACK_BYTES = 21;
 
@@ -161,9 +192,10 @@ export function storedTrackIsCorrupt(downloadedBytes: number, stored: { size: nu
 
 export interface TrackRepairStore {
 	/// 'good' for a map that can be read, 'gone' and 'corrupt' only when that is
-	/// certain. Throws when it is not known.
-	map(): Promise<'good' | 'gone' | 'corrupt'>;
-	/// Whether the corrupt file is still the one that was read.
+	/// certain, 'short' for one that is only the first track of the file the
+	/// import has. Throws when it is not known.
+	map(): Promise<'good' | 'gone' | 'corrupt' | 'short'>;
+	/// Whether the corrupt or short file is still the one that was read.
 	unchanged(): Promise<boolean>;
 	upload(replace: boolean): Promise<'stored' | 'taken'>;
 	/// Whether the run still names the file.
@@ -171,13 +203,14 @@ export interface TrackRepairStore {
 	remove(): Promise<void>;
 }
 
-/// Put a track back where a run's map was lost. True when it is now the run's
-/// map. A map that can be read is never replaced, nor one written meanwhile.
+/// Put a track back where a run's map was lost, or is short. True when it is now
+/// the run's map. Any other map that can be read is never replaced, nor one
+/// written meanwhile.
 export async function repairTrack(store: TrackRepairStore): Promise<boolean> {
 	const map = await store.map();
 	if (map === 'good') return false;
-	if (map === 'corrupt' && !(await store.unchanged())) return false;
-	if ((await store.upload(map === 'corrupt')) === 'taken') return false;
+	if (map !== 'gone' && !(await store.unchanged())) return false;
+	if ((await store.upload(map !== 'gone')) === 'taken') return false;
 	if (await store.named()) return true;
 	await store.remove();
 	return false;

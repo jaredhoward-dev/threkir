@@ -25,6 +25,7 @@ import '../lib/deleted_items.dart';
 import '../lib/screens/recently_deleted_screen.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/settings_sync.dart';
+import '../lib/widgets/run_segment_efforts.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/run_share_card.dart' show RunShareCard;
 import 'pump_until.dart';
@@ -3653,6 +3654,13 @@ void main() {
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       expect(find.byKey(const Key('run-detail-map-waiting')), findsNothing);
       expect(find.text(l10n.runDetailGpsUnavailable), findsNothing);
+      expect(
+          tester
+              .widget<RunSegmentEfforts>(
+                  find.byType(RunSegmentEfforts, skipOffstage: false))
+              .hasTrack,
+          isFalse,
+          reason: 'nothing will time a run whose map is gone');
     });
 
     testWidgets('on a short map Re-match sits under it, at full size',

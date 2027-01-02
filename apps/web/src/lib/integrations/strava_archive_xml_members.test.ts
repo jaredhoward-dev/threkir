@@ -594,19 +594,64 @@ test('a file this app wrote, back from Strava, is the run it names: here, delete
 	assert.deepEqual([out.failed, account.saved.length], [1, 0], 'not known is not added');
 });
 
+const half = (from: number, name = 'Morning') =>
+	`<trk><name>${name}</name><type>running</type><trkseg>${[0, 1, 2]
+		.map((i) => `<trkpt lat="${(47.37 + (from + i) * 0.0005).toFixed(4)}" lon="8.54"><time>2019-03-10T01:${15 + from + i}:00Z</time></trkpt>`)
+		.join('')}</trkseg></trk>`;
+const gpxOf = (...tracks: string[]) =>
+	`<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1">${tracks.join('')}</gpx>`;
+
 test('a GPX that starts a new track after a pause gives its run the whole line', async () => {
-	const half = (from: number) =>
-		`<trk><name>Morning</name><type>running</type><trkseg>${[0, 1, 2]
-			.map((i) => `<trkpt lat="${(47.37 + (from + i) * 0.0005).toFixed(4)}" lon="8.54"><time>2019-03-10T01:${15 + from + i}:00Z</time></trkpt>`)
-			.join('')}</trkseg></trk>`;
 	const account = new Account();
 	const out = await importStravaZip(
 		await zipOf({
 			'activities.csv': csv([{ id: '1', file: 'activities/1.gpx', metres: 278 }]),
-			'activities/1.gpx': `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1">${half(0)}${half(3)}</gpx>`,
+			'activities/1.gpx': gpxOf(half(0), half(3)),
 		}),
 		account,
 	);
 	assert.deepEqual([out.imported, account.saved.length], [1, 1], 'the row says there is one run');
 	assert.equal(account.run('1').track?.length, 6);
+});
+
+test('a run already here is offered the whole of a file whose tracks are joined, and its first track (decisions § 3764)', async () => {
+	const held: ExistingRun = {
+		id: 'held', source: 'strava', started_at: '2019-03-10T01:15:00+00:00', distance_m: 278, duration_s: 1800,
+		stravaId: '1', hasTrack: true, hasAverageHeartRate: true, pendingPhotos: [],
+	};
+	for (const [what, gpx, over, offered] of [
+		['joined', gpxOf(half(0), half(3)), {}, [[6, 3]]],
+		['one track', gpxOf(half(0)), {}, []],
+		['two recordings', gpxOf(half(0), half(3, 'Evening')), {}, []],
+		['brought over the Strava link', gpxOf(half(0), half(3)), { linked: true }, []],
+		['recorded here', gpxOf(half(0), half(3)), { source: 'app', stravaId: null }, []],
+	] as const) {
+		const files = {
+			'activities/1.gpx': gpx,
+			'activities/1.gpx.gz': new Uint8Array(gzipSync(gpx)),
+		};
+		for (const [file, body] of Object.entries(files)) {
+			for (const fails of [false, true]) {
+				const account = new Account();
+				account.here = [{ ...held, ...over }];
+				const given: (number | undefined)[][] = [];
+				const attachTrack: StravaArchiveStore['attachTrack'] = async (_id, { track, firstTrack }) => {
+					given.push([track.length, firstTrack?.length]);
+					if (fails) throw new Error('Failed to fetch');
+					return true;
+				};
+				Object.assign(account, { attachTrack });
+				const out = await importStravaZip(
+					await zipOf({ 'activities.csv': csv([{ id: '1', file, metres: 278 }]), [file]: body }),
+					account,
+				);
+				assert.deepEqual(given, offered, `${what}, ${file}`);
+				assert.deepEqual(
+					[out.skipped, out.filledMaps, out.missingMaps.items.length, out.unreadableMaps.items.length],
+					[1, fails ? 0 : offered.length, 0, 0],
+					what,
+				);
+			}
+		}
+	}
 });

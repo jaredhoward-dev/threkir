@@ -133,6 +133,8 @@ export interface ExistingRun {
 	/// Its Strava activity id, under either key it is stored by.
 	stravaId: string | null;
 	hasTrack: boolean;
+	/// The server brought it over the runner's Strava link.
+	linked?: boolean;
 	/// It names a map whose file does not look to be there. The account is asked.
 	mapMayBeLost?: boolean;
 	/// Left out when not known; the account is then asked.
@@ -185,7 +187,7 @@ export interface StravaArchiveStore {
 		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | AlreadyHere | null
 	>;
 	/// False when the run has a map by now, or is gone. A map whose file is gone
-	/// or corrupt is none. 'unfit' when the run has none and may not have this
+	/// or corrupt is none, and one that is only `firstTrack` is not the run's. 'unfit' when the run has none and may not have this
 	/// one (`mapFitsRun`). 'shown' when it was given the map and people other than the runner can see the run.
 	attachTrack(
 		runId: string,
@@ -193,6 +195,9 @@ export interface StravaArchiveStore {
 			track: TrackPoint[];
 			embedded_bests: Partial<Record<EmbeddedBestColumn, number>>;
 			recorded: RecordedFigures;
+			/// The first of the tracks `track` was joined from. A map that is only
+			/// that one is replaced.
+			firstTrack?: TrackPoint[];
 		},
 	): Promise<boolean | 'shown' | 'unfit'>;
 	/// True when the run was given heart rate it did not have. [putBack] is
@@ -418,6 +423,8 @@ function heldUpload(effort: StravaEffort, run: ExistingRun): HeldUpload {
 
 interface ActivityTrack {
 	track: TrackPoint[] | null;
+	/// The first of the tracks `track` was joined from, when there were several.
+	firstTrack?: TrackPoint[];
 	deviceDistance: number[] | null;
 	fileDistanceM: number | null;
 	hrSeries: { bpm: number; ts?: string }[];
@@ -489,7 +496,7 @@ async function readTrackFile({ zip, root }: Archive, { filename }: StravaExportR
 			exportedRunId,
 		};
 	}
-	const { route, hrSeries, indoor, exportedRunId } = await parseActivityFile(new File([blob], innerName));
+	const { route, hrSeries, indoor, exportedRunId, parts } = await parseActivityFile(new File([blob], innerName));
 	if (route === null || route.waypoints.length < 2) {
 		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries, exportedRunId };
 	}
@@ -499,10 +506,20 @@ async function readTrackFile({ zip, root }: Archive, { filename }: StravaExportR
 		// the same way the FIT path is, so the splits land on the watch's laps
 		// (#1387).
 		track: withDeviceDistances(route.waypoints, route.distance_stream),
+		firstTrack: parts?.[0].route?.waypoints,
 		deviceDistance: route.distance_stream,
 		fileDistanceM: route.distance_m,
 		exportedRunId,
 	};
+}
+
+/// Whether the file a row names is a GPX with more than one track in it, by its
+/// text: parsing every file of a long history takes minutes.
+async function hasSeveralTracks({ zip, root }: Archive, { filename }: StravaExportRow): Promise<boolean> {
+	const member = resolveStravaTrackMember(filename, (name) => zip.has(root + name));
+	if (member.kind === 'none' || !/\.gpx(\.gz)?$/i.test(filename)) return false;
+	const blob = member.gzipped ? await zip.gunzipped(root + filename) : await zip.blob(root + filename);
+	return ((await blob?.text())?.match(/<(?:[\w.-]+:)?trk[\s>]/g)?.length ?? 0) > 1;
 }
 
 /// The hop-sum of the positions, metres. The phone's `positionsMetres`.
@@ -651,7 +668,7 @@ async function fillGaps(
 	row: StravaExportRow,
 	activityType: StravaFootActivity,
 	existing: Omit<ExistingRun, 'source' | 'started_at' | 'distance_m' | 'duration_s' | 'stravaId'> &
-		Partial<Pick<ExistingRun, 'source'>>,
+		Partial<Pick<ExistingRun, 'source' | 'stravaId'>>,
 	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
 ): Promise<void> {
@@ -668,6 +685,7 @@ async function fillGaps(
 			track: file.track,
 			embedded_bests: computeEmbeddedBests(file.track, activityType, file.deviceDistance),
 			recorded: { ...storedFigures(row, row.startedAt, file), elapsedS: row.elapsedS, source: 'strava' },
+			...(file.firstTrack && { firstTrack: file.firstTrack }),
 		});
 		if (attached === 'unfit') {
 			if (!archive.mapless.has(existing.id)) archive.mapless.set(existing.id, recordUnfitMap(progress, entry));
@@ -703,6 +721,16 @@ async function fillGaps(
 		} catch (err) {
 			withdrawReport();
 			archive.mapless.set(existing.id, recordMapNotStored(progress, entry, err));
+		}
+	} else if (existing.source === 'strava' && existing.stravaId === row.id && !existing.linked) {
+		// The run has a map, so nothing here is one that is missing.
+		try {
+			if (await hasSeveralTracks(archive, row)) {
+				const file = await readTrack(archive, row);
+				if (file.firstTrack) await giveMap(file);
+			}
+		} catch (err) {
+			console.warn('strava import: whether a map is whole was not read', err);
 		}
 	}
 	await fillHeartRate(store, archive, row, existing, readings, putBack, progress);
