@@ -219,7 +219,8 @@ WorkoutStructure? _withPace(WorkoutStructure s, String kind, int? pace) {
 /// What a workout's steps become when its kind, distance or pace is changed
 /// on a form that doesn't show the steps. A rest day and a new kind clear
 /// them. A new distance is taken up by the steady part when the steps are
-/// measured by distance and hold no reps. A new or cleared pace moves the main
+/// measured by distance and hold no reps, and by the easy running of an easy,
+/// long or recovery run ([resizedEasyRun]). A new or cleared pace moves the main
 /// part's pace on a kind that takes steps; on an easy, long or recovery run it
 /// keeps steps with no pace of their own and clears the rest. Steps a change
 /// would contradict are cleared. An emptied
@@ -233,7 +234,14 @@ WorkoutStructure? structureAfterTargetEdit(
   if (s == null || to.kind == 'rest' || to.kind != from.kind) return null;
   final target = to.distanceM;
   if (target != null && target != from.distanceM) {
-    s = _withDistance(s, target);
+    s = kindTakesSteps(to.kind)
+        ? _withDistance(s, target)
+        : resizedEasyRun(
+            s.toJson(),
+            fullM: from.distanceM,
+            newM: target,
+            paceSecPerKm: from.paceSecPerKm,
+          );
     if (s == null) return null;
   }
   if (to.paceSecPerKm != from.paceSecPerKm) s = _withPace(s, to.kind, to.paceSecPerKm);
@@ -333,5 +341,153 @@ ShorterSession? shorterSession(
       steady: {...steady, 'distance_m': fits / 100},
       cooldown: s.cooldown,
     ),
+  );
+}
+
+/// The share of a run its faster part may always take, one part in this many:
+/// the 80/20 guideline `intensity.dart` scores against.
+const int extraShareParts = 5;
+
+/// The pace a timed repeat with no pace of its own is sized at, and the pace
+/// every timed recovery is.
+const int timedRepPaceS = 240;
+const int timedRecoveryPaceS = 360;
+
+/// Past this the sums below could leave the whole numbers web's doubles hold.
+const int resizeMaxM = 500000;
+
+int _timedHundredths(Object? seconds, num pace) =>
+    seconds is num ? (seconds * 100000 / pace).round() : 0;
+
+Map<String, dynamic> _resizedPart(Map<String, dynamic> part, int size) =>
+    size == _hundredths(part['distance_m'])
+        ? part
+        : ({...part, 'distance_m': size / 100}..remove('duration_s'));
+
+/// The steps of an easy, long or recovery run of [fullM] metres once it is
+/// [newM] metres, or null when it is run with no steps. The extra (repeats, or
+/// a steady part faster than the run's own [paceSecPerKm]) is kept and the
+/// easy running takes the change: the warm-up, the cool-down, a steady part at
+/// the run's own pace, and whatever distance the steps leave unsaid. The
+/// longest of those takes all of it, or each in proportion when it would stop
+/// being the longest. The extra may fill a fifth of the new distance, or the
+/// share it had if that was more; past that it loses whole repeats, steady
+/// distance by 100 m or steady time by the minute, and goes when fewer than
+/// two repeats, or nothing, would be left. Steps with a timed easy part, or
+/// with no easy running, can't be resized. The database decides with the same
+/// rule (`private.resized_easy_run`).
+WorkoutStructure? resizedEasyRun(
+  Object? structure, {
+  required double? fullM,
+  required double newM,
+  required int? paceSecPerKm,
+}) {
+  final s = _savableSteps(structure);
+  final size = _hundredths(newM);
+  if (s == null || size <= 0) return null;
+  final WorkoutStructure(:warmup, :repeats, :steady, :cooldown) = s;
+
+  var timed = false;
+  var unit = 0;
+  var count = 0;
+  if (repeats != null) {
+    count = (repeats['count'] as num).toInt();
+    final timedRep = repeats['distance_m'] == null;
+    final timedRest = ((repeats['recovery_distance_m'] as num?) ?? 0) <= 0 &&
+        ((repeats['recovery_duration_s'] as num?) ?? 0) > 0;
+    timed = timedRep || timedRest;
+    unit = (timedRep
+            ? _timedHundredths(repeats['duration_s'],
+                (repeats['pace_sec_per_km'] as num?) ?? timedRepPaceS)
+            : _hundredths(repeats['distance_m'])) +
+        (timedRest
+            ? _timedHundredths(
+                repeats['recovery_duration_s'], timedRecoveryPaceS)
+            : _hundredths(repeats['recovery_distance_m']));
+  }
+
+  final pace = steady?['pace_sec_per_km'] as num?;
+  final wholeRun = steady?['distance_m'] != null &&
+      warmup == null &&
+      repeats == null &&
+      cooldown == null &&
+      _hundredths(steady!['distance_m']) >= _hundredths(fullM);
+  final finishPace = pace != null &&
+          !wholeRun &&
+          !(paceSecPerKm != null && pace >= paceSecPerKm)
+      ? pace
+      : null;
+  var finish = 0;
+  if (finishPace != null) {
+    if (steady!['distance_m'] == null) timed = true;
+    finish = steady['distance_m'] != null
+        ? _hundredths(steady['distance_m'])
+        : _timedHundredths(steady['duration_s'], finishPace);
+  }
+
+  final easyParts = [warmup, if (finishPace == null) steady else null, cooldown];
+  if (easyParts.any((p) => p != null && p['distance_m'] == null)) return null;
+  final easy = [for (final p in easyParts) _hundredths(p?['distance_m'])];
+  final extra = count * unit + finish;
+  final said = easy[0] + easy[1] + easy[2];
+  if (fullM == null && timed) return null;
+  final full =
+      timed ? _hundredths(fullM) : math.max(_hundredths(fullM), said + extra);
+  if (full <= 0 ||
+      [full, size, said, extra].reduce(math.max) > resizeMaxM * 100) {
+    return null;
+  }
+  easy.add(math.max(full - said - extra, 0));
+  final easyTotal = said + easy[3];
+  if (easyTotal == 0) return null;
+
+  var fits = count;
+  var keptFinish = finish;
+  var finishSeconds = ((steady?['duration_s'] as num?) ?? 0).toInt();
+  final room = math.max(extra * size ~/ full, size ~/ extraShareParts);
+  if (extra > room) {
+    fits = count * room ~/ extra;
+    if (fits < 2) fits = 0;
+    if (finishPace != null && steady!['distance_m'] != null) {
+      keptFinish = finish * room ~/ extra ~/ 10000 * 10000;
+    } else if (finishPace != null) {
+      finishSeconds = finishSeconds * room ~/ extra ~/ 60 * 60;
+      keptFinish = _timedHundredths(finishSeconds, finishPace);
+    }
+    if (fits == 0 && keptFinish == 0) return null;
+  }
+
+  final easyNow = easyTotal + size - full + extra - fits * unit - keptFinish;
+  if (easyNow <= 0) return null;
+  var longest = 0;
+  for (var i = 1; i < easy.length; i++) {
+    if (easy[i] > easy[longest]) longest = i;
+  }
+  final parts = [...easy]..[longest] = 0;
+  var rest = easyNow - parts.reduce((a, b) => a + b);
+  if (rest < parts.reduce(math.max)) {
+    for (var i = 0; i < parts.length; i++) {
+      parts[i] = parts[i] * easyNow ~/ easyTotal;
+    }
+    rest = easyNow - parts.reduce((a, b) => a + b);
+  }
+  parts[longest] = rest;
+  for (var i = 0; i < easyParts.length; i++) {
+    if (easyParts[i] != null && parts[i] < 100) return null;
+  }
+
+  return WorkoutStructure(
+    warmup: warmup == null ? null : _resizedPart(warmup, parts[0]),
+    repeats: repeats == null || fits == 0 ? null : {...repeats, 'count': fits},
+    steady: steady == null
+        ? null
+        : finishPace == null
+            ? _resizedPart(steady, parts[1])
+            : keptFinish == 0
+                ? null
+                : steady['distance_m'] != null
+                    ? _resizedPart(steady, keptFinish)
+                    : {...steady, 'duration_s': finishSeconds},
+    cooldown: cooldown == null ? null : _resizedPart(cooldown, parts[2]),
   );
 }
