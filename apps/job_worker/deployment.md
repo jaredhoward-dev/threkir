@@ -780,7 +780,7 @@ flyctl volumes create osrm_data --app osrm --region lhr --size 20
 # Then either Option A (build locally + sftp) or Option B (build machine).
 ```
 
-RTO: ~30 min for build + restart. RPO: N/A (regenerable). The interim — between OSRM being down and being back up — is fine for the product: the worker treats OSRM unreachable as a transient (`defer_job(30s)`), so jobs back up rather than fail.
+RTO: ~30 min for build + restart. RPO: N/A (regenerable). The interim — between OSRM being down and being back up — is fine for the product: the worker treats OSRM unreachable as transient and tries a job five times, waiting 30 s, 2, 8 and 32 minutes, so an outage under about 40 minutes only delays matches. In a longer one, as a rebuild with its upload can be, the oldest jobs end `failed` (`jobs-failed-alert` reports them) and their rows stay `pending`; queue those again once OSRM is back.
 
 ### GraphHopper
 
