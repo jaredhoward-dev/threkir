@@ -880,6 +880,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                     completed: isWorkoutCompleted(x),
                     skipped: _isWorkoutSkipped(x),
                     answered: x.missedAckAt != null,
+                    lengthened: x.lengthenedFromM != null,
                   ),
               ],
             ),
@@ -1132,9 +1133,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
   }
 
-  Set<String> get _stretchedIds =>
-      _adjustments?.standingStretchedIds ?? const {};
-
   AutoAdjustResult? _proposeAutoAdjust(
       TrainingPlanRow p, Set<String> handledKeys, EngineReturn back) {
     return widget.autoAdjust(AutoAdjustInput(
@@ -1146,7 +1144,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       easedIds: back.easedIds,
       handledKeys: handledKeys,
       answeredIds: answeredMissIds(_byWeek.values.expand((x) => x)),
-      stretchedIds: _adjustments?.stretchedIds ?? const {},
       structures: {
         for (final wo in _byWeek.values.expand((x) => x)) wo.id: wo.structure,
       },
@@ -1183,7 +1180,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         weeks: _weeks,
         workouts: _byWeek.values.expand((x) => x).toList(),
         now: widget.now(),
-        stretchedIds: _stretchedIds,
       );
 
   /// The missed-workout prompt's "Make it up" (decisions § 2122): the
@@ -1227,7 +1223,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       replanRemaining(
         weeks: input,
         today: toIsoDate(widget.now()),
-        stretchedIds: _stretchedIds,
       ).changes,
     );
     if (changes.isEmpty) {
@@ -1295,7 +1290,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       weeks: input,
       today: toIsoDate(widget.now()),
       fitness: _adaptiveFitnessInput(),
-      stretchedIds: _stretchedIds,
     );
     if (res.reason == AdaptiveReason.deloadFatigue) {
       // P2 arm 2: the load signal overrode the direction. Volume is never added

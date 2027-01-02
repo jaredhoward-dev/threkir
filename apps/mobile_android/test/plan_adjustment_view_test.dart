@@ -492,20 +492,6 @@ void main() {
     expect(handledOccurrenceKeys(const []), isEmpty);
   });
 
-  test('a long run an adjustment made longer is stretched, reverted or not', () {
-    Object change(String id, String kind, double from, double to) =>
-        _change(id, _state('2026-03-22', kind, from), _state('2026-03-22', kind, to));
-    final at = DateTime.utc(2026, 3, 19);
-    expect(
-        stretchedLongIds([
-          _record('a', at, changes: [change('long-a', 'long', 15000, 17000), change('easy-a', 'easy', 6000, 4000)]),
-          _record('b', at, changes: [change('long-b', 'long', 15000, 17000)], revertedAt: at),
-          _record('c', at, changes: [change('long-c', 'long', 18000, 16000)]),
-        ]),
-        {'long-a', 'long-b'});
-    expect(stretchedLongIds(const []), isEmpty);
-  });
-
   test('only workouts whose miss was answered are passed as answered', () {
     PlanWorkoutRow workout(String id, DateTime? ack) => PlanWorkoutRow(
         id: id,

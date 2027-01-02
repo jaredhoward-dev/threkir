@@ -49,6 +49,9 @@ export interface ReplanWorkout {
 	skipped: boolean;
 	/// scheduledDate strictly before today.
 	isPast: boolean;
+	/// A missed long run already made this one longer
+	/// (`plan_workouts.lengthened_from_m`), so nothing makes it longer again.
+	lengthened?: boolean;
 }
 
 export interface ReplanWeek {
@@ -138,9 +141,6 @@ export function replanRemaining(input: {
 	weeks: ReplanWeek[];
 	/// ISO today (YYYY-MM-DD).
 	today: string;
-	/// The long runs already stretched for a miss (`stretchedLongIds`). None is
-	/// stretched again.
-	stretchedIds?: readonly string[];
 }): ReplanResult {
 	const weeks = [...input.weeks].sort((a, b) => a.weekIndex - b.weekIndex);
 	const changes: ReplanChange[] = [];
@@ -194,7 +194,7 @@ export function replanRemaining(input: {
 	}
 	// Make up by ensuring the NEXT future long run doesn't regress below the
 	// largest missed distance — capped so it can't spike.
-	if (nextLong && maxMissedLong > 0 && !(input.stretchedIds ?? []).includes(nextLong.id)) {
+	if (nextLong && maxMissedLong > 0 && !nextLong.lengthened) {
 		const plannedNext = nextLong.targetDistanceM ?? 0;
 		if (plannedNext > 0) {
 			const capped = Math.min(maxMissedLong, Math.round(plannedNext * (1 + MAKE_UP_MAX_INCREASE)));

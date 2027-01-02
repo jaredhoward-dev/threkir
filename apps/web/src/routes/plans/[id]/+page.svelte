@@ -736,7 +736,7 @@
 		if (plan && isOwner && missedPromptOpen) {
 			openPreviewLink(() => {
 				if (!missedPromptOpen) return;
-				const p = missedPromptFromRows(weeks, workouts, today, undefined, stretchedIds);
+				const p = missedPromptFromRows(weeks, workouts, today);
 				if (p) void chooseMakeUp(p);
 				else showToast(m('missedPrompt.nothingToMakeUp'));
 			});
@@ -1007,6 +1007,7 @@
 					completed: isWorkoutCompleted(x),
 					skipped: isWorkoutSkipped(x),
 					answered: x.missed_ack_at != null,
+					lengthened: x.lengthened_from_m != null,
 				})),
 			})),
 		});
@@ -1029,7 +1030,7 @@
 		const input = buildReplanInput();
 		const changes = preferVolumeAnchor(
 			volumeAnchor(input),
-			replanRemaining({ weeks: input, today, stretchedIds }).changes
+			replanRemaining({ weeks: input, today }).changes
 		);
 		if (changes.length === 0) {
 			showToast(m('planDetail.replanOnTrack'));
@@ -1062,8 +1063,7 @@
 		const r = adaptiveReplanRemaining({
 			weeks: input,
 			today,
-			fitness: adaptiveFitnessInput(),
-			stretchedIds
+			fitness: adaptiveFitnessInput()
 		});
 		const reason = r.reason;
 		if (reason === 'deload_fatigue') {
@@ -1574,9 +1574,6 @@
 	/// Misses "Let it go" answered since the rows were read: with the rows'
 	/// own `missed_ack_at`, what the engine must start nothing for.
 	let letGoIds = $state<string[]>([]);
-	/// The long runs the plan's own adjustments made longer and nobody put back:
-	/// no re-plan offers to stretch one again.
-	let stretchedIds = $state<string[]>([]);
 	let planAdjustAnswered = $derived([...new Set([...answeredWorkoutIds(workouts), ...letGoIds])]);
 
 	/// A link that opens a re-plan preview (`?makeup=1`, `?review=`) yields to
@@ -2215,7 +2212,6 @@
 					{weeks}
 					{workouts}
 					{today}
-					{stretchedIds}
 					onmakeup={chooseMakeUp}
 					onletgo={(workoutId) => (letGoIds = [...letGoIds, workoutId])}
 				/>
@@ -2233,7 +2229,6 @@
 			pauseIfSpent={planAdjustPauseIfSpent}
 			onchanged={() => load({ inPlace: true })}
 			oncovers={onAdjustCovers}
-			onstretched={(ids) => (stretchedIds = ids)}
 			coachId={isOwner ? plan.assigned_by_coach_id : null}
 		/>
 

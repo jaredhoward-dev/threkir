@@ -32,6 +32,9 @@ export interface MissedPromptWorkout {
 	/// The runner already answered the prompt for this workout
 	/// (`plan_workouts.missed_ack_at`).
 	answered: boolean;
+	/// A missed long run already made this one longer
+	/// (`plan_workouts.lengthened_from_m`).
+	lengthened: boolean;
 }
 
 export interface MissedPromptWeek {
@@ -74,8 +77,6 @@ export function missedWorkoutPrompt(input: {
 	/// The runner's local today (YYYY-MM-DD).
 	today: string;
 	windowDays?: number;
-	/// The long runs already stretched for a miss (`replanRemaining`).
-	stretchedIds?: readonly string[];
 }): MissedPrompt | null {
 	const { today } = input;
 	const windowStart = isoMinusDays(today, input.windowDays ?? MISSED_PROMPT_WINDOW_DAYS);
@@ -125,11 +126,11 @@ export function missedWorkoutPrompt(input: {
 				targetDistanceM: wo.targetDistanceM,
 				completed: wo.completed,
 				skipped: wo.skipped || wo.answered,
-				isPast: wo.scheduledDate < today
+				isPast: wo.scheduledDate < today,
+				lengthened: wo.lengthened
 			}))
 		})),
-		today,
-		stretchedIds: input.stretchedIds
+		today
 	});
 	const makeUp = changes.find((c) => c.reason === 'make_up_long') ?? null;
 	return makeUp === null ? result : { ...result, makeUp, makeUpAnswers: makeUp.makesUp ?? [] };

@@ -650,9 +650,30 @@ void main() {
     expect(replanRemaining(weeks: answered, today: '2026-06-22').onTrack, isTrue);
   });
 
-  test('a long run an adjustment already made longer is left alone', () {
-    final weeks = missedLongs(isPast: true);
-    expect(replanRemaining(weeks: weeks, today: '2026-06-22', stretchedIds: {'next'}).onTrack, isTrue);
-    expect(replanRemaining(weeks: weeks, today: '2026-06-22', stretchedIds: {'other'}).changes, hasLength(1));
+  test('a long run already made longer once is left alone', () {
+    List<ReplanWeek> weeks(bool lengthened) => [
+          ...missedLongs(isPast: true).take(3),
+          ReplanWeek(
+            weekIndex: 3,
+            phase: 'build',
+            plannedMetres: 40000,
+            actualMetres: 0,
+            isComplete: false,
+            workouts: [
+              ReplanWorkout(
+                id: 'next',
+                scheduledDate: '2026-06-28',
+                kind: 'long',
+                targetDistanceM: 20000,
+                completed: false,
+                skipped: false,
+                isPast: false,
+                lengthened: lengthened,
+              ),
+            ],
+          ),
+        ];
+    expect(replanRemaining(weeks: weeks(true), today: '2026-06-22').onTrack, isTrue);
+    expect(replanRemaining(weeks: weeks(false), today: '2026-06-22').changes, hasLength(1));
   });
 }

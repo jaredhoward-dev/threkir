@@ -151,10 +151,6 @@ class AutoAdjustInput {
   /// workout prompt ("Let it go" or "Make it up"). They start nothing.
   final Set<String> answeredIds;
 
-  /// The long runs an adjustment of this plan already stretched, reverted or
-  /// not (`stretchedLongIds`). None is stretched again.
-  final Set<String> stretchedIds;
-
   /// The workouts already eased for this pause (`plan_return_state`). They
   /// are not eased again: whoever changed one since owns it.
   final Set<String> easedIds;
@@ -171,7 +167,6 @@ class AutoAdjustInput {
     this.easeReturn = true,
     this.handledKeys = const {},
     this.answeredIds = const {},
-    this.stretchedIds = const {},
     this.easedIds = const {},
     this.structures = const {},
   });
@@ -206,7 +201,6 @@ class _Frame {
   final _Pause? pause;
   final Set<String> handled;
   final Set<String> answered;
-  final Set<String> stretched;
   final Set<String> eased;
   final Map<String, Object?> structures;
 
@@ -223,7 +217,6 @@ class _Frame {
     required this.pause,
     required this.handled,
     required this.answered,
-    required this.stretched,
     required this.eased,
     required this.structures,
     required this.doneDays,
@@ -519,7 +512,7 @@ AutoAdjustResult? _missedLongRun(_Frame f, ReplanWeek cur) {
     if (wo.kind != 'long' || !_canChange(f, slot.week, wo) || !((wo.targetDistanceM ?? 0) > 0)) continue;
     if (next == null || wo.scheduledDate.compareTo(next.wo.scheduledDate) < 0) next = slot;
   }
-  if (next == null || f.stretched.contains(next.wo.id)) return null;
+  if (next == null || next.wo.lengthened) return null;
 
   final planned = next.wo.targetDistanceM ?? 0;
   final plannedCents = _toCents(planned);
@@ -617,7 +610,6 @@ AutoAdjustResult? autoAdjustPlan(AutoAdjustInput input) {
         : null,
     handled: input.handledKeys,
     answered: input.answeredIds,
-    stretched: input.stretchedIds,
     eased: input.easedIds,
     structures: input.structures,
     doneDays: [],

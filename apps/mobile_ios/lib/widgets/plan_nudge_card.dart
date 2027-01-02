@@ -93,6 +93,7 @@ class PlanNudgeCard extends StatefulWidget {
                     completed: isWorkoutCompleted(x),
                     skipped: x.skippedAt != null,
                     answered: x.missedAckAt != null,
+                    lengthened: x.lengthenedFromM != null,
                   ),
               ],
             ),

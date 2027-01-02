@@ -22,7 +22,6 @@ import {
 	returnForEngine,
 	storedAdjustmentLines,
 	storedPause,
-	stretchedLongIds,
 	type AdjustmentRow,
 	type PlanStart,
 } from './plan_adjust_view';
@@ -430,22 +429,6 @@ test('every adjustment row gives the engine its key once, reverted or not', () =
 	];
 	assert.deepEqual(handledOccurrenceKeys(rows), ['k1', 'k2']);
 	assert.deepEqual(handledOccurrenceKeys([]), []);
-});
-
-test('a long run an adjustment made longer is stretched, reverted or not', () => {
-	const change = (id: string, kind: string, from: number, to: number) => ({
-		workout_id: id,
-		reason: 'make_up_long',
-		before: { scheduled_date: '2026-03-22', kind, target_distance_m: from },
-		after: { scheduled_date: '2026-03-22', kind, target_distance_m: to },
-	});
-	const rows = [
-		row({ changes: [change('long-a', 'long', 15000, 17000), change('easy-a', 'easy', 6000, 4000)] }),
-		row({ changes: [change('long-b', 'long', 15000, 17000)], reverted_at: '2026-03-20T10:00:00Z' }),
-		row({ changes: [change('long-c', 'long', 18000, 16000)] }),
-	];
-	assert.deepEqual(stretchedLongIds(rows), ['long-a', 'long-b']);
-	assert.deepEqual(stretchedLongIds([]), []);
 });
 
 test('only workouts whose miss was answered are passed as answered', () => {

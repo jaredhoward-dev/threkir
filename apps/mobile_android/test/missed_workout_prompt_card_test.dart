@@ -33,7 +33,7 @@ PlanWeekRow _week(String id, int idx, String phase) => PlanWeekRow(
 
 PlanWorkoutRow _wo(String id, String weekId, DateTime date, String kind,
         double dist,
-        {bool done = false, DateTime? ack}) =>
+        {bool done = false, DateTime? ack, double? lengthenedFromM}) =>
     PlanWorkoutRow(
       id: id,
       weekId: weekId,
@@ -42,6 +42,7 @@ PlanWorkoutRow _wo(String id, String weekId, DateTime date, String kind,
       targetDistanceM: dist,
       manuallyCompleted: done,
       missedAckAt: ack,
+      lengthenedFromM: lengthenedFromM,
     );
 
 MissedPrompt _prompt(List<PlanWorkoutRow> workouts,
@@ -96,6 +97,18 @@ void main() {
         ],
         now: _now,
       ),
+      isNull,
+    );
+  });
+
+  test('promptFor reads off the row that the next long run was already made longer', () {
+    expect(_prompt(_longMiss).makeUp, isNotNull);
+    expect(
+      _prompt([
+        _longMiss[0],
+        _wo('next', 'w1', DateTime(2026, 3, 15), 'long', 14000,
+            lengthenedFromM: 12200),
+      ]).makeUp,
       isNull,
     );
   });

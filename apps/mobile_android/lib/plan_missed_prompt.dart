@@ -32,6 +32,10 @@ class MissedPromptWorkout {
   /// (`plan_workouts.missed_ack_at`).
   final bool answered;
 
+  /// A missed long run already made this one longer
+  /// (`plan_workouts.lengthened_from_m`).
+  final bool lengthened;
+
   const MissedPromptWorkout({
     required this.id,
     required this.scheduledDate,
@@ -40,6 +44,7 @@ class MissedPromptWorkout {
     this.completed = false,
     this.skipped = false,
     this.answered = false,
+    required this.lengthened,
   });
 }
 
@@ -104,9 +109,6 @@ MissedPrompt? missedWorkoutPrompt({
   /// The runner's local today (YYYY-MM-DD).
   required String today,
   int windowDays = missedPromptWindowDays,
-
-  /// The long runs already stretched for a miss ([replanRemaining]).
-  Set<String> stretchedIds = const {},
 }) {
   final windowStart = _isoMinusDays(today, windowDays);
   final sorted = [...weeks]..sort((a, b) => a.weekIndex.compareTo(b.weekIndex));
@@ -173,12 +175,12 @@ MissedPrompt? missedWorkoutPrompt({
                 completed: wo.completed,
                 skipped: wo.skipped || wo.answered,
                 isPast: wo.scheduledDate.compareTo(today) < 0,
+                lengthened: wo.lengthened,
               ),
           ],
         ),
     ],
     today: today,
-    stretchedIds: stretchedIds,
   );
   ReplanChange? makeUp;
   for (final c in res.changes) {

@@ -148,9 +148,6 @@ AdaptiveReplanResult adaptiveReplanRemaining({
 
   /// P2 (gated): current fitness/fatigue. Omit for the P1 behaviour.
   AdaptiveFitness? fitness,
-
-  /// The long runs already stretched for a miss ([replanRemaining]).
-  Set<String> stretchedIds = const {},
 }) {
   final sorted = [...weeks]..sort((a, b) => a.weekIndex.compareTo(b.weekIndex));
 
@@ -222,8 +219,7 @@ AdaptiveReplanResult adaptiveReplanRemaining({
   final confidence =
       agree >= window.length ? AdaptiveConfidence.high : AdaptiveConfidence.medium;
 
-  final result = replanRemaining(
-      weeks: sorted, today: today, stretchedIds: stretchedIds);
+  final result = replanRemaining(weeks: sorted, today: today);
   return AdaptiveReplanResult(
     changes: result.changes,
     reason: reason,
