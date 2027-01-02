@@ -47,6 +47,7 @@ import {
   computeApplicationFeeCents,
   type DonationIntentRow,
   donationIdempotencyKey,
+  donorFromAuth,
   MAX_DISPLAY_NAME_LEN,
   MAX_MESSAGE_LEN,
   resolveDonationIntent,
@@ -135,8 +136,12 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('donations-checkout', async
   );
   let donorUserId: string | null = null;
   if (authHeader) {
-    const { data: { user } } = await callerClient.auth.getUser();
-    donorUserId = user?.id ?? null;
+    const donor = donorFromAuth(await callerClient.auth.getUser());
+    if (donor === 'unknown') {
+      console.error('donor lookup failed: Auth did not answer');
+      return Response.json({ error: 'checkout_failed' }, { status: 500 });
+    }
+    donorUserId = donor;
   }
 
   const service = createClient<Database>(

@@ -191,3 +191,17 @@ export function buildDonationSessionParams(args: BuildDonationSessionArgs) {
     metadata: args.metadata,
   };
 }
+
+/// Who is giving, from the Auth answer to the token the request carried. Null is
+/// a visitor: Auth refused the token, as it does the public key a signed-out page
+/// sends. `unknown` is Auth not answering, which says nothing about the giver:
+/// taken as a visitor, a signed-in donor's gift would never be credited to them.
+export function donorFromAuth(
+  answer: { data: { user: { id: string } | null }; error: { name?: string; status?: number } | null },
+): string | null | 'unknown' {
+  const { data, error } = answer;
+  if (!error) return data.user?.id ?? null;
+  const status = error.status ?? 0;
+  const refused = status >= 400 && status < 500 && status !== 408 && status !== 429;
+  return refused ? null : 'unknown';
+}
