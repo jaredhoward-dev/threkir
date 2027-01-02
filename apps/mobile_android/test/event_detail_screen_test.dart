@@ -1174,14 +1174,35 @@ void main() {
       expect(stale, findsOneWidget);
     });
 
+    _tallTest('a race row that is there needs no look of its own',
+        (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      late int races;
+      final hold = await loadThenCheck(tester, social, () {
+        races = social.raceReads;
+        social.lookFails = true;
+      });
+      expect(social.raceReads, races + 1);
+      expect(social.looks, 1, reason: "the page's own check, also due");
+      expect(find.byKey(const Key('event-results-stale')), findsNothing);
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
     _tallTest('nor one whose race read came back with no row', (tester) async {
       final social = await pumpWith(tester, 'finished');
+      late int races;
       final hold = await loadThenCheck(tester, social, () {
+        races = social.raceReads;
         social
           ..raceStatus = null
           ..lookFails = true;
       });
-      expect(social.looks, 1);
+      expect(social.raceReads, races + 1);
+      const ownCheck = 1;
+      expect(social.looks - ownCheck, 1,
+          reason: 'no race row is believed only once the event is looked for');
       final stale = find.byKey(const Key('event-results-stale'));
       expect(stale, findsOneWidget);
       hold.complete();
@@ -1690,9 +1711,13 @@ void main() {
   group('EventDetailScreen — an event deleted or made private while open', () {
     final gone = find.byKey(const Key('event-gone'));
     Future<_EventSocial> pumpOpen(WidgetTester tester,
-        {String role = 'owner', String? status, DateTime? startsAt}) async {
+        {String role = 'owner',
+        String? status,
+        DateTime? startsAt,
+        String category = 'run'}) async {
       final social = _EventSocial(
         club: _club(role),
+        category: category,
         viewerRsvp: 'going',
         raceStatus: status,
         attendees: [
@@ -1752,6 +1777,96 @@ void main() {
           reason: 'the answer given stays on screen');
       expect(social.writes, isEmpty);
       expect(social.clearCalls, 0);
+    });
+
+    for (final category in ['run', 'class']) {
+      _tallTest('a $category nobody touches is asked for, and says it is gone',
+          (tester) async {
+        RaceResultsPoll.clock = tester.binding.clock.now;
+        addTearDown(() => RaceResultsPoll.clock = DateTime.now);
+        final social = await pumpOpen(tester,
+            category: category,
+            startsAt: DateTime.now().add(const Duration(days: 3)));
+        expect(social.looks, 0);
+        await tester.pump(const Duration(seconds: 151));
+        await tester.pump();
+        expect(social.looks, 1);
+        expect(gone, findsNothing);
+
+        social.eventGone = true;
+        await tester.pump(const Duration(seconds: 151));
+        await tester.pump();
+        expect(gone, findsOneWidget);
+        expect(find.text('Saturday Long Run'), findsWidgets);
+
+        final asked = social.looks;
+        await tester.pump(const Duration(minutes: 30));
+        expect(social.looks, asked, reason: 'the answer is in');
+      });
+    }
+
+    _tallTest('a check that fails says nothing and is made less often',
+        (tester) async {
+      RaceResultsPoll.clock = tester.binding.clock.now;
+      addTearDown(() => RaceResultsPoll.clock = DateTime.now);
+      final social = await pumpOpen(tester,
+          startsAt: DateTime.now().add(const Duration(days: 3)));
+      List<String?> failures() => [
+            for (final t in tester.widgetList<Text>(
+                find.textContaining("Couldn't", skipOffstage: false)))
+              t.data,
+          ];
+      // The photos have no storage to be read from here.
+      final before = failures();
+      expect(before, ["Couldn't load the photos."]);
+      social.lookFails = true;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(minutes: 1));
+      }
+      expect(social.looks, inInclusiveRange(5, 8));
+      expect(gone, findsNothing);
+      expect(failures(), before);
+      expect(find.text('Saturday Long Run'), findsWidgets);
+    });
+
+    _tallTest('nothing is asked behind another screen or in the background',
+        (tester) async {
+      RaceResultsPoll.clock = tester.binding.clock.now;
+      addTearDown(() => RaceResultsPoll.clock = DateTime.now);
+      final social = await pumpOpen(tester,
+          startsAt: DateTime.now().add(const Duration(days: 3)));
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const SizedBox())));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(minutes: 30));
+      expect(social.looks, 0);
+      navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(social.looks, 1, reason: 'coming back asks once, not twice');
+
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      final asked = social.looks;
+      await tester.pump(const Duration(minutes: 30));
+      expect(social.looks, asked);
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
     });
 
     _tallTest('a read that failed never says it', (tester) async {

@@ -69,7 +69,8 @@ class ResultsTurns {
 
 /// Reads a race and its results behind realtime: one question at a time, only
 /// while the app is in front and nothing covers the page, less often while the
-/// answers fail.
+/// answers fail. The event pages ask whether their event is still there with
+/// one of these too (decisions § 3770).
 class RaceResultsPoll with WidgetsBindingObserver {
   RaceResultsPoll({required this.ask, required this.onNote, Random? random})
       : _random = random ?? Random() {
@@ -105,6 +106,7 @@ class RaceResultsPoll with WidgetsBindingObserver {
   int _turn = 0;
   DateTime _startedAt = clock();
   DateTime _dueAt = clock();
+  DateTime? _askedAt;
 
   /// Reads [race], or nothing for null. With a [startWindow] the race has not
   /// begun, and is asked for only inside it. The same answer again changes
@@ -134,6 +136,10 @@ class RaceResultsPoll with WidgetsBindingObserver {
 
   /// The page read the results by another path.
   void readElsewhere() => _failed = false;
+
+  /// The same question goes out by another path, so the poll's own waits a
+  /// whole period from here.
+  void askedElsewhere() => _askedAt = clock();
 
   /// Another screen is open over the page. A read that fell due meanwhile is
   /// asked for once when it closes.
@@ -180,6 +186,17 @@ class RaceResultsPoll with WidgetsBindingObserver {
 
   Future<void> _beat() async {
     _timer = null;
+    final now = clock();
+    final asked = _askedAt;
+    if (asked != null && !asked.isAfter(now)) {
+      final due =
+          asked.add(_startWindow == null ? kRaceResultsPoll : kRaceRowPoll);
+      if (due.isAfter(now)) {
+        _dueAt = due;
+        _arm();
+        return;
+      }
+    }
     final turn = _turn;
     _asking = true;
     final read = await ask();
