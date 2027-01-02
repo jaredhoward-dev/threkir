@@ -1601,8 +1601,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     if (changes == null || _bulkBusy) return;
     final l10n = AppLocalizations.of(context);
     final fromPrompt = _makeUpAnswers != null;
-    final answers =
-        _makeUpAnswers ?? [for (final c in changes) ...c.makesUp];
+    final answers = _makeUpAnswers ??
+        [
+          if (plan.status == 'active')
+            for (final c in changes) ...c.makesUp,
+        ];
     setState(() => _bulkBusy = true);
     try {
       await (answers.isNotEmpty

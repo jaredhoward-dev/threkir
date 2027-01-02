@@ -182,7 +182,7 @@ test.describe('the missed-workout prompt', () => {
 		}
 	});
 
-	test('a Re-plan opened over an unapplied make-up applies as a re-plan, not as an answer', async ({
+	test('a Re-plan opened over an unapplied make-up answers the miss it makes up', async ({
 		browser
 	}) => {
 		const { planId, ids } = await plantPlan(LONG_MISS);
@@ -202,8 +202,8 @@ test.describe('the missed-workout prompt', () => {
 			await expect
 				.poll(async () => (await workout(ids.next)).target_distance_m, { timeout: 10_000 })
 				.toBe(16_000);
-			// Only the make-up preview answers the miss; a plain re-plan leaves it asked.
-			expect((await workout(ids.missed)).missed_ack_at).toBeNull();
+			// Left unanswered, the same miss would stretch the next long run again.
+			expect((await workout(ids.missed)).missed_ack_at).not.toBeNull();
 		} finally {
 			await page.context().close();
 		}

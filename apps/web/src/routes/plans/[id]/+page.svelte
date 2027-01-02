@@ -1127,7 +1127,7 @@
 		if (!plan || !replanPreview || bulkBusy) return;
 		bulkBusy = true;
 		const fromPrompt = makeUpAnswers != null;
-		const answers = makeUpAnswers ?? replanPreview.flatMap((c) => c.makesUp ?? []);
+		const answers = makeUpAnswers ?? (plan.status === 'active' ? replanPreview.flatMap((c) => c.makesUp ?? []) : []);
 		try {
 			const changes = replanPreview.map((c) => ({ id: c.workoutId, target_distance_m: c.toMetres }));
 			if (answers.length > 0) await answerMissedWorkouts(plan.id, answers, changes);

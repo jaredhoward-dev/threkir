@@ -263,8 +263,8 @@ void main() {
   });
 
   testWidgets(
-      'a Re-plan opened over an unapplied make-up applies as a re-plan, '
-      'not as an answer', (tester) async {
+      'a Re-plan opened over an unapplied make-up answers the miss it makes up',
+      (tester) async {
     final training = _Training(_plan());
     final l10n = await _pump(tester, training);
     await _tapVisible(tester, find.byKey(const Key('missedPromptMakeUp')));
@@ -273,11 +273,28 @@ void main() {
     await _chooseReplan(tester, l10n);
     expect(_preview(l10n), findsOneWidget);
     await _tapVisible(tester, find.text(l10n.planDetailReplanApply));
+    await pumpUntil(tester, () => training.answers.isNotEmpty,
+        describe: 'the re-plan to be applied');
+    expect(training.answers.single.ids, ['missed']);
+    expect(training.answers.single.distances, {'next': 16000.0});
+    expect(training.replans, isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  // `answer_missed_workouts` refuses a plan that is not active.
+  testWidgets('a Re-plan of a finished plan changes the distances alone',
+      (tester) async {
+    final training = _Training(_plan(status: 'completed'));
+    final l10n = await _pump(tester, training);
+    await tester.tap(find.byKey(const Key('planDetailMenu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await _chooseReplan(tester, l10n);
+    await _tapVisible(tester, find.text(l10n.planDetailReplanApply));
     await pumpUntil(tester, () => training.replans.isNotEmpty,
         describe: 'the re-plan to be applied');
     expect(training.replans.single, {'next': 16000.0});
-    expect(training.answers, isEmpty,
-        reason: 'only the make-up preview answers the missed workout');
+    expect(training.answers, isEmpty);
     await tester.pump(const Duration(seconds: 6));
   });
 
