@@ -60,15 +60,15 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Efforts plus anciens',
+			heading: 'Tentatives plus anciennes',
 			blocks: [
 				{
 					type: 'p',
-					text: 'Les efforts enregistrés avant que les segments aient des lignes ont été mesurés à l\'ancienne, en passant près du départ et de la fin. Chacun est remesuré avec les lignes la prochaine fois que son coureur ouvre la course sur le site web. Son temps peut changer, et il peut disparaître si la course n\'a jamais franchi les lignes.',
+					text: 'Les tentatives enregistrées avant que les segments aient des lignes ont été mesurées à l\'ancienne, en passant près du départ et de la fin. Chacune est remesurée avec les lignes la prochaine fois que son coureur ouvre la course sur le site web. Son temps peut changer, et elle peut disparaître si la course n\'a jamais franchi les lignes.',
 				},
 				{
 					type: 'p',
-					text: 'Tant que tous les efforts d\'un segment n\'ont pas été remesurés, son classement indique que certains efforts plus anciens ont été mesurés à l\'ancienne.',
+					text: 'Tant que toutes les tentatives d\'un segment n\'ont pas été remesurées, son classement indique que certaines tentatives plus anciennes ont été mesurées à l\'ancienne.',
 				},
 			],
 		},

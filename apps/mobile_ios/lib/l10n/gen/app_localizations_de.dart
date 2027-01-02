@@ -2331,18 +2331,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onboardingLocationBodyAndroid =>
-      'Threkir erfasst deinen GPS-Standort, um einen Lauf aufzuzeichnen, und fragt ihn auch bei ausgeschaltetem Bildschirm weiter ab; eine Benachrichtigung zeigt an, dass gerade aufgezeichnet wird. Dein Standort bleibt auf diesem Gerät, solange du einen Lauf nicht synchronisierst oder teilst. Die nächste Abfrage erteilt den Zugriff während der App-Nutzung – mehr kann Androids erste Abfrage nicht geben, und damit kann Android die Übermittlung deines Standorts einstellen, solange der Bildschirm aus ist oder du in einer anderen App bist. Vor deinem ersten Lauf bietet Threkir die Erweiterung auf „Immer zulassen“ an, mit der die Aufzeichnung auch dann zuverlässig bleibt. Lehnst du ab, zeichnen Läufe weiterhin Zeit und Schritte auf – aber keine Karte, Distanz oder Pace.';
+      'Threkir erfasst deinen GPS-Standort, um einen Lauf aufzuzeichnen, und fragt ihn auch bei ausgeschaltetem Bildschirm weiter ab; eine Benachrichtigung zeigt an, dass gerade aufgezeichnet wird. Dein Standort bleibt auf diesem Gerät, solange du einen Lauf nicht synchronisierst oder teilst. Die nächste Abfrage erteilt den Zugriff während der App-Nutzung – mehr kann Androids erste Abfrage nicht geben, und damit kann Android die Übermittlung deines Standorts einstellen, solange der Bildschirm aus ist oder du in einer anderen App bist. Vor deinem ersten Lauf bietet Threkir die Erweiterung auf „Immer zulassen“ an, mit der die Aufzeichnung auch dann zuverlässig bleibt. Lehnst du ab, zeichnen Läufe weiterhin Zeit und Schritte auf – aber keine Karte, keine Distanz und kein Tempo.';
 
   @override
   String get onboardingLocationBodyIos =>
-      'Threkir erfasst deinen GPS-Standort, um einen Lauf aufzuzeichnen – auch bei ausgeschaltetem Bildschirm oder wenn du in einer anderen App bist. Dein Standort bleibt auf diesem Gerät, solange du einen Lauf nicht synchronisierst oder teilst. Du kannst das jederzeit unter Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Threkir ändern. Lehnst du ab, zeichnen Läufe weiterhin Zeit und Schritte auf – aber keine Karte, Distanz oder Pace.';
+      'Threkir erfasst deinen GPS-Standort, um einen Lauf aufzuzeichnen – auch bei ausgeschaltetem Bildschirm oder wenn du in einer anderen App bist. Dein Standort bleibt auf diesem Gerät, solange du einen Lauf nicht synchronisierst oder teilst. Du kannst das jederzeit unter Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Threkir ändern. Lehnst du ab, zeichnen Läufe weiterhin Zeit und Schritte auf – aber keine Karte, keine Distanz und kein Tempo.';
 
   @override
   String get onboardingLocationDeniedTitle => 'Kein Standortzugriff';
 
   @override
   String get onboardingLocationDeniedBody =>
-      'Threkir kann deine Läufe weiterhin stoppen und Schritte zählen, aber ohne Standort gibt es keine Karte, keine Distanz und keine Pace. Du kannst den Zugriff jederzeit erteilen.';
+      'Threkir kann deine Läufe weiterhin stoppen und Schritte zählen, aber ohne Standort gibt es keine Karte, keine Distanz und kein Tempo. Du kannst den Zugriff jederzeit erteilen.';
 
   @override
   String get onboardingLocationDeniedSettings => 'Einstellungen öffnen';
@@ -4018,7 +4018,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runDetailStatAgeGrade => 'Altersbewertung';
 
   @override
-  String get runDetailStatGradeAdjPace => 'Höhenkorr. Pace';
+  String get runDetailStatGradeAdjPace => 'Höhenkorr. Tempo';
 
   @override
   String get runDetailSectionElevation => 'Höhenmeter';
@@ -5727,8 +5727,8 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count Leistungen anderer Läufer auf ihren Segmenten werden gelöscht.',
-      one: '$count Leistung anderer Läufer auf ihren Segmenten wird gelöscht.',
+          '$count Versuche anderer Läufer auf ihren Segmenten werden gelöscht.',
+      one: '$count Versuch anderer Läufer auf ihren Segmenten wird gelöscht.',
     );
     return '$_temp0';
   }
@@ -8181,7 +8181,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planNewUltraDistanceHint =>
-      'Ultra-Strecken sind unterschiedlich lang — Comrades misst je nach Jahr 86–90 km. Gib die genaue Distanz deines Rennens ein. Lange Läufe werden nach Zeit auf den Beinen geplant, nicht nach Pace.';
+      'Ultra-Strecken sind unterschiedlich lang — Comrades misst je nach Jahr 86–90 km. Gib die genaue Distanz deines Rennens ein. Lange Läufe werden nach Zeit auf den Beinen geplant, nicht nach Tempo.';
 
   @override
   String get planNewUltraDistanceTooShort =>
@@ -8227,7 +8227,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planNewRecent5kWarning =>
-      'Bis du bestätigst, richten sich die Paces nach deiner Zielzeit oder, wenn du keine angibst, nach einem vorsichtigen Standardwert. Ein altes Ergebnis kann für Wiedereinsteiger zu schnelle Paces vorgeben, ein ehrgeiziges Ziel ebenso.';
+      'Bis du bestätigst, richten sich die Tempos nach deiner Zielzeit oder, wenn du keine angibst, nach einem vorsichtigen Standardwert. Ein altes Ergebnis kann für Wiedereinsteiger zu schnelle Tempos vorgeben, ein ehrgeiziges Ziel ebenso.';
 
   @override
   String planNewOverrideLabel(int count) {
@@ -9425,7 +9425,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get workoutAdviceTimeOnFeet =>
-      'Zeit auf den Beinen in lockerem Tempo: Die Dauer ist das Ziel, nicht die Pace. Übe deine Wettkampfverpflegung.';
+      'Zeit auf den Beinen bei lockerer Belastung: Die Dauer ist das Ziel, nicht das Tempo. Übe deine Wettkampfverpflegung.';
 
   @override
   String get workoutAdviceBackToBack =>
@@ -13605,7 +13605,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get workoutReviewColActual => 'Ist';
 
   @override
-  String get workoutReviewColPace => 'Pace';
+  String get workoutReviewColPace => 'Tempo';
 
   @override
   String get workoutReviewColDelta => 'Δ';
@@ -13804,7 +13804,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get goalEditorTargetTime => 'Zeit';
 
   @override
-  String get goalEditorTargetPace => 'Ø Pace';
+  String get goalEditorTargetPace => 'Ø Tempo';
 
   @override
   String get goalEditorTargetRuns => 'Läufe';
@@ -13845,7 +13845,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get goalEditorErrTime => 'Zeit: positive Minutenzahl eingeben';
 
   @override
-  String get goalEditorErrPace => 'Pace: mm:ss verwenden (z. B. 5:00)';
+  String get goalEditorErrPace => 'Tempo: mm:ss verwenden (z. B. 5:00)';
 
   @override
   String get goalEditorErrRuns => 'Läufe: positive ganze Zahl eingeben';
@@ -14323,7 +14323,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get shareCardStatTime => 'Zeit';
 
   @override
-  String get shareCardStatPace => 'Pace';
+  String get shareCardStatPace => 'Tempo';
 
   @override
   String get shareCardStatSpeed => 'Tempo';
@@ -14769,7 +14769,7 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$sec Sekunden',
       one: '$sec Sekunde',
     );
-    return 'Pace, $_temp0 $_temp1 pro Kilometer';
+    return 'Tempo, $_temp0 $_temp1 pro Kilometer';
   }
 
   @override
@@ -14786,7 +14786,7 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$sec Sekunden',
       one: '$sec Sekunde',
     );
-    return 'Pace, $_temp0 $_temp1 pro Meile';
+    return 'Tempo, $_temp0 $_temp1 pro Meile';
   }
 
   @override
@@ -15312,7 +15312,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String periodShareAvgPace(Object pace) {
-    return 'Ø Pace: $pace';
+    return 'Ø Tempo: $pace';
   }
 
   @override
@@ -20562,7 +20562,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get watchMetricStormDelta => 'Sturmtrend';
 
   @override
-  String get watchMetricGap => 'Höhenkorrigierte Pace';
+  String get watchMetricGap => 'Höhenkorrigiertes Tempo';
 
   @override
   String get watchMetricFluid => 'Flüssigkeit';
@@ -21899,7 +21899,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventRefundsNotOrganiser =>
-      'Nur Eventorganisatoren dieses Clubs können einen Termin erstatten.';
+      'Nur Eventorganisatoren dieses Clubs können die Zahlungen für einen Termin erstatten.';
 
   @override
   String get eventRefundsFailed =>
@@ -23464,7 +23464,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planNewGoalTimeHint =>
-      'Bestimmt die Pace-Vorgaben. Leer lassen für einen reinen Umfangsplan.';
+      'Bestimmt die Tempovorgaben. Leer lassen für einen reinen Umfangsplan.';
 
   @override
   String get planNewOverrideHelp =>
@@ -23476,11 +23476,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planNewRecent5kConfirmHint =>
-      'Ohne Häkchen richten sich deine Paces nach deiner Zielzeit statt nach der Zeit oben.';
+      'Ohne Häkchen richten sich deine Tempos nach deiner Zielzeit statt nach der Zeit oben.';
 
   @override
   String planNewGoalAheadOfRecent(String predicted) {
-    return 'Dein Ziel ist schneller, als deine letzten Läufe vermuten lassen: Sie deuten auf etwa $predicted für diese Distanz. Die Paces kommen aus dem Ziel; ist es ehrgeizig, ist es jede Pace im Plan auch. Ein langsameres Ziel oder ein unten bestätigter aktueller 5-km-Lauf richtet sie nach dem, was du jetzt laufen kannst.';
+    return 'Dein Ziel ist schneller, als deine letzten Läufe vermuten lassen: Sie deuten auf etwa $predicted für diese Distanz. Die Tempos kommen aus dem Ziel; ist es ehrgeizig, ist es jedes Tempo im Plan auch. Ein langsameres Ziel oder ein unten bestätigter aktueller 5-km-Lauf richtet sie nach dem, was du jetzt laufen kannst.';
   }
 
   @override
@@ -23825,7 +23825,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDetailGoalTimeRepaceHint =>
-      'Eine Änderung berechnet die Tempo-Vorgaben der noch anstehenden Einheiten neu. Vergangene, erledigte und übersprungene behalten ihre, und ein Plan auf Basis eines aktuellen 5-km-Ergebnisses behält seine Tempos.';
+      'Eine Änderung berechnet die Tempovorgaben der noch anstehenden Einheiten neu. Vergangene, erledigte und übersprungene behalten ihre, und ein Plan auf Basis eines aktuellen 5-km-Ergebnisses behält seine Tempos.';
 
   @override
   String get planDetailNotesLabel => 'Notizen';
@@ -24052,7 +24052,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get phoneSurfaceVibrationCuesSubtitle =>
-      'Vibriert bei jedem Wechsel des Trainingsabschnitts, am Ende des Trainings und bei Pace-Warnungen, auch bei ausgeschaltetem Bildschirm. Ein Session-Plan vibriert bei jedem Start, jeder Pause, jedem Seitenwechsel und am Ende.';
+      'Vibriert bei jedem Wechsel des Trainingsabschnitts, am Ende des Trainings und bei Tempowarnungen, auch bei ausgeschaltetem Bildschirm. Ein Session-Plan vibriert bei jedem Start, jeder Pause, jedem Seitenwechsel und am Ende.';
 
   @override
   String get phoneSurfaceWidgetHeader => 'Heute';
@@ -24083,7 +24083,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dashboardTrainForSomethingBody =>
-      'Wähle ein Rennen oder eine Distanz und erhalte einen Wochenplan mit Paces passend zu deiner Form.';
+      'Wähle ein Rennen oder eine Distanz und erhalte einen Wochenplan mit Tempos passend zu deiner Form.';
 
   @override
   String dashboardRecent5kTitle(String time, String date) {
@@ -24092,7 +24092,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dashboardRecent5kBody =>
-      'Erstelle daraus einen Plan. Bevor die Zeit Paces festlegt, bestätigst du, dass sie deiner aktuellen Form entspricht.';
+      'Erstelle daraus einen Plan. Bevor die Zeit Tempos festlegt, bestätigst du, dass sie deiner aktuellen Form entspricht.';
 
   @override
   String get dashboardRecent5kCta => 'Plan daraus erstellen';
@@ -28480,14 +28480,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String groupRunPaceLabel(String unit) {
-    return 'Pace (pro $unit)';
+    return 'Tempo (pro $unit)';
   }
 
   @override
-  String get groupRunPaceMinutes => 'Pace-Minuten';
+  String get groupRunPaceMinutes => 'Tempo, Minuten';
 
   @override
-  String get groupRunPaceSeconds => 'Pace-Sekunden';
+  String get groupRunPaceSeconds => 'Tempo, Sekunden';
 
   @override
   String get groupRunEffortHint =>
@@ -28568,7 +28568,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get groupRunProblemPace =>
-      'Gib die Pace in ganzen Minuten und Sekunden (0 bis 59) ein oder lass sie leer.';
+      'Gib das Tempo in ganzen Minuten und Sekunden (0 bis 59) ein oder lass es leer.';
 
   @override
   String get groupRunErrorDisabled =>

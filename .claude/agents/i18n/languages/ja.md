@@ -122,12 +122,12 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | coach | コーチ; AI Coach = **AI コーチ** (`nav.coach`) | "AIコーチ" unspaced in 2 / 9 strings |
 | connect / disconnect an outside account that feeds runs in (Strava, Garmin; the Integrations page) | **連携する** / **連携を解除**, reconnect **再連携**, connected **連携済み** — 「Stravaの連携を解除しますか？」「連携済み · 最終同期 {time}」「Strava を再連携」 | settled 2026-12-26 (decisions § 3363), both surfaces: the page is 「連携」 and web already said it throughout; never 「接続を解除」 / 「接続済み」 for these (`cross_platform_terms.test.ts`). 接続 stays for a network, a server, a sensor (「再接続中」), and for an app given access to Threkir (「接続済みのアプリ」) or a Stripe account |
 | auto-pause | — | no catalogue string yet; build from 一時停止 (「ランを一時停止しました」) → 自動一時停止, and flag it as a new term |
-| kudos | **称賛** (`kudosGiveLabel` 「称賛する」, `socialFeed.giveKudos`) | four renderings ship — inconsistency 1 |
+| kudos | **称賛** / **称賛する** ("{name}があなたの…を称賛しました") | settled 2027-01-01 (decisions § 3765), both surfaces and help; `cross_platform_terms.test.ts`; never 応援, クドス, カドス or "Kudos". 応援 stays for encouragement (「ヒントと応援メール」) and for supporting Threkir |
 | workout | ワークアウト; training トレーニング | |
 | `hike` activity type | **トレイルラン** (`activityTypeHike` / `activityType.hike`) | deliberate, not a mistranslation: the stored token is `hike` but the product shows it as "Trail run" in every locale since decisions § 547 / § 1155. Don't flag it or change it to ハイキング |
 | warm-up / cool-down / recovery | ウォームアップ / クールダウン / リカバリー | 回復 once on mobile |
 | save / settings / feed / followers | 保存 / 設定 / フィード / フォロワー | |
-| sign in | サインイン | ログイン in 4 / 21 strings — inconsistency 4 |
+| sign in | **サインイン** / サインアウト (「サインイン方法」「サインイン用パスワード」) | settled 2027-01-01 (decisions § 3765), both surfaces and help; `cross_platform_terms.test.ts`; never ログイン. The cookie banner and the connector consent page still say ログイン: consent wording, which changes only with its own version |
 | device / phone | **デバイス** for *device* (「このデバイス」「他のデバイス」「サインイン中のデバイス」「すべてのデバイスからサインアウト」); **スマートフォン** where the English says *phone* (「このスマートフォンに保存」) | settled 2026-11-12: 31 mobile / 13 web strings and 3 help guides moved off 「端末」. Never 端末, and スマホ is not the short form: "phone" is スマートフォン in full |
 | watch (the device) | **ウォッチ** (「スマートフォンやウォッチ」「ウォッチに送信」「Wear OS ウォッチ」) | settled 2026-11-13; never 時計 for the device. 時計 stays for a *clock* (「レースの時計」「サーバーの時計」「デバイスの時計」) and in 時計回り |
 | browser | **ブラウザ** | settled 2026-11-13; never ブラウザー |
@@ -150,13 +150,10 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 
 ## Known inconsistencies (findings for the user — don't fix them in a batch)
 
-1. **kudos** has four renderings: "Kudos" (mobile `feedKudosUpdateFailed`,
-   `profileNotifKudos`), 「称賛」 (`kudosGiveLabel`, `socialFeed.rescindKudos`),
-   「応援」 (web `login.bullet3`, `runSocial.signInToGiveKudos`), 「クドス」
-   (web `onboarding.step6Hint`).
+1. **kudos**: settled 2027-01-01, see its row.
 2. **TTS register** — see Register.
 3. **finish**: 完走 / 終了 / 完了 / ゴール / フィニッシュ across both surfaces.
-4. **sign in**: サインイン vs ログイン.
+4. **sign in**: settled 2027-01-01, see its row.
 5. **VO₂ max**: 「VO₂max」 (`metric.vo2max.label`) vs 「VO2 Max」
    (`watchMetricVo2Max`).
 6. **split** rendered 「ラップ」 once on web.
