@@ -290,9 +290,6 @@
 	let tagsSaving = $state(false);
 
 	let isOwner = $derived(route !== null && auth.user?.id === route.user_id);
-	/// The runner's own route, read while their sign-in could not be refreshed:
-	/// the line is the visitor's, clipped by their own privacy zones.
-	let ownCopyUnread = $derived(isOwner && route?.viewer_unread === true);
 	const shownClimbM = $derived(
 		reversed ? reverseClimbM(route?.elevation_m, savedLine, isOwner) : (route?.elevation_m ?? null),
 	);
@@ -1000,7 +997,7 @@
 
 {#if loading}
 	<div class="route-detail"><p class="loading">&nbsp;</p></div>
-{:else if loadFailed || ownCopyUnread}
+{:else if loadFailed}
 	<div class="route-detail">
 		<a href={back.href} class="back-link page-back" onclick={back.handle}>
 			<span class="material-symbols">arrow_back</span> {m(ROUTE_BACK_KEY[backPlace])}

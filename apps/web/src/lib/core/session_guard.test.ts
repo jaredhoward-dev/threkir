@@ -84,13 +84,8 @@ test('data.ts reads the failure at every readSession', () => {
 test('a public route opens when the sign-in could not be read, and never passes for the owner’s copy', () => {
 	const data = read('lib/core/data.ts');
 	const fn = data.slice(data.indexOf('export async function fetchRouteById('), data.indexOf('export async function fetchPublicRoute('));
-	assert.match(fn, /const unread = viewerError \? \{ viewer_unread: true \} : \{\};/);
-	assert.equal(fn.split('...unread,').length - 1, 2, 'both clipped answers carry the mark');
-	for (const page of ['routes/routes/[id]/+page.svelte', 'routes/routes/[id]/roadbook/+page.svelte']) {
-		assert.match(read(page), /let ownCopyUnread = \$derived\(isOwner && route\?\.viewer_unread === true\);/, page);
-		assert.match(read(page), /\{:else if loadFailed \|\| ownCopyUnread\}/, page);
-	}
-	assert.match(read('lib/components/RouteHistory.svelte'), /route && !route\.viewer_unread && route\.user_id === auth\.user\?\.id/);
+	const refused = fn.indexOf('if (viewerError) throw dbError(viewerError);');
+	assert.ok(refused > 0 && refused < fn.indexOf('fetchClippedRouteForViewer('), 'a base row read while the viewer is unknown');
 });
 
 test('the auth store does not sign anyone out over a refresh that failed', () => {

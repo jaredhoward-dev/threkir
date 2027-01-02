@@ -74,9 +74,6 @@
 	let fetchingEle = $state(false);
 	let savingTargets = $state(false);
 	let isOwner = $derived(route !== null && auth.user?.id === route.user_id);
-	/// The runner's own route, read while their sign-in could not be refreshed:
-	/// the line is the visitor's, clipped by their own privacy zones.
-	let ownCopyUnread = $derived(isOwner && route?.viewer_unread === true);
 
 	// Sensible starting goal until the user sets one: route distance at a
 	// moderate trail pace. Editable; the URL is the source of truth.
@@ -447,7 +444,7 @@
 <div class="roadbook-page">
 	{#if loading}
 		<p class="muted">{m('roadbook.loading')}</p>
-	{:else if loadFailed || ownCopyUnread}
+	{:else if loadFailed}
 		<p class="muted load-error" role="alert" data-testid="roadbook-load-error">
 			{m('routeDetail.loadFailedBody')}
 			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="roadbook-load-error"] button', '#main-content h1', '[data-testid="roadbook-not-found"]'])}>

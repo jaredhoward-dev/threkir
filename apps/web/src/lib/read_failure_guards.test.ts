@@ -58,7 +58,7 @@ test('/routes/[id] renders a retry for a failed read, not the not-found card', (
 	const source = read('src/routes/routes/[id]/+page.svelte');
 	assert.match(
 		source,
-		/\{:else if loadFailed \|\| ownCopyUnread\}[\s\S]*?\{:else if !route\}/,
+		/\{:else if loadFailed\}[\s\S]*?\{:else if !route\}/,
 		'the failure branch must be tested before the not-found branch',
 	);
 	assert.match(
@@ -433,7 +433,7 @@ test('every fetchRouteMarkers caller decides what a failed read means', () => {
 	assert.match(load![0], /try \{[\s\S]*?await fetchRouteMarkers\(data\.id\)[\s\S]*?\} catch[\s\S]*?loadFailed = true;/);
 	assert.match(
 		roadbook,
-		/\{:else if loadFailed \|\| ownCopyUnread\}[\s\S]*?onclick=\{handsFocus\(load,[\s\S]*?\{:else if !route\}/,
+		/\{:else if loadFailed\}[\s\S]*?onclick=\{handsFocus\(load,[\s\S]*?\{:else if !route\}/,
 		'the roadbook must offer a retry before it can claim anything about the route',
 	);
 	const save = roadbook.match(/async function saveTargets\(\)[\s\S]*?\n\t\}/);
