@@ -69,7 +69,8 @@
 						targetDistanceM: x.target_distance_m,
 						completed: isWorkoutCompleted(x),
 						skipped: isWorkoutSkipped(x),
-						answered: x.missed_ack_at != null
+						answered: x.missed_ack_at != null,
+						lengthened: x.lengthened_from_m != null
 					}))
 				}))
 			});

@@ -172,6 +172,7 @@ void main() {
       'manually_completed', // completion state
       'skipped_at', // completion state
       'missed_ack_at', // the publisher's answer to a missed workout (decisions § 2122)
+      'lengthened_from_m', // one runner's make-up for a missed long run (decisions § 3769)
       'updated_at', // server-maintained
       'updated_by', // server-maintained
       'target_hr_min_bpm', // Art 9, refused on a template (decisions § 2092)

@@ -25,7 +25,6 @@
 		resultAdjustmentLines,
 		returnForEngine,
 		revertOutcome,
-		stretchedLongIds,
 		type AdjustmentLine,
 		type AdjustmentRow,
 		type AdjustmentView
@@ -70,9 +69,6 @@
 		/// would ask about, or may be about to. `checked`: the check for the
 		/// plan as it stands has finished, so `covers` is its answer.
 		oncovers: (covers: boolean, checked: boolean) => void;
-		/// The long runs an adjustment made longer and nobody put back, whenever
-		/// the rows are read: the host's own re-plan stretches none of them again.
-		onstretched?: (workoutIds: string[]) => void;
 		/// The coach who assigned the plan, when one did and it is not the
 		/// runner. While their link is active the server tells them of each
 		/// adjustment and lets them read it, and the card says so.
@@ -89,7 +85,6 @@
 		pauseIfSpent = null,
 		onchanged,
 		oncovers,
-		onstretched,
 		coachId = null
 	}: Props = $props();
 
@@ -132,11 +127,6 @@
 		wouldChange = lines.length > 0 ? { trigger: result.trigger, lines } : null;
 	}
 
-	/// A stretch the runner put back is theirs to ask for again by hand.
-	function tellStretched(rows: AdjustmentRow[]): void {
-		onstretched?.(stretchedLongIds(rows.filter((r) => r.reverted_at == null)));
-	}
-
 	async function check(): Promise<void> {
 		const mine = ++run;
 		checking = true;
@@ -145,7 +135,6 @@
 		try {
 			let rows: AdjustmentRow[] = await listPlanAdjustments(planId);
 			if (mine !== run) return;
-			tellStretched(rows);
 			const back = await returnForEngine({
 				pause,
 				pauseIfSpent,
@@ -163,7 +152,6 @@
 					...back,
 					handledKeys: handledOccurrenceKeys(rows),
 					answeredIds,
-					stretchedIds: stretchedLongIds(rows),
 					structures: structures()
 				});
 			} catch (e) {
@@ -200,7 +188,6 @@
 				}
 			}
 			if (mine !== run) return;
-			tellStretched(rows);
 			view = latestAdjustment(rows, Date.now());
 			if (described) describe(described);
 			else wouldChange = null;

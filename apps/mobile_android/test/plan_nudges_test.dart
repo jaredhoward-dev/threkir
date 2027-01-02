@@ -9,6 +9,7 @@ NudgeInputWorkout _wo(
   bool completed = false,
   bool skipped = false,
   bool answered = false,
+  bool lengthened = false,
 }) =>
     NudgeInputWorkout(
       id: id,
@@ -18,6 +19,7 @@ NudgeInputWorkout _wo(
       completed: completed,
       skipped: skipped,
       answered: answered,
+      lengthened: lengthened,
     );
 
 NudgeInputRun _run(String date, double distanceM) =>
@@ -250,6 +252,16 @@ void main() {
     expect(n.key, 'p:adaptive_under:2');
     expect(n.weeks, 2);
     expect(n.ofWeeks, 3);
+  });
+
+  test('buildReplanWeeks: a long run already made longer once stays marked', () {
+    final weeks = _plan([40000, 40000, 28000], week0Workouts: [
+      _wo('l0', '2026-06-07', 'long', 26000, lengthened: true),
+      _wo('e0', '2026-06-02', 'easy', 8000),
+    ]);
+    final built = buildReplanWeeks(
+        startDate: _start, today: _today, weeks: weeks, runs: const []);
+    expect(built[0].workouts.map((x) => x.lengthened), [true, false]);
   });
 
   test(

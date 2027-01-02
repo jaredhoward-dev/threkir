@@ -23,6 +23,7 @@ MissedPromptWorkout _wo(
       completed: completed,
       skipped: skipped,
       answered: answered,
+      lengthened: false,
     );
 
 MissedPromptWeek _week(
@@ -255,12 +256,20 @@ void main() {
   });
 
   test('a next long run already made longer once asks with no make-up', () {
-    final weeks = [
-      _week(0, 'build', 42000, [_wo('new', '2026-03-08', 'long', 19000)]),
-      _week(1, 'build', 44000, [_wo('next', '2026-03-15', 'long', 18000)]),
-    ];
-    expect(missedWorkoutPrompt(weeks: weeks, today: _today)?.makeUp, isNotNull);
-    final p = missedWorkoutPrompt(weeks: weeks, today: _today, stretchedIds: {'next'});
+    List<MissedPromptWeek> weeks(bool lengthened) => [
+          _week(0, 'build', 42000, [_wo('new', '2026-03-08', 'long', 19000)]),
+          _week(1, 'build', 44000, [
+            MissedPromptWorkout(
+              id: 'next',
+              scheduledDate: '2026-03-15',
+              kind: 'long',
+              targetDistanceM: 18000,
+              lengthened: lengthened,
+            ),
+          ]),
+        ];
+    expect(missedWorkoutPrompt(weeks: weeks(false), today: _today)?.makeUp, isNotNull);
+    final p = missedWorkoutPrompt(weeks: weeks(true), today: _today);
     expect(p?.workoutId, 'new');
     expect(p?.makeUp, isNull);
     expect(p?.makeUpAnswers, isEmpty);

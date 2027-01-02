@@ -47,7 +47,6 @@ class MissedWorkoutPromptCard extends StatefulWidget {
     required List<PlanWeekRow> weeks,
     required List<PlanWorkoutRow> workouts,
     required DateTime now,
-    Set<String> stretchedIds = const {},
   }) {
     try {
       final byWeek = <String, List<PlanWorkoutRow>>{};
@@ -56,7 +55,6 @@ class MissedWorkoutPromptCard extends StatefulWidget {
       }
       return missedWorkoutPrompt(
         today: toIsoDate(now),
-        stretchedIds: stretchedIds,
         weeks: [
           for (final w in weeks)
             MissedPromptWeek(
@@ -73,6 +71,7 @@ class MissedWorkoutPromptCard extends StatefulWidget {
                     completed: isWorkoutCompleted(x),
                     skipped: isWorkoutSkipped(x.skippedAt),
                     answered: x.missedAckAt != null,
+                    lengthened: x.lengthenedFromM != null,
                   ),
               ],
             ),

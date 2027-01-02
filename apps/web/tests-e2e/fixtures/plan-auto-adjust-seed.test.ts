@@ -52,7 +52,8 @@ function seededWeeks(nextLongMetres?: number) {
 						: w.metres,
 				completed: w.done ?? false,
 				skipped: false,
-				answered: false
+				answered: false,
+				lengthened: false
 			}))
 		}))
 	});
@@ -151,7 +152,8 @@ test('the seeded missed intervals land on today with the repeats that fit', () =
 				targetDistanceM: w.metres,
 				completed: w.done ?? false,
 				skipped: false,
-				answered: false
+				answered: false,
+				lengthened: false
 			}))
 		}))
 	});
@@ -193,7 +195,8 @@ test('the seeded week back from a pause is eased as the spec reads it', () => {
 				targetDistanceM: w.metres,
 				completed: w.done ?? false,
 				skipped: false,
-				answered: false
+				answered: false,
+				lengthened: false
 			}))
 		}))
 	});

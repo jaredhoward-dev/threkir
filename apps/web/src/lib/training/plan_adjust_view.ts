@@ -335,18 +335,6 @@ export function handledOccurrenceKeys(rows: readonly AdjustmentRow[]): string[] 
 	return [...new Set(rows.map((r) => r.occurrence_key))];
 }
 
-/// `stretchedIds` of the engine input: every long run one of the plan's
-/// adjustments made longer, reverted or not.
-export function stretchedLongIds(rows: readonly AdjustmentRow[]): string[] {
-	const ids = new Set<string>();
-	for (const r of rows) {
-		for (const { workoutId, before, after } of storedAdjustmentLines(r.changes)) {
-			if (after.kind === 'long' && (after.targetDistanceM ?? 0) > (before.targetDistanceM ?? 0)) ids.add(workoutId);
-		}
-	}
-	return [...ids];
-}
-
 /// `answeredIds` of the engine input: the workouts whose miss the runner
 /// answered through the missed-workout prompt (`missed_ack_at`).
 export function answeredWorkoutIds(

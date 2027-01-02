@@ -402,16 +402,6 @@ bool autoAdjustClearOfBreakOffer({
 Set<String> handledOccurrenceKeys(Iterable<PlanAdjustmentRecord> records) =>
     {for (final r in records) r.occurrenceKey};
 
-/// The engine's `stretchedIds`: every long run one of the plan's adjustments
-/// made longer, reverted or not.
-Set<String> stretchedLongIds(Iterable<PlanAdjustmentRecord> records) => {
-      for (final r in records)
-        for (final l in r.lines)
-          if (l.after.kind == 'long' &&
-              (l.after.targetDistanceM ?? 0) > (l.before.targetDistanceM ?? 0))
-            l.workoutId,
-    };
-
 /// The engine's `answeredIds`: the workouts the runner already answered
 /// through the missed-workout prompt (`plan_workouts.missed_ack_at`).
 Set<String> answeredMissIds(Iterable<PlanWorkoutRow> workouts) => {

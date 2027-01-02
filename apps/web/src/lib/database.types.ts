@@ -4979,6 +4979,7 @@ export type Database = {
           completed_run_id: string | null
           id: string
           kind: Database["public"]["Enums"]["workout_kind"]
+          lengthened_from_m: number | null
           manually_completed: boolean
           missed_ack_at: string | null
           notes: string | null
@@ -5008,6 +5009,7 @@ export type Database = {
           completed_run_id?: string | null
           id?: string
           kind: Database["public"]["Enums"]["workout_kind"]
+          lengthened_from_m?: number | null
           manually_completed?: boolean
           missed_ack_at?: string | null
           notes?: string | null
@@ -5037,6 +5039,7 @@ export type Database = {
           completed_run_id?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["workout_kind"]
+          lengthened_from_m?: number | null
           manually_completed?: boolean
           missed_ack_at?: string | null
           notes?: string | null

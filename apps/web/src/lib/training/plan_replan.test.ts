@@ -628,8 +628,12 @@ test('replanRemaining: a make-up names every miss it answers, and applied with t
 	assert.equal(replanRemaining({ weeks: answered, today: '2026-06-22' }).onTrack, true);
 });
 
-test('replanRemaining: a long run an adjustment already made longer is left alone', () => {
-	const weeks = missedLongs({ isPast: true });
-	assert.equal(replanRemaining({ weeks, today: '2026-06-22', stretchedIds: ['next'] }).onTrack, true);
-	assert.equal(replanRemaining({ weeks, today: '2026-06-22', stretchedIds: ['other'] }).changes.length, 1);
+test('replanRemaining: a long run already made longer once is left alone', () => {
+	const weeks = (lengthened: boolean) =>
+		missedLongs({ isPast: true }).map((w) => ({
+			...w,
+			workouts: w.workouts.map((x) => (x.id === 'next' ? { ...x, lengthened } : x)),
+		}));
+	assert.equal(replanRemaining({ weeks: weeks(true), today: '2026-06-22' }).onTrack, true);
+	assert.equal(replanRemaining({ weeks: weeks(false), today: '2026-06-22' }).changes.length, 1);
 });

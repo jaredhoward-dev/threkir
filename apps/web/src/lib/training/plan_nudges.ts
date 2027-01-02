@@ -119,6 +119,9 @@ export interface NudgeInputWorkout {
 	/// up through the missed-workout prompt (`missed_ack_at`). Off the books
 	/// like a skip, so no re-plan stretches a long run for it a second time.
 	answered: boolean;
+	/// A missed long run already made this one longer
+	/// (`plan_workouts.lengthened_from_m`).
+	lengthened: boolean;
 }
 
 export interface NudgeInputWeek {
@@ -175,6 +178,7 @@ export function buildReplanWeeks(input: {
 				completed: x.completed,
 				skipped: x.skipped || x.answered,
 				isPast: x.scheduledDate < input.today,
+				lengthened: x.lengthened,
 			})),
 		};
 	});

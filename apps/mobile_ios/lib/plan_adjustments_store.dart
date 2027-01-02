@@ -192,8 +192,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
 
   PlanAdjustmentRecord? _shown;
   AutoAdjustResult? _proWould;
-  Set<String> _stretched = const {};
-  Set<String> _standingStretched = const {};
   bool _busy = false;
   bool _syncing = false;
   bool _checkedOnce = false;
@@ -212,14 +210,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
   /// What the engine would change for a runner who is not Pro. Nothing was
   /// written.
   AutoAdjustResult? get proWould => _proWould;
-
-  /// The long runs the plan's adjustments ever made longer, as last read and
-  /// before the engine is asked: no adjustment stretches one again.
-  Set<String> get stretchedIds => _stretched;
-
-  /// Those nobody put back: the runner's own re-plan stretches none of them
-  /// again, and one that was put back is theirs to ask for by hand.
-  Set<String> get standingStretchedIds => _standingStretched;
 
   /// True while "Keep the original week" is in flight.
   bool get busy => _busy;
@@ -297,12 +287,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
     }
   }
 
-  void _readStretched(List<PlanAdjustmentRecord> rows) {
-    _stretched = stretchedLongIds(rows);
-    _standingStretched =
-        stretchedLongIds(rows.where((r) => r.revertedAt == null));
-  }
-
   /// True when the host must read the plan again.
   Future<bool> _sync(
       String planId,
@@ -318,7 +302,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
     }
     final shown = latestPlanAdjustment(rows, now);
     final handled = handledOccurrenceKeys(rows);
-    _readStretched(rows);
     AutoAdjustResult? result;
     try {
       result = propose?.call(handled);
@@ -391,7 +374,6 @@ class PlanAdjustmentsController extends ChangeNotifier {
     if (_disposed) return true;
     try {
       final after = await api.recent(planId, null).timeout(kBackendLoadTimeout);
-      _readStretched(after);
       _set(shown: latestPlanAdjustment(after, now), proWould: null);
     } catch (e) {
       debugPrint('plan adjustments: read after apply failed: $e');

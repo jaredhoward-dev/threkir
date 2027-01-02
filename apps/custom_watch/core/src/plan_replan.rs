@@ -55,6 +55,9 @@ pub struct ReplanWorkout<'a> {
     pub skipped: bool,
     /// `scheduled_date` strictly before today.
     pub is_past: bool,
+    /// A missed long run already made this one longer
+    /// (`plan_workouts.lengthened_from_m`), so nothing makes it longer again.
+    pub lengthened: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -187,7 +190,7 @@ pub fn replan_remaining<'a>(input: &ReplanInput<'a>) -> ReplanResult<'a> {
 
     if let (Some(next_long), true) = (next_long, max_missed_long > 0.0) {
         let planned_next = next_long.target_distance_m.unwrap_or(0.0);
-        if planned_next > 0.0 {
+        if planned_next > 0.0 && !next_long.lengthened {
             let capped =
                 max_missed_long.min(libm::round(planned_next * (1.0 + MAKE_UP_MAX_INCREASE)));
             if capped > planned_next {
@@ -306,6 +309,7 @@ mod tests {
             completed,
             skipped,
             is_past,
+            lengthened: false,
         }
     }
 
@@ -1226,6 +1230,42 @@ mod tests {
                 week(1, "build", 40_000.0, 0.0, false, &w1),
                 week(2, "build", 40_000.0, 0.0, false, &w2),
                 week(3, "build", 40_000.0, 0.0, false, &w3),
+            ];
+            let r = replan_remaining(&ReplanInput {
+                weeks: &weeks,
+                today: "2026-06-22",
+            });
+            assert_eq!(find(&r, "next").map(|c| c.to_metres), want);
+        }
+    }
+
+    #[test]
+    fn a_long_run_already_made_longer_once_is_left_alone() {
+        let missed = [wo(
+            "m1",
+            "2026-06-14",
+            "long",
+            Some(30_000.0),
+            false,
+            false,
+            true,
+        )];
+        for (lengthened, want) in [(false, Some(23_000.0)), (true, None)] {
+            let next = [ReplanWorkout {
+                lengthened,
+                ..wo(
+                    "next",
+                    "2026-06-28",
+                    "long",
+                    Some(20_000.0),
+                    false,
+                    false,
+                    false,
+                )
+            }];
+            let weeks = [
+                week(0, "build", 40_000.0, 0.0, false, &missed),
+                week(1, "build", 40_000.0, 0.0, false, &next),
             ];
             let r = replan_remaining(&ReplanInput {
                 weeks: &weeks,

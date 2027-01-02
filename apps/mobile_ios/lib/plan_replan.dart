@@ -43,6 +43,10 @@ class ReplanWorkout {
   /// scheduledDate strictly before today.
   final bool isPast;
 
+  /// A missed long run already made this one longer
+  /// (`plan_workouts.lengthened_from_m`), so nothing makes it longer again.
+  final bool lengthened;
+
   const ReplanWorkout({
     required this.id,
     required this.scheduledDate,
@@ -51,6 +55,7 @@ class ReplanWorkout {
     required this.completed,
     required this.skipped,
     required this.isPast,
+    this.lengthened = false,
   });
 }
 
@@ -172,10 +177,6 @@ ReplanResult replanRemaining({
 
   /// ISO today (YYYY-MM-DD).
   required String today,
-
-  /// The long runs already stretched for a miss (`stretchedLongIds`). None is
-  /// stretched again.
-  Set<String> stretchedIds = const {},
 }) {
   final sorted = [...weeks]..sort((a, b) => a.weekIndex.compareTo(b.weekIndex));
   final changes = <ReplanChange>[];
@@ -234,9 +235,7 @@ ReplanResult replanRemaining({
       if (missed > maxMissedLong) maxMissedLong = missed;
     }
   }
-  if (nextLong != null &&
-      maxMissedLong > 0 &&
-      !stretchedIds.contains(nextLong.id)) {
+  if (nextLong != null && maxMissedLong > 0 && !nextLong.lengthened) {
     final plannedNext = nextLong.targetDistanceM ?? 0;
     if (plannedNext > 0) {
       final capped =

@@ -280,6 +280,7 @@ mod tests {
             completed: false,
             skipped: false,
             is_past,
+            lengthened: false,
         }
     }
 

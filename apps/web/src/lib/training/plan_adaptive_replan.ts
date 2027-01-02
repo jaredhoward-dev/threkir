@@ -140,8 +140,6 @@ export function adaptiveReplanRemaining(input: {
 	today: string;
 	/// P2 (gated): current fitness/fatigue. Omit for the P1 behaviour.
 	fitness?: AdaptiveFitness | null;
-	/// The long runs already stretched for a miss (`replanRemaining`).
-	stretchedIds?: readonly string[];
 }): AdaptiveReplanResult {
 	const weeks = [...input.weeks].sort((a, b) => a.weekIndex - b.weekIndex);
 
@@ -210,7 +208,6 @@ export function adaptiveReplanRemaining(input: {
 	const { changes } = replanRemaining({
 		weeks,
 		today: input.today,
-		stretchedIds: input.stretchedIds,
 	});
 	return {
 		changes,
