@@ -654,4 +654,16 @@ test('a run already here is offered the whole of a file whose tracks are joined,
 			}
 		}
 	}
+
+	const account = new Account();
+	account.here = [held];
+	Object.assign(account, { attachTrack: async () => 'shared' });
+	const kept = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.gpx', metres: 278 }]),
+			'activities/1.gpx': gpxOf(half(0), half(3)),
+		}),
+		account,
+	);
+	assert.deepEqual([kept.filledMaps, kept.unfitMaps.items.length, kept.sharedMaps.items.length], [0, 0, 1], 'counted, and kept');
 });

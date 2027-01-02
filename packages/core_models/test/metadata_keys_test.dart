@@ -100,6 +100,7 @@ void main() {
         MetadataKeys.steps,
         MetadataKeys.stravaActivityType,
         MetadataKeys.stravaId,
+        MetadataKeys.stravaTrack,
         MetadataKeys.subSport,
         MetadataKeys.title,
         MetadataKeys.trackComplete,

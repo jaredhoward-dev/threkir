@@ -701,6 +701,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas mantêm mapas mais curtos do que os do ficheiro, porque outras pessoas podem ver as corridas. Para ter os mapas completos, torne as corridas visíveis só para si e escolha novamente o ficheiro.',
+      one:
+          '$count corrida mantém um mapa mais curto do que o do ficheiro, porque outras pessoas podem ver a corrida. Para ter o mapa completo, torne a corrida visível só para si e escolha novamente o ficheiro.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4303,6 +4316,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Nome da rota';
+
+  @override
+  String get runDetailMapFileMissing =>
+      'Falta o ficheiro do mapa desta corrida';
 
   @override
   String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
@@ -30986,6 +31003,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas mantêm mapas mais curtos que os do arquivo, porque outras pessoas podem ver as corridas. Para ter os mapas completos, deixe as corridas visíveis só para você e escolha o arquivo de novo.',
+      one:
+          '$count corrida mantém um mapa mais curto que o do arquivo, porque outras pessoas podem ver a corrida. Para ter o mapa completo, deixe a corrida visível só para você e escolha o arquivo de novo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -34587,6 +34617,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailRouteNameLabel => 'Nome da rota';
+
+  @override
+  String get runDetailMapFileMissing => 'Falta o arquivo do mapa desta corrida';
 
   @override
   String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';

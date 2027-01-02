@@ -12819,6 +12819,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      strava_map_completion: { Args: { p_run_id: string }; Returns: string }
       strava_tracks_owed: {
         Args: { p_limit?: number; p_user_id: string }
         Returns: {

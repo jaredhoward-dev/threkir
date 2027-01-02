@@ -94,6 +94,7 @@ class MetadataKeys {
   static const String steps = 'steps';
   static const String stravaActivityType = 'strava_activity_type';
   static const String stravaId = 'strava_id';
+  static const String stravaTrack = 'strava_track';
   static const String subSport = 'sub_sport';
   static const String title = 'title';
   static const String trackComplete = 'track_complete';

@@ -214,6 +214,11 @@ class StravaImportService extends ChangeNotifier {
   ImportFailureLog _unfitMaps = newImportFailureLog();
   ImportFailureLog get unfitMaps => _unfitMaps;
 
+  /// Runs that keep a map shorter than the file's, because other people can see
+  /// them (decisions § 3764).
+  ImportFailureLog _sharedMaps = newImportFailureLog();
+  ImportFailureLog get sharedMaps => _sharedMaps;
+
   /// Runs on the account whose map it can never hold.
   ImportFailureLog _tooLargeMaps = newImportFailureLog();
 
@@ -329,6 +334,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
     _unfitMaps = newImportFailureLog();
+    _sharedMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
     _photosHeld = [];
     _extras = [];
@@ -351,6 +357,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = saved.unreadableMaps;
     _missingMaps = saved.missingMaps;
     _unfitMaps = saved.unfitMaps;
+    _sharedMaps = saved.sharedMaps;
     _tooLargeMaps = saved.tooLargeMaps;
     _photosHeld = saved.photosHeld;
     _extras = saved.extras;
@@ -390,6 +397,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
     _unfitMaps = newImportFailureLog();
+    _sharedMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
     _photosHeld = [];
     _extras = [];
@@ -652,6 +660,9 @@ class StravaImportService extends ChangeNotifier {
             shown++;
           case TrackAttach.unfit:
             _recordMap(_unfitMaps, run, 'the map does not fit the run');
+          case TrackAttach.shared:
+            _recordMap(_sharedMaps, run,
+                'others can see the run, so its short map was kept');
           case TrackAttach.alreadyThere || TrackAttach.noRun:
             break;
         }
@@ -973,6 +984,8 @@ class StravaImportService extends ChangeNotifier {
         'missing_maps_truncated': _missingMaps.truncated,
         'unfit_maps': _failuresJson(_unfitMaps),
         'unfit_maps_truncated': _unfitMaps.truncated,
+        'shared_maps': _failuresJson(_sharedMaps),
+        'shared_maps_truncated': _sharedMaps.truncated,
         'too_large_maps': _failuresJson(_tooLargeMaps),
         'too_large_maps_truncated': _tooLargeMaps.truncated,
         'photos_held': _photosHeld,
@@ -1026,6 +1039,7 @@ class StravaImportService extends ChangeNotifier {
         ImportFailureLog unreadableMaps,
         ImportFailureLog missingMaps,
         ImportFailureLog unfitMaps,
+        ImportFailureLog sharedMaps,
         ImportFailureLog tooLargeMaps,
         List<String> photosHeld,
         List<StravaRunExtras> extras,
@@ -1056,6 +1070,8 @@ class StravaImportService extends ChangeNotifier {
             _failuresFromJson(j['missing_maps'], j['missing_maps_truncated']),
         unfitMaps:
             _failuresFromJson(j['unfit_maps'], j['unfit_maps_truncated']),
+        sharedMaps:
+            _failuresFromJson(j['shared_maps'], j['shared_maps_truncated']),
         tooLargeMaps: _failuresFromJson(
             j['too_large_maps'], j['too_large_maps_truncated']),
         photosHeld: [...(j['photos_held'] as List? ?? const []).cast<String>()],
