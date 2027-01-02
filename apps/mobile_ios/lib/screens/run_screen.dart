@@ -4650,7 +4650,8 @@ class _RunScreenState extends State<RunScreen>
     bool saved = false;
     try {
       final kept = await widget.runStore
-          .saveRecording(run, owner: recordingOwner(partial));
+          .saveRecording(run,
+              owner: recordingOwner(partial), unlessHeld: true);
       if (kept == null) return await _dropForErasedOwner();
       saved = true;
     } catch (e) {

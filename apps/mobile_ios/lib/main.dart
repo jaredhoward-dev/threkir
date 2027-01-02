@@ -472,7 +472,7 @@ void main() async {
   // would push a previous user's crashed run as its own (§67).
   await keepSetAsideRecordings(store);
   try {
-    var partial = await store.loadInProgress();
+    var partial = await loadUnfinishedRecording(store);
     final owner = partial == null ? null : recordingOwner(partial);
     final ownerErased =
         partial == null ? store.erasedRecordingLeft : store.isErased(owner);

@@ -473,12 +473,33 @@ void main() {
       expect(store.setAsideRecordings.map(checkpointOwner), ['b']);
     });
 
+    test('a finished run the app was killed in before clearing is not offered',
+        () async {
+      var store = await open();
+      await store.saveInProgress(run('done', owner: 'a', minutes: 40));
+      await store.saveRecording(run('done', owner: 'a', minutes: 41),
+          owner: 'a');
+
+      store = await open();
+      expect(await loadUnfinishedRecording(store), isNull);
+      expect(await store.loadInProgress(), isNull);
+      expect(store.runs.single.duration, const Duration(minutes: 41));
+    });
+
+    test('a run that went on past its saved copy is still offered', () async {
+      final store = await open();
+      await store.saveRecording(run('live', owner: 'a', minutes: 39),
+          owner: 'a');
+      await store.saveInProgress(run('live', owner: 'a', minutes: 40));
+      expect((await loadUnfinishedRecording(store))?.id, 'live');
+    });
+
     test('is put away before the launch looks for an unfinished run', () {
       final main = File('lib/main.dart').readAsStringSync();
       expect(
           main.indexOf('keepSetAsideRecordings(store)'),
           allOf(greaterThan(0),
-              lessThan(main.indexOf('store.loadInProgress()'))));
+              lessThan(main.indexOf('loadUnfinishedRecording(store)'))));
     });
   });
 

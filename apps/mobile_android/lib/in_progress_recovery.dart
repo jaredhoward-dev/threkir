@@ -173,6 +173,16 @@ Future<void> keepPartialFor(
       owner: owner, unlessHeld: true);
 }
 
+/// The recording the last session did not finish, or null. One whose Stop had
+/// saved it before the app was killed is cleared instead: offered back, Finish
+/// would write the checkpoint over the whole run.
+Future<Run?> loadUnfinishedRecording(LocalRunStore store) async {
+  final partial = await store.loadInProgress();
+  if (partial == null || !store.holdsAllOf(partial)) return partial;
+  await store.clearInProgress();
+  return null;
+}
+
 /// Save each recording a new one moved aside
 /// ([LocalRunStore.setInProgressAside]) as a finished run of whoever started
 /// it, or of [departing] when it names nobody. One that cannot be saved now

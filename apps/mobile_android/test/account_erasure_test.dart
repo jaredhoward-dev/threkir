@@ -1041,7 +1041,7 @@ void main() {
         inExclusiveRange(0, main.indexOf('store.init()')));
     expect(register, isNonNegative);
     expect(resume, greaterThan(register));
-    expect(main.indexOf('store.loadInProgress()'), greaterThan(resume));
+    expect(main.indexOf('loadUnfinishedRecording(store)'), greaterThan(resume));
 
     final background = File('lib/background_sync.dart').readAsStringSync();
     expect(background, contains('if (erasures.any) return true;'));
