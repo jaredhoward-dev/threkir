@@ -485,7 +485,7 @@ test('the policy notice drafts are outside the folder the sync runs, and ready t
 	// An account a switch is already on for must not be told that nothing has
 	// started, and one that agreed to older wording must be told (§ 3757).
 	const { feature_flags: flags } = JSON.parse(fs.readFileSync(paths().config, 'utf8'));
-	const days = Object.values(flags).map((f) => f.new_accounts_from).filter(Boolean).sort();
+	const days = Object.entries(flags).filter(([name]) => name.startsWith('mcp_')).map(([, f]) => f.new_accounts_from).filter(Boolean).sort();
 	const day = start?.[2] ?? '';
 	assert.ok(day >= CONNECTOR_WORDING_LIVE, `${day} leaves out accounts from before the wording was live`);
 	assert.ok(days.length === 0 || day === days[0], `the draft leaves out accounts from ${day}, the first switch is on from ${days[0]}`);

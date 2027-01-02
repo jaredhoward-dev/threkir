@@ -40,6 +40,9 @@ create temporary table cutoff as
 update private.feature_flags set new_accounts_from = null;
 update private.feature_flags set enabled = false, testers = true, new_accounts_from = (select day from cutoff)
  where name = 'mcp_training_write';
+-- An earlier day on a switch the notice is not about changes nothing.
+update private.feature_flags set enabled = false, testers = true, new_accounts_from = (select day - 30 from cutoff)
+ where name = 'saved_place';
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, created_at, instance_id, aud, role)
 select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', now(),
        (c.day::timestamp at time zone 'UTC') + v.after_midnight,
@@ -155,10 +158,10 @@ select throws_ok(
   '22023', null, 'and the day is a real one');
 select throws_like(
   $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day - 1 from cutoff)) $$,
-  '%the first switch on for new accounts is on from%', 'a day before any switch was on would leave out people nobody told');
+  '%the first connector switch on for new accounts is on from%', 'a day before any switch was on would leave out people nobody told');
 select throws_like(
   $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day + 1 from cutoff)) $$,
-  '%the first switch on for new accounts is on from%', 'a later day would mail people a switch is already on for');
+  '%the first connector switch on for new accounts is on from%', 'a later day would mail people a switch is already on for');
 savepoint no_switch;
 update private.feature_flags set new_accounts_from = null;
 select throws_like(

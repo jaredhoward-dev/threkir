@@ -14,7 +14,7 @@
 --
 --   * private.start_policy_notice takes one of the two and refuses to start
 --     with neither or both; a CHECK holds the same for any other writer. The
---     day must be the earliest one a switch is on from for new accounts: an
+--     day must be the earliest one a connector switch (mcp_*) is on from: an
 --     earlier day would leave out people who were never told, for good. The old
 --     two-argument call still resolves, and is refused.
 --   * A trigger keeps the choice, and the start time, as they were once started.
@@ -208,9 +208,9 @@ begin
     if not isfinite(coalesce(p_new_accounts_from, current_date)) then
       raise exception 'policy notice: % needs a real day, not %', p_key, p_new_accounts_from using errcode = '22023';
     end if;
-    select min(f.new_accounts_from) into v_first_day from private.feature_flags f;
+    select min(f.new_accounts_from) into v_first_day from private.feature_flags f where f.name like 'mcp\_%';
     if p_new_accounts_from is distinct from v_first_day and p_new_accounts_from is not null then
-      raise exception 'policy notice: % cannot leave out accounts from %: the first switch on for new accounts is on from %',
+      raise exception 'policy notice: % cannot leave out accounts from %: the first connector switch on for new accounts is on from %',
         p_key, p_new_accounts_from, coalesce(v_first_day::text, 'no day') using errcode = '22023';
     end if;
     if not exists (
