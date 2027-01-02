@@ -331,10 +331,10 @@ export const MUTATIONS = [
   },
   {
     id: 'revenuecat-tier-write-dropped',
-    file: 'revenuecat-webhook/index.ts',
+    file: 'revenuecat-webhook/apply.ts',
     from: 'patch.subscription_tier = newTier;',
     to: 'void newTier;',
-    beacon: { from: METHOD_GATE_405, to: METHOD_GATE_BEACON },
+    beacon: { file: 'revenuecat-webhook/index.ts', from: METHOD_GATE_405, to: METHOD_GATE_BEACON },
     probe: { fn: 'revenuecat-webhook' },
     expect: { status: 418 },
     kills: [
