@@ -2029,17 +2029,28 @@ class LocalRunStore extends ChangeNotifier {
   /// False when it could not be read or removed.
   Future<bool> eraseCheckpointOf(String userId,
       {bool orNobodys = false}) async {
+    var complete = true;
+    try {
+      for (final aside in setAsideRecordings) {
+        try {
+          final startedBy = checkpointOwner(aside);
+          if (startedBy == null ? orNobodys : startedBy == userId) {
+            aside.deleteSync();
+          }
+        } catch (e) {
+          debugPrint('Account erasure: run set aside not removed: $e');
+          complete = false;
+        }
+      }
+    } catch (e) {
+      debugPrint('Account erasure: runs set aside not listed: $e');
+      complete = false;
+    }
     try {
       // An append past its guard still writes the owner.
       await _inFlightSave;
-      for (final aside in setAsideRecordings) {
-        final startedBy = checkpointOwner(aside);
-        if (startedBy == null ? orNobodys : startedBy == userId) {
-          aside.deleteSync();
-        }
-      }
       final file = _inProgressFile;
-      if (!file.existsSync()) return true;
+      if (!file.existsSync()) return complete;
       // Not [loadInProgress]: it moves the cursor a live recording appends by.
       final data = await compute(_readInProgress, file.path);
       final header = data?['header'];
@@ -2047,10 +2058,10 @@ class LocalRunStore extends ChangeNotifier {
       final owner =
           metadata is Map ? metadata[MetadataKeys.createdByUserId] : null;
       final nobodys = owner == null || owner == '';
-      if (nobodys ? !orNobodys : owner != userId) return true;
+      if (nobodys ? !orNobodys : owner != userId) return complete;
       await clearInProgress();
       if (!nobodys) _noteErasedRecording();
-      return !file.existsSync();
+      return complete && !file.existsSync();
     } catch (e) {
       debugPrint('Account erasure: checkpoint not removed: $e');
       return false;

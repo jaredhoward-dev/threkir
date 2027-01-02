@@ -1018,6 +1018,25 @@ void main() {
     expect(runs.setAsideRecordings.map(checkpointOwner), [_other]);
   });
 
+  test('a run set aside that cannot be read does not keep the checkpoint',
+      () async {
+    await runs.saveInProgress(_run('aside', owner: _gone));
+    await runs.setInProgressAside();
+    await runs.saveInProgress(_run('aside-2', owner: _gone));
+    await runs.setInProgressAside();
+    await runs.saveInProgress(_run('live', owner: _gone));
+    final unread = runs.setAsideRecordings.first;
+    Process.runSync('chmod', ['000', unread.path]);
+
+    expect(await runs.eraseCheckpointOf(_gone), isFalse);
+    expect(File('${runsDir().path}/in_progress.json').existsSync(), isFalse);
+    expect(runs.setAsideRecordings.map((f) => f.path), [unread.path]);
+
+    Process.runSync('chmod', ['600', unread.path]);
+    expect(await runs.eraseCheckpointOf(_gone), isTrue);
+    expect(runs.setAsideRecordings, isEmpty);
+  });
+
   test('a checkpoint names its account by its last whole line', () {
     final file = File('${root.path}/checkpoint.json');
     String line(String owner) => jsonEncode({
