@@ -87,9 +87,17 @@ typedef OwnedRunIdentity = ({
 });
 
 /// A run whose stored map an import should look at. [missing]: the file is not
-/// in the account's folder, or is too small to be one. Otherwise the file is
-/// there and the run has no heart rate, which a map that cannot be read hides.
-typedef DoubtfulMap = ({String id, bool missing});
+/// in the account's folder, or is too small to be one. [noHeartRate]: the run
+/// has none, which a map that cannot be read hides. [mayBeShort]: the run came
+/// from an archive, so its map may be the first track alone of a file that
+/// holds several (decisions § 3764). One the server brought over the runner's
+/// Strava link is not: a crop that got half-way would look the same.
+typedef DoubtfulMap = ({
+  String id,
+  bool missing,
+  bool noHeartRate,
+  bool mayBeShort,
+});
 
 /// Typed client for the Supabase REST API.
 ///
@@ -2274,21 +2282,25 @@ class ApiClient {
     };
   }
 
-  /// The caller's runs that name a map and may have lost it, by external id,
-  /// among those whose external id starts with [prefix] (`strava:`).
+  /// The caller's runs that name a map and may have lost it, or have only a
+  /// part of it, by external id, among those whose external id starts with
+  /// [prefix] (`strava:`).
   /// [attachImportedTrack] opens the file and decides. Web's
   /// `fetchStoredMapIds`.
   Future<Map<String, DoubtfulMap>> fetchDoubtfulMaps(String prefix) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     const average = MetadataKeys.avgBpm;
+    const provenance = MetadataKeys.importProvenance;
     final rows = await _walk(
       _runRowsOrder,
       () => _client
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
               '${RunRow.colExternalId}, ${RunRow.colHrSeriesUrl}, '
-              '$average:${RunRow.colMetadata}->$average')
+              '${RunRow.colSource}, '
+              '$average:${RunRow.colMetadata}->$average, '
+              '$provenance:${RunRow.colMetadata}->$provenance')
           .eq(RunRow.colUserId, userId)
           .not(RunRow.colTrackUrl, 'is', null)
           .matchRegex(
@@ -2312,10 +2324,12 @@ class ApiClient {
         if ((
           id: r[RunRow.colId] as String,
           missing: !stored.contains('${r[RunRow.colId]}.json.gz'),
+          noHeartRate: r[average] == null && r[RunRow.colHrSeriesUrl] == null,
+          mayBeShort: _runSource(r[RunRow.colSource]) == RunSource.strava &&
+              r[provenance] == null,
         )
             case final map
-            when map.missing ||
-                r[average] == null && r[RunRow.colHrSeriesUrl] == null)
+            when map.missing || map.noHeartRate || map.mayBeShort)
           r[RunRow.colExternalId] as String: map,
     };
   }
@@ -4006,7 +4020,9 @@ class ApiClient {
   /// [from] and those bests read from it that the run lacks. Nothing else on
   /// the row is written,
   /// and a run that has a map, or is not the caller's, is left alone. A map
-  /// whose file is gone or corrupt is none. A run from Strava is given only a
+  /// whose file is gone or corrupt is none, and one that is only [firstTrack],
+  /// the first of the tracks [from]'s was joined from, is replaced
+  /// (decisions § 3764). A run from Strava is given only a
   /// track that fits it, and is otherwise left alone too, which
   /// [TrackAttach.unfit] says when it has no map ([mapFitsRun],
   /// decisions § 3657); [elapsed] is how long [from] took with its stops, when
@@ -4020,6 +4036,7 @@ class ApiClient {
     required String runId,
     required Run from,
     Duration? elapsed,
+    List<Waypoint>? firstTrack,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
@@ -4041,6 +4058,8 @@ class ApiClient {
           RunRow.colDistanceM,
           '${MetadataKeys.distanceRecordedM}:'
               '${RunRow.colMetadata}->${MetadataKeys.distanceRecordedM}',
+          '${MetadataKeys.importProvenance}:'
+              '${RunRow.colMetadata}->${MetadataKeys.importProvenance}',
           RunRow.colIsPublic,
           RunRow.colFollowersOnly,
           ..._bestColumns,
@@ -4058,28 +4077,38 @@ class ApiClient {
     }
     Future<String> upload({required bool replace}) => _uploadTrack(
         userId: userId, runId: runId, track: source.track, replace: replace);
-    Map<String, dynamic> lackedBests(String path) {
+    Map<String, dynamic> lackedBests(String path, {bool orQuicker = false}) {
       final row =
           runRowFromRun(source, userId: userId, trackUrl: path).toJson();
       return {
         for (final best in _bestColumns)
-          if (held![best] == null)
-            if (row[best] case final seconds?) best: seconds,
+          if (row[best] case final num seconds)
+            if (held![best] == null ||
+                orQuicker && seconds < (held[best] as num))
+              best: seconds,
       };
     }
 
     if (held[RunRow.colTrackUrl] case final String url) {
       if (url != _trackPath(userId, runId)) return TrackAttach.alreadyThere;
+      final mayBeShort = firstTrack != null &&
+          _runSource(held[RunRow.colSource]) == RunSource.strava &&
+          held[MetadataKeys.importProvenance] == null;
+      final listed = mayBeShort ? await _listedTrack(userId, runId) : null;
       final map = await _storedMap(userId, runId, url);
       sameUser();
-      if (map.points != null) return TrackAttach.alreadyThere;
-      if (map.corrupt case final read?) {
+      final short = map.points != null &&
+          listed?.updatedAt != null &&
+          isSameTrack(map.points!, firstTrack!);
+      if (map.points != null && !short) return TrackAttach.alreadyThere;
+      final replaced = short ? listed : map.corrupt;
+      if (replaced case final read?) {
         final now = await _listedTrack(userId, runId);
         if (now?.updatedAt != read.updatedAt) return TrackAttach.alreadyThere;
       }
       sameUser();
       try {
-        await upload(replace: map.corrupt != null);
+        await upload(replace: replaced != null);
       } on StorageException catch (e) {
         if (e.statusCode == '409') return TrackAttach.alreadyThere;
         rethrow;
@@ -4090,7 +4119,9 @@ class ApiClient {
         await _client.storage.from(StorageBuckets.runs).remove([url]);
         return TrackAttach.noRun;
       }
-      final bests = lackedBests(url);
+      // The whole run holds every stretch the first track had, and may have a
+      // quicker one.
+      final bests = lackedBests(url, orQuicker: short);
       if (bests.isNotEmpty) {
         try {
           await _client

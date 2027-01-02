@@ -27,10 +27,11 @@ class RouteParser {
   /// one, as a row of a Strava export does, and the run this app wrote it from
   /// ([exportedRunId]). Some converters write a pause as a new `<trk>`, so
   /// consecutive tracks that carry each other on are one recording
-  /// ([_carriesOn]). Of several recordings, it is the first with a line in it.
+  /// ([_carriesOn]), and `firstTrack` is then the first of them alone. Of
+  /// several recordings, it is the first with a line in it.
   /// Web's `parseActivityFile` has the same rule (decisions § 3656).
-  static ({Route route, String? exportedRunId}) recordingFromGpx(
-      String xmlString) {
+  static ({Route route, String? exportedRunId, List<Waypoint>? firstTrack})
+      recordingFromGpx(String xmlString) {
     final doc = parseXml(xmlString);
     final recordings = <List<_GpxTrack>>[];
     for (final trk in doc.findAllElements('trk', namespace: '*')) {
@@ -49,7 +50,11 @@ class RouteParser {
       }
     }
     if (recordings.isEmpty) {
-      return (route: _firstRouteIn(doc), exportedRunId: _exportedRunIdIn(doc));
+      return (
+        route: _firstRouteIn(doc),
+        exportedRunId: _exportedRunIdIn(doc),
+        firstTrack: null,
+      );
     }
     final onlyTrack = recordings.length == 1 && recordings.single.length == 1;
     final recording = recordings.firstWhere(
@@ -61,6 +66,7 @@ class RouteParser {
           [for (final track in recording) ...track.points]),
       exportedRunId:
           onlyTrack ? _exportedRunIdIn(doc) : recording.first.exportedRunId,
+      firstTrack: recording.length > 1 ? recording.first.points : null,
     );
   }
 

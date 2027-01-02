@@ -39,6 +39,26 @@ bool trackWithinRun(
       distanceMetres + kRunFiguresToleranceMetres;
 }
 
+/// Room for a position written out with fewer decimals, about a centimetre.
+const _sameDegrees = 1e-7;
+
+/// Whether the map [stored] is [part] and nothing else: every point, at its
+/// place and its time. Web's `isSameTrack` in `core/run_track_attach.ts` has
+/// the same rule.
+bool isSameTrack(List<Waypoint> stored, List<Waypoint> part) {
+  if (part.length < 2 || stored.length != part.length) return false;
+  for (var i = 0; i < part.length; i++) {
+    final (s, p) = (stored[i], part[i]);
+    if ((s.lat - p.lat).abs() > _sameDegrees ||
+        (s.lng - p.lng).abs() > _sameDegrees ||
+        s.timestamp?.millisecondsSinceEpoch !=
+            p.timestamp?.millisecondsSinceEpoch) {
+      return false;
+    }
+  }
+  return true;
+}
+
 double _metres(List<Waypoint> track) {
   var sum = 0.0;
   for (var i = 1; i < track.length; i++) {
