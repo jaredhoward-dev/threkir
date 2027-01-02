@@ -5728,8 +5728,9 @@ class AppLocalizationsFr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count efforts d\'autres coureurs sur ses segments seront supprimés.',
-      one: '$count effort d\'autres coureurs sur ses segments sera supprimé.',
+          '$count tentatives d\'autres coureurs sur ses segments seront supprimées.',
+      one:
+          '$count tentative d\'autres coureurs sur ses segments sera supprimée.',
     );
     return '$_temp0';
   }
@@ -9296,7 +9297,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get workoutCompleted => 'Terminé';
+  String get workoutCompleted => 'Terminée';
 
   @override
   String get workoutUnlink => 'Dissocier';
@@ -9323,7 +9324,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de mettre à jour la séance. Réessayez.';
 
   @override
-  String get workoutSkipped => 'Ignoré';
+  String get workoutSkipped => 'Ignorée';
 
   @override
   String get workoutSkip => 'Ignorer cette séance';
@@ -13632,7 +13633,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les segments sont associés par itinéraire — liez cette course à un itinéraire enregistré pour figurer dans ses classements.';
 
   @override
-  String get runSegEffortsEmpty => 'Aucun effort de segment sur cette course.';
+  String get runSegEffortsEmpty =>
+      'Aucune tentative de segment sur cette course.';
 
   @override
   String get runSegEffortsUntimed =>
@@ -13799,15 +13801,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get segmentsPanelLeaderboardEmptyFiltered =>
-      'Aucun effort ne correspond à ce filtre — essayez de l\'élargir.';
+      'Aucune tentative ne correspond à ce filtre — essayez de l\'élargir.';
 
   @override
   String get segmentsPanelLeaderboardEmpty =>
-      'Aucun effort pour l\'instant — soyez le premier à courir ce segment.';
+      'Aucune tentative pour l\'instant — soyez le premier à courir ce segment.';
 
   @override
   String get segmentOldMatchNote =>
-      'Certains efforts plus anciens ont été mesurés à l\'ancienne, en passant près du départ et de l\'arrivée plutôt qu\'en franchissant les lignes. Chacun est remesuré la prochaine fois que son coureur ouvre la course.';
+      'Certaines tentatives plus anciennes ont été mesurées à l\'ancienne, en passant près du départ et de l\'arrivée plutôt qu\'en franchissant les lignes. Chacune est remesurée la prochaine fois que son coureur ouvre la course.';
 
   @override
   String segmentsPanelCrownBanner(String label) {
@@ -17404,7 +17406,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get metricEasyHrDriftLabel => 'Dérive cardiaque en endurance';
 
   @override
-  String get metricMissStreakLabel => 'Manqués d\'affilée';
+  String get metricMissStreakLabel => 'Manquées d\'affilée';
 
   @override
   String get metricMissStreakDefinition =>
@@ -17622,25 +17624,25 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String coachingAthleteDoneCount(int done, int total) {
-    return '$done sur $total faits';
+    return '$done sur $total faites';
   }
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return 'Manqués : $n';
+    return 'Manquées : $n';
   }
 
   @override
-  String get coachingAthleteStatusDone => 'Fait';
+  String get coachingAthleteStatusDone => 'Faite';
 
   @override
-  String get coachingAthleteStatusMissed => 'Manqué';
+  String get coachingAthleteStatusMissed => 'Manquée';
 
   @override
   String get coachingAthleteStatusUpcoming => 'À venir';
 
   @override
-  String get coachingAthleteStatusSkipped => 'Ignoré';
+  String get coachingAthleteStatusSkipped => 'Ignorée';
 
   @override
   String get coachingAthleteRecentRuns => 'Courses récentes';
@@ -23401,13 +23403,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get workoutKindShortRest => 'Rep';
 
   @override
-  String get planDetailAriaCompletedSuffix => ', terminé';
+  String get planDetailAriaCompletedSuffix => ', terminée';
 
   @override
-  String get planDetailAriaSkippedSuffix => ', ignoré';
+  String get planDetailAriaSkippedSuffix => ', ignorée';
 
   @override
-  String get planDetailAriaMissedSuffix => ', manqué';
+  String get planDetailAriaMissedSuffix => ', manquée';
 
   @override
   String get planDetailAriaTodaySuffix => ', aujourd\'hui';
@@ -24149,10 +24151,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get phoneSurfaceWidgetRestDay => 'Jour de repos';
 
   @override
-  String get phoneSurfaceWidgetDone => 'Fait';
+  String get phoneSurfaceWidgetDone => 'Faite';
 
   @override
-  String get phoneSurfaceWidgetSkipped => 'Ignoré';
+  String get phoneSurfaceWidgetSkipped => 'Ignorée';
 
   @override
   String get dashboardTrainForSomething => 'S\'entraîner pour un objectif';
@@ -24386,7 +24388,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String missedPromptTitle(String kind, String day) {
-    return 'Manqué : $kind le $day';
+    return 'Séance manquée : $kind le $day';
   }
 
   @override

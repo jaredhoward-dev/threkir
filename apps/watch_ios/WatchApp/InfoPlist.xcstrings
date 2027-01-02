@@ -41,7 +41,7 @@
     "NSLocationWhenInUseUsageDescription" : {
       "comment" : "Purpose string for the foreground location prompt raised by WorkoutManager's embedded CLLocationManager at the start of a run.",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Threkir benötigt deinen Standort, um deine Route aufzuzeichnen, die Distanz zu berechnen und die Pace anzuzeigen." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Threkir benötigt deinen Standort, um deine Route aufzuzeichnen, die Distanz zu berechnen und das Tempo anzuzeigen." } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Threkir needs your location to track your running route, calculate distance, and provide pace information." } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Threkir necesita tu ubicación para seguir la ruta de tus carreras, calcular la distancia y mostrar el ritmo." } },
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Threkir a besoin de votre position pour suivre le tracé de votre course, calculer la distance et indiquer votre allure." } },
@@ -65,7 +65,7 @@
     "PreciseRunTracking" : {
       "comment" : "Purpose string for the one-run full-accuracy sheet WorkoutManager raises through requestTemporaryFullAccuracyAuthorization when Precise Location is off. The key is the NSLocationTemporaryUsageDescriptionDictionary purpose key, shared with the iPhone app.",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Threkir benötigt für diesen Lauf deinen genauen Standort, damit Distanz, Pace und Karte stimmen." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Threkir benötigt für diesen Lauf deinen genauen Standort, damit Distanz, Tempo und Karte stimmen." } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Threkir needs your precise location for this run so its distance, pace and map are accurate." } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Threkir necesita tu ubicación exacta durante esta carrera para que la distancia, el ritmo y el mapa sean precisos." } },
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Threkir a besoin de votre position exacte pendant cette course pour que la distance, l’allure et la carte soient justes." } },

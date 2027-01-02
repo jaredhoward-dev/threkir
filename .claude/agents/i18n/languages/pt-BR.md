@@ -101,6 +101,7 @@ guards (`l10n_parity_test.dart`, `messages_parity.test.ts`).
 | DNF | DNF; "Não concluiu" (web `checkpoint.statusDnf`) | |
 | route | Rota / Rotas; percurso for a course | |
 | segment | Segmento / Segmentos | |
+| segment effort | **tentativa** / tentativas ("Ainda não há tentativas") | settled 2027-01-01 (decisions § 3765), both surfaces and help; `cross_platform_terms.test.ts`; never "esforço", which is how hard a run felt |
 | club | Clube / Clubes | |
 | event | Evento / Eventos | |
 | RSVP answers | **Eu vou** / Talvez / **Não posso** (`clubEvent.imIn`, `clubEvent.cantMakeIt`, `eventRsvpGoing`, `eventRsvpDeclined`, every help guide) | settled 2026-12-30, phone aligned to web; not "Não posso ir" |
@@ -135,6 +136,7 @@ guards (`l10n_parity_test.dart`, `messages_parity.test.ts`).
 | workout | Treino | |
 | Training (the Settings page: weekly goal, HR zones, fuelling, coach tone) | **Preferências de treino** — tab and page title; a string names the page, never a path to it (decisions § 2496) | settled 2026-11-12; a bare "Treino" read as *workout*. The Training nav destination (`navTraining`) stays "Treino" |
 | skip a workout / skipped | **Ignorar** / **ignorado** (treino) — un-skip **Deixar de ignorar** | settled 2026-10-21; never "pulado" for the status. Skipping a step or setup is **Pular**; "não pule" stays in coaching advice |
+| missed (a planned workout whose day passed) | **Perdido** / **perdidos** ("Perdidos seguidos"), **perdida** (sessão); verb **perder** ("Você perdeu um longão") | settled 2027-01-01 (decisions § 3765), both surfaces and help; `cross_platform_terms.test.ts`; never "não realizado"; the missed gym set stays "Não atingido" |
 | readiness | **Prontidão** — "Prontidão {score}", "da sua prontidão para correr", "reduzem a sua prontidão", "Excluir a carga do ginásio da prontidão para correr" | settled 2026-11-13; never "preparo" (Brazilian colloquial, and a second word for one score) |
 | taper (the plan phase and the act) | **Polimento** — phase "Polimento", "Polimento em torno das provas B/C", "está no polimento", "antes do polimento", "o polimento fica como está", "Em polimento — …" | settled 2026-11-13; never "afinamento", "afunilamento" or "redução de carga" for the taper. "Redução de carga" stays for a *deload* (`planDetail.replanDeload`) |
 | load trend going down (the coach roster's "Tapering": acute load more than 15 % below the 28-day average, `loadTrend` in `coach_load.ts`) | **Diminuindo** (beside « Subindo », « Estável »), as the load card's « Sua carga está diminuindo » | settled 2026-11-13 (#1374 round 3.7); a measured drop, not a planned taper, so never « Polimento » here |

@@ -22,7 +22,7 @@ export const guide: Guide = {
 						"Tap **Start run**.",
 					],
 				},
-				{ type: 'p', text: "You can also start from the Run page: **Choose route** lists your routes and, under **Bookmarked**, other people's routes you have bookmarked." },
+				{ type: 'p', text: "You can also start from the Run page: tap the **No route** button to see your routes and, under **Bookmarked**, other people's routes you have bookmarked. Once you choose a route, the button shows its name." },
 				{ type: 'note', tone: 'tip', text: "Going where there is no signal? Turn on **Save for offline** on the route's page first, and wait until it says the map is saved." },
 			],
 		},

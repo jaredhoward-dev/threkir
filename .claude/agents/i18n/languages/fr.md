@@ -117,6 +117,7 @@ are guards: `l10n_parity_test.dart` and `messages_parity.test.ts`.
 | route | Itinéraire / Itinéraires | dominant; "Parcours" also used (41 / 48 strings), mostly for a race course |
 | track / trace (a recorded run's GPS line, its file, a raw or matched track) vs route line (a planned route's or course's drawn line) | **trace** (fem.) for what a run recorded — « trace GPS », « Afficher la trace GPS brute », « fichiers de trace GPS », « traces publiques » (privacy zones), « Carte avec trace » (run share card) · **tracé** (masc.) for the line of a planned route or course — « tracé de l'itinéraire », « Tracé du parcours © contributeurs d'OpenStreetMap », « un tracé qui quitte le sentier » | settled 2026-11-13 (#1374), both surfaces; 15 mobile strings moved from « tracé » to « trace » the same day. The participle *tracé* (« Parcours tracé par {club} », provenance « Tracé ») is the verb *tracer* and stays |
 | segment | Segment / Segments | |
+| segment effort | **tentative** / tentatives ("Aucune tentative pour l'instant") | settled 2027-01-01 (decisions § 3765), both surfaces and help; `cross_platform_terms.test.ts`; never "effort", which is how hard a run felt |
 | club | Club / Clubs | |
 | event | Événement / Événements | |
 | gym | **Muscu** | `nav.gym`, `gymTitle` |
@@ -139,7 +140,8 @@ are guards: `l10n_parity_test.dart` and `messages_parity.test.ts`.
 | auto-pause | — | no catalogue string yet; build from "pause" ("Course en pause", "Mettre en pause") → "Pause automatique", and flag it as a new term |
 | kudos | kudos ("donner des kudos", "retirer les kudos") | web also "Donner un kudos" / "Retirer le kudos" — use the plural form |
 | workout / session | Séance; training = entraînement | |
-| skip a workout / skipped | **Ignorer** / **ignorée** (séance) — un-skip **Ne plus ignorer** | settled 2026-10-21; never "sautée" for the status, never "l'ignorance". Skipping a step or setup is a different action: **Passer**. "Ne sautez pas" stays in coaching advice |
+| skip a workout / skipped | **Ignorer** / **ignorée** (séance), the status label on its own included ("Ignorée") — un-skip **Ne plus ignorer** | settled 2026-10-21; never "sautée" for the status, never "l'ignorance". Skipping a step or setup is a different action: **Passer**. "Ne sautez pas" stays in coaching advice |
+| a workout's status (done, missed, skipped) | **Terminée** / **Faite**, **Manquée**, **Ignorée**; counts "Manquées : {n}", "Manquées d'affilée"; the missed-workout card "Séance manquée : {kind} le {day}" | settled 2027-01-01 (decisions § 3765), both surfaces and help; `cross_platform_terms.test.ts`; agrees with *séance*, never the masculine |
 | warm-up / cool-down / recovery | Échauffement / **Retour au calme** / Récupération | cool-down is also "Récupération" in places, colliding with recovery — inconsistency 7 |
 | save / settings / feed / followers | Enregistrer / **Réglages** (both surfaces) / Fil / Abonnés | settings settled 2026-11-13: « Réglages » for the app's settings on web and mobile, help guides included; « paramètres » stays for a browser's or another app's settings and for parameters (« paramètres du plan ») |
 | arm / armed (race control) | **Armer** (vous: "Armez la course"), state **armé(e)** — "Armer la course", "Course armée", "Armer plus tôt", "Armer quand même" | settled 2026-11-10; never the tu-form "Arme" |

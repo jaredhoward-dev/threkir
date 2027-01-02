@@ -5715,8 +5715,8 @@ class AppLocalizationsEs extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Se eliminarán $count esfuerzos de otros corredores en sus segmentos.',
-      one: 'Se eliminará $count esfuerzo de otros corredores en sus segmentos.',
+          'Se eliminarán $count intentos de otros corredores en sus segmentos.',
+      one: 'Se eliminará $count intento de otros corredores en sus segmentos.',
     );
     return '$_temp0';
   }
@@ -23325,7 +23325,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planDetailAriaSkippedSuffix => ', omitido';
 
   @override
-  String get planDetailAriaMissedSuffix => ', no realizado';
+  String get planDetailAriaMissedSuffix => ', perdido';
 
   @override
   String get planDetailAriaTodaySuffix => ', hoy';
@@ -24302,7 +24302,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String missedPromptTitle(String kind, String day) {
-    return 'Te saltaste: $kind el $day';
+    return 'Perdido: $kind el $day';
   }
 
   @override
