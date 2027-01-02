@@ -5869,6 +5869,7 @@ export const messages = {
 	"workoutTarget.hrAtLeast": "{min} bpm 以上",
 	"workoutEditor.structure": "構成",
 	"workoutEditor.clearsSteps": "ステップが合わなくなったため、保存するとこのワークアウトのステップは消去されます。",
+	"workoutEditor.cutsSteps": "保存すると、新しい距離に合わせて、レペティションの回数が減るか、速く走る部分が短くなります。あとで距離を増やしても、減った分は元に戻りません。",
 	"workoutEditor.structureHint": "セッションはウォームアップ、本体、クールダウンで構成されます。ペース目標を持つのは本体だけで、ウォームアップとクールダウンは楽に走る距離です。",
 	"workoutEditor.warmup": "ウォームアップ",
 	"workoutEditor.bodyOfWorkout": "ワークアウト本編",

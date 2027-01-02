@@ -313,6 +313,18 @@ function resizedPart<T extends { distance_m?: number; duration_s?: number }>(par
 	return next;
 }
 
+// The pace of a steady part that is the run's faster extra, or null when the
+// part is easy running: no pace, one no faster than the run's own, or a part
+// that alone covers the run's known distance and so is the run.
+function finishPace(s: WorkoutStructure, fullM: number | null, paceSecPerKm: number | null): number | null {
+	const { warmup, repeats, steady, cooldown } = s;
+	const pace = steady?.pace_sec_per_km;
+	if (pace == null || (paceSecPerKm != null && pace >= paceSecPerKm)) return null;
+	const full = hundredths(fullM ?? 0);
+	const alone = warmup == null && repeats == null && cooldown == null;
+	return alone && full > 0 && hundredths(steady?.distance_m) >= full ? null : pace;
+}
+
 /// The steps of an easy, long or recovery run of `fullM` metres once it is
 /// `newM` metres, or null when it is run with no steps. The extra (repeats, or
 /// a steady part faster than the run's own `paceSecPerKm`) is kept and the
@@ -322,7 +334,8 @@ function resizedPart<T extends { distance_m?: number; duration_s?: number }>(par
 /// being the longest. The extra may fill a fifth of the new distance, or the
 /// share it had if that was more; past that it loses whole repeats, steady
 /// distance by 100 m or steady time by the minute, and goes when fewer than
-/// two repeats, or nothing, would be left. Steps with a timed easy part, or
+/// two repeats, or nothing, would be left. Steps that measure more than the run
+/// count as its distance, so what is left never does. Steps with a timed easy part, or
 /// with no easy running, can't be resized. The database decides with the same
 /// rule (`private.resized_easy_run`).
 export function resizedEasyRun(
@@ -352,14 +365,8 @@ export function resizedEasyRun(
 	}
 	const reps = repeats != null ? repeats.count * unit : 0;
 
-	const pace = steady?.pace_sec_per_km;
-	const wholeRun =
-		steady?.distance_m != null &&
-		warmup == null &&
-		repeats == null &&
-		cooldown == null &&
-		hundredths(steady.distance_m) >= hundredths(fullM ?? 0);
-	const fast = steady != null && pace != null && !wholeRun && !(paceSecPerKm != null && pace >= paceSecPerKm);
+	const pace = finishPace(s, fullM, paceSecPerKm);
+	const fast = steady != null && pace != null;
 	let finish = 0;
 	if (fast) {
 		if (steady.distance_m == null) timed = true;
@@ -372,8 +379,8 @@ export function resizedEasyRun(
 	const extra = reps + finish;
 	const said = easy[0] + easy[1] + easy[2];
 	if (fullM == null && timed) return null;
-	const full = timed ? hundredths(fullM ?? 0) : Math.max(hundredths(fullM ?? 0), said + extra);
-	if (!(full > 0) || Math.max(full, size, said, extra) > RESIZE_MAX_M * 100) return null;
+	const full = Math.max(hundredths(fullM ?? 0), said + extra);
+	if (Math.max(full, size) > RESIZE_MAX_M * 100) return null;
 	easy.push(Math.max(full - said - extra, 0));
 	const easyTotal = said + easy[3];
 	if (easyTotal === 0) return null;
@@ -417,4 +424,17 @@ export function resizedEasyRun(
 	}
 	if (cooldown != null) next.cooldown = resizedPart(cooldown, others[2]);
 	return next;
+}
+
+/// Whether a target edit leaves an easy, long or recovery run with less of its
+/// extra: fewer repeats, or a shorter faster part. Steps it clears are not a
+/// cut; the form says that on its own.
+export function targetEditCutsExtra(structure: unknown, from: TargetEdit, to: TargetEdit): boolean {
+	const was = readWorkoutStructure(structure);
+	const now = structureAfterTargetEdit(structure, from, to);
+	if (was == null || now == null || kindTakesSteps(from.kind)) return false;
+	if ((now.repeats?.count ?? 0) < (was.repeats?.count ?? 0)) return true;
+	if (finishPace(was, from.distanceM, from.paceSecPerKm ?? null) == null) return false;
+	const length = (s: WorkoutStructure) => s.steady?.distance_m ?? s.steady?.duration_s ?? 0;
+	return length(now) < length(was);
 }

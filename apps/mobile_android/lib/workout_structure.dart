@@ -364,6 +364,21 @@ Map<String, dynamic> _resizedPart(Map<String, dynamic> part, int size) =>
         ? part
         : ({...part, 'distance_m': size / 100}..remove('duration_s'));
 
+// The pace of a steady part that is the run's faster extra, or null when the
+// part is easy running: no pace, one no faster than the run's own, or a part
+// that alone covers the run's known distance and so is the run.
+num? _finishPace(WorkoutStructure s, double? fullM, int? paceSecPerKm) {
+  final pace = s.steady?['pace_sec_per_km'] as num?;
+  if (pace == null || (paceSecPerKm != null && pace >= paceSecPerKm)) {
+    return null;
+  }
+  final full = _hundredths(fullM);
+  final alone = s.warmup == null && s.repeats == null && s.cooldown == null;
+  return alone && full > 0 && _hundredths(s.steady?['distance_m']) >= full
+      ? null
+      : pace;
+}
+
 /// The steps of an easy, long or recovery run of [fullM] metres once it is
 /// [newM] metres, or null when it is run with no steps. The extra (repeats, or
 /// a steady part faster than the run's own [paceSecPerKm]) is kept and the
@@ -373,7 +388,8 @@ Map<String, dynamic> _resizedPart(Map<String, dynamic> part, int size) =>
 /// being the longest. The extra may fill a fifth of the new distance, or the
 /// share it had if that was more; past that it loses whole repeats, steady
 /// distance by 100 m or steady time by the minute, and goes when fewer than
-/// two repeats, or nothing, would be left. Steps with a timed easy part, or
+/// two repeats, or nothing, would be left. Steps that measure more than the run
+/// count as its distance, so what is left never does. Steps with a timed easy part, or
 /// with no easy running, can't be resized. The database decides with the same
 /// rule (`private.resized_easy_run`).
 WorkoutStructure? resizedEasyRun(
@@ -406,17 +422,7 @@ WorkoutStructure? resizedEasyRun(
             : _hundredths(repeats['recovery_distance_m']));
   }
 
-  final pace = steady?['pace_sec_per_km'] as num?;
-  final wholeRun = steady?['distance_m'] != null &&
-      warmup == null &&
-      repeats == null &&
-      cooldown == null &&
-      _hundredths(steady!['distance_m']) >= _hundredths(fullM);
-  final finishPace = pace != null &&
-          !wholeRun &&
-          !(paceSecPerKm != null && pace >= paceSecPerKm)
-      ? pace
-      : null;
+  final finishPace = _finishPace(s, fullM, paceSecPerKm);
   var finish = 0;
   if (finishPace != null) {
     if (steady!['distance_m'] == null) timed = true;
@@ -431,12 +437,8 @@ WorkoutStructure? resizedEasyRun(
   final extra = count * unit + finish;
   final said = easy[0] + easy[1] + easy[2];
   if (fullM == null && timed) return null;
-  final full =
-      timed ? _hundredths(fullM) : math.max(_hundredths(fullM), said + extra);
-  if (full <= 0 ||
-      [full, size, said, extra].reduce(math.max) > resizeMaxM * 100) {
-    return null;
-  }
+  final full = math.max(_hundredths(fullM), said + extra);
+  if (math.max(full, size) > resizeMaxM * 100) return null;
   easy.add(math.max(full - said - extra, 0));
   final easyTotal = said + easy[3];
   if (easyTotal == 0) return null;
@@ -490,4 +492,23 @@ WorkoutStructure? resizedEasyRun(
                     : {...steady, 'duration_s': finishSeconds},
     cooldown: cooldown == null ? null : _resizedPart(cooldown, parts[2]),
   );
+}
+
+/// Whether a target edit leaves an easy, long or recovery run with less of its
+/// extra: fewer repeats, or a shorter faster part. Steps it clears are not a
+/// cut; the form says that on its own.
+bool targetEditCutsExtra(
+  Object? structure, {
+  required TargetEdit from,
+  required TargetEdit to,
+}) {
+  final was = readWorkoutStructure(structure);
+  final now = structureAfterTargetEdit(structure, from: from, to: to);
+  if (was == null || now == null || kindTakesSteps(from.kind)) return false;
+  num count(WorkoutStructure s) => (s.repeats?['count'] as num?) ?? 0;
+  if (count(now) < count(was)) return true;
+  if (_finishPace(was, from.distanceM, from.paceSecPerKm) == null) return false;
+  num length(WorkoutStructure s) =>
+      (s.steady?['distance_m'] ?? s.steady?['duration_s'] ?? 0) as num;
+  return length(now) < length(was);
 }

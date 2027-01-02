@@ -23266,6 +23266,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Beim Speichern werden die Schritte des Workouts gelöscht, weil sie nicht mehr passen.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'Beim Speichern werden Wiederholungen gestrichen oder der schnelle Teil gekürzt, damit das Workout zur neuen Distanz passt. Wenn du die Distanz wieder erhöhst, kommt das Gekürzte nicht zurück.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent % deines Maximums';
   }

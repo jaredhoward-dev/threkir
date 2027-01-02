@@ -5873,6 +5873,7 @@ export const messages = {
 	"workoutTarget.hrAtLeast": "Pelo menos {min} bpm",
 	"workoutEditor.structure": "Estrutura",
 	"workoutEditor.clearsSteps": "Ao salvar, as etapas do treino são apagadas, porque não correspondem mais.",
+	"workoutEditor.cutsSteps": "Ao salvar, o treino fica com menos repetições ou com a parte rápida mais curta, para se ajustar à nova distância. Aumentar a distância de novo não traz de volta o que foi cortado.",
 	"workoutEditor.structureHint": "A sessão é montada como aquecimento, parte principal e volta à calma. Só a parte principal carrega alvo de ritmo; aquecimento e volta à calma são distância corrida leve.",
 	"workoutEditor.warmup": "Aquecimento",
 	"workoutEditor.bodyOfWorkout": "Parte principal do treino",

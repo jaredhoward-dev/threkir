@@ -8,7 +8,8 @@ import type { WorkoutStructure } from './training.ts';
 import {
 	kindTakesSteps,
 	readWorkoutStructure,
-	structureAfterTargetEdit
+	structureAfterTargetEdit,
+	targetEditCutsExtra
 } from './workout_structure.ts';
 
 export type StepMeasure = 'distance' | 'time';
@@ -216,4 +217,18 @@ export function structureToSave(args: {
 /// Whether a save would clear steps the row has: the notice both editors show.
 export function saveClearsSteps(args: Parameters<typeof structureToSave>[0]): boolean {
 	return readWorkoutStructure(args.stored) != null && structureToSave(args) == null;
+}
+
+/// Whether a save would leave steps the runner didn't touch with fewer repeats
+/// or a shorter faster part, to fit a new distance: the editor's other notice.
+export function saveCutsSteps(args: Parameters<typeof structureToSave>[0]): boolean {
+	return (
+		same(args.form, args.initial) &&
+		structureToSave(args) != null &&
+		targetEditCutsExtra(
+			args.stored,
+			{ kind: args.storedKind, ...args.from },
+			{ kind: args.kind, ...args.to }
+		)
+	);
 }

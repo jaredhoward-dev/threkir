@@ -82,7 +82,8 @@ begin
   v_fast := v_pace is not null
     and not coalesce(v_pace >= p_pace, false)
     and not coalesce(
-      num_nonnulls(v_warmup, v_repeats, v_cooldown) = 0
+      v_target > 0
+      and num_nonnulls(v_warmup, v_repeats, v_cooldown) = 0
       and round((v_steady->>'distance_m')::numeric * 100) >= v_target, false);
   if v_fast then
     if v_steady->>'distance_m' is null then
@@ -105,8 +106,8 @@ begin
   if p_full_m is null and v_timed then
     return null;
   end if;
-  v_full := case when v_timed then v_target else greatest(v_target, v_said + v_extra) end;
-  if v_full <= 0 or greatest(v_full, v_size, v_said, v_extra) > 50000000 then
+  v_full := greatest(v_target, v_said + v_extra);
+  if greatest(v_full, v_size) > 50000000 then
     return null;
   end if;
   v_easy[4] := greatest(v_full - v_said - v_extra, 0);

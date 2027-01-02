@@ -35511,6 +35511,12 @@ abstract class AppLocalizations {
   /// **'Saving this clears the workout\'s steps, because they no longer match.'**
   String get workoutEditClearsSteps;
 
+  /// Under the distance field of the workout edit form, when the new distance leaves an easy, long or recovery run with fewer repeats or a shorter faster part
+  ///
+  /// In en, this message translates to:
+  /// **'Saving this gives the workout fewer repeats or a shorter fast part, to fit the new distance. Raising the distance again won\'t bring back what was cut.'**
+  String get workoutEditCutsSteps;
+
   /// A planned set's load as a share of the runner's one-rep max, after the reps: 5 × 75% of your max
   ///
   /// In en, this message translates to:

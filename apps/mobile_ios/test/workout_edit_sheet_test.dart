@@ -823,6 +823,30 @@ void main() {
       expect(training.lastUpdate!.steps, (value: null));
     });
 
+    testWidgets('a shorter long run says its finish is cut, and a longer one is quiet',
+        (tester) async {
+      final cut = find.byKey(const Key('workoutEditCutsSteps'));
+      const finish = {
+        'warmup': {'distance_m': 15000, 'pace': 'easy'},
+        'steady': {'distance_m': 5000, 'pace_sec_per_km': 240},
+      };
+      final training = _FakeTraining();
+      final workout = _workout(kind: 'long', structure: finish);
+      await _pumpSheet(tester, workout, training);
+      expect(cut, findsNothing);
+      final field = find.byKey(const Key('workoutEditDistance'));
+      await tester.enterText(field, '30');
+      await tester.pump();
+      expect(cut, findsNothing);
+      await tester.enterText(field, '5');
+      await tester.pump();
+      expect(cut, findsOneWidget);
+      expect(notice, findsNothing);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps!.value!.steady!['distance_m'],
+          lessThan(5000));
+    });
+
     testWidgets('a note edit on an easy run keeps its strides and says nothing',
         (tester) async {
       final training = _FakeTraining();

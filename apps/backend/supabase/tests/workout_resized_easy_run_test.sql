@@ -6,7 +6,7 @@
 -- every case the answer the web and phone engines give.
 
 begin;
-select plan(43);
+select plan(46);
 
 create temp table wer_cases (
   name text, steps jsonb, full_m numeric, new_m numeric, pace integer, want_steps jsonb);
@@ -25,7 +25,7 @@ insert into wer_cases values
   ('unsaid easy running takes the change before a short warm-up', '{"warmup":{"distance_m":1000,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"}}', 8000, 6800, 360, '{"warmup":{"distance_m":1000,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"}}'),
   ('timed strides are sized by time', '{"steady":{"distance_m":6000},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}', 8000, 7600, 360, '{"steady":{"distance_m":5600},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}'),
   ('and lose repeats past a fifth', '{"steady":{"distance_m":6000},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}', 8000, 6800, 360, '{"steady":{"distance_m":5050},"repeats":{"count":5,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}'),
-  ('timed strides on top of the distance stay on top of it', '{"steady":{"distance_m":8000},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}', 8000, 7600, 360, '{"steady":{"distance_m":7600},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}'),
+  ('timed strides on top of the distance are counted in it', '{"steady":{"distance_m":8000},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}', 8000, 7600, 360, '{"steady":{"distance_m":6100},"repeats":{"count":6,"duration_s":20,"recovery_duration_s":60,"recovery_pace":"easy"}}'),
   ('timed strides use their own pace', '{"warmup":{"distance_m":7000,"pace":"easy"},"repeats":{"count":4,"duration_s":30,"pace_sec_per_km":200,"recovery_distance_m":100,"recovery_pace":"walk"}}', 8000, 5000, 360, '{"warmup":{"distance_m":4000,"pace":"easy"},"repeats":{"count":4,"duration_s":30,"pace_sec_per_km":200,"recovery_distance_m":100,"recovery_pace":"walk"}}'),
   ('a timed finish loses whole minutes', '{"warmup":{"distance_m":12000,"pace":"easy"},"steady":{"duration_s":1200,"pace_sec_per_km":300}}', 16000, 13600, 330, '{"warmup":{"distance_m":10200,"pace":"easy"},"steady":{"duration_s":1020,"pace_sec_per_km":300}}'),
   ('a timed warm-up can''t be resized', '{"warmup":{"duration_s":600,"pace":"easy"},"steady":{"distance_m":3000,"pace_sec_per_km":290}}', 20000, 17000, 330, null),
@@ -51,6 +51,9 @@ insert into wer_cases values
   ('broken steps can''t be resized', '{"reps":6}', 8000, 6800, 360, null),
   ('a run with no steps has none', null, 8000, 6800, 360, null),
   ('a run of no distance holds none', '{"warmup":{"distance_m":6300,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"},"cooldown":{"distance_m":500,"pace":"easy"}}', 8000, 0, 360, null),
+  ('timed repeats past the target are counted in it', '{"warmup":{"distance_m":3000,"pace":"easy"},"repeats":{"count":8,"duration_s":180,"recovery_duration_s":90,"recovery_pace":"jog"},"cooldown":{"distance_m":2000,"pace":"easy"}}', 10000, 5000, 360, '{"warmup":{"distance_m":1200,"pace":"easy"},"repeats":{"count":3,"duration_s":180,"recovery_duration_s":90,"recovery_pace":"jog"},"cooldown":{"distance_m":800,"pace":"easy"}}'),
+  ('one faster step of a run with no distance is not the run', '{"steady":{"distance_m":5000,"pace_sec_per_km":300}}', null, 20000, 360, null),
+  ('one step at the run''s own pace is, distance or none', '{"steady":{"distance_m":5000,"pace_sec_per_km":360}}', null, 20000, 360, '{"steady":{"distance_m":20000,"pace_sec_per_km":360}}'),
   ('past 500 km nothing is resized', '{"warmup":{"distance_m":6300,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"},"cooldown":{"distance_m":500,"pace":"easy"}}', 8000, 500001, 360, null),
   ('a recovery of 0 m with a time is sized by its time', '{"warmup":{"distance_m":6000,"pace":"easy"},"repeats":{"count":4,"distance_m":200,"recovery_distance_m":0,"recovery_duration_s":60,"recovery_pace":"walk"}}', 8000, 6800, 360, '{"warmup":{"distance_m":5166.67,"pace":"easy"},"repeats":{"count":3,"distance_m":200,"recovery_distance_m":0,"recovery_duration_s":60,"recovery_pace":"walk"}}');
 

@@ -5874,6 +5874,7 @@ export const messages = {
 	"workoutTarget.hrAtLeast": "Al menos {min} ppm",
 	"workoutEditor.structure": "Estructura",
 	"workoutEditor.clearsSteps": "Al guardar se borran los pasos del entrenamiento, porque ya no coinciden.",
+	"workoutEditor.cutsSteps": "Al guardar se quitan repeticiones o se acorta la parte rápida del entrenamiento, para ajustarlo a la nueva distancia. Si vuelves a aumentar la distancia, lo que se quitó no se recupera.",
 	"workoutEditor.structureHint": "La sesión se compone de calentamiento, parte principal y vuelta a la calma. Solo la parte principal lleva objetivo de ritmo; el calentamiento y la vuelta a la calma son distancia suave.",
 	"workoutEditor.warmup": "Calentamiento",
 	"workoutEditor.bodyOfWorkout": "Cuerpo del entrenamiento",

@@ -6183,6 +6183,7 @@
   "workoutOpenLength": "sem tamanho definido",
   "workoutWatchShortened": "Seu relógio mostra as primeiras {shown} de {total, plural, one{{total} etapa} other{{total} etapas}}. Seu celular executa todas.",
   "workoutEditClearsSteps": "Ao salvar, as etapas do treino são apagadas, porque não correspondem mais.",
+  "workoutEditCutsSteps": "Ao salvar, o treino fica com menos repetições ou com a parte rápida mais curta, para se ajustar à nova distância. Aumentar a distância de novo não traz de volta o que foi cortado.",
   "gymPercentOfMax": "{percent}% do seu máximo",
   "workoutTimelineLabel": "Linha do tempo dos segmentos do treino",
   "workoutFreeFormTitle": "Corrida livre",
