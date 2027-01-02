@@ -1,5 +1,6 @@
 import Flutter
 import Foundation
+import UIKit
 import WatchConnectivity
 
 /// One thing the watch sent that Dart has still to take.
@@ -67,6 +68,7 @@ struct WatchInbox {
     static let maxRaceResults = 20
     static let maxSetAside = 20
     static let setAsideKeptFor: TimeInterval = 30 * 24 * 60 * 60
+    static let strayAge: TimeInterval = 24 * 60 * 60
 
     let directory: URL
 
@@ -224,6 +226,16 @@ struct WatchInbox {
             at: folder,
             includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey]
         ).filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true }
+    }
+
+    /// Set aside what is no entry, such as what a kill leaves of a write. Only
+    /// once it is `strayAge` old, so never a file being written.
+    func setAsideStrays(now: Date = Date()) {
+        for url in (try? Self.contents(of: directory)) ?? []
+        where Self.kind(of: url.lastPathComponent) == nil
+            && now.timeIntervalSince(Self.modified(url)) > Self.strayAge {
+            setAside(fileAt: url)
+        }
     }
 
     func sweepSetAside(now: Date = Date()) {
@@ -389,8 +401,19 @@ struct WatchInbox {
 
     var held: [WatchDelivery] { state.sync { _held } }
 
+    /// At launch and each time the app comes to the foreground.
+    func tidyInbox(now: Date = Date()) {
+        state.sync {
+            inbox.setAsideStrays(now: now)
+            inbox.sweepSetAside(now: now)
+        }
+    }
+
     func activate() {
-        inbox.sweepSetAside()
+        tidyInbox()
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil
+        ) { [weak self] _ in self?.tidyInbox() }
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()

@@ -637,6 +637,32 @@ final class WatchIngestBridgeTests: XCTestCase {
         XCTAssertTrue(setAsideNames(inbox).isEmpty)
     }
 
+    func testWhatAKilledWriteLeftIsSetAsideADayLaterAndThenSwept() throws {
+        let inbox = temporaryInbox()
+        let bridge = WatchIngestBridge()
+        bridge.inbox = inbox
+        let name = try store(watchRun("a"), in: inbox, age: 3 * WatchInbox.strayAge)
+        let strays = [".dat.nosync1": 2 * WatchInbox.strayAge, ".dat.nosync2": 60]
+        for (stray, age) in strays {
+            let url = inbox.directory.appendingPathComponent(stray)
+            try Data("x".utf8).write(to: url)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: url.path
+            )
+        }
+        bridge.tidyInbox()
+        XCTAssertEqual(inbox.entries(), [name], "a waiting run is never a stray")
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+        XCTAssertTrue(setAsideNames(inbox)[0].hasSuffix(".dat.nosync1"))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: inbox.directory.appendingPathComponent(".dat.nosync2").path
+        ), "it may still be being written")
+
+        bridge.tidyInbox(now: Date(timeIntervalSinceNow: WatchInbox.setAsideKeptFor + 60))
+        XCTAssertEqual(inbox.entries(), [name])
+        XCTAssertFalse(setAsideNames(inbox).contains { $0.hasSuffix(".dat.nosync1") })
+    }
+
     // MARK: - Hand-over to Dart
 
     /// Stands in for the real dispatch, which needs an engine to answer.
