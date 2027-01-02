@@ -226,10 +226,17 @@ class GymComposeDraftStore {
   Future<GymComposeDraft?> read() async {
     await init();
     if (_dir == null) return null;
+    final List<int> bytes;
     try {
       final f = _file;
       if (!f.existsSync()) return null;
-      final json = jsonDecode(await f.readAsString());
+      bytes = await f.readAsBytes();
+    } catch (e) {
+      debugPrint('gym_compose_draft: read failed: $e');
+      return null;
+    }
+    try {
+      final json = jsonDecode(utf8.decode(bytes));
       if (json is! Map) {
         await clear();
         return null;

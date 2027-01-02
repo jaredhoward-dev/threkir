@@ -76,6 +76,25 @@ void main() {
     expect(File('${dir.path}/draft.json').existsSync(), isFalse);
   });
 
+  test('a draft that cannot be read right now is kept for the next read',
+      () async {
+    await store.write(_draft());
+    final file = File('${dir.path}/draft.json');
+    Process.runSync('chmod', ['000', file.path]);
+    expect(await store.read(), isNull);
+    expect(file.existsSync(), isTrue);
+
+    Process.runSync('chmod', ['600', file.path]);
+    expect((await store.read())?.title, 'Leg day');
+  });
+
+  test('bytes that are not text are cleared, not re-read forever', () async {
+    final file = File('${dir.path}/draft.json')
+      ..writeAsBytesSync([0x7b, 0xff, 0xfe, 0x7d]);
+    expect(await store.read(), isNull);
+    expect(file.existsSync(), isFalse);
+  });
+
   test('a record with no saved_at is unreadable, so it is cleared', () async {
     File('${dir.path}/draft.json')
         .writeAsStringSync(jsonEncode({'title': 'x', 'exercises': []}));
