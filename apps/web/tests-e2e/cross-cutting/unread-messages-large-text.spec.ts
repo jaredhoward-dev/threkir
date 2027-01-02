@@ -17,12 +17,21 @@ const down = { status: 500, contentType: 'application/json', body: '{"message":"
 
 test.use({ viewport: { width: 320, height: 640 } });
 
-/** Follow a link inside the app, so the sign-in's own reads are already done. */
-async function followLink(page: Page, href: string) {
-	await page.evaluate((to) => {
+/**
+ * Start the app with no saved settings. Deleting them later is too late: a
+ * settings read already under way holds the copy it found when it began.
+ */
+async function startWithoutSavedSettings(page: Page) {
+	await page.addInitScript(() => {
 		for (const key of Object.keys(localStorage)) {
 			if (key.startsWith('settings_cache_universal_')) localStorage.removeItem(key);
 		}
+	});
+}
+
+/** Follow a link inside the app, so the sign-in's own reads are already done. */
+async function followLink(page: Page, href: string) {
+	await page.evaluate((to) => {
 		const a = document.createElement('a');
 		a.href = to;
 		document.body.append(a);
@@ -81,6 +90,7 @@ test.describe('signed in', () => {
 	});
 
 	test('an age grade whose inputs could not be read', async ({ page, mockRoute }) => {
+		await startWithoutSavedSettings(page);
 		const runId = await insertRun({ user_id: USER_A.id, distance_m: 5_000, duration_s: 1_500 });
 		await mockRoute(page, '**/rest/v1/user_settings*', (route) =>
 			route.request().method() === 'GET' ? route.fulfill(down) : route.fallback()
