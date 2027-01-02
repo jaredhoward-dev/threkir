@@ -61,7 +61,7 @@ class WorkoutWiringTest {
     @Test
     fun `the view model queues and uploads the review on every path`() {
         assertTrue(body(vm, "private suspend fun handleFinishedRun(").contains("workoutReview = m.workoutReview"))
-        assertTrue(body(vm, "fun recoverCheckpoint()").contains("workoutReview = cp.workoutReview"))
+        assertTrue(body(vm, "private suspend fun queueCheckpoint(").contains("workoutReview = cp.workoutReview"))
         assertTrue(body(vm, "private suspend fun pushRun(").contains("workout = run.workoutReview"))
     }
 

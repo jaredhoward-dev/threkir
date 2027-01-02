@@ -19,3 +19,75 @@ internal fun queueAfterClaim(raw: String?, leavingUserId: String): String =
 
 internal fun Checkpoint.claimedFor(leavingUserId: String): Checkpoint =
     if (ownerUserId == null) copy(ownerUserId = leavingUserId) else this
+
+/// Whether this crashed run is some account's other than [userId]. One that
+/// names no account is anybody's, as a queued run is ([runsUploadableBy]).
+internal fun Checkpoint.owedToAnother(userId: String?): Boolean = ownerUserId != null && ownerUserId != userId
+
+/// What to do with a crashed run found while [userId] is the watch's account.
+internal enum class CrashedRunFate {
+    /// Show the recovery prompt: it is this account's, or nobody's.
+    Offer,
+
+    /// Queue it for its own account without asking: this one may neither see
+    /// it nor discard it.
+    Queue,
+
+    /// It is being recorded now, or its owner is unknown to a signed-out watch.
+    Leave,
+}
+
+internal fun crashedRunFate(cp: Checkpoint, userId: String?, liveRunId: String?): CrashedRunFate = when {
+    cp.runId == liveRunId -> CrashedRunFate.Leave
+    !cp.owedToAnother(userId) -> CrashedRunFate.Offer
+    userId == null -> CrashedRunFate.Leave
+    else -> CrashedRunFate.Queue
+}
+
+/// Tells an answer that was asked for under one account and arrives under the
+/// next. Counted rather than compared by user id, so an answer also goes when
+/// its account has signed out and in again. Main thread only.
+internal class AccountEpoch {
+    private var epoch = 0
+
+    fun accountChanged() {
+        epoch++
+    }
+
+    fun mark(): Int = epoch
+
+    fun isLate(mark: Int): Boolean = mark != epoch
+
+    /// What [read] answers, or null once the account it was asked for has gone.
+    suspend fun <T : Any> answer(read: suspend () -> T?): T? {
+        val asked = mark()
+        return read().takeUnless { isLate(asked) }
+    }
+}
+
+/// The screen once another account has replaced the one it was showing. A run
+/// being recorded stays on it, with its route.
+internal fun UiState.forNextAccount(): UiState {
+    val recording = stage == Stage.Running || stage == Stage.Paused
+    val fresh = UiState()
+    return copy(
+        stage = if (recording || stage == Stage.SignIn) stage else Stage.PreRun,
+        thisRunId = if (recording) thisRunId else null,
+        lastRunSummary = null,
+        selectedRoute = if (recording) selectedRoute else null,
+        routes = emptyList(),
+        routesLoading = false,
+        activeRace = null,
+        pendingRecovery = null,
+        rejectedRunIds = emptySet(),
+        syncFault = null,
+        syncBlockedBy = null,
+        hrZoneCutoffs = null,
+        bodyWeightKg = null,
+        showCalories = fresh.showCalories,
+        voiceFeedbackEnabled = fresh.voiceFeedbackEnabled,
+        voiceFeedbackVerbosity = fresh.voiceFeedbackVerbosity,
+        workoutStepCuesEnabled = fresh.workoutStepCuesEnabled,
+        parkCourseCuesEnabled = fresh.parkCourseCuesEnabled,
+    )
+}

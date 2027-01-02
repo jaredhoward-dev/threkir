@@ -89,9 +89,9 @@ class CheckpointHandoffWiringTest {
 
     @Test
     fun `recovering a checkpoint queues before it clears too`() {
-        val fn = body(viewModelSrc, "fun recoverCheckpoint()")
+        val fn = body(viewModelSrc, "private fun queueCheckpoint(")
         val save = fn.lastIndexOf("store.save(")
-        val clear = fn.lastIndexOf("checkpoints.clear()")
+        val clear = fn.lastIndexOf("checkpoints.clearIfFor(cp.runId)")
         assertTrue("the recovered run must be queued", save >= 0)
         assertTrue("the checkpoint must be cleared once the run is queued", clear >= 0)
         assertTrue("the same ordering applies on the recovery path", clear > save)

@@ -25,7 +25,7 @@ class CheckpointRecoveryWiringTest {
 
     @Test
     fun `a recovered run counts its segments off the sealed track file`() {
-        val fn = body("fun recoverCheckpoint()")
+        val fn = body("private suspend fun queueCheckpoint(")
         val sealed = fn.indexOf("sealTrackFile(cp.trackFilePath)")
         val counted = fn.indexOf("trackFileSegmentCount(sealed)")
         assertTrue("must count after sealing", sealed >= 0 && counted > sealed)
@@ -50,13 +50,13 @@ class CheckpointRecoveryWiringTest {
         )
         assertTrue(
             "must treat a live recording as an active stage",
-            fn.contains("RecordingRepository.metrics.value.stage"),
+            fn.contains("activeRecording: Boolean = RecordingRepository.metrics.value.stage != "),
         )
     }
 
     @Test
     fun `the prompt is only raised for a checkpoint graded Offer`() {
-        val fn = body("private fun checkRecovery()")
+        val fn = body("private suspend fun offerRecovery(")
         assertTrue("must grade the checkpoint", fn.contains("gradeRecovery(cp)"))
         val offerArm = fn.indexOf("RecoveryAction.Offer")
         val assign = fn.indexOf("pendingRecovery = cp")
@@ -68,7 +68,7 @@ class CheckpointRecoveryWiringTest {
         )
         assertTrue(
             "a discarded checkpoint must be cleared so it can't re-prompt",
-            fn.contains("RecoveryAction.Discard -> checkpoints.clear()"),
+            fn.contains("RecoveryAction.Discard -> checkpoints.clearIfFor(cp.runId)"),
         )
     }
 
@@ -79,7 +79,7 @@ class CheckpointRecoveryWiringTest {
         // was raised is not the grade that matters when it is accepted.
         val fn = body("fun recoverCheckpoint()")
         val grade = fn.indexOf("gradeRecovery(cp)")
-        val save = fn.indexOf("store.save(")
+        val save = fn.indexOf("queueCheckpoint(cp, ")
         assertTrue("must re-grade on accept", grade >= 0)
         assertTrue("expected the queue write", save >= 0)
         assertTrue("must re-grade before queueing", grade < save)
@@ -106,11 +106,11 @@ class CheckpointRecoveryWiringTest {
         val ignoreBody = fn.substring(ignoreArm)
         assertFalse(
             "the Ignore arm must not clear the checkpoint: $ignoreBody",
-            ignoreBody.substringBefore("}").contains("checkpoints.clear()"),
+            ignoreBody.substringBefore("}").contains("checkpoints.clearIfFor(cp.runId)"),
         )
         assertTrue(
             "the Discard arm must clear it — that is what Discard means",
-            fn.substring(discardArm, ignoreArm).contains("checkpoints.clear()"),
+            fn.substring(discardArm, ignoreArm).contains("checkpoints.clearIfFor(cp.runId)"),
         )
     }
 
@@ -154,7 +154,7 @@ class CheckpointRecoveryWiringTest {
 
     @Test
     fun `a run whose track cannot be sealed is never queued`() {
-        val fn = body("fun recoverCheckpoint()")
+        val fn = body("private suspend fun queueCheckpoint(")
         val seal = fn.indexOf("sealTrackFile(cp.trackFilePath)")
         val save = fn.indexOf("store.save(")
         assertTrue("must seal the track", seal >= 0)
