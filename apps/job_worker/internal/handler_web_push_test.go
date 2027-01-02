@@ -284,3 +284,16 @@ func TestWebPush_PermanentStatusDroppedNotRetried(t *testing.T) {
 		t.Errorf("row must still be stamped, got %v", be.markedWebPushed)
 	}
 }
+
+func TestWebPush_OurCredentialsRefusedIsNotSent(t *testing.T) {
+	for _, tc := range []struct {
+		statuses []int
+		retried  bool
+	}{{[]int{401, 401}, true}, {[]int{201, 401}, false}} {
+		be := seededPushBackend(eventReminderRow(), nil, sub("d1"), sub("d2"))
+		err := newWebPushTestWorker(be, &fakeWebPushSender{statuses: tc.statuses}).handleWebPush(context.Background(), webPushJob("n1"))
+		if err == nil || isTransient(err) != tc.retried || len(be.markedWebPushed) != 0 {
+			t.Errorf("%v: err=%v stamped=%v, want retried=%v and no stamp", tc.statuses, err, be.markedWebPushed, tc.retried)
+		}
+	}
+}

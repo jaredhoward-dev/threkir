@@ -720,6 +720,20 @@ const (
 	safetyQuickRetries         = 5
 )
 
+// credentialsRefusedError is a push service refusing this deployment's own
+// credentials. It says nothing about the device, so the notification is not
+// marked as sent. Retried unless another of the runner's devices already got
+// it: a broken key stays broken, and each retry would alert that device again.
+type credentialsRefusedError struct {
+	service   string
+	status    int
+	delivered bool
+}
+
+func (e *credentialsRefusedError) Error() string {
+	return fmt.Sprintf("%s refused our own credentials (status %d)", e.service, e.status)
+}
+
 // cutOff reports whether the shutdown, rather than the job, ended this attempt.
 func cutOff(jobCtx context.Context, err error) bool {
 	var pErr *panicError
@@ -1136,6 +1150,10 @@ func isTransient(err error) bool {
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true
+	}
+	var refused *credentialsRefusedError
+	if errors.As(err, &refused) {
+		return !refused.delivered
 	}
 	var unanswered *unansweredSendError
 	if errors.As(err, &unanswered) {

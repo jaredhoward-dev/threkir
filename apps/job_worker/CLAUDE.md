@@ -493,7 +493,8 @@ The worker reports back to the queue on every job:
   attempts outlasts an outage of about 40 minutes; an export always waits
   30 s. `safety_email` and `safety_sms` have thirty attempts: every 30 s for the
   first two and a half minutes, then every two minutes (decisions § 3767).
-  A text the provider never answered for is
+  A push service refusing our own credentials (`credentialsRefusedError`) is
+  transient too, unless another device already got the push. A text the provider never answered for is
   permanent, because it may have gone out; only `safety_sms` sends it again. The
   note that a message went out is written with `recordSent`, which retries in
   place instead of failing the job and sending twice. `attempts` is *not* decremented;

@@ -161,8 +161,44 @@ func (t *fcmTransport) send(ctx context.Context, token string, msg Message) (int
 		return 0, fmt.Errorf("nativepush/fcm: POST: %w", err)
 	}
 	defer resp.Body.Close()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	_, _ = io.Copy(io.Discard, resp.Body)
+	if refusesCredentials(resp.StatusCode, answer) {
+		t.mu.Lock()
+		if t.token == access {
+			t.token = ""
+		}
+		t.mu.Unlock()
+		return resp.StatusCode, ErrCredentialsRefused
+	}
 	return resp.StatusCode, nil
+}
+
+// refusesCredentials reports whether FCM turned this deployment away rather
+// than the device: any 401 (the access token, or THIRD_PARTY_AUTH_ERROR for the
+// project's APNs key), and a 403 unless it is SENDER_ID_MISMATCH, which is a
+// device token minted by another Firebase project.
+func refusesCredentials(status int, answer []byte) bool {
+	if status == http.StatusUnauthorized {
+		return true
+	}
+	if status != http.StatusForbidden {
+		return false
+	}
+	var body struct {
+		Error struct {
+			Details []struct {
+				ErrorCode string `json:"errorCode"`
+			} `json:"details"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(answer, &body)
+	for _, d := range body.Error.Details {
+		if d.ErrorCode == "SENDER_ID_MISMATCH" {
+			return false
+		}
+	}
+	return true
 }
 
 // accessToken returns a cached OAuth2 access token, minting a fresh one via the

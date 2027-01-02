@@ -360,7 +360,7 @@ Copy the `web_push` trio:
   web_push handler uses), load `device_tokens` for the user where
   `is_notifications_enabled = true`, send to each, prune dead tokens via
   `clear_device_token` (FCM `UNREGISTERED` 404), defer (return err) on
-  transient 429/5xx, stamp `native_push_sent_at` on every terminal path except
+  transient 429/5xx and when FCM refuses our own credentials, stamp `native_push_sent_at` on every terminal path except
   the nil-sender branch. Title/body come from the shared notification catalogue
   (same source `web_push`'s `push_render.go` uses — reuse it).
 - **`apps/job_worker/internal/nativepush/`** — the sender package. One

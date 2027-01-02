@@ -84,9 +84,14 @@ func (w *Worker) handleNativePush(ctx context.Context, job *Job) error {
 	msg := renderNativeMessage(*n, w.AppBaseURL, localeFromPrefs(prefs))
 
 	var transient *HTTPError
+	var refused *credentialsRefusedError
+	delivered := false
 	for _, tok := range tokens {
 		status, sendErr := w.NativePush.Send(ctx, tok.Token, msg)
 		switch {
+		case errors.Is(sendErr, nativepush.ErrCredentialsRefused):
+			w.Log.Error("native_push: FCM refused our credentials; check the service account and the project's APNs key", "platform", tok.Platform, "status", status)
+			refused = &credentialsRefusedError{service: "fcm", status: status}
 		case sendErr != nil:
 			// Transport failure (DNS, dial, reset) — retry the whole job.
 			w.Log.Warn("native_push: transport error", "platform", tok.Platform, "err", sendErr)
@@ -104,10 +109,11 @@ func (w *Worker) handleNativePush(ctx context.Context, job *Job) error {
 			w.Log.Warn("native_push: transient push-service status", "platform", tok.Platform, "status", status)
 			transient = &HTTPError{StatusCode: status}
 		case status >= 200 && status < 300:
+			delivered = true
 			w.Log.Info("native_push: sent", "kind", n.Kind, "platform", tok.Platform, "status", status)
 		default:
-			// Other 4xx (400 bad payload, 403 bad auth) — permanent for this
-			// token. Drop it from this send; don't fail the job.
+			// Other 4xx (400 bad payload, a token from another Firebase project)
+			// — permanent for this token. Drop it from this send; don't fail the job.
 			w.Log.Warn("native_push: permanent push-service status; dropping", "platform", tok.Platform, "status", status)
 		}
 	}
@@ -117,7 +123,13 @@ func (w *Worker) handleNativePush(ctx context.Context, job *Job) error {
 		// attempt re-sends (Tag coalesces on the device).
 		return transient
 	}
-	if err := w.Backend.MarkNotificationNativePushed(ctx, n.ID); err != nil {
+	if refused != nil {
+		refused.delivered = delivered
+		return refused
+	}
+	if err := recordSent(ctx, func(ctx context.Context) error {
+		return w.Backend.MarkNotificationNativePushed(ctx, n.ID)
+	}); err != nil {
 		return fmt.Errorf("mark sent: %w", err)
 	}
 	return nil

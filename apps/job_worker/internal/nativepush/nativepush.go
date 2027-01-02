@@ -31,8 +31,13 @@ package nativepush
 
 import (
 	"context"
+	"errors"
 	"net/http"
 )
+
+// ErrCredentialsRefused is Send's error when FCM answered, and refused this
+// deployment's credentials rather than the device.
+var ErrCredentialsRefused = errors.New("nativepush: FCM refused our credentials")
 
 // Message is the localized notification to deliver. Title/Body surface as the
 // system notification; URL is the deep link the tap handler opens; Tag (== the
@@ -86,7 +91,8 @@ func NewSender(cfg Config, httpClient *http.Client) (*Sender, error) {
 
 // Send delivers msg to one device. Returns the provider HTTP status on a
 // completed request (whatever the status), or a non-nil error only on a
-// transport failure before the request completed. The device's platform does
+// transport failure before the request completed, or ErrCredentialsRefused
+// beside the status. The device's platform does
 // not route anything — the one message body carries both an android and an
 // apns block, and FCM applies whichever matches the token.
 func (s *Sender) Send(ctx context.Context, token string, msg Message) (int, error) {
