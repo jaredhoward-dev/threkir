@@ -9,6 +9,7 @@ import {
 	resizedEasyRun,
 	shorterSession,
 	structureAfterTargetEdit,
+	targetEditCutsExtra,
 	unknownPaceWord,
 	workoutStructureError
 } from './workout_structure.ts';
@@ -130,7 +131,7 @@ interface Side {
 }
 const edits = (
 	JSON.parse(readFileSync(join(REPO, 'fixtures/workout_structure_cases.json'), 'utf-8')) as {
-		target_edits: { name: string; structure: unknown; from: Side; to: Side; expect: unknown }[];
+		target_edits: { name: string; structure: unknown; from: Side; to: Side; expect: unknown; cuts?: boolean }[];
 	}
 ).target_edits;
 const side = (x: Side) => ({ kind: x.kind, distanceM: x.distance_m, paceSecPerKm: x.pace_sec_per_km });
@@ -139,6 +140,7 @@ test('structureAfterTargetEdit gives every shared case its answer', () => {
 	assert.ok(edits.length >= 15);
 	for (const c of edits) {
 		assert.deepEqual(structureAfterTargetEdit(c.structure, side(c.from), side(c.to)), c.expect, c.name);
+		assert.equal(targetEditCutsExtra(c.structure, side(c.from), side(c.to)), c.cuts ?? false, c.name);
 	}
 });
 
@@ -257,6 +259,8 @@ test('resizedEasyRun gives every shared case its answer', () => {
 	assert.ok(easyRuns.length >= 35);
 	for (const c of easyRuns) {
 		assert.deepEqual(resizedEasyRun(c.structure, c.full_m, c.new_m, c.pace_sec_per_km), c.expect, c.name);
+		const again = resizedEasyRun(c.expect, c.new_m, c.new_m, c.pace_sec_per_km);
+		assert.deepEqual(again, c.expect, `${c.name}: a second resize changes nothing`);
 	}
 });
 

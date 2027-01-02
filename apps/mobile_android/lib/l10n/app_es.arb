@@ -6183,6 +6183,7 @@
   "workoutOpenLength": "sin distancia ni duración fijas",
   "workoutWatchShortened": "Tu reloj muestra los primeros {shown} de {total, plural, one{{total} paso} other{{total} pasos}}. Tu teléfono los ejecuta todos.",
   "workoutEditClearsSteps": "Al guardar se borran los pasos del entrenamiento, porque ya no coinciden.",
+  "workoutEditCutsSteps": "Al guardar se quitan repeticiones o se acorta la parte rápida del entrenamiento, para ajustarlo a la nueva distancia. Si vuelves a aumentar la distancia, lo que se quitó no se recupera.",
   "gymPercentOfMax": "{percent} % de tu máximo",
   "workoutTimelineLabel": "Línea de tiempo de los segmentos del entrenamiento",
   "workoutFreeFormTitle": "Carrera libre",

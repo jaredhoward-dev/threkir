@@ -21555,6 +21555,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'ステップが合わなくなったため、保存するとこのワークアウトのステップは消去されます。';
 
   @override
+  String get workoutEditCutsSteps =>
+      '保存すると、新しい距離に合わせて、レペティションの回数が減るか、速く走る部分が短くなります。あとで距離を増やしても、減った分は元に戻りません。';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '最大挙上重量の$percent%';
   }

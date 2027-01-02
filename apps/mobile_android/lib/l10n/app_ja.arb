@@ -6183,6 +6183,7 @@
   "workoutOpenLength": "長さの指定なし",
   "workoutWatchShortened": "ウォッチには全{total, plural, other{{total}ステップ}}のうち最初の{shown}ステップが表示されます。スマートフォンではすべて実行されます。",
   "workoutEditClearsSteps": "ステップが合わなくなったため、保存するとこのワークアウトのステップは消去されます。",
+  "workoutEditCutsSteps": "保存すると、新しい距離に合わせて、レペティションの回数が減るか、速く走る部分が短くなります。あとで距離を増やしても、減った分は元に戻りません。",
   "gymPercentOfMax": "最大挙上重量の{percent}%",
   "workoutTimelineLabel": "ワークアウトのセグメントタイムライン",
   "workoutFreeFormTitle": "自由なラン",

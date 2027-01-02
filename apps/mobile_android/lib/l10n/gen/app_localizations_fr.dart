@@ -23338,6 +23338,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'enregistrement efface les étapes de la séance, car elles ne correspondent plus.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'L\'enregistrement retire des répétitions ou raccourcit la partie rapide de la séance, pour l\'adapter à la nouvelle distance. Augmenter de nouveau la distance ne rétablit pas ce qui a été retiré.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent % de votre maximum';
   }

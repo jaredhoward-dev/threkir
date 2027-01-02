@@ -97,6 +97,13 @@ void main() {
         c['expect'],
         reason: c['name'] as String,
       );
+      expect(
+        targetEditCutsExtra(c['structure'],
+            from: side(c['from'] as Map<String, dynamic>),
+            to: side(c['to'] as Map<String, dynamic>)),
+        c['cuts'] ?? false,
+        reason: c['name'] as String,
+      );
     }
     expect(['tempo', 'walk_run', 'race', 'easy', 'rest'].map(kindTakesSteps),
         [true, true, true, false, false]);
@@ -181,6 +188,14 @@ void main() {
         paceSecPerKm: c['pace_sec_per_km'] as int?,
       );
       expect(got?.toJson(), c['expect'], reason: c['name'] as String);
+      final again = resizedEasyRun(
+        c['expect'],
+        fullM: (c['new_m'] as num).toDouble(),
+        newM: (c['new_m'] as num).toDouble(),
+        paceSecPerKm: c['pace_sec_per_km'] as int?,
+      );
+      expect(again?.toJson(), c['expect'],
+          reason: '${c['name']}: a second resize changes nothing');
     }
   });
 

@@ -5,6 +5,7 @@ import { workoutStructureError } from './workout_structure.ts';
 import {
 	formShowsSteps,
 	saveClearsSteps,
+	saveCutsSteps,
 	structureForm,
 	structureToSave,
 	type StructureForm
@@ -148,7 +149,7 @@ test('steps left alone follow every shared target-edit case', () => {
 	const edits = (
 		JSON.parse(
 			readFileSync(new URL('../../../../../fixtures/workout_structure_cases.json', import.meta.url), 'utf-8')
-		) as { target_edits: { name: string; structure: unknown; from: Side; to: Side; expect: unknown }[] }
+		) as { target_edits: { name: string; structure: unknown; from: Side; to: Side; expect: unknown; cuts?: boolean }[] }
 	).target_edits;
 	for (const c of edits) {
 		const initial = structureForm(c.structure, c.from.kind, 'km');
@@ -165,6 +166,8 @@ test('steps left alone follow every shared target-edit case', () => {
 		assert.deepEqual(structureToSave(args), c.expect, c.name);
 		const had = c.structure != null && c.expect == null && !Array.isArray(c.structure);
 		assert.equal(saveClearsSteps(args), had, c.name);
+		assert.equal(saveCutsSteps(args), c.cuts ?? false, c.name);
+		if (c.cuts) assert.equal(saveCutsSteps({ ...args, form: { ...args.form, count: (args.form.count ?? 0) + 1 } }), false);
 	}
 });
 

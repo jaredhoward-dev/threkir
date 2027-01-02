@@ -23295,6 +23295,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ao guardar, os passos do treino são apagados, porque já não correspondem.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'Ao guardar, o treino fica com menos repetições ou com a parte rápida mais curta, para se ajustar à nova distância. Voltar a aumentar a distância não repõe o que foi cortado.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent% do seu máximo';
   }
@@ -53555,6 +53559,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get workoutEditClearsSteps =>
       'Ao salvar, as etapas do treino são apagadas, porque não correspondem mais.';
+
+  @override
+  String get workoutEditCutsSteps =>
+      'Ao salvar, o treino fica com menos repetições ou com a parte rápida mais curta, para se ajustar à nova distância. Aumentar a distância de novo não traz de volta o que foi cortado.';
 
   @override
   String gymPercentOfMax(String percent) {

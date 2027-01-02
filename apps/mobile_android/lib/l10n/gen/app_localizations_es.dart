@@ -23253,6 +23253,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Al guardar se borran los pasos del entrenamiento, porque ya no coinciden.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'Al guardar se quitan repeticiones o se acorta la parte rápida del entrenamiento, para ajustarlo a la nueva distancia. Si vuelves a aumentar la distancia, lo que se quitó no se recupera.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent % de tu máximo';
   }

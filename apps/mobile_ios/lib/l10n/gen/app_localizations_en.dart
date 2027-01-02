@@ -23013,6 +23013,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Saving this clears the workout\'s steps, because they no longer match.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'Saving this gives the workout fewer repeats or a shorter fast part, to fit the new distance. Raising the distance again won\'t bring back what was cut.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent% of your max';
   }
