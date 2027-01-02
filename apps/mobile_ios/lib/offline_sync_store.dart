@@ -1743,7 +1743,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       // the common refresh case where the server returned identical rows. The
       // file is in `keep`, so the prune pass below won't touch it.
       if (_writtenJson[stored.id] == encoded) continue;
-      final unsent = _unsentIn(file);
+      ({String id, DateTime at, SyncState state})? unsent;
+      try {
+        unsent = _unsentIn(file);
+      } on FileSystemException catch (e) {
+        debugPrint('$debugLabel: row not read ${file.path}: $e');
+        if (stored.syncState == SyncState.synced) {
+          landed = false;
+          continue;
+        }
+      }
       if (unsent != null &&
           (stored.syncState == SyncState.synced ||
               unsent.at.isAfter(stored.lastModifiedAt) ||
@@ -1767,9 +1776,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       if (entity.path.endsWith(_indexFilename)) continue;
       if (keep.contains(entity.path)) continue;
-      final unsent = _unsentIn(entity);
-      if (unsent != null && !rowsById.containsKey(unsent.id)) continue;
       try {
+        final unsent = _unsentIn(entity);
+        if (unsent != null && !rowsById.containsKey(unsent.id)) continue;
         await entity.delete();
         // And forget what that file held. The diff-skip above trusts
         // `_writtenJson` to say what is already on disk, so a row pruned here
@@ -1791,10 +1800,15 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// The row whose unsent work [file] holds, or null when it holds none or
   /// cannot be read as a row. Asked of the file, because whoever wrote it may
   /// have closed, or be in an isolate of its own.
+  ///
+  /// Throws a [FileSystemException] when the file is there and the read itself
+  /// fails: it may hold unsent work, so nobody may delete or replace it on this
+  /// answer.
   ({String id, DateTime at, SyncState state})? _unsentIn(File file) {
     if (!file.existsSync()) return null;
+    final bytes = file.readAsBytesSync();
     try {
-      final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
       final state = syncStateFromWire(json['sync_state'] as String?);
       if (state == SyncState.synced) return null;
       final id = (json['row'] as Map)['id'] as String;

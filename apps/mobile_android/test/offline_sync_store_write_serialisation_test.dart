@@ -99,6 +99,48 @@ void main() {
         store.debugStored(gear.id)!.row['name']);
   });
 
+  group('an unsent row whose file cannot be read right now', () {
+    late String id;
+    late File file;
+    late String written;
+
+    setUp(() async {
+      final gear = await store.createLocal(
+          mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
+      id = gear.id;
+      file = File('${dir.path}/$id.json');
+      written = file.readAsStringSync();
+      Process.runSync('chmod', ['000', file.path]);
+    });
+
+    test('is not deleted by a refresh after a relaunch', () async {
+      final relaunched = LocalGearStore();
+      await relaunched.init(overrideDirectory: dir);
+      await relaunched.replaceFromServer([]);
+
+      expect(file.existsSync(), isTrue);
+      Process.runSync('chmod', ['600', file.path]);
+      expect(file.readAsStringSync(), written);
+    });
+
+    test('is not written over by the server copy of the row', () async {
+      final relaunched = LocalGearStore();
+      await relaunched.init(overrideDirectory: dir);
+      await relaunched.replaceFromServer([
+        {
+          'id': id,
+          'name': 'Server name',
+          'kind': 'shoes',
+          'created_at': '2026-01-01T00:00:00Z',
+          'updated_at': '2026-01-01T00:00:00Z',
+        }
+      ]);
+
+      Process.runSync('chmod', ['600', file.path]);
+      expect(file.readAsStringSync(), written);
+    });
+  });
+
   test('debugWritesSettled waits for a write started but not awaited',
       () async {
     final gear = await store.createLocal(mark: store.accountMark(), name: 'Pegasus', kind: 'shoes');
