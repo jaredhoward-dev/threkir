@@ -4113,12 +4113,19 @@ class ApiClient {
           isSameTrack(map.points!, firstTrack!);
       if (map.points != null && !short) return TrackAttach.alreadyThere;
       if (stravaMap) return TrackAttach.unfit;
-      if (short) {
+      Future<TrackAttach?> refusal() async {
         final answer = await _client.rpc('strava_map_completion',
             params: {'p_run_id': runId}, get: true);
         sameUser();
-        if (answer == 'shared') return TrackAttach.shared;
-        if (answer != 'allowed') return TrackAttach.alreadyThere;
+        return switch (answer) {
+          'allowed' => null,
+          'shared' => TrackAttach.shared,
+          _ => TrackAttach.alreadyThere,
+        };
+      }
+
+      if (short) {
+        if (await refusal() case final refused?) return refused;
       }
       final replaced = short ? listed : map.corrupt;
       if (replaced case final read?) {
@@ -4137,6 +4144,10 @@ class ApiClient {
             .eq(RunRow.colId, runId)
             .eq(RunRow.colUserId, userId);
         sameUser();
+      }
+      // Asked again as late as possible: the run may have been shared since.
+      if (short) {
+        if (await refusal() case final refused?) return refused;
       }
       try {
         await upload(replace: replaced != null);

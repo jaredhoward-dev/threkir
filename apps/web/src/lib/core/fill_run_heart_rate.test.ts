@@ -44,6 +44,8 @@ const account = {
 	uploads: [] as string[],
 	/// What `strava_map_completion` answers; null for a server without it.
 	completion: 'allowed' as string | null,
+	/// What it answers from the second ask on, when that differs.
+	completionLater: undefined as string | undefined,
 	writesFail: false,
 };
 
@@ -55,9 +57,11 @@ async function answer(input: string | URL | Request, init?: RequestInit): Promis
 		return Response.json([{ health_data_consent_at: account.consent ? '2026-01-01T00:00:00Z' : null }]);
 	}
 	if (url.pathname.endsWith('/rpc/strava_map_completion')) {
-		return account.completion === null
+		const said = account.completion;
+		account.completion = account.completionLater ?? said;
+		return said === null
 			? Response.json({ code: 'PGRST202', message: 'no such function' }, { status: 404 })
-			: Response.json(account.completion);
+			: Response.json(said);
 	}
 	if (url.pathname.includes('/object/list/')) {
 		return Response.json(account.files.map((name) => ({ name, updated_at: 'then', metadata: { size: account.mapSize } })));
@@ -311,6 +315,17 @@ test('a map that is only the first track of its file is replaced by the whole, a
 		assert.equal(await attach(), found);
 		assert.deepEqual([account.uploads, account.writes], [[], []], completion);
 	}
+	for (const [later, found] of [
+		['shared', 'shared'],
+		['unclear', false],
+	] as const) {
+		set(firstTrack, { fastest_5k_s: 1600 });
+		Object.assign(account, { completion: 'allowed', completionLater: later });
+		assert.equal(await attach(), found, `${later} by the time the map would go up`);
+		assert.equal(account.uploads.length, 0);
+	}
+	account.completionLater = undefined;
+	set(firstTrack);
 	account.completion = null;
 	await assert.rejects(attach(), 'a server that cannot say');
 	assert.deepEqual([account.uploads, account.writes], [[], []]);
