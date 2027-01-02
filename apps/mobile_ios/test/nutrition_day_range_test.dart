@@ -760,6 +760,35 @@ void main() {
     expect(await range.refresh(), isTrue, reason: 'only exercise failed');
   });
 
+  test('a changed workout re-reads only its days on show, after a read already '
+      'out, and is forgotten elsewhere', () async {
+    await range.show((from: '2026-08-03', to: '2026-08-09'));
+    api.activityReads.clear();
+    api.holdActivities = Completer();
+    final showing = range.show(_week);
+    final again = range.rereadExercise({'2026-08-04', '2026-08-12'});
+    await pumpEventQueue();
+    expect(api.activityReads, ['2026-08-10..2026-08-14']);
+    api.foodReads.clear();
+    api.holdActivities!.complete();
+    await showing;
+    expect(await again, isTrue);
+    expect(api.activityReads,
+        ['2026-08-10..2026-08-14', '2026-08-12..2026-08-12']);
+
+    api.activities = [_run(DateTime(2026, 8, 12, 7))];
+    await range.rereadExercise({'2026-08-12'});
+    expect(range.exerciseOf('2026-08-12', weightKg: 70),
+        (minutes: 0, kcal: _runKcal));
+    expect(range.exerciseOf('2026-08-13', weightKg: 70), (minutes: 0, kcal: 0));
+    expect(range.exerciseOf('2026-08-04', weightKg: 70), isNull);
+    expect(api.foodReads, isEmpty);
+
+    api.failActivities = true;
+    expect(await range.rereadExercise({'2026-08-12'}), isFalse);
+    expect(range.exerciseOf('2026-08-12', weightKg: 70)?.kcal, _runKcal);
+  });
+
   test('the usual foods are read once, and again after a failure', () async {
     api.failFood = true;
     await range.loadUsualFoodDays(endingOn: '2026-07-10');

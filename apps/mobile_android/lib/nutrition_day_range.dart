@@ -22,6 +22,7 @@ typedef ReadActivities = Future<List<ActivityRow>> Function(
 typedef _DayExerciseInputs = ({
   List<RunForCalories> runs,
   List<GymSessionForCalories> gym,
+  double seconds,
 });
 
 /// What the diary's day picker needs to know about the days it shows: whose
@@ -92,6 +93,21 @@ class NutritionDayRange extends ChangeNotifier {
     };
   }
 
+  /// What [day]'s workouts add to its goals, for a runner of [weightKg]; null
+  /// while the account has not answered for that day.
+  DayExercise? exerciseOf(String day, {required double? weightKg}) {
+    final done = _account == _userId ? _exercise[day] : null;
+    if (done == null) return null;
+    return (
+      minutes: (done.seconds / 60).round(),
+      kcal: exerciseCaloriesForDay(
+        runs: done.runs,
+        gymSessions: done.gym,
+        weightKg: weightKg,
+      ),
+    );
+  }
+
   /// The targets the goals are built on, any day's: only the base is used.
   /// [weightKg] is the weight they were worked out with.
   void setTargets(NutritionTargets? targets, {required double? weightKg}) {
@@ -148,6 +164,25 @@ class NutritionDayRange extends ChangeNotifier {
     final loading = _begin(again: true);
     await loading.all;
     return (await Future.wait(loading.food)).every((read) => read);
+  }
+
+  /// The workouts of [days] changed on the account: reads those on show again,
+  /// in one request, and forgets the rest. A read already under way may have
+  /// been answered before the change, so it ends first. False when the read
+  /// failed.
+  Future<bool> rereadExercise(Set<String> days) async {
+    _followAccount();
+    final generation = _generation;
+    await Future.wait({
+      for (final day in days)
+        if (_exerciseInFlight[day] case final reading?) reading,
+    });
+    if (_disposed || generation != _generation) return true;
+    final shown = {for (final span in _spans) ...span};
+    _exercise.removeWhere(
+        (day, _) => days.contains(day) && !shown.contains(day));
+    final ask = days.where(shown.contains).toList()..sort();
+    return ask.isEmpty || await _loadExercise(ask, again: true);
   }
 
   void _forgetUnseen() {
@@ -250,9 +285,9 @@ class NutritionDayRange extends ChangeNotifier {
     );
   }
 
-  Future<void> _loadExercise(List<String> days, {required bool again}) async {
-    if (_disposed || _userId == null) return;
-    await _load<ActivityRow>(
+  Future<bool> _loadExercise(List<String> days, {required bool again}) async {
+    if (_disposed || _userId == null) return true;
+    return _load<ActivityRow>(
       label: 'exercise',
       days: [
         for (final day in days)
@@ -267,7 +302,7 @@ class NutritionDayRange extends ChangeNotifier {
         for (final day in _daysOf(window)) {
           final bounds = diaryWindow(day)!;
           final done = exerciseInputsForDay(rows, bounds.start, bounds.end);
-          _exercise[day] = (runs: done.runs, gym: done.gym);
+          _exercise[day] = done;
         }
         _changed();
       },

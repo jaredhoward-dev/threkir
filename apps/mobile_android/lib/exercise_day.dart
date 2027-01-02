@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import 'diary_day.dart';
 import 'exercise_calories.dart';
+import 'local_gym_store.dart';
+import 'local_run_store.dart';
+import 'offline_sync_store.dart' show SyncState;
 
 /// Split the `activities` view rows falling inside `[start, end)` local time
 /// into the inputs the exercise-calorie and hydration add-ons consume.
@@ -53,6 +56,81 @@ import 'exercise_calories.dart';
   }
   return (runs: runs, gym: gym, seconds: seconds);
 }
+
+/// Tells which days' workouts changed on the account, from what the phone's
+/// run and gym stores hold: one sent, pulled, restored or deleted there. A
+/// workout with something still to send stands as it last was on the account,
+/// so typing in one, or saving it offline, is no change yet.
+class AccountWorkoutDays {
+  AccountWorkoutDays({required this.runs, required this.gym}) {
+    _known = _read();
+  }
+
+  final LocalRunStore? runs;
+  final LocalGymStore? gym;
+  late Map<String, _AccountWorkout> _known;
+
+  /// The days changed since the last call.
+  Set<String> takeChanged() {
+    final before = _known;
+    final now = _known = _read(before);
+    return {
+      for (final id in {...before.keys, ...now.keys})
+        if (before[id] != now[id])
+          for (final workout in [?before[id], ?now[id]])
+            isoDateOf(workout.at.toLocal()),
+    };
+  }
+
+  Map<String, _AccountWorkout> _read(
+      [Map<String, _AccountWorkout> before = const {}]) {
+    final now = <String, _AccountWorkout>{};
+    if (runs case final store?) {
+      final deleting = store.pendingRemoteDeleteIds;
+      for (final run in store.summaries) {
+        final settled = store.isSynced(run.id) &&
+            store.pendingEdit(run.id) == null &&
+            !deleting.contains(run.id);
+        final _AccountWorkout? workout = settled
+            ? (
+                at: run.startedAt,
+                seconds: run.duration.inSeconds,
+                metres: run.distanceMetres,
+                discipline: null,
+              )
+            : before[run.id];
+        if (workout != null) now[run.id] = workout;
+      }
+      for (final id in deleting) {
+        if (before[id] case final workout?) now[id] = workout;
+      }
+    }
+    if (gym case final store?) {
+      for (final entry in store.rowsById.values) {
+        final at = entry.startedAt;
+        final row = entry.row;
+        final _AccountWorkout? workout =
+            entry.syncState == SyncState.synced && at != null
+                ? (
+                    at: at,
+                    seconds: row['duration_s'] as num?,
+                    metres: null,
+                    discipline: gymWorkoutMet(row['metadata']),
+                  )
+                : before[entry.id];
+        if (workout != null) now[entry.id] = workout;
+      }
+    }
+    return now;
+  }
+}
+
+typedef _AccountWorkout = ({
+  DateTime at,
+  num? seconds,
+  num? metres,
+  Object? discipline,
+});
 
 /// What a day's runs and gym sessions add to its goals: whole active minutes
 /// for water, burned kcal for calories (decisions § 134).
