@@ -60,9 +60,8 @@ test.describe('/u/[id] — who the viewer follows could not be read', () => {
 	test('the line fits a 320 px screen with the text at 200%', async ({ page, mockRoute }) => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await mockRoute(page, FOLLOWS_READ, (route) => route.fulfill(down));
-		await openAtTextSize(page, `/u/${USER_A.id}?tab=following`, 32);
 		const unknown = page.getByTestId('profile-follows-unknown');
-		await expect(unknown).toBeVisible({ timeout: 10_000 });
+		await openAtTextSize(page, `/u/${USER_A.id}?tab=following`, 32, unknown);
 		const found = await itemsWiderThanScreen(page);
 		const own = (lines: string[]) => lines.filter((l) => l.includes('check-failed'));
 		expect({ wide: own(found.wide), cut: own(found.cut) }).toEqual({ wide: [], cut: [] });

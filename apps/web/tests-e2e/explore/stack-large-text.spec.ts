@@ -5,6 +5,7 @@ import { expect, test } from '../fixtures/test';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { openAtTextSize } from '../fixtures/large-text';
 import { expectStackOnVisibleMap } from '../fixtures/map-stack';
+import { STATIC_ROUTES } from '../fixtures/reflow';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -43,7 +44,7 @@ test.describe('Explore: the map buttons at large browser text', () => {
 
 			test(`${what}: every map button is on the visible map`, async ({ page }) => {
 				await page.setViewportSize(screen);
-				await openAtTextSize(page, '/explore', px);
+				await openAtTextSize(page, '/explore', px, STATIC_ROUTES['/explore']);
 				await expect(page.getByTestId('explore-zoom-in')).toBeVisible({ timeout: 10_000 });
 				await expect(page.getByTestId('explore-locate')).toBeVisible();
 				await expectStackOnVisibleMap(page, STACK, what);
@@ -79,8 +80,7 @@ test.describe('Explore: the map buttons at large browser text', () => {
 
 		test(`${what}: with the list open no button covers the search or the list`, async ({ page }) => {
 			await page.setViewportSize({ width, height });
-			await openAtTextSize(page, '/explore?view=list', px);
-			await expect(page.locator('[data-testid^="explore-row-"]').nth(3)).toBeVisible({ timeout: 15_000 });
+			await openAtTextSize(page, '/explore?view=list', px, page.locator('[data-testid^="explore-row-"]').nth(3));
 			await expect.poll(() => overCards(page), { message: what }).toEqual([]);
 
 			await page.getByTestId('explore-peek').click();

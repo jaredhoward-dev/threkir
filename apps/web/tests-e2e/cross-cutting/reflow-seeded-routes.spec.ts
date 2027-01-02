@@ -44,7 +44,7 @@ test.use({ launchOptions: RESERVED_GUTTER });
  * report a false pass.
  */
 
-// Each test navigates three viewports and waits for `networkidle` at each, on
+// Each test navigates three viewports and waits for a settled page at each, on
 // top of building its own fixtures — 15 navigations across the file. On a cold
 // CI stack the first one pays the dev server's route compile: the segment case
 // blew the default 30 s budget on its first attempt and then passed on retry in

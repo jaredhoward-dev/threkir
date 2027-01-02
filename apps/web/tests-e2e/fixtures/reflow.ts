@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { itemsWiderThanScreen } from './large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from './map-tiles';
+import { pageSettled } from './settled';
 
 /**
  * Shared contract for the WCAG 1.4.10 reflow specs. Extracted so the static
@@ -36,28 +37,40 @@ export const VIEWPORTS = [
  * Today and Progress, so both are swept); the rest are the other shapes the
  * same sweep found: a card grid, a filter toolbar, a timeline, a settings
  * shell, and the two split/grid editors.
+ *
+ * Each route names what it draws once its own read has landed (`pageSettled`).
+ * The last four read nothing their layout waits for, so theirs is the form or
+ * the list itself. `/settings` goes on to `/settings/account`.
  */
-export const STATIC_ROUTES = [
-	'/dashboard',
-	'/dashboard/progress',
-	'/runs',
-	'/routes',
-	'/segments',
-	'/explore',
-	'/history',
-	'/gym',
-	'/nutrition',
-	'/nutrition/fuel',
-	'/plans',
-	'/challenges',
-	'/coaching',
-	'/sessions',
-	'/settings',
-	'/settings/licenses',
-	'/plans/new',
-	'/plans/season',
-	'/gym/routines/new'
-];
+export const STATIC_ROUTES = {
+	'/dashboard': '[data-testid="dash-today-hero"]',
+	'/dashboard/progress': '[data-testid="dash-total-runs"]',
+	'/runs': ':is([data-testid="runs-list-view"], [data-testid="runs-grid-view"]) a',
+	'/routes': '[data-testid="routes-count"]',
+	'/segments': '[data-testid="segment-catalogue-count"]',
+	'/explore': '[data-testid="explore-count"]:text-matches("[1-9]")',
+	'/history': '[data-testid="timeline-day-group"]',
+	'/gym': '.workout-list:not([aria-hidden])',
+	'/nutrition': '[data-testid="macro-rings"]',
+	'/nutrition/fuel': '[data-testid="fuel-carbs-source"]:not(:has-text("Loading"))',
+	'/plans': '[data-testid="plans-summary"], .starter-list',
+	'/challenges':
+		'section:has(#challenges-mine-heading):has(ul.list, .empty-state) ~ section :is(ul.list, .empty-state)',
+	'/coaching': '#coaching-athletes-heading',
+	'/sessions': '.plan-list, [data-testid="sessions-empty"]',
+	'/settings': '.identity-list',
+	'/settings/licenses': '.lic-list',
+	'/plans/new': '[data-testid="season-entry"]',
+	'/plans/season': '[data-testid="season-add-race"]',
+	'/gym/routines/new': '[data-testid="routine-title"]'
+} as const;
+
+/**
+ * The cookie card, which a signed-out visitor who has not chosen gets once the
+ * page runs in the browser. It proves that on a page sent as finished HTML,
+ * where every other element is there before.
+ */
+export const COOKIE_CARD = '[role="dialog"][aria-labelledby="cookie-title"]';
 
 /** Enough descendants that a spinner or a redirect stub cannot satisfy it. */
 export const MIN_MAIN_NODES = 10;
@@ -96,19 +109,18 @@ export async function expectNoSidewaysScroll(page: Page, what: string) {
  * route here is behind an auth gate or a data fetch, and a page that rendered a
  * spinner, a redirect stub, or an empty state trivially fits any viewport —
  * which is exactly how four route families came to be recorded as "measured"
- * when nothing had rendered. Pass a locator that only resolves on the LOADED,
- * POPULATED page, and the assertion is a MINIMUM count, never an exact one: an
- * exact count is a seed-shape assertion that fails on any renderer or fixture
+ * when nothing had rendered. So it is required: pass a locator that only
+ * resolves on the LOADED, POPULATED page. The assertion is a MINIMUM count,
+ * never an exact one: an exact count is a seed-shape assertion that fails on any renderer or fixture
  * change, which round 15 shipped and CI rejected.
  */
 export async function expectReflows(
 	page: Page,
 	route: string,
-	populated?: { locator: string; min?: number }
+	populated: { locator: string; min?: number }
 ) {
-	// A map page's `networkidle` otherwise waits on a third-party tile server,
-	// which took 29 s on one CI shard and timed the test out. Tile imagery sits
-	// inside a fixed-size map box and cannot change the document's width.
+	// Tile imagery sits inside a fixed-size map box and cannot change the
+	// document's width, so no run waits on or reports a third-party tile server.
 	await page.route(
 		(url) => FALLBACK_TILE_ORIGINS.has(url.origin),
 		(route) => route.fulfill({ status: 200, contentType: 'image/png', body: BLANK_TILE })
@@ -118,23 +130,15 @@ export async function expectReflows(
 		await page.goto(route);
 		// Several of these routes paint an auth-gate stub first and fill in
 		// once their fetch lands; measuring the stub would measure nothing.
-		await page.waitForLoadState('networkidle');
+		await pageSettled(page, populated.locator, `${route} at ${viewport.width}px`);
 		await expect(
 			page.locator('#main-content').locator('a, button, h1, h2').first()
 		).toBeVisible({ timeout: 15_000 });
 
-		if (populated) {
-			const found = page.locator(populated.locator);
-			await expect(
-				found.first(),
-				`${route} at ${viewport.width}px never rendered ${populated.locator} — ` +
-					`the page is in an empty / not-found state, so nothing real was measured`
-			).toBeVisible({ timeout: 15_000 });
-			expect(
-				await found.count(),
-				`${route} at ${viewport.width}px matched too few ${populated.locator}`
-			).toBeGreaterThanOrEqual(populated.min ?? 1);
-		}
+		expect(
+			await page.locator(populated.locator).count(),
+			`${route} at ${viewport.width}px matched too few ${populated.locator}`
+		).toBeGreaterThanOrEqual(populated.min ?? 1);
 
 		const mainNodes = await page.evaluate(
 			() => (document.querySelector('#main-content') ?? document.body).querySelectorAll('*').length

@@ -142,7 +142,7 @@ test.describe('/coach — stick to bottom while a reply streams', () => {
 		page
 	}) => {
 		await page.setViewportSize({ width: 320, height: 640 });
-		await openAtTextSize(page, '/messages/coach', 32);
+		await openAtTextSize(page, '/messages/coach', 32, '.primer, .bubble');
 		const composer = page.locator('form.composer textarea');
 		await expect(composer).toBeVisible({ timeout: 10_000 });
 		await installControllableStream(page);

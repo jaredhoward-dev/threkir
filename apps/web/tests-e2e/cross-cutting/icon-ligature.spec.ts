@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
 import { brokenIcons, openAtTextSize } from '../fixtures/large-text';
+import { STATIC_ROUTES } from '../fixtures/reflow';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -25,10 +26,10 @@ import { USER_A } from '../fixtures/users';
  */
 
 const PAGES_THAT_CARRIED_THE_DEFECT = [
-	{ name: 'route detail (surface + elevation tiles)', path: `/routes/${RUNNER_PUBLIC_ROUTE_ID}` },
-	{ name: 'plans list (status pill)', path: '/plans' },
-	{ name: 'gym list', path: '/gym' },
-	{ name: 'segments list', path: '/segments' },
+	{ name: 'route detail (surface + elevation tiles)', path: `/routes/${RUNNER_PUBLIC_ROUTE_ID}`, shows: '.conditions-header .btn' },
+	{ name: 'plans list (status pill)', path: '/plans', shows: STATIC_ROUTES['/plans'] },
+	{ name: 'gym list', path: '/gym', shows: STATIC_ROUTES['/gym'] },
+	{ name: 'segments list', path: '/segments', shows: STATIC_ROUTES['/segments'] },
 ];
 
 test.describe('icon ligatures shape into glyphs', () => {
@@ -65,11 +66,10 @@ test.describe('icon ligatures shape into glyphs', () => {
 		});
 	}
 
-	for (const { name, path } of PAGES_THAT_CARRIED_THE_DEFECT) {
+	for (const { name, path, shows } of PAGES_THAT_CARRIED_THE_DEFECT) {
 		test(`no icon is squeezed or broken at 320 px and 200 % text on ${name}`, async ({ page }) => {
 			await page.setViewportSize({ width: 320, height: 640 });
-			await openAtTextSize(page, path, 32);
-			await page.evaluate(() => document.fonts.ready);
+			await openAtTextSize(page, path, 32, shows);
 			await expect(page.locator('.material-symbols').first()).toBeAttached({ timeout: 10_000 });
 
 			expect(await brokenIcons(page)).toEqual([]);

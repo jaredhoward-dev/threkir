@@ -100,9 +100,8 @@ function hiddenText(el: Locator): Promise<string[]> {
 
 async function openRow(page: Page, width: number, text: number): Promise<Locator> {
 	await page.setViewportSize({ width, height: 800 });
-	await openAtTextSize(page, '/settings/devices', text);
 	const row = page.locator(`.device[data-device-label="${DEVICE_NAME}"]`);
-	await expect(row).toBeVisible({ timeout: 15_000 });
+	await openAtTextSize(page, '/settings/devices', text, row);
 	return row;
 }
 

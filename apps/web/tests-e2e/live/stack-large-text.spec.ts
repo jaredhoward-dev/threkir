@@ -58,7 +58,7 @@ test.describe('/live/[id]: the map buttons at large browser text', () => {
 
 			test(`${what}: every map button is on the visible map, before and after a drag`, async ({ page }) => {
 				await page.setViewportSize(screen);
-				await openAtTextSize(page, `/live/${runId}`, px);
+				await openAtTextSize(page, `/live/${runId}`, px, '[data-testid="live-sheet"][data-state="live"]');
 				await expect(page.getByTestId('live-zoom-in')).toBeVisible({ timeout: 10_000 });
 				await expect(page.getByTestId('live-locate')).toBeVisible();
 				await expectStackOnVisibleMap(page, STACK, what);

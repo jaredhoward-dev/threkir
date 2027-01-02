@@ -297,7 +297,7 @@ test.describe('/sessions/[id] - the player speaks', () => {
 			await page.setViewportSize({ width, height: 844 });
 			await stubSpeech(page, ['ja-JP']);
 			const id = await seedPlan();
-			await openAtTextSize(page, `/sessions/${id}`, px);
+			await openAtTextSize(page, `/sessions/${id}`, px, page.getByTestId('session-start'));
 			await page.getByTestId('session-start').click();
 			const runner = page.getByTestId('session-runner');
 			await runner.getByTestId('session-voice').click();

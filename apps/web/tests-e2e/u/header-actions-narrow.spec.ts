@@ -36,9 +36,8 @@ for (const locale of ['en', 'de'] as const) {
 				});
 			});
 			await page.setViewportSize({ width: WIDTHS[0], height: 844 });
-			await openAtTextSize(page, `/u/${USER_B.id}`, px);
+			await openAtTextSize(page, `/u/${USER_B.id}`, px, page.getByTestId('profile-block-toggle'));
 			const head = page.locator('.profile-head');
-			await expect(page.getByTestId('profile-block-toggle')).toBeVisible({ timeout: 15_000 });
 			await expect(head.locator('.head-actions .btn')).toHaveCount(5);
 
 			for (const width of WIDTHS) {

@@ -7,7 +7,7 @@ test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height
 
 for (const px of [16, 32]) {
 	test(`a safety contact can be typed in on a phone at ${px} px text`, async ({ page }) => {
-		await openAtTextSize(page, '/settings/safety', px);
+		await openAtTextSize(page, '/settings/safety', px, page.getByTestId('safety-contact-list'));
 		for (const id of ['safety-email-input', 'safety-phone-input']) {
 			const input = page.getByTestId(id);
 			await expect(input).toBeVisible({ timeout: 15_000 });

@@ -19,9 +19,9 @@ const PNG = Buffer.from(
 );
 
 const SURFACES = [
-	['run', `/runs/${RUNNER_PUBLIC_RUN_ID}`],
-	['route', `/routes/${RUNNER_PUBLIC_ROUTE_ID}`],
-	['club', '/clubs/richmond-run-club?tab=photos']
+	['run', `/runs/${RUNNER_PUBLIC_RUN_ID}`, '[data-testid="run-actions-trigger"]'],
+	['route', `/routes/${RUNNER_PUBLIC_ROUTE_ID}`, '.conditions-header .btn'],
+	['club', '/clubs/richmond-run-club?tab=photos', '[data-testid="club-invite-card"]']
 ] as const;
 
 function pastTheBox(page: Page): Promise<string[]> {
@@ -46,7 +46,7 @@ function pastTheBox(page: Page): Promise<string[]> {
 
 test.use({ storageState: USER_A.storageStatePath });
 
-for (const [name, route] of SURFACES) {
+for (const [name, route, shows] of SURFACES) {
 	for (const locale of ['en', 'de'] as const) {
 		test(`a chosen ${name} photo stays inside its box on a phone, ${locale}`, async ({ page, context }) => {
 			await acceptCookieConsent(context);
@@ -57,7 +57,7 @@ for (const [name, route] of SURFACES) {
 			);
 			for (const px of [16, 32]) {
 				await page.setViewportSize({ width: 390, height: 844 });
-				await openAtTextSize(page, route, px);
+				await openAtTextSize(page, route, px, shows);
 				const section = page.locator('section, div').filter({ has: page.locator('input[type="file"]') }).last();
 				await section
 					.locator('input[type="file"]')

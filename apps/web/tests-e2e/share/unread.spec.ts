@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
+import { COOKIE_CARD } from '../fixtures/reflow';
 
 /**
  * A share page whose read failed says it could not load, never that the thing
@@ -68,7 +69,7 @@ test.describe('a share page that could not be read', () => {
 		await mockRoute(page, '**/rest/v1/clubs*', (route) =>
 			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"simulated"}' })
 		);
-		await openAtTextSize(page, '/', 32);
+		await openAtTextSize(page, '/', 32, COOKIE_CARD);
 		await followLink(page, '/share/club/no-such-club');
 		await expect(page.getByTestId('share-unread')).toBeVisible({ timeout: 15_000 });
 		expect(await itemsWiderThanScreen(page)).toEqual({ wide: [], cut: [] });
