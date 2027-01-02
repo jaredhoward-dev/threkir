@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -59,14 +60,18 @@ func (s *TwilioSender) Send(ctx context.Context, to, body string) error {
 
 	resp, err := s.HTTP.Do(req)
 	if err != nil {
-		// Surface as transient-classifiable (network markers) so the queue
-		// defers + retries rather than burning the alert.
 		return fmt.Errorf("twilio send: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
+	// The status travels typed so a 429 or a 5xx is retried. The body names the
+	// contact's phone number, so only Twilio's own error code is kept from it.
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-	return fmt.Errorf("twilio send: status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	var refusal struct {
+		Code int `json:"code"`
+	}
+	_ = json.Unmarshal(b, &refusal)
+	return fmt.Errorf("twilio send (code %d): %w", refusal.Code, &HTTPError{StatusCode: resp.StatusCode})
 }

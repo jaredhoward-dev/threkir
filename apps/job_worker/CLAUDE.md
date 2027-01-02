@@ -486,14 +486,18 @@ is needed for the foreseeable scale.
 The worker reports back to the queue on every job:
 
 - **success** → `finish_job(done, nil)`
-- **transient** (5xx, dial timeout, connection refused, deadline) →
-  `defer_job(delay_seconds, msg)`. `attempts` is *not* decremented;
+- **transient** (any request with no complete answer, 5xx, 408/425/429, an
+  SMTP 4yz reply, deadline) → `defer_job(delay_seconds, msg)`. The wait is
+  30 s, then four times longer after each attempt (2, 8 and 32 minutes),
+  capped at an hour (`retryDelaySeconds`), so a job with the default five
+  attempts outlasts an outage of about 40 minutes; an export always waits
+  30 s. `attempts` is *not* decremented;
   the per-job `max_attempts` ceiling still applies. Once the budget is
   spent, `defer_job` lands the row in `status='failed'` (not back in
   `queued`, where `claim_next_job`'s `attempts < max_attempts` gate
   would strand it un-claimable and invisible) so the `jobs-failed-alert`
   cron sees it — migration `20261201_001_jobs_failed_alert.sql`.
-- **permanent** (4xx, malformed payload, missing run, RLS denial) →
+- **permanent** (other 4xx, an SMTP 5yz reply, malformed payload, missing run, RLS denial) →
   `finish_job(failed, msg)`.
 - **panic** → caught by `dispatchSafely`'s barrier, logged with its stack, and
   reported as **permanent**. `isTransient` refuses a `*panicError` outright
@@ -510,11 +514,11 @@ has run out, with a last read ten minutes before the event is 48 hours old. If
 the job's attempts run out first, it is handed to the hourly sweep through
 `report_strava_deletion` (decisions § 3433).
 
-The classifier lives in `isTransient` in `worker.go`. It branches on
-`HTTPError.StatusCode` first (typed error from `supabase.go`), then
-falls back to substring sniffing the message for network-layer
-markers — same shape as the watch's drain classifier in
-`apps/watch_wear/.../RunViewModel.kt`.
+The classifier lives in `isTransient` in `worker.go`. It reads types first:
+`HTTPError.StatusCode`, an SMTP reply's code, a cut answer, a connection
+error. The substring markers at the end are a fallback for an error that lost
+its type, so a new transport must return an `*HTTPError` for a status rather
+than put the number in text, where a 503 reads as final.
 
 **Why the barrier is not optional.** The worker loop runs in `main`'s own
 goroutine, and `startHealthServer` mounts the live-spectator hub, the
