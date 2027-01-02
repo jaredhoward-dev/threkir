@@ -11,6 +11,11 @@ final class WatchAuthTests: XCTestCase {
 
     private let env = SupabaseEnvironment(baseURL: "https://example.supabase.co", anonKey: "anon-key")
 
+    override func tearDown() {
+        WatchSessionStore.clear()
+        super.tearDown()
+    }
+
     // MARK: - Environment resolution
 
     func testEnvironmentPrefersTheProcessEnvironment() {
@@ -129,15 +134,33 @@ final class WatchAuthTests: XCTestCase {
         XCTAssertEqual(WatchAuthFault.signIn(status: 302), .unknown)
     }
 
-    /// The same statuses mean something else on the refresh grant: a 400
-    /// there is a session the server will not renew, and telling a runner
-    /// their password is wrong when they have not typed one is worse than
-    /// saying nothing.
-    func testRefreshFaultsByStatus() {
-        XCTAssertEqual(WatchAuthFault.refresh(status: 400), .sessionExpired)
-        XCTAssertEqual(WatchAuthFault.refresh(status: 403), .sessionExpired)
-        XCTAssertEqual(WatchAuthFault.refresh(status: 429), .rateLimited)
-        XCTAssertEqual(WatchAuthFault.refresh(status: 500), .serverBusy)
+    /// A refresh ends the session only when GoTrue names the token or the
+    /// session it refused, in any of the three shapes its releases answer in.
+    func testRefreshIsExpiredOnlyWhenTheAnswerNamesTheSession() {
+        for body in [
+            #"{"code":400,"error_code":"refresh_token_not_found","msg":"Invalid Refresh Token: Refresh Token Not Found"}"#,
+            #"{"code":"refresh_token_already_used","message":"Invalid Refresh Token: Already Used"}"#,
+            #"{"error":"invalid_grant","error_description":"Invalid Refresh Token"}"#,
+            #"{"code":400,"error_code":"session_expired","msg":"Invalid Refresh Token: Session Expired"}"#,
+        ] {
+            XCTAssertEqual(WatchAuthFault.refresh(status: 400, body: Data(body.utf8)), .sessionExpired, body)
+        }
+    }
+
+    func testEveryOtherRefreshAnswerIsSomethingElse() {
+        let refused = Data(#"{"error_code":"refresh_token_not_found"}"#.utf8)
+        XCTAssertEqual(WatchAuthFault.refresh(status: 429, body: refused), .rateLimited)
+        XCTAssertEqual(WatchAuthFault.refresh(status: 500, body: refused), .serverBusy)
+        XCTAssertEqual(WatchAuthFault.refresh(status: 400), .unknown)
+        XCTAssertEqual(WatchAuthFault.refresh(status: 403, body: Data("<html>".utf8)), .unknown)
+        XCTAssertEqual(
+            WatchAuthFault.refresh(status: 401, body: Data(#"{"message":"Invalid API key"}"#.utf8)), .unknown,
+            "a wrong key in the build says nothing about the runner's session"
+        )
+        XCTAssertEqual(
+            WatchAuthFault.refresh(status: 409, body: Data(#"{"code":409,"error_code":"conflict"}"#.utf8)), .unknown
+        )
+        XCTAssertEqual(WatchAuthFault.refresh(status: 200, body: Data("<html>".utf8)), .unknown)
     }
 
     func testTransportFailuresAreOfflineOnlyWhenTheyAre() {
@@ -303,5 +326,204 @@ final class WatchAuthTests: XCTestCase {
         let auth = WatchAuth(environment: env, session: nil)
         let token = await auth.refreshIfNeeded()
         XCTAssertNil(token)
+    }
+
+    // MARK: - Refreshing
+
+    /// Answers the refresh grant without a network, and can hold an answer
+    /// back until the test lets it go.
+    private actor StubServer {
+        private var status: Int
+        private var body: String
+        private var failure: URLError?
+        private var isHeld = false
+        private var held: [CheckedContinuation<Void, Never>] = []
+        private(set) var requests = 0
+
+        init(status: Int = 200, body: String = "", failure: URLError? = nil) {
+            self.status = status
+            self.body = body
+            self.failure = failure
+        }
+
+        func answer(status: Int, body: String) {
+            self.status = status
+            self.body = body
+            failure = nil
+        }
+
+        func hold() { isHeld = true }
+
+        func release() {
+            isHeld = false
+            held.forEach { $0.resume() }
+            held = []
+        }
+
+        func respond(to request: URLRequest) async throws -> (Data, URLResponse) {
+            requests += 1
+            if isHeld {
+                await withCheckedContinuation { held.append($0) }
+            }
+            if let failure { throw failure }
+            guard let url = request.url,
+                  let response = HTTPURLResponse(
+                      url: url, statusCode: status, httpVersion: nil, headerFields: nil
+                  ) else { throw URLError(.badURL) }
+            return (Data(body.utf8), response)
+        }
+    }
+
+    private final class TestClock {
+        var date = Date(timeIntervalSince1970: 1_800_000_000)
+    }
+
+    private let renewedBody = #"{"access_token":"at-2","refresh_token":"rt-2","expires_in":3600,"user":{"id":"u-1"}}"#
+
+    private func spentSession(refreshToken: String = "rt-1") -> WatchSession {
+        WatchSession(
+            accessToken: "at-1", refreshToken: refreshToken, userId: "u-1", email: "e@x.y",
+            expiresAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+    }
+
+    private func makeAuth(_ server: StubServer, clock: TestClock = TestClock()) -> WatchAuth {
+        let session = spentSession()
+        WatchSessionStore.save(session)
+        return WatchAuth(
+            environment: env,
+            session: session,
+            send: { request in try await server.respond(to: request) },
+            now: { clock.date }
+        )
+    }
+
+    private func waitForRequest(_ server: StubServer) async {
+        while await server.requests == 0 { await Task.yield() }
+    }
+
+    @MainActor
+    func testARefusedRefreshTokenEndsTheSession() async {
+        let auth = makeAuth(StubServer(status: 400, body: #"{"code":400,"error_code":"refresh_token_not_found"}"#))
+        let token = await auth.refreshIfNeeded()
+        XCTAssertNil(token)
+        XCTAssertNil(auth.session)
+        XCTAssertNil(WatchSessionStore.load())
+        XCTAssertEqual(auth.fault, .sessionExpired)
+    }
+
+    @MainActor
+    func testAnAnswerThatRefusesNothingKeepsTheSession() async {
+        let cases: [(StubServer, WatchAuthFault)] = [
+            (StubServer(status: 500), .serverBusy),
+            (StubServer(status: 429), .rateLimited),
+            (StubServer(status: 200, body: "<html>Sign in to the hotel</html>"), .unknown),
+            (StubServer(status: 403, body: "<html>Blocked</html>"), .unknown),
+            (StubServer(failure: URLError(.notConnectedToInternet)), .offline),
+        ]
+        for (server, fault) in cases {
+            let auth = makeAuth(server)
+            let token = await auth.refreshIfNeeded()
+            XCTAssertNil(token, "a spent token is never handed out as usable")
+            XCTAssertEqual(auth.session, spentSession())
+            XCTAssertEqual(WatchSessionStore.load(), spentSession())
+            XCTAssertEqual(auth.fault, fault)
+        }
+    }
+
+    @MainActor
+    func testAFailedRefreshWaitsBeforeAskingAgainAndThenRecovers() async {
+        let server = StubServer(status: 503)
+        let clock = TestClock()
+        let auth = makeAuth(server, clock: clock)
+        _ = await auth.refreshIfNeeded()
+        await server.answer(status: 200, body: renewedBody)
+
+        clock.date += WatchAuth.refreshRetryDelay - 1
+        let early = await auth.refreshIfNeeded()
+        XCTAssertNil(early)
+        let askedEarly = await server.requests
+        XCTAssertEqual(askedEarly, 1)
+        XCTAssertEqual(auth.fault, .serverBusy, "the reason still stands while it waits")
+
+        clock.date += 1
+        let token = await auth.refreshIfNeeded()
+        XCTAssertEqual(token, "at-2")
+        XCTAssertEqual(auth.session?.refreshToken, "rt-2")
+        XCTAssertEqual(WatchSessionStore.load()?.refreshToken, "rt-2")
+        XCTAssertNil(auth.fault)
+    }
+
+    @MainActor
+    func testAClockSetBackDoesNotStretchTheWait() async {
+        let server = StubServer(status: 503)
+        let clock = TestClock()
+        let auth = makeAuth(server, clock: clock)
+        _ = await auth.refreshIfNeeded()
+        clock.date -= 86_400
+        _ = await auth.refreshIfNeeded()
+        let asked = await server.requests
+        XCTAssertEqual(asked, 2)
+    }
+
+    @MainActor
+    func testTwoCallersShareOneRefresh() async {
+        let server = StubServer(status: 200, body: renewedBody)
+        await server.hold()
+        let auth = makeAuth(server)
+        let first = Task { @MainActor in await auth.refreshIfNeeded() }
+        let second = Task { @MainActor in await auth.refreshIfNeeded() }
+        await waitForRequest(server)
+        await server.release()
+        let tokens = [await first.value, await second.value]
+        XCTAssertEqual(tokens, ["at-2", "at-2"])
+        let asked = await server.requests
+        XCTAssertEqual(asked, 1, "GoTrue rotates the token, so a second request would present a spent one")
+    }
+
+    @MainActor
+    func testALateAnswerDoesNotBringBackASignedOutSession() async {
+        let server = StubServer(status: 200, body: renewedBody)
+        await server.hold()
+        let auth = makeAuth(server)
+        let refresh = Task { @MainActor in await auth.refreshIfNeeded() }
+        await waitForRequest(server)
+        auth.signOut()
+        await server.release()
+        let token = await refresh.value
+        XCTAssertNil(token)
+        XCTAssertNil(auth.session)
+        XCTAssertNil(WatchSessionStore.load())
+        XCTAssertNil(auth.fault)
+    }
+
+    @MainActor
+    func testALateRefusalDoesNotEndANewerSession() async {
+        let server = StubServer(status: 400, body: #"{"error_code":"refresh_token_already_used"}"#)
+        await server.hold()
+        let clock = TestClock()
+        let newer = #"{"access_token":"at-9","refresh_token":"rt-9","expires_in":3600,"user":{"id":"u-9"}}"#
+        WatchSessionStore.save(spentSession())
+        let auth = WatchAuth(
+            environment: env,
+            session: spentSession(),
+            send: { request in
+                if request.url?.query == "grant_type=password", let url = request.url,
+                   let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
+                    return (Data(newer.utf8), response)
+                }
+                return try await server.respond(to: request)
+            },
+            now: { clock.date }
+        )
+        let refresh = Task { @MainActor in await auth.refreshIfNeeded() }
+        await waitForRequest(server)
+        auth.signOut()
+        await auth.signIn(email: "other@test.com", password: "testtest")
+        await server.release()
+        _ = await refresh.value
+        XCTAssertEqual(auth.session?.userId, "u-9")
+        XCTAssertEqual(WatchSessionStore.load()?.refreshToken, "rt-9")
+        XCTAssertNil(auth.fault)
     }
 }

@@ -98,13 +98,36 @@ enum WatchAuthFault: Equatable {
         return .invalidCredentials
     }
 
-    /// Classify a failure of the refresh grant. The same status codes mean
-    /// something else here: a 400 on the password grant is a typo, and a 400
-    /// on the refresh grant is a session the server will not renew.
-    static func refresh(status: Int?, error: Error? = nil) -> WatchAuthFault {
+    /// Classify a failure of the refresh grant. Only `sessionExpired` ends the
+    /// session, so unlike Wear OS's `refreshFaultFor`, which only picks a
+    /// sentence, it is not read off the status: a proxy, a hotel's sign-in page
+    /// and a wrong `apikey` all answer 4xx without having looked at the token.
+    static func refresh(status: Int?, body: Data = Data(), error: Error? = nil) -> WatchAuthFault {
         if let shared = shared(status: status, error: error) { return shared }
-        guard let status, (400...499).contains(status) else { return .unknown }
+        guard let status, (400...499).contains(status), namesARefusedSession(body) else { return .unknown }
         return .sessionExpired
+    }
+
+    /// GoTrue's codes for a refresh token it will never accept again.
+    /// `invalid_grant` is what releases older than the named codes answer.
+    static let refusedSessionCodes: Set<String> = [
+        "refresh_token_not_found",
+        "refresh_token_already_used",
+        "session_not_found",
+        "session_expired",
+        "user_not_found",
+        "user_banned",
+        "invalid_grant",
+    ]
+
+    /// GoTrue puts the code under `error_code` beside a numeric `code`, under
+    /// `code` from API version 2024-01-01, and under `error` before either.
+    private static func namesARefusedSession(_ body: Data) -> Bool {
+        guard let answer = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return false }
+        return ["error_code", "code", "error"].contains { key in
+            guard let code = answer[key] as? String else { return false }
+            return refusedSessionCodes.contains(code)
+        }
     }
 
     /// Whether a transport failure is the network being absent rather than
@@ -284,11 +307,16 @@ enum WatchSessionStore {
     @discardableResult
     static func save(_ session: WatchSession) -> Bool {
         guard let data = try? JSONEncoder().encode(session) else { return false }
-        var attributes = query()
-        SecItemDelete(attributes as CFDictionary)
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
+        let values: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        // Updated in place rather than deleted and added: a write the Keychain
+        // refuses then leaves the stored session as it was.
+        let updated = SecItemUpdate(query() as CFDictionary, values as CFDictionary)
+        guard updated == errSecItemNotFound else { return updated == errSecSuccess }
+        let item = query().merging(values) { _, new in new }
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
     static func load() -> WatchSession? {
@@ -322,9 +350,32 @@ final class WatchAuth: ObservableObject {
 
     var isConfigured: Bool { environment != nil }
 
+    /// How long a refresh that failed without being refused is left alone, so
+    /// a caller that asks on every request cannot hammer a server that is down.
+    static let refreshRetryDelay: TimeInterval = 60
+
+    private struct RefreshFlight {
+        let refreshToken: String
+        let task: Task<String?, Never>
+    }
+
+    /// The one refresh in progress. GoTrue rotates the token on use, so a
+    /// second request with the same one could be refused as already used.
+    private var refreshFlight: RefreshFlight?
+    private var refreshFailedAt: Date?
+
+    private let send: (URLRequest) async throws -> (Data, URLResponse)
+    private let now: () -> Date
+
     init(environment: SupabaseEnvironment? = SupabaseEnvironment.current(),
-         session: WatchSession? = WatchSessionStore.load()) {
+         session: WatchSession? = WatchSessionStore.load(),
+         send: @escaping (URLRequest) async throws -> (Data, URLResponse) = { request in
+             try await URLSession.shared.data(for: request)
+         },
+         now: @escaping () -> Date = { Date() }) {
         self.environment = environment
+        self.send = send
+        self.now = now
         self.session = session
         applyToDirectSyncPath()
     }
@@ -350,14 +401,14 @@ final class WatchAuth: ObservableObject {
         fault = nil
         defer { isBusy = false }
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await send(request)
             let status = (response as? HTTPURLResponse)?.statusCode
             guard status == 200 else {
                 fault = .signIn(status: status)
                 return
             }
             guard let decoded = try? JSONDecoder().decode(WatchTokenResponse.self, from: data),
-                  let session = decoded.session(fallbackEmail: WatchAuthRequest.normalize(email: email))
+                  let session = decoded.session(now: now(), fallbackEmail: WatchAuthRequest.normalize(email: email))
             else {
                 fault = .unknown
                 return
@@ -369,17 +420,27 @@ final class WatchAuth: ObservableObject {
     }
 
     /// Renew a session that is at or past its margin. Returns the usable
-    /// access token, or nil — in which case `fault` says why and `session` has
-    /// been dropped, because a session the server will not renew is not one
-    /// the wrist should keep claiming to hold.
+    /// access token, or nil, in which case `fault` says why. The session is
+    /// dropped only when GoTrue refuses its refresh token by name; a throttle,
+    /// an outage or a captive portal's page keeps it, and it is asked for
+    /// again once `refreshRetryDelay` has passed.
     @discardableResult
     @MainActor
     func refreshIfNeeded() async -> String? {
         guard let session else { return nil }
-        guard session.isExpired() else { return session.accessToken }
+        guard session.isExpired(now: now()) else { return session.accessToken }
+        if let flight = refreshFlight, flight.refreshToken == session.refreshToken {
+            return await flight.task.value
+        }
         guard let environment else {
             fault = .notConfigured
             return nil
+        }
+        if let refreshFailedAt {
+            // A clock set back since the failure reads as a negative wait, and
+            // must not stretch the delay by however far it moved.
+            let waited = now().timeIntervalSince(refreshFailedAt)
+            if waited >= 0 && waited < Self.refreshRetryDelay { return nil }
         }
         guard let request = WatchAuthRequest.refreshGrant(
             refreshToken: session.refreshToken, environment: environment
@@ -387,26 +448,43 @@ final class WatchAuth: ObservableObject {
             fault = .unknown
             return nil
         }
+        let task = Task { @MainActor in
+            await self.renew(session, with: request)
+        }
+        refreshFlight = RefreshFlight(refreshToken: session.refreshToken, task: task)
+        return await task.value
+    }
+
+    @MainActor
+    private func renew(_ held: WatchSession, with request: URLRequest) async -> String? {
+        var status: Int?
+        var body = Data()
+        var failure: Error?
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode
-            guard status == 200,
-                  let decoded = try? JSONDecoder().decode(WatchTokenResponse.self, from: data),
-                  let renewed = decoded.session(fallbackEmail: session.email)
-            else {
-                fault = .refresh(status: status)
-                discard()
-                return nil
-            }
+            let (data, response) = try await send(request)
+            status = (response as? HTTPURLResponse)?.statusCode
+            body = data
+        } catch {
+            failure = error
+        }
+        if refreshFlight?.refreshToken == held.refreshToken { refreshFlight = nil }
+        // The runner signed out, or into another account, while this was out.
+        // The answer belongs to a session that is no longer held.
+        guard session == held else { return nil }
+        if status == 200,
+           let decoded = try? JSONDecoder().decode(WatchTokenResponse.self, from: body),
+           let renewed = decoded.session(now: now(), fallbackEmail: held.email) {
             adopt(renewed)
             return renewed.accessToken
-        } catch {
-            // A transport failure is not a revoked session — keep it and let
-            // the next attempt try again, rather than making a runner retype a
-            // password on a wrist because a tunnel dropped.
-            fault = .refresh(status: nil, error: error)
-            return nil
         }
+        let refusal = WatchAuthFault.refresh(status: status, body: body, error: failure)
+        if refusal == .sessionExpired {
+            discard()
+        } else {
+            refreshFailedAt = now()
+        }
+        fault = refusal
+        return nil
     }
 
     @MainActor
@@ -420,6 +498,7 @@ final class WatchAuth: ObservableObject {
         WatchSessionStore.save(session)
         self.session = session
         fault = nil
+        refreshFailedAt = nil
         applyToDirectSyncPath()
     }
 
@@ -427,6 +506,7 @@ final class WatchAuth: ObservableObject {
     private func discard() {
         WatchSessionStore.clear()
         session = nil
+        refreshFailedAt = nil
     }
 
     /// The one consumer that exists today. `SupabaseService` is the DEBUG-only
