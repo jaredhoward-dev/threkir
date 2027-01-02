@@ -1,6 +1,6 @@
-import { test } from '../fixtures/test';
+import { expect, test } from '../fixtures/test';
 
-import { expectReflows, RESERVED_GUTTER } from '../fixtures/reflow';
+import { expectFitsLargeText, expectReflows, RESERVED_GUTTER } from '../fixtures/reflow';
 import { getAdminClient } from '../fixtures/local-supabase';
 import {
 	deleteEvent,
@@ -20,7 +20,8 @@ import { acceptCookieConsent } from '../fixtures/helpers';
 test.use({ launchOptions: RESERVED_GUTTER });
 
 /**
- * WCAG 1.4.10 reflow over the routes the static sweep could not reach.
+ * WCAG 1.4.10 reflow over the routes the static sweep could not reach, at
+ * ordinary text and at the large text of `large-text-reflow.spec.ts` (1.4.4).
  *
  * `reflow-narrow-viewport.spec.ts` walks the list surfaces, which render from
  * the seed. Five families do not: `/live/[id]`, `/live/event/[id]/[instance]`,
@@ -44,13 +45,13 @@ test.use({ launchOptions: RESERVED_GUTTER });
  * report a false pass.
  */
 
-// Each test navigates three viewports and waits for a settled page at each, on
-// top of building its own fixtures — 15 navigations across the file. On a cold
+// Each test navigates three viewports at ordinary text and two at large text, and
+// waits for a settled page at each, on top of building its own fixtures. On a cold
 // CI stack the first one pays the dev server's route compile: the segment case
 // blew the default 30 s budget on its first attempt and then passed on retry in
 // 8.5 s. Nothing here asserts a duration, so the budget is a cost of the
 // measurement, not part of what is being measured.
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ timeout: 150_000 });
 
 const MELBOURNE_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 
@@ -125,6 +126,7 @@ test.describe('no horizontal document scroll on the seeded dynamic routes', () =
 			await expectReflows(page, `/live/${runId}`, {
 				locator: '[data-testid="course-progress"]'
 			});
+			await expectFitsLargeText(page, `/live/${runId}`, '[data-testid="course-progress"]');
 		} finally {
 			await deleteRun(runId);
 			await deleteRoute(routeId);
@@ -180,6 +182,17 @@ test.describe('no horizontal document scroll on the seeded dynamic routes', () =
 				`/live/event/${eventId}/${encodeURIComponent(startsAt)}`,
 				{ locator: 'li.runner', min: 3 }
 			);
+			const onTop = await page.locator('li.runner').evaluateAll((rows) =>
+				rows.flatMap((row) => {
+					const cells = [...row.querySelectorAll('.dist, .pace, .elapsed')].map((el) => el.getBoundingClientRect());
+					return cells.slice(1).filter((b, i) => {
+						const a = cells[i];
+						return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+					});
+				})
+			);
+			expect(onTop, 'a runner\'s distance, pace and time lie on one another').toEqual([]);
+			await expectFitsLargeText(page, `/live/event/${eventId}/${encodeURIComponent(startsAt)}`, 'li.runner');
 		} finally {
 			await deleteEvent(eventId);
 		}
@@ -234,6 +247,7 @@ test.describe('no horizontal document scroll on the seeded dynamic routes', () =
 				// § 534 population assertion is what refused to measure rather than
 				// reporting a trivially-fitting empty pane as a pass.
 				await expectReflows(page, '/messages', { locator: 'a.thread', min: 2 });
+				await expectFitsLargeText(page, '/messages', 'a.thread');
 			} finally {
 				if (ids.length > 0) {
 					await admin.from('direct_messages').delete().in('id', ids);
@@ -275,6 +289,7 @@ test.describe('no horizontal document scroll on the seeded dynamic routes', () =
 				if (error) throw new Error(`segment effort insert failed: ${error.message}`);
 
 				await expectReflows(page, `/segments/${segmentId}`, { locator: 'a.athlete' });
+				await expectFitsLargeText(page, `/segments/${segmentId}`, 'a.athlete');
 			} finally {
 				await admin
 					.from('global_segment_efforts')
@@ -404,6 +419,7 @@ test.describe('no horizontal document scroll on the seeded dynamic routes', () =
 						locator: '.donation-feed .row',
 						min: 3
 					});
+					await expectFitsLargeText(page, `/fundraisers/${fundraiserId}`, '.donation-feed .row');
 				} finally {
 					await admin.from('donations').delete().eq('fundraiser_id', fundraiserId);
 					await admin.from('fundraisers').delete().eq('id', fundraiserId);

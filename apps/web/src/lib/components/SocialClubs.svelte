@@ -536,4 +536,15 @@
 		flex-direction: column;
 		gap: 0.4rem;
 	}
+	@media (max-width: 17rem) {
+		.card-header {
+			flex-wrap: wrap;
+		}
+		.card-title {
+			flex-basis: calc(100% - 3.5rem);
+		}
+		.card-title h3 {
+			white-space: normal;
+		}
+	}
 </style>

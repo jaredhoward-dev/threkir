@@ -847,4 +847,9 @@
 			display: none;
 		}
 	}
+	@media (max-width: 17rem) {
+		.pane-head:has(.new-group) {
+			flex-wrap: wrap;
+		}
+	}
 </style>

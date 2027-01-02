@@ -288,11 +288,12 @@ test.describe('/clubs/[slug] — request-policy membership lifecycle', () => {
 				name: 'Request to join'
 			});
 			await expect(requestBtn).toBeVisible({ timeout: 10_000 });
+			// The page swallows the conflict, so the insert's answer is the only sign of it.
+			const answered = morgan.waitForResponse(
+				(r) => r.request().method() === 'POST' && r.url().includes('/rest/v1/club_members')
+			);
 			await requestBtn.click();
-			// Give the (swallowed-conflict) insert a moment to resolve.
-			await morgan
-				.waitForLoadState('networkidle')
-				.catch(() => {});
+			await answered;
 
 			// The stored row must still be 'rejected', never downgraded to
 			// 'pending' (which would let a kicked-out user back into the

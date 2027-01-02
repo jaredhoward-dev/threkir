@@ -101,9 +101,9 @@ test.describe('run lifecycle journey', () => {
 				await page.waitForURL(/\/runs\/[0-9a-f-]+$/, { timeout: 10_000 });
 				runId = page.url().match(/\/runs\/([0-9a-f-]+)$/)![1];
 
-				// Settle the client-side INSERT before the service-role read
-				// (no Playwright auto-wait on a raw SELECT).
-				await page.waitForLoadState('networkidle');
+				// The notes come from the stored row, so the INSERT has landed
+				// before the service-role read.
+				await expect(page.locator('.run-notes')).toHaveText(createNotes, { timeout: 10_000 });
 				const row = await readRow(
 					'runs by id',
 					admin

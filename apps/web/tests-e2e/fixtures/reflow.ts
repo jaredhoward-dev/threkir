@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 
-import { itemsWiderThanScreen } from './large-text';
+import { cutFieldValues, itemsWiderThanScreen, openAtTextSize } from './large-text';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from './map-tiles';
 import { pageSettled } from './settled';
+import { test } from './test';
 
 /**
  * Shared contract for the WCAG 1.4.10 reflow specs. Extracted so the static
@@ -103,6 +104,51 @@ export async function expectNoSidewaysScroll(page: Page, what: string) {
 }
 
 /**
+ * Tile imagery sits inside a fixed-size map box and cannot change the
+ * document's width, so no run waits on or reports a third-party tile server.
+ */
+async function blankTiles(page: Page) {
+	await page.route(
+		(url) => FALLBACK_TILE_ORIGINS.has(url.origin),
+		(route) => route.fulfill({ status: 200, contentType: 'image/png', body: BLANK_TILE })
+	);
+}
+
+/**
+ * Open a route at a browser text size on the current viewport and assert that
+ * nothing is wider than the screen and no number, date or time is cut. What an
+ * `overflow: hidden` box cuts off is attached as `cut-off` without failing: a
+ * card's picture is cut on purpose, a word is not, and only a person can tell.
+ */
+export async function expectFits(page: Page, route: string, shows: string, px = 32) {
+	await blankTiles(page);
+	await openAtTextSize(page, route, px, shows);
+	const main = page.locator('#main-content');
+	await expect(main.locator('a, button, h1, h2').first()).toBeVisible({ timeout: 15_000 });
+	expect(await main.locator('*').count()).toBeGreaterThanOrEqual(MIN_MAIN_NODES);
+
+	const at = `${route} at ${px / 0.16} % text on ${page.viewportSize()?.width} px`;
+	const { wide, cut } = await itemsWiderThanScreen(page);
+	if (cut.length > 0) {
+		await test.info().attach('cut-off', { body: cut.join('\n'), contentType: 'text/plain' });
+	}
+	expect(wide, `${at}:\n${wide.join('\n')}`).toEqual([]);
+	await expectNoSidewaysScroll(page, route);
+	expect(await cutFieldValues(page), `${at}: field values cut`).toEqual([]);
+}
+
+/** `expectFits` on the two screens the 200 % sweep uses, for a page a test has seeded. */
+export async function expectFitsLargeText(page: Page, route: string, shows: string) {
+	for (const { width, height, px } of [
+		{ width: 320, height: 640, px: 32 },
+		{ width: 390, height: 844, px: 24 }
+	]) {
+		await page.setViewportSize({ width, height });
+		await expectFits(page, route, shows, px);
+	}
+}
+
+/**
  * Measure one route at every viewport and assert it reflows.
  *
  * `populated` is the § 534 half that a node floor alone does not give. Every
@@ -119,12 +165,7 @@ export async function expectReflows(
 	route: string,
 	populated: { locator: string; min?: number }
 ) {
-	// Tile imagery sits inside a fixed-size map box and cannot change the
-	// document's width, so no run waits on or reports a third-party tile server.
-	await page.route(
-		(url) => FALLBACK_TILE_ORIGINS.has(url.origin),
-		(route) => route.fulfill({ status: 200, contentType: 'image/png', body: BLANK_TILE })
-	);
+	await blankTiles(page);
 	for (const viewport of VIEWPORTS) {
 		await page.setViewportSize(viewport);
 		await page.goto(route);

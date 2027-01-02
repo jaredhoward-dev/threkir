@@ -1580,6 +1580,28 @@ img {
 		min-width: 0;
 		max-width: 100%;
 	}
+	/* A date or time is cut, not wrapped, when its field is too narrow. Here the
+	   value takes the whole field and goes on to a second line if it must, with
+	   the picker's button under it. `:root` twice outranks the padding each form
+	   gives its own fields. */
+	:root:root input:is([type='date'], [type='time'], [type='datetime-local']) {
+		padding-inline: var(--space-xs);
+	}
+	@supports selector(::-webkit-calendar-picker-indicator) {
+		:root:root input:is([type='date'], [type='time'], [type='datetime-local']) {
+			position: relative;
+			padding-block-end: calc(1.34em + 0.4rem);
+		}
+		input::-webkit-datetime-edit-fields-wrapper {
+			white-space: normal;
+		}
+		input:is([type='date'], [type='time'], [type='datetime-local'])::-webkit-calendar-picker-indicator {
+			position: absolute;
+			inset-block-end: 0.3rem;
+			inset-inline-end: var(--space-xs);
+			margin: 0;
+		}
+	}
 	.btn,
 	.btn-primary,
 	.btn-secondary,
@@ -1625,6 +1647,7 @@ img {
 	.save-meal-actions,
 	.section-head,
 	.sheet-actions,
+	.shift-control,
 	.sort,
 	.today-summary-head,
 	.toolbar-actions,

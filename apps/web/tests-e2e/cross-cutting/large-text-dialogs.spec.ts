@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
-import { brokenIcons, itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
+import { brokenIcons, cutFieldValues, itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { STATIC_ROUTES } from '../fixtures/reflow';
 import { expect, test } from '../fixtures/test';
@@ -270,6 +270,7 @@ for (const { width, height, px } of SCREENS) {
 				expect.soft(room.body, 'room left for the content').toBeGreaterThanOrEqual(room.wanted);
 
 				expect.soft(await cutInside(dialog), 'cut or too wide').toEqual([]);
+				expect.soft(await cutFieldValues(page), 'field values cut').toEqual([]);
 				expect.soft(await keptFrom(dialog.getByRole('heading', { level: 2 }).first()), 'title').toBe('');
 				expect.soft(await keptFrom(dialog.getByRole('button', { name: surface.main }).last()), 'main button').toBe('');
 				expect.soft(await keptFrom(dialog.locator('.modal-close')), 'close button').toBe('');
