@@ -141,10 +141,8 @@ struct LiveRaceState: Equatable {
 
     private(set) var race: LiveRace?
     private(set) var lastPingUptime: TimeInterval?
-    /// In memory only. A watch killed between the finisher report and the
-    /// sync loses the row's `event_id` link, not the finisher time —
-    /// `PendingRaceResultStore` is what makes the time itself durable, and
-    /// the link is re-derivable from `event_results` by anyone who needs it.
+    /// In memory only. What survives a relaunch is the copy
+    /// `CheckpointStore.stampRace` keeps with the run itself.
     private(set) var finishedRun: RaceRunStamp?
 
     init(race: LiveRace? = nil) {

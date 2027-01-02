@@ -526,4 +526,36 @@ final class WatchAuthTests: XCTestCase {
         XCTAssertEqual(WatchSessionStore.load()?.refreshToken, "rt-9")
         XCTAssertNil(auth.fault)
     }
+
+    // MARK: - The DEBUG direct upload
+
+    #if DEBUG
+    @MainActor
+    func testTheDirectUploadRenewsASpentSessionFirst() async throws {
+        let auth = makeAuth(StubServer(status: 200, body: renewedBody))
+        let signedIn = try await auth.directSyncSession()
+        XCTAssertEqual(signedIn?.session.accessToken, "at-2")
+        XCTAssertEqual(signedIn?.environment, env)
+    }
+
+    @MainActor
+    func testTheDirectUploadSendsNoTokenItCouldNotRenew() async {
+        let auth = makeAuth(StubServer(status: 503))
+        do {
+            _ = try await auth.directSyncSession()
+            XCTFail("a spent token must not be handed to the upload")
+        } catch {
+            XCTAssertEqual(auth.session, spentSession())
+        }
+    }
+
+    @MainActor
+    func testTheDirectUploadForgetsASignedOutAccount() async throws {
+        let auth = makeAuth(StubServer(status: 200, body: renewedBody))
+        _ = try await auth.directSyncSession()
+        auth.signOut()
+        let signedIn = try await auth.directSyncSession()
+        XCTAssertNil(signedIn?.session)
+    }
+    #endif
 }

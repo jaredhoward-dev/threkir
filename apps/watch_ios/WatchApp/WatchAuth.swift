@@ -377,7 +377,6 @@ final class WatchAuth: ObservableObject {
         self.send = send
         self.now = now
         self.session = session
-        applyToDirectSyncPath()
     }
 
     @MainActor
@@ -499,7 +498,6 @@ final class WatchAuth: ObservableObject {
         self.session = session
         fault = nil
         refreshFailedAt = nil
-        applyToDirectSyncPath()
     }
 
     @MainActor
@@ -509,27 +507,22 @@ final class WatchAuth: ObservableObject {
         refreshFailedAt = nil
     }
 
-    /// The one consumer that exists today. `SupabaseService` is the DEBUG-only
-    /// watch-simulator-alone writer and its sign-in fallback hands GoTrue the
-    /// seed account; handing it the runner's real session instead means a
-    /// developer's direct upload lands on their own rows, and the seed
-    /// credential is reached only when nobody has signed in.
+    #if DEBUG
+    /// What the DEBUG direct upload signs its requests with, or nil when
+    /// nobody is signed in and it may use the seed account. Asked for at each
+    /// upload, so a signed-out account is never used again, and renewed first;
+    /// throws rather than send a token that could not be.
     ///
-    /// Release has no consumer yet and this is deliberately not one: the
-    /// paired iPhone owns the Supabase write (`docs/architecture/decisions.md`
-    /// — WCSession is the durable sync target), and growing a second upload
-    /// path here would re-litigate that ADR rather than implement this row.
-    private func applyToDirectSyncPath() {
-        #if DEBUG
-        guard let session, let environment else { return }
-        Task {
-            await SupabaseService.shared.applyCredentials(
-                accessToken: session.accessToken,
-                userId: session.userId,
-                baseURL: environment.baseURL,
-                anonKey: environment.anonKey
-            )
+    /// Release has no consumer and this is deliberately not one: the paired
+    /// iPhone owns the Supabase write (`docs/architecture/decisions.md`,
+    /// WCSession is the durable sync target).
+    @MainActor
+    func directSyncSession() async throws -> (session: WatchSession, environment: SupabaseEnvironment)? {
+        guard self.session != nil, let environment else { return nil }
+        guard await refreshIfNeeded() != nil, let session else {
+            throw SupabaseService.SupabaseError.notAuthenticated
         }
-        #endif
+        return (session, environment)
     }
+    #endif
 }

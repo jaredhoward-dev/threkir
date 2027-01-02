@@ -87,6 +87,21 @@ final class TransferStateTests: XCTestCase {
         // says "queued — will retry" on a fresh install forever.
         XCTAssertEqual(WatchConnectivityManager.stateOnActivation(outstanding: 0), .idle)
     }
+
+    /// A failure reported just after a relaunch finds the outbox already
+    /// empty; the run it kept is still waiting and has to be counted.
+    func testARunThatFailedStillCountsAsWaiting() {
+        let a = URL(fileURLWithPath: "/run_checkpoint/a.json")
+        let b = URL(fileURLWithPath: "/run_checkpoint/b.json")
+        typealias Manager = WatchConnectivityManager
+        XCTAssertEqual(Manager.waitingCount(outstanding: [], failed: [a], finished: a), 1)
+        XCTAssertEqual(Manager.waitingCount(outstanding: [a], failed: [a], finished: a), 1, "never counted twice")
+        XCTAssertEqual(Manager.waitingCount(outstanding: [a, b], failed: [], finished: a), 1,
+                       "a delivered run is gone even while the platform still lists it")
+        XCTAssertEqual(Manager.waitingCount(outstanding: [b], failed: [], finished: a), 1)
+        XCTAssertEqual(Manager.waitingCount(outstanding: [], failed: [], finished: a), 0)
+        XCTAssertEqual(Manager.waitingCount(outstanding: [b], failed: [a]), 2)
+    }
 }
 
 /// The phone's settings envelope, decoded fail-closed.

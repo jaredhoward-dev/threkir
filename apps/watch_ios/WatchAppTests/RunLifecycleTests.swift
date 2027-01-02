@@ -198,11 +198,81 @@ final class RunLifecycleTests: XCTestCase {
         beginRun(on: wm)
         wm.stop()
 
-        wm.clearRecovery()
+        wm.clearRecovery(ofRun: wm.finishedRun?.id ?? "")
 
         let relaunched = newManager()
         relaunched.checkForPendingRecovery()
         XCTAssertEqual(relaunched.state, .idle)
+    }
+
+    /// Start was live until the Health prompt was answered, and starting
+    /// deletes every other track and takes the one checkpoint. `start()` traps
+    /// in the test host past its guard, so returning at all is the pass.
+    func testStartLeavesAWaitingRunAlone() throws {
+        let wm = newManager()
+        let store = beginRun(on: wm, id: "lifecycle-waiting")
+        feed(wm, leg(from: 51.5, at: 0, seconds: 10))
+        wm.stop()
+
+        let relaunched = newManager()
+        XCTAssertEqual(relaunched.state, .idle)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.state, .recovering, "the waiting run is offered instead")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.id, "lifecycle-waiting")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.trackFileURL.path))
+
+        relaunched.start()
+        XCTAssertEqual(relaunched.state, .recovering)
+    }
+
+    func testStartDoesNothingOverALiveOrFinishedRun() {
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-live")
+        wm.start()
+        XCTAssertEqual(wm.state, .recording)
+        wm.stop()
+        wm.start()
+        XCTAssertEqual(wm.state, .finished)
+        XCTAssertEqual(wm.finishedRun?.id, "lifecycle-live")
+    }
+
+    func testAnUploadFinishingLateLeavesTheNextRunsCheckpoint() {
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-next")
+        wm.clearRecovery(ofRun: "lifecycle-earlier")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.id, "lifecycle-next")
+        wm.clearRecovery(ofRun: "lifecycle-next")
+        XCTAssertNil(CheckpointStore.peekCheckpoint())
+    }
+
+    /// The event used to be held in memory alone, so a race run saved after a
+    /// relaunch reached the phone without its link.
+    func testARaceRunSavedAfterARelaunchKeepsItsEvent() {
+        var race = LiveRaceState(race: LiveRace(
+            eventId: "event-1", instanceStart: "2026-05-22T18:00:00+00:00", status: .running, eventTitle: nil
+        ))
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-race")
+        var reported = false
+        wm.liveRaceRelay = LiveRaceRelay(finish: { finish in
+            reported = WatchConnectivityManager.report(finish, in: &race) != nil
+        })
+        wm.stop()
+        XCTAssertTrue(reported)
+
+        let saved = newManager().recoverRun()
+        XCTAssertEqual(saved?.id, "lifecycle-race")
+        XCTAssertEqual(saved?.raceEventId, "event-1")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.finished, true, "the stamp keeps the rest of it")
+    }
+
+    func testARunThatWasNoRaceIsNotStamped() {
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-no-race")
+        wm.stop()
+        CheckpointStore.stampRace(eventId: "event-1", runId: "another-run")
+        XCTAssertNil(newManager().recoverRun()?.raceEventId)
     }
 
     // MARK: - Finished, then the next run
