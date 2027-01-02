@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -506,6 +507,21 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// arrives second now waits and re-reads the queue, which by then is
     /// drained.
     private val drainMutex = Mutex()
+
+    /// Every drain runs, and waits for [drainMutex], in here, so a sign-out can
+    /// end it: the next account's sign-in waits for that lock (decisions § 3759).
+    private val drains = EndableWork()
+
+    /// The run the drain is uploading, kept through a token renewal and its
+    /// retry. A sign-out reads it to keep the run it cuts off.
+    private var uploadingRunId: String? = null
+
+    /// The account whose session is applied. Unlike `supabase.authedUserId` it
+    /// does not move until a direct sign-in's session is adopted.
+    private var sessionUserId: String? = null
+
+    /// The queue as last read, whoever its runs belong to.
+    private var lastReadQueue: List<QueuedRun> = emptyList()
 
     /// Held while the session the client signs with and the one on disk change
     /// together: a sign-in, a restore, a sign-out and the save after a token
@@ -1049,8 +1065,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 .collect { list ->
                 val wasUnreadable = _state.value.queueUnreadable
+                lastReadQueue = list
                 _state.value = _state.value.copy(
-                    queuedCount = list.size,
+                    queuedCount = runsUploadableBy(sessionUserId, list).size,
                     queueUnreadable = false,
                     thisRunSynced = _state.value.thisRunId?.let { id ->
                         list.none { it.id == id }
@@ -1677,14 +1694,20 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                         when (event) {
                             is SessionEvent.Updated -> {
                                 adoptSession(StoredSession.fromPayload(event.payload))
-                                drainQueue()
-                                checkLastRunDeletedElsewhere()
+                                // Its own job: a sign-out is the next event
+                                // here, and ends a drain it must not wait for.
+                                launchGuarded {
+                                    drainQueue()
+                                    checkLastRunDeletedElsewhere()
+                                }
                             }
                             SessionEvent.Cleared -> tearDownSession()
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Throwable) {
-                        // Encrypted-store I/O, the route + run + tile wipes and
-                        // the drain all run from here. The sibling one-shot
+                        // Encrypted-store I/O and the route + run + tile wipes
+                        // all run from here. The sibling one-shot
                         // read of the same payload was already guarded; this
                         // one was not, so a throw reached the thread's
                         // uncaught handler and took the recording service
@@ -1708,9 +1731,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     ///   - in-memory Supabase credentials (`clearCredentials`)
     ///   - the encrypted session (`sessionStore`)
     ///   - the route cache (`routeStore`)
-    ///   - the upload queue + its on-disk track files (`store`) — see
-    ///     `LocalRunStore.clear` for why this is fail-closed against
-    ///     cross-user upload
+    ///   - the upload queue + its on-disk track files (`store`), except a
+    ///     run whose upload this cuts off, which stays for its own account —
+    ///     see `LocalRunStore.clear`
     ///   - the crash checkpoint + its track file (`checkpoints`), which is
     ///     the SAME payload on a parallel path and used to outlive the
     ///     queue wipe entirely
@@ -1719,10 +1742,15 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // Its reads may be waiting on a dead network, and belong to the
         // account that is leaving.
         lastRunCheck.cancel()
+        val leavingUserId = supabase.authedUserId
         sessionMutex.withLock {
             supabase.clearCredentials()
             sessionStore.clear()
         }
+        sessionUserId = null
+        // After the credentials are gone, so no drain can start under them
+        // once this has ended the ones running.
+        val cutOffRunId = endDrains()
         routeStore.clear()
         // A result owed under this account must not be replayed under the
         // next one's session; the user-id check in the replay is the second
@@ -1732,9 +1760,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Throwable) {
             Log.w(TAG, "pending race results not cleared on sign-out", e)
         }
-        // Drop unsynced runs (+ their track files) so they can't upload
-        // under the next user's credentials. See LocalRunStore.clear.
-        store.clear()
+        // Drop unsynced runs (+ their track files), all but one cut off
+        // mid-upload. See LocalRunStore.clear.
+        val kept = store.clear(leavingUserId, cutOffRunId)
         // And the crash checkpoint, on exactly the same reasoning. It is the
         // same run payload — distance, start, laps, steps, privacy default and
         // a track file — reached by a different door, and it survived the wipe
@@ -1749,7 +1777,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // signed out before recovering it (decisions § 1301).
         val stranded = checkpoints.current()
         checkpoints.clear()
-        if (stranded != null) {
+        // A checkpoint can outlive the queueing of its run, and then names the
+        // same file as a run kept above.
+        if (stranded != null && kept.none { it.trackFilePath == stranded.trackFilePath }) {
             withContext(Dispatchers.IO) {
                 // The checkpoint naming this file is cleared on the line above,
                 // so a throw here leaves an orphan and nothing to retry from.
@@ -1783,6 +1813,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = _state.value.copy(
             authed = false,
             authFault = null,
+            syncFault = null,
+            syncBlockedBy = null,
+            rejectedRunIds = emptySet(),
+            queuedCount = runsUploadableBy(null, kept).size,
             // The race found for the account leaving goes with it, as its
             // cached copy did above.
             activeRace = null,
@@ -1962,6 +1996,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     trackComplete = cp.trackComplete,
                     workoutReview = cp.workoutReview,
                     routeId = cp.routeId,
+                    ownerUserId = supabase.authedUserId,
                 )
             )
             checkpoints.clear()
@@ -2019,6 +2054,12 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun applySession(s: StoredSession) {
+        // Another account can sign in with no sign-out before it.
+        if (sessionUserId != null && sessionUserId != s.userId) {
+            lastRunCheck.cancel()
+            endDrains()
+        }
+        sessionUserId = s.userId
         supabase.applyCredentials(
             accessToken = s.accessToken,
             refreshToken = s.refreshToken,
@@ -2026,7 +2067,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             baseUrl = s.baseUrl,
             anonKey = s.anonKey,
         )
-        _state.value = _state.value.copy(authed = true, authFault = null)
+        _state.value = _state.value.copy(
+            authed = true,
+            authFault = null,
+            queuedCount = runsUploadableBy(s.userId, lastReadQueue).size,
+        )
         authReady.value = true
         // Pull the universal prefs bag once per session restore so the
         // pre-run activity picker opens on the user's phone-side
@@ -2113,6 +2158,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // the wrist as the same sentence (decisions § 1492).
             Log.e(TAG, "token refresh failed", e)
             if (supabase.authedUserId != s.userId) return
+            // Nor is it one that has since been replaced, by another renewal or
+            // by the same account signing in again.
+            if (supabase.currentAccessToken != s.accessToken) return
             _state.value = _state.value.copy(authFault = refreshFaultFor(e))
         }
     }
@@ -2233,6 +2281,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     routesLoading = false,
                     routesUnavailable = false,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Throwable) {
                 _state.value = _state.value.copy(
                     routesLoading = false,
@@ -2471,6 +2521,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     workoutReview = m.workoutReview,
                     raceUndoneFinishAt = undoneFinishAt,
                     routeId = m.routeId,
+                    ownerUserId = uidForRace,
                 )
             )
             rememberLastRun(m, runId, durationS)
@@ -2572,10 +2623,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkLastRunDeletedElsewhere(refreshFirst: Boolean = false) {
         lastRunCheck.launch {
             if (refreshFirst) {
-                // Not under `drainMutex`: cancelling this job does not stop a
-                // request already waiting, and the next account's sign-in
-                // waits for a drain. The client spends a refresh token once
-                // whoever else is renewing (`SingleFlight`).
+                // Not under `drainMutex`: a check must not hold up a drain. The
+                // client spends a refresh token once whoever else is renewing
+                // (`SingleFlight`).
                 sessionStore.current()?.let { refreshIfExpired(it) }
             }
             forgetLastRunIfDeletedElsewhere()
@@ -2724,7 +2774,16 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // Outside the lock: a 3 s wait for a session that may never arrive
         // must not make a runner's manual Sync chip queue behind it.
         if (!awaitAuth()) return
-        drainMutex.withLock { drainQueueLocked(force) }
+        drains.run { drainMutex.withLock { drainQueueLocked(force) } }
+    }
+
+    /// Ends every drain, running or waiting, and returns the run whose upload
+    /// that cut off. The requests stop with it, so the lock is free at once.
+    private fun endDrains(): String? {
+        val cutOff = uploadingRunId
+        uploadingRunId = null
+        drains.end()
+        return cutOff
     }
 
     private suspend fun drainQueueLocked(force: Boolean) {
@@ -2735,6 +2794,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // force=true so a manual Sync chip always fires.
             return
         }
+        val uid = supabase.authedUserId ?: return
         // An unreadable queue is not an empty one, and the three things this
         // could do are not equivalent. DataStore reports a corrupt or
         // unreadable file by FAILING the read, so treating the failure as an
@@ -2748,9 +2808,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // cannot succeed — while a `force` drain (the Sync chip, a fresh
         // sign-in) still gets through, which is the one thing that makes a
         // retry after a reboot possible.
-        val snapshot = try {
+        val queued = try {
             store.queue.first()
         } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             Log.e(TAG, "run queue unreadable — drain skipped", e)
             drainBackoff.onFailure()
             // The same flag the stream raises. Two readers of one file, so
@@ -2767,6 +2828,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         val wasUnreadable = _state.value.queueUnreadable
         _state.value = _state.value.copy(queueUnreadable = false)
         onQueueBecameReadable(wasUnreadable)
+        val snapshot = runsUploadableBy(uid, queued)
         // The loop body itself is in the pure `drainQueueLoop` helper
         // so the per-error-class semantics, refresh-then-retry shape,
         // and transient-vs-permanent split can be unit-tested in
@@ -2776,7 +2838,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // refreshed session, and posting the UI banner.
         val result = drainQueueLoop(
             snapshot = snapshot,
-            push = { run -> pushRun(run) },
+            push = { run ->
+                uploadingRunId = run.id
+                pushRun(run, uid)
+                uploadingRunId = null
+            },
             // Deliberately NOT wrapped: the loop catches, and catching here
             // instead discarded the only account of why the session could not
             // be renewed. A spent refresh token and a socket that died between
@@ -2802,6 +2868,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 Log.e(TAG, "drain failed for ${failure.runId} (${failure.fault})", failure.error)
             },
         )
+        uploadingRunId = null
         if (result.anyTransientFailure) {
             drainBackoff.onFailure()
         } else {
@@ -2884,9 +2951,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// `snapshot` is the queue as the caller read it — the path is looked up
     /// there rather than re-read, so a concurrent write cannot make the delete
     /// miss the file the entry named.
-    private suspend fun dropQueuedRun(id: String, snapshot: List<QueuedRun>) {
+    ///
+    /// Finished even when the drain is ended meanwhile: an uploaded run whose
+    /// entry stayed would be uploaded again.
+    private suspend fun dropQueuedRun(id: String, snapshot: List<QueuedRun>): Unit = withContext(NonCancellable) {
         store.remove(id)
-        snapshot.firstOrNull { it.id == id }?.let { run ->
+        val run = snapshot.firstOrNull { it.id == id }
+        if (run != null) {
             withContext(Dispatchers.IO) {
                 // The queue entry is removed first, so a failed delete costs
                 // bytes rather than correctness and has nothing left to point
@@ -2896,7 +2967,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun pushRun(run: QueuedRun) {
+    private suspend fun pushRun(run: QueuedRun, uid: String) {
         // A queued run whose payload is gone is uploaded without one rather
         // than left in the queue promising a sync that can never happen. The
         // file is only ever deleted after the entry is removed, so a missing
@@ -2922,6 +2993,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             workout = run.workoutReview,
             raceUndoneFinishAt = run.raceUndoneFinishAt,
         )
+        // A direct sign-in changes the client's account before its session is
+        // adopted and this drain is ended. Nothing suspends between here and
+        // `saveRun` reading the credentials.
+        if (supabase.authedUserId != uid) throw CancellationException("the account changed during the drain")
         supabase.saveRun(
             runId = run.id,
             startedAtIso = run.startedAtIso,
@@ -2961,6 +3036,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         val durableDir = TrackStorage.durableDir(app)
         val queued = try {
             store.migrateTrackFiles(TrackStorage.legacyCacheDir(app), durableDir)
+        } catch (e: CancellationException) {
+            trackStorageReconciled = false
+            throw e
         } catch (_: Throwable) {
             // A failed migration must not block the drain — the entries that
             // did move are already persisted, the rest retry next launch.

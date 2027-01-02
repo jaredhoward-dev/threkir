@@ -1,6 +1,10 @@
 package com.runapp.watchwear
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -10,6 +14,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /// A sign-out does not wait for a token refresh, so the answer can arrive
 /// for an account that has left (decisions § 3649).
@@ -66,5 +73,42 @@ class RefreshAfterSignOutTest {
         val client = signedInClient { it.signedInAs("user-b") }
         assertTrue(runCatching { client.refreshAccessToken() }.isFailure)
         assertEquals("access-user-b", client.currentAccessToken)
+    }
+
+    @Test
+    fun `one answered after the same account signed in again leaves the new session its token`() = runBlocking {
+        val client = signedInClient {
+            it.clearCredentials()
+            it.signedInAs("user-a")
+        }
+        assertTrue(runCatching { client.refreshAccessToken() }.isFailure)
+        assertEquals("access-user-a", client.currentAccessToken)
+    }
+
+    @Test
+    fun `the next account's renewal does not join the one still in flight`() = runBlocking {
+        val firstAsked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val requests = AtomicInteger()
+        val client = signedInClient {
+            if (requests.incrementAndGet() == 1) {
+                firstAsked.complete(Unit)
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        val left = async(Dispatchers.Default) { runCatching { client.refreshAccessToken() } }
+        try {
+            withTimeout(5_000) {
+                firstAsked.await()
+                client.clearCredentials()
+                client.signedInAs("user-b")
+                assertEquals("new-access", client.refreshAccessToken().accessToken)
+            }
+        } finally {
+            release.countDown()
+        }
+        assertTrue("the first account's renewal is not answered", left.await().isFailure)
+        assertEquals(2, requests.get())
+        assertEquals("new-access", client.currentAccessToken)
     }
 }

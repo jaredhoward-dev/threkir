@@ -1,5 +1,6 @@
 package com.runapp.watchwear
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +38,59 @@ class DrainQueueLoopTest {
         trackFilePath = "/tmp/$id.json",
         activityType = "run",
     )
+
+    // ───────────────────────── cancellation ─────────────────────────
+
+    /// A sign-out ends the pass. That is no verdict on the run: nothing is
+    /// reported, nothing removed, and no later run is tried.
+    private fun assertCancelled(
+        push: PushQueuedRun,
+        refresh: RefreshAuthForDrain = RefreshAuthForDrain { error("unreachable") },
+        reportedBefore: Int = 0,
+    ) = runBlocking {
+        val removed = mutableListOf<String>()
+        var ended = false
+        try {
+            drainQueueLoop(
+                snapshot = listOf(run("a"), run("b")),
+                push = push,
+                refresh = refresh,
+                onSuccessfulDrain = OnSuccessfulDrain { id -> removed += id },
+                report = DrainFailureReport { reported += it },
+            )
+        } catch (e: CancellationException) {
+            ended = true
+        }
+        assertTrue("the cancellation must reach the caller", ended)
+        assertEquals(emptyList<String>(), removed)
+        assertEquals(reportedBefore, reported.size)
+    }
+
+    @Test fun `a cancelled upload ends the pass and is no failure`() {
+        var pushes = 0
+        assertCancelled(push = PushQueuedRun { pushes++; throw CancellationException("signed out") })
+        assertEquals(1, pushes)
+    }
+
+    @Test fun `a cancelled token renewal ends the pass`() = assertCancelled(
+        push = PushQueuedRun { throw HttpException(401, "expired") },
+        refresh = RefreshAuthForDrain { throw CancellationException("signed out") },
+        reportedBefore = 1,
+    )
+
+    @Test fun `a cancelled retry ends the pass`() {
+        var pushes = 0
+        assertCancelled(
+            push = PushQueuedRun {
+                pushes++
+                if (pushes == 1) throw HttpException(401, "expired")
+                throw CancellationException("signed out")
+            },
+            refresh = RefreshAuthForDrain { true },
+            reportedBefore = 1,
+        )
+        assertEquals(2, pushes)
+    }
 
     // ───────────────────────── happy paths ─────────────────────────
 

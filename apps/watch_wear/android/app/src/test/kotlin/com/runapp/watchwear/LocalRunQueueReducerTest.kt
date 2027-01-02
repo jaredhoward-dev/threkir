@@ -72,6 +72,39 @@ class LocalRunQueueReducerTest {
         assertEquals(listOf("a"), decodeQueue(raw).map { it.id })
     }
 
+    @Test fun `a sign-out keeps the run it cut off for the account that left`() {
+        val queue = listOf(run("waiting").copy(ownerUserId = "a"), run("uploading").copy(ownerUserId = "a"))
+        val kept = runsKeptAtSignOut(queue, leavingUserId = "a", cutOffRunId = "uploading")
+        assertEquals(listOf("uploading"), kept.map { it.id })
+        assertEquals(emptyList<QueuedRun>(), runsUploadableBy("b", kept))
+        assertEquals(kept, runsUploadableBy("a", kept))
+    }
+
+    @Test fun `a cut-off run with no account on it is named as the leaving account's`() {
+        val kept = runsKeptAtSignOut(listOf(run("old")), leavingUserId = "a", cutOffRunId = "old")
+        assertEquals("a", kept.single().ownerUserId)
+    }
+
+    @Test fun `a sign-out with no upload running drops every run of that account`() {
+        val queue = listOf(run("old"), run("new").copy(ownerUserId = "a"))
+        assertEquals(emptyList<QueuedRun>(), runsKeptAtSignOut(queue, "a", null))
+    }
+
+    @Test fun `a run kept for one account outlives another's sign-out`() {
+        val queue = listOf(run("a1").copy(ownerUserId = "a"), run("b1").copy(ownerUserId = "b"))
+        assertEquals(listOf("a1"), runsKeptAtSignOut(queue, "b", null).map { it.id })
+        // A second sign-out signal, with nobody signed in any more.
+        assertEquals(listOf("a1"), runsKeptAtSignOut(queue.take(1) + run("x"), null, null).map { it.id })
+    }
+
+    @Test fun `a run with no account on it goes to whoever is signed in`() {
+        assertEquals(listOf("old"), runsUploadableBy("b", listOf(run("old"))).map { it.id })
+        assertEquals(
+            emptyList<QueuedRun>(),
+            runsUploadableBy(null, listOf(run("a1").copy(ownerUserId = "a"))),
+        )
+    }
+
     @Test fun `round-tripping preserves every field the upload needs`() {
         val original = run("a").copy(
             avgBpm = 142.0,
@@ -79,6 +112,7 @@ class LocalRunQueueReducerTest {
             laps = listOf(QueuedLap(1, 1_000L, 1000.0)),
             steps = 5000,
             isPublic = true,
+            ownerUserId = "a",
         )
         val restored = decodeQueue(queueAfterSave(null, original)).single()
         assertEquals(original, restored)

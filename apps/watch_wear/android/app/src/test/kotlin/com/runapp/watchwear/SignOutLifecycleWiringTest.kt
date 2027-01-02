@@ -21,9 +21,9 @@ class SignOutLifecycleWiringTest {
         File("src/main/kotlin/com/runapp/watchwear/$rel").readText()
 
     @Test
-    fun `LocalRunStore exposes a clear that wipes the queue and its track files`() {
+    fun `LocalRunStore exposes a clear that drops the queue and its track files`() {
         val src = read("LocalRunStore.kt")
-        assertTrue("LocalRunStore must expose clear()", src.contains("suspend fun clear()"))
+        assertTrue("LocalRunStore must expose clear()", src.contains("suspend fun clear("))
         // It must delete the on-disk track files, not just the queue key,
         // so the previous user's GPS traces don't linger in the cache dir.
         assertTrue(
@@ -34,6 +34,59 @@ class SignOutLifecycleWiringTest {
             "clear() must drop the queue key",
             src.contains("prefs.remove(KEY_QUEUE)"),
         )
+        assertTrue(
+            "what stays is decided by the rule LocalRunQueueReducerTest covers",
+            src.contains("runsKeptAtSignOut(queued, leavingUserId, cutOffRunId)"),
+        )
+    }
+
+    /// The next account's sign-in waits for the drain lock, and the run a
+    /// sign-out cuts off is owed to the account that left (decisions § 3759).
+    @Test
+    fun `a sign-out ends the running drain and keeps the run it cut off`() {
+        val src = read("RunViewModel.kt")
+        val body = tearDownBody(src)
+        val end = body.indexOf("val cutOffRunId = endDrains()")
+        assertTrue(
+            "the drain is ended once no new one can start under the old credentials",
+            end > body.indexOf("supabase.clearCredentials()"),
+        )
+        assertTrue("and before the queue is cleared", end in 0 until body.indexOf("store.clear("))
+        assertTrue(
+            "the leaving account is read while the client still knows it",
+            body.indexOf("val leavingUserId = supabase.authedUserId") in
+                0 until body.indexOf("supabase.clearCredentials()"),
+        )
+        assertTrue(functionBody(src, "private fun endDrains(").contains("drains.end()"))
+        assertTrue(
+            "a drain waiting for the lock is ended with the one holding it",
+            functionBody(src, "private suspend fun drainQueue(").contains("drains.run { drainMutex.withLock {"),
+        )
+        assertTrue(
+            "the phone's sign-out is the next event on the collector the drain would hold",
+            Regex("""launchGuarded \{\s+drainQueue\(\)\s+checkLastRunDeletedElsewhere\(\)""").containsMatchIn(
+                src.substringAfter("is SessionEvent.Updated -> {").substringBefore("SessionEvent.Cleared"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a drain uploads only the runs its account may, and stops when the account changes`() {
+        val src = read("RunViewModel.kt")
+        val drain = functionBody(src, "private suspend fun drainQueueLocked(")
+        assertTrue(drain.contains("val snapshot = runsUploadableBy(uid, queued)"))
+        val push = functionBody(src, "private suspend fun pushRun(")
+        val check = push.indexOf("if (supabase.authedUserId != uid) throw CancellationException(")
+        assertTrue("the account is checked right before the save", check in 0 until push.indexOf("supabase.saveRun("))
+        assertTrue(
+            "nothing may suspend between the check and the save",
+            !push.substring(check, push.indexOf("supabase.saveRun(")).contains("withContext"),
+        )
+        assertEquals(
+            "the finished run and the recovered one are both saved with their account",
+            2,
+            Regex("""ownerUserId = (uidForRace|supabase\.authedUserId),""").findAll(src).count(),
+        )
     }
 
     @Test
@@ -42,7 +95,7 @@ class SignOutLifecycleWiringTest {
         val body = tearDownBody(src)
         assertTrue("must clear the session store", body.contains("sessionStore.clear()"))
         assertTrue("must clear the route store", body.contains("routeStore.clear()"))
-        assertTrue("must clear the run queue", body.contains("store.clear()"))
+        assertTrue("must clear the run queue", body.contains("store.clear(leavingUserId, cutOffRunId)"))
         assertTrue(
             "must clear the pending race results, or the next account replays them",
             body.contains("raceResults.clear()"),
