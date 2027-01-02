@@ -877,11 +877,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // file; `writeTrackJSON` streams from it at sync time.
         let store = checkpointStore
         store?.closeAppendHandle()
-        // Only the metadata checkpoint is dropped: leaving it would offer
-        // "Recover unsaved run?" for a run the user has just finished. The
-        // NDJSON survives until reset(), because it IS the finished run's
+        // The NDJSON survives until reset(), because it IS the finished run's
         // payload.
-        CheckpointStore.clearStatic()
         checkpointStore = nil
 
         let duration = Int(elapsedSeconds)
@@ -898,6 +895,17 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // sensor covered a third of the run while carrying that third's mean
         // as the run's average.
         let claim = healthKit.heartRateClaim(activeElapsedSeconds: elapsedSeconds)
+        // Kept until the run is handed to the phone or discarded: until then
+        // `finishedRun` is in memory only, and the app being ended on the
+        // summary screen would take the run with it.
+        if let store, let startDate {
+            store.write(checkpoint: makeCheckpoint(
+                id: runId, startedAt: startDate, trackFileURL: store.trackFileURL,
+                claim: claim, finished: true
+            ))
+        } else {
+            CheckpointStore.clearStatic()
+        }
         finishedRun = FinishedRun(
             id: runId,
             startedAt: startDate ?? Date(),
@@ -955,6 +963,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         gpsRetryTimer = nil
         pedometer.stop()
         checkpointStore?.closeAppendHandle()
+        CheckpointStore.clearStatic()
         // The finished run's NDJSON is its payload and outlived stop(); back
         // at idle nothing can still want it.
         if let trackFileURL = finishedRun?.trackFileURL {
@@ -1382,15 +1391,30 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // claim it would have carried had it been stopped here, rather than an
         // ungraded mean the recovery path has no way to grade.
         let claim = healthKit.heartRateClaim(activeElapsedSeconds: elapsedSeconds)
+        store.write(checkpoint: makeCheckpoint(
+            id: runId, startedAt: start, trackFileURL: store.trackFileURL,
+            claim: claim, finished: nil
+        ))
+        // Match the track's crash-durability window to the checkpoint's.
+        store.syncTrack()
+    }
+
+    private func makeCheckpoint(
+        id: String,
+        startedAt: Date,
+        trackFileURL: URL,
+        claim: HeartRateClaim,
+        finished: Bool?
+    ) -> RunCheckpoint {
         let measured = healthKit.checkpointMeasurement
-        let cp = RunCheckpoint(
-            id: runId,
-            startedAt: start,
+        return RunCheckpoint(
+            id: id,
+            startedAt: startedAt,
             distanceMetres: distanceMetres,
             activeDurationSeconds: elapsedSeconds,
             pausedIntervalSeconds: totalPausedInterval,
             trackPointCount: trackPointCount,
-            cacheFileURL: store.trackFileURL,
+            cacheFileURL: trackFileURL,
             averageBPM: claim.averageBPM,
             hrCoverage: claim.coverage,
             steps: steps,
@@ -1405,11 +1429,9 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             hrCoveredSeconds: measured.coveredSeconds,
             trackComplete: storedTrackComplete,
             workoutReview: workoutRunner?.review() ?? carriedWorkoutReview,
-            routeId: followedRouteId
+            routeId: followedRouteId,
+            finished: finished
         )
-        store.write(checkpoint: cp)
-        // Match the track's crash-durability window to the checkpoint's.
-        store.syncTrack()
     }
 
     func recoverRun() -> FinishedRun? {
@@ -1463,6 +1485,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         )
     }
 
+    /// The run is with the phone, or the runner threw it away.
     func clearRecovery() {
         CheckpointStore.clearStatic()
     }

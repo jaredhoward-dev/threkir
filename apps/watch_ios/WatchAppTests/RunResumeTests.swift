@@ -505,7 +505,7 @@ final class RunResumeTests: XCTestCase {
         XCTAssertEqual(run?.steps, 41_000)
         XCTAssertEqual(run?.laps.first?.distanceMetres ?? -1, 9000, accuracy: 0.001)
         XCTAssertEqual(run?.activityType, .hike)
-        XCTAssertNil(CheckpointStore.peekCheckpoint(), "a stopped run is not offered back as unsaved")
+        XCTAssertFalse(wm.canContinueRecoveredRun, "a stopped run is never picked up again")
     }
 
     func testAPausedCheckpointRestoresPausedAndResumesOnTheRightClock() {
