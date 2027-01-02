@@ -2434,15 +2434,18 @@ export async function attachRunTrack(
 	let readAt: string | null = null;
 	let short = false;
 	let shared = false;
+	const mayComplete = async () => {
+		const { data, error } = await supabase.rpc('strava_map_completion', { p_run_id: runId }, { get: true });
+		if (error) throw dbError(error);
+		shared = data === 'shared';
+		return data === 'allowed';
+	};
 	const map = async () => {
 		const before = mayBeShort ? await listedTrack(userId, runId) : null;
 		const stored = await readStoredMap(userId, runId, path, named);
 		if ('points' in stored) {
 			if (!before?.at || !isSameTrack(stored.points, input.firstTrack!)) return 'good';
-			const { data, error } = await supabase.rpc('strava_map_completion', { p_run_id: runId }, { get: true });
-			if (error) throw dbError(error);
-			shared = data === 'shared';
-			if (data !== 'allowed') return 'good';
+			if (!(await mayComplete())) return 'good';
 			readAt = before.at;
 			short = true;
 			return 'short';
@@ -2463,6 +2466,8 @@ export async function attachRunTrack(
 				const { error } = await supabase.from(TABLES.runs).update(found).eq('id', runId).eq('user_id', userId);
 				if (error) throw dbError(error);
 			}
+			// Asked again as late as possible: the run may have been shared since.
+			if (short && !(await mayComplete())) return 'taken';
 			return upload(replace);
 		},
 		named,

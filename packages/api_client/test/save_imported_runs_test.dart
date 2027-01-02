@@ -799,6 +799,25 @@ void main() {
         expect(fake.uploadBodies, isEmpty, reason: answer);
         expect(fake.runWrites, isEmpty, reason: answer);
       }
+      for (final (later, found) in [
+        ('shared', TrackAttach.shared),
+        ('unclear', TrackAttach.alreadyThere),
+      ]) {
+        hold(firstTrack, {'fastest_5k_s': 1600});
+        fake.completion = 'allowed';
+        var asked = 0;
+        fake.during = (request) async {
+          if (request.url.path.endsWith('/rpc/strava_map_completion') &&
+              ++asked == 2) {
+            fake.completion = later;
+          }
+        };
+        expect(await give(), found,
+            reason: '$later by the time the map would go up');
+        expect(asked, 2);
+        expect(fake.uploadBodies, isEmpty, reason: later);
+      }
+      fake.during = null;
       fake.completion = null;
       await expectLater(give(), throwsA(isA<PostgrestException>()),
           reason: 'a server that cannot say');
