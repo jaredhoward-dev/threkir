@@ -85,7 +85,9 @@ func (w *Worker) handleNotificationEmail(ctx context.Context, job *Job) error {
 	if err := w.Email.Send(ctx, email, msg); err != nil {
 		return fmt.Errorf("send: %w", err)
 	}
-	if err := w.Backend.MarkNotificationEmailed(ctx, n.ID); err != nil {
+	if err := recordSent(ctx, func(ctx context.Context) error {
+		return w.Backend.MarkNotificationEmailed(ctx, n.ID)
+	}); err != nil {
 		return fmt.Errorf("mark sent: %w", err)
 	}
 	w.Log.Info("notification_email: sent", "kind", n.Kind, "user_id", n.UserID)

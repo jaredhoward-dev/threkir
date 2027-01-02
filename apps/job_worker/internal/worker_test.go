@@ -241,6 +241,8 @@ type fakeBackend struct {
 	tokensByUser         map[string]TokenPair
 	getTokenErrs         map[string]error
 	setTokenErrs         map[string]error
+	openRuns             map[string]bool
+	openRunsErr          error
 	// token_refresh outputs
 	getTokenCalls []string
 	setTokenCalls []setTokenCall
@@ -549,6 +551,12 @@ func (f *fakeBackend) FetchUserEmail(_ context.Context, userID string) (string, 
 		return "", err
 	}
 	return f.userEmails[userID], nil
+}
+
+func (f *fakeBackend) RunInProgress(_ context.Context, runID string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.openRuns[runID], f.openRunsErr
 }
 
 func (f *fakeBackend) MarkNotificationEmailed(_ context.Context, id string) error {

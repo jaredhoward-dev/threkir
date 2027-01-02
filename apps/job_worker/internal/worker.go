@@ -166,6 +166,9 @@ type Backend interface {
 	FetchUserSettingsPrefs(ctx context.Context, userID string) (map[string]interface{}, error)
 	FetchUserEmail(ctx context.Context, userID string) (string, error)
 	MarkNotificationEmailed(ctx context.Context, notificationID string) error
+	// RunInProgress reports whether a run is still being recorded. False for a
+	// run that was saved, or is gone.
+	RunInProgress(ctx context.Context, runID string) (bool, error)
 	// Lifecycle-email path — used by the kind='lifecycle_email' handler
 	// (migration 20261202_001). The send-once guard reads + writes
 	// lifecycle_email_log so a job retry can't re-send a welcome.
@@ -636,6 +639,15 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 		return
 	}
 
+	var dropped *droppedError
+	if errors.As(err, &dropped) {
+		if ferr := w.Backend.FinishJob(ctx, job.ID, "cancelled", ptr(dropped.reason)); ferr != nil {
+			logger.Error("finish_job(cancelled) failed", "err", ferr)
+		}
+		logger.Info("job dropped", "reason", dropped.reason)
+		return
+	}
+
 	// Classify: transient errors get defer_job; everything else is
 	// finish_job(failed). HTTP 5xx + network timeouts are transient;
 	// 4xx (bad payload, missing run, RLS denial) is permanent. Same
@@ -676,18 +688,37 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 // default of five attempts that is about 42 minutes, so mail and pushes outlast
 // an outage of the service that carries them. An export keeps the short wait:
 // somebody is watching it, and it has two attempts.
+//
+// A safety alert is tried every base seconds for its first two and a half
+// minutes, and then every two minutes: an outage that ends must not leave it
+// waiting. jobs_safety_attempts gives it thirty attempts, about fifty minutes.
 func retryDelaySeconds(base int, job *Job) int {
 	delay := base
-	if job.Kind == "data_export" {
+	attempt, longest := job.Attempts, maxRetryDelaySeconds
+	switch job.Kind {
+	case "data_export":
 		return delay
+	case "safety_email", "safety_sms":
+		attempt -= safetyQuickRetries - 1
+		longest = maxSafetyRetryDelaySeconds
 	}
-	for i := int16(1); i < int16(job.Attempts) && delay < maxRetryDelaySeconds; i++ {
+	for i := int16(1); i < attempt && delay < longest; i++ {
 		delay *= 4
 	}
-	return max(base, min(delay, maxRetryDelaySeconds))
+	return max(base, min(delay, longest))
 }
 
-const maxRetryDelaySeconds = 3600
+// droppedError ends a job whose work is no longer wanted. The row is closed as
+// cancelled and keeps the reason.
+type droppedError struct{ reason string }
+
+func (e *droppedError) Error() string { return e.reason }
+
+const (
+	maxRetryDelaySeconds       = 3600
+	maxSafetyRetryDelaySeconds = 120
+	safetyQuickRetries         = 5
+)
 
 // cutOff reports whether the shutdown, rather than the job, ended this attempt.
 func cutOff(jobCtx context.Context, err error) bool {
@@ -1098,6 +1129,10 @@ func isTransient(err error) bool {
 	var hErr *HTTPError
 	if errors.As(err, &hErr) {
 		return isRetryableUpstreamStatus(hErr.StatusCode)
+	}
+	var text *unansweredTextError
+	if errors.As(err, &text) {
+		return text.repeat
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true

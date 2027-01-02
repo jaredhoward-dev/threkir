@@ -42,6 +42,10 @@ func (w *Worker) handleSafetyEmail(ctx context.Context, job *Job) error {
 		return errors.New("payload missing template")
 	}
 
+	if err := w.dropIfRunEnded(ctx, job, p.Template, p.RunID); err != nil {
+		return err
+	}
+
 	to := p.ContactEmail
 	locale := "en"
 	if p.ContactUserID != nil {
@@ -74,5 +78,24 @@ func (w *Worker) handleSafetyEmail(ctx context.Context, job *Job) error {
 		return fmt.Errorf("send: %w", err)
 	}
 	w.Log.Info("safety_email: sent", "template", p.Template)
+	return nil
+}
+
+// dropIfRunEnded stops a retry of an overdue or off-route alert once the run it
+// is about has been saved or removed: the runner is home, and the alert would
+// only frighten. The first try goes without asking, since the run was open when
+// it was queued, and so does one whose run cannot be read.
+func (w *Worker) dropIfRunEnded(ctx context.Context, job *Job, template string, runID *string) error {
+	if job.Attempts < 2 || runID == nil || (template != "overdue" && template != "off_route") {
+		return nil
+	}
+	open, err := w.Backend.RunInProgress(ctx, *runID)
+	if err != nil {
+		w.Log.Warn("safety alert: run state not read; sending", "template", template, "err", err)
+		return nil
+	}
+	if !open {
+		return &droppedError{"not sent: the run ended before this alert could go out"}
+	}
 	return nil
 }

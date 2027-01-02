@@ -76,7 +76,7 @@ select results_eq(
   'a kind that is not safe to run twice fails');
 select results_eq(
   $$ select status, last_error from jobs where id = (select id from lost where name = 'old') $$,
-  $$ values ('failed', 'worker lost: dead-worker reported nothing on attempt 1 of 5; lost for more than a day') $$,
+  $$ values ('failed', 'worker lost: dead-worker reported nothing on attempt 1 of 30; lost for more than a day') $$,
   'a message lost for more than a day is not sent now');
 select is((select count(*)::int from again where kind in ('photo_process', 'weekly_digest', 'safety_email')), 0,
   'and none of the three comes back');
