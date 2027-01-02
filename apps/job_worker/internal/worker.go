@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"net/http"
+	"net/textproto"
+	"net/url"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -359,7 +362,7 @@ type Config struct {
 	// endpoint it replaces, which had no clock at all. Zero falls back
 	// to ExportJobTimeout.
 	ExportTimeout  time.Duration
-	TransientDelay int // seconds; defer_job's delay_seconds
+	TransientDelay int // seconds; the first retry's wait, see retryDelaySeconds
 	// ShutdownGrace is how long a job already running may go on once the
 	// worker is told to stop. Zero falls back to DefaultShutdownGrace.
 	ShutdownGrace time.Duration
@@ -639,7 +642,7 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 	// shape as the watch's drain classifier.
 	msg := err.Error()
 	if isTransient(err) {
-		delay := w.Config.TransientDelay
+		delay := retryDelaySeconds(w.Config.TransientDelay, job)
 		var later *RetryAfterError
 		if errors.As(err, &later) {
 			delay = int(later.After / time.Second)
@@ -667,6 +670,24 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 	}
 	logger.Error("job failed", "err", err)
 }
+
+// retryDelaySeconds is the wait after a transient failure: base, then four
+// times longer after each further attempt, at most an hour. At the queue's
+// default of five attempts that is about 42 minutes, so mail and pushes outlast
+// an outage of the service that carries them. An export keeps the short wait:
+// somebody is watching it, and it has two attempts.
+func retryDelaySeconds(base int, job *Job) int {
+	delay := base
+	if job.Kind == "data_export" {
+		return delay
+	}
+	for i := int16(1); i < int16(job.Attempts) && delay < maxRetryDelaySeconds; i++ {
+		delay *= 4
+	}
+	return max(base, min(delay, maxRetryDelaySeconds))
+}
+
+const maxRetryDelaySeconds = 3600
 
 // cutOff reports whether the shutdown, rather than the job, ended this attempt.
 func cutOff(jobCtx context.Context, err error) bool {
@@ -1056,9 +1077,13 @@ type cutAnswerError struct{ err error }
 func (e *cutAnswerError) Error() string { return e.err.Error() }
 func (e *cutAnswerError) Unwrap() error { return e.err }
 
-// isTransient classifies an error as worth-retrying. Network blips,
-// 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.
-// Other 4xx, malformed payload, missing run, RLS denial → permanent.
+// isTransient classifies an error as worth-retrying. Any request that got no
+// complete answer, 5xx upstream, request timeouts, and the retry-shaped 4xx →
+// defer + retry. Other 4xx, malformed payload, missing run, RLS denial →
+// permanent.
+//
+// SMTP numbers the other way round: a 4yz reply (a throttled relay, greylisting)
+// asks for the message again later and a 5yz refuses it for good.
 //
 // 429 in particular says "come back later", not "this will never work":
 // handler_web_push and nativepush both raise it deliberately meaning retry,
@@ -1079,6 +1104,21 @@ func isTransient(err error) bool {
 	}
 	var unanswered *unansweredSendError
 	if errors.As(err, &unanswered) {
+		return true
+	}
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return reply.Code >= 400 && reply.Code < 500
+	}
+	var cut *cutAnswerError
+	var netErr *net.OpError
+	if errors.As(err, &cut) || errors.As(err, &netErr) {
+		return true
+	}
+	// http.Client reports every failed exchange as a *url.Error; url.Parse uses
+	// the same type for an address no retry will mend.
+	var exchange *url.Error
+	if errors.As(err, &exchange) && exchange.Op != "parse" {
 		return true
 	}
 	msg := strings.ToLower(err.Error())
