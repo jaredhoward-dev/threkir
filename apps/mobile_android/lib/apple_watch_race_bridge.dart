@@ -25,6 +25,11 @@ import 'package:flutter/services.dart';
 /// native side invokes `racePing` and `raceResult` back on the same channel.
 const String kAppleWatchRaceChannel = 'run_app/watch_race';
 
+/// The answer to a finisher time this build can never read. The native side
+/// sets it aside instead of sending it again. Matches
+/// `WatchIngestBridge.unreadableReply`.
+const String kWatchPayloadUnreadable = 'unreadable';
+
 /// A race as the Arm / Go / End push spells it.
 ///
 /// [instanceStart] is carried as the already-serialized key rather than a
@@ -171,6 +176,7 @@ class WatchRaceResult {
     required this.runId,
     required this.durationS,
     required this.distanceM,
+    this.startedAt,
   });
 
   final String eventId;
@@ -178,6 +184,10 @@ class WatchRaceResult {
   final String runId;
   final int durationS;
   final double distanceM;
+
+  /// When the run started, which says whose time it is. Null from a watch app
+  /// that does not send it.
+  final DateTime? startedAt;
 
   /// Fail-closed for the same reason [WatchRacePing.decode] is, and with more
   /// at stake: this writes the one row in the feature nobody can re-derive.
@@ -196,12 +206,14 @@ class WatchRaceResult {
     }
     final instance = parseIsoStrict(instanceRaw);
     if (instance == null) return null;
+    final startedRaw = payload['race_result_started_at'];
     return WatchRaceResult(
       eventId: eventId,
       instanceStart: instance,
       runId: runId,
       durationS: durationS.toInt(),
       distanceM: distanceM.toDouble(),
+      startedAt: startedRaw is String ? parseIsoStrict(startedRaw) : null,
     );
   }
 }
@@ -241,7 +253,7 @@ class AppleWatchRaceBridge {
   /// dropped, never queued, because a stale position is worse than no
   /// position. [onResult] answers `true` only once the finisher time is
   /// accounted for — written, or durably queued — because the native side
-  /// re-delivers anything it is told was not.
+  /// keeps it on disk until then and re-delivers anything it is told was not.
   static void attach({
     required void Function(WatchRacePing ping) onPing,
     required Future<bool> Function(WatchRaceResult result) onResult,
@@ -258,14 +270,16 @@ class AppleWatchRaceBridge {
           return true;
         case 'raceResult':
           final result = WatchRaceResult.decode(payload);
-          // A payload this build cannot read will not become readable on a
-          // retry, so it is refused rather than left to be re-delivered on
-          // every watch contact for the life of the process.
-          if (result == null) return false;
+          if (result == null) return kWatchPayloadUnreadable;
           return onResult(result);
         default:
           return false;
       }
+    });
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    // The native side keeps every finisher time until this lands.
+    _channel.invokeMethod<void>('ready').catchError((Object e) {
+      debugPrint('[AppleWatchRaceBridge.attach] ready not delivered: $e');
     });
   }
 

@@ -299,6 +299,18 @@ final class LiveRaceTests: XCTestCase {
         XCTAssertNil(state.finish(finish), "a second stop must not re-submit the time")
     }
 
+    func testAFinisherTimeSaysWhenItsRunStarted() {
+        var state = LiveRaceState()
+        state.apply(race(.running))
+        let payload = state.finish(RaceFinish(
+            runId: "run-9",
+            durationSeconds: 600,
+            distanceMetres: 1_000,
+            startedAt: Date(timeIntervalSince1970: 1_779_472_800)
+        ))
+        XCTAssertEqual(payload?["race_result_started_at"] as? String, "2026-05-22T18:00:00Z")
+    }
+
     func testFinishingAnArmedRaceReportsNothingAndKeepsIt() {
         // The runner recorded something before the organiser said GO. That
         // is not a finisher time, and the race they are still waiting on

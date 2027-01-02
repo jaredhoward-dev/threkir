@@ -958,7 +958,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             liveRaceRelay.finish(RaceFinish(
                 runId: run.id,
                 durationSeconds: run.durationSeconds,
-                distanceMetres: run.distanceMetres
+                distanceMetres: run.distanceMetres,
+                startedAt: run.startedAt
             ))
         }
     }

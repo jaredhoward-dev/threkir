@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -680,6 +681,122 @@ void main() {
     expect(await StravaImportService.of(runs).eraseOwner(_gone), isTrue);
     expect(strava().existsSync(), isFalse);
     expect(archive.existsSync(), isFalse);
+  });
+
+  group('what the iPhone keeps from the watch', () {
+    const channel = MethodChannel('run_app/watch_ingest');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<Map<String, Object?>> files;
+    late bool fails;
+    late List<String> calls;
+
+    String iso(DateTime at) => at.toUtc().toIso8601String();
+    Map<String, Object?> file(String name,
+            {DateTime? started, DateTime? arrived, bool setAside = false}) =>
+        {
+          'name': name,
+          'set_aside': setAside,
+          'arrived_at': iso(arrived ?? DateTime.now()),
+          if (started != null) 'started_at': iso(started),
+        };
+    List<Object?> names() => [for (final f in files) f['name']];
+
+    final before = DateTime.now().subtract(const Duration(hours: 2));
+    final after = DateTime.now().add(const Duration(hours: 2));
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      files = [];
+      fails = false;
+      calls = [];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (fails) throw PlatformException(code: 'inbox_unavailable');
+        if (call.method == 'inbox') return files;
+        final gone = call.arguments as List;
+        files.removeWhere((f) => gone.contains(f['name']));
+        return null;
+      });
+    });
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    test('goes when it is the account\'s or cannot be told from it', () async {
+      await watch.setLastKnownOwner(_gone);
+      files = [
+        file('waiting', started: before),
+        file('waiting-undated', arrived: before),
+        file('aside', started: before, setAside: true),
+        file('aside-undated', setAside: true),
+        file('aside-garbled', setAside: true)..['started_at'] = 'soon',
+      ];
+      expect(await erasure().eraseConfirmed(_gone), isTrue);
+      expect(names(), isEmpty);
+      expect(markers.pending, isEmpty);
+    });
+
+    test('stays when it is another account\'s', () async {
+      await watch.setLastKnownOwner(_other);
+      await watch.setLastKnownOwner(_gone);
+      files = [
+        file('theirs', started: before),
+        file('theirs-aside', started: before, setAside: true),
+        file('undated-aside', setAside: true),
+      ];
+      expect(await erasure().eraseConfirmed(_gone), isTrue);
+      expect(names(), ['theirs', 'theirs-aside']);
+    });
+
+    test('a run since the deletion stays, one set aside since is nobody\'s',
+        () async {
+      await watch.setLastKnownOwner(_gone);
+      files = [
+        file('since', started: after),
+        file('since-aside', started: after, setAside: true),
+      ];
+      expect(await erasure().eraseConfirmed(_gone), isTrue);
+      expect(names(), ['since']);
+    });
+
+    test('a failure leaves the deletion to the next start', () async {
+      await watch.setLastKnownOwner(_gone);
+      files = [file('aside', setAside: true)];
+      fails = true;
+      expect(await erasure().eraseConfirmed(_gone), isFalse);
+      expect(markers.pending, [_gone]);
+
+      fails = false;
+      await open();
+      await erasure().resume();
+      expect(names(), isEmpty);
+      expect(markers.pending, isEmpty);
+    });
+
+    test('Android has none and is not asked', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(await erasure().eraseConfirmed(_gone), isTrue);
+      expect(calls, isEmpty);
+    });
+
+    test('the iPhone answers by the names used here', () {
+      final swift = File('../mobile_ios/ios/Runner/WatchIngestBridge.swift')
+          .readAsStringSync();
+      final dart = File('lib/watch_ingest.dart').readAsStringSync();
+      for (final method in ['inbox', 'eraseInbox']) {
+        expect(swift, contains('case "$method":'));
+        expect(dart, contains("'$method'"));
+      }
+      for (final key in ['name', 'set_aside', 'arrived_at']) {
+        expect(swift, contains('"$key": '));
+        expect(dart, contains("file['$key']"));
+      }
+      expect(swift, contains('item["started_at"] = '));
+      expect(dart, contains("file['started_at']"));
+      expect(swift, contains('static let unreadableReply = "unreadable"'));
+    });
   });
 
   test('preferences: every key and entry that names the account', () async {

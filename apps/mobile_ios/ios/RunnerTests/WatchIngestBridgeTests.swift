@@ -6,8 +6,8 @@ import XCTest
 
 /// Pure-host tests for the seams of `WatchIngestBridge` that can run without a
 /// live `WCSession`: the phone -> watch route payload check, the watch -> phone
-/// ingest payload builder, the hand-off reply, and the serialised in-memory pen
-/// that holds runs until Dart is ready to take them. `WCSession` itself, and
+/// ingest payload builder, the on-disk inbox that keeps what the watch sent
+/// until Dart has it, and the hand-over. `WCSession` itself, and
 /// `WCSessionFile`, cannot be constructed in a test, so these are the testable
 /// seams — same convention as the Kotlin bridge tests on the Android twin.
 final class WatchIngestBridgeTests: XCTestCase {
@@ -285,6 +285,7 @@ final class WatchIngestBridgeTests: XCTestCase {
         }
         let bridge = ParkCourseBridge()
         bridge.parkCourseDefaults = defaults
+        bridge.inbox = temporaryInbox()
         return bridge
     }
 
@@ -494,21 +495,165 @@ final class WatchIngestBridgeTests: XCTestCase {
         XCTAssertEqual(payload["track"] as? String, track)
     }
 
-    // MARK: - Holding pen
+    // MARK: - Finisher time payload
 
-    /// Stands in for the real dispatch, which needs a live method channel.
-    /// A refusal goes back through `buffer` exactly as production's reply
-    /// handler sends it, so what the pen does with it is exercised rather than
-    /// modelled.
+    private func raceResult(
+        event: String = "event-1",
+        instance: String = "2026-05-22T18:00:00+00:00",
+        run: String = "run-9",
+        duration: Int = 5_412
+    ) -> [String: Any] {
+        [
+            "race_result_event_id": event,
+            "race_result_instance_start": instance,
+            "race_result_run_id": run,
+            "race_result_duration_s": NSNumber(value: duration),
+            "race_result_distance_m": NSNumber(value: 21_097.5),
+        ]
+    }
+
+    func testAFinisherTimeCarriesWhenItsRunStartedOnlyWhenTheWatchSentIt() {
+        XCTAssertEqual(
+            WatchIngestBridge.raceResultPayload(from: raceResult())?.keys.sorted(),
+            raceResult().keys.sorted()
+        )
+        var timed = raceResult()
+        timed["race_result_started_at"] = "2026-05-22T18:03:00Z"
+        XCTAssertEqual(
+            WatchIngestBridge.raceResultPayload(from: timed)?["race_result_started_at"] as? String,
+            "2026-05-22T18:03:00Z"
+        )
+    }
+
+    // MARK: - Inbox
+
+    private func temporaryDirectory() -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WatchIngestBridgeTests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func temporaryInbox() -> WatchInbox {
+        WatchInbox(directory: temporaryDirectory().appendingPathComponent("watch_inbox"))
+    }
+
+    /// An inbox whose every write fails: its directory is a file.
+    private func brokenInbox() throws -> WatchInbox {
+        let url = temporaryDirectory().appendingPathComponent("not_a_directory")
+        try Data("x".utf8).write(to: url)
+        return WatchInbox(directory: url)
+    }
+
+    private func watchRun(_ id: String, track: String = "[]") -> WatchDelivery {
+        WatchDelivery(kind: .run, payload: ["id": id, "track": track])
+    }
+
+    private func finisherTime(event: String) -> WatchDelivery {
+        WatchDelivery(kind: .raceResult, payload: raceResult(event: event))
+    }
+
+    /// Store, dated `age` seconds ago so the order does not rest on the clock.
+    @discardableResult
+    private func store(_ delivery: WatchDelivery, in inbox: WatchInbox, age: TimeInterval) throws -> String {
+        let name = delivery.entryName()
+        XCTAssertTrue(inbox.store(delivery, as: name))
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -age)],
+            ofItemAtPath: inbox.directory.appendingPathComponent(name).path
+        )
+        return name
+    }
+
+    private func setAsideNames(_ inbox: WatchInbox) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: inbox.setAsideDirectory.path)) ?? []
+    }
+
+    func testAnEntryReadsBackWithItsTypes() throws {
+        let inbox = temporaryInbox()
+        let track = #"[{"lat":51.5,"lng":-0.12,"t":0}]"#
+        let sent = WatchDelivery(
+            kind: .run,
+            payload: WatchIngestBridge.ingestPayload(metadata: fullMetadata, track: track)
+        )
+        let name = try store(sent, in: inbox, age: 0)
+        guard case .delivery(let back) = inbox.read(name) else {
+            return XCTFail("the entry did not read back")
+        }
+        XCTAssertEqual(back.kind, .run)
+        XCTAssertTrue(
+            (back.payload as NSDictionary).isEqual(to: sent.payload),
+            "the run Dart gets after a relaunch is the one the watch sent"
+        )
+    }
+
+    func testTheSameRunSentTwiceIsOneEntry() throws {
+        let inbox = temporaryInbox()
+        try store(watchRun("a", track: "[]"), in: inbox, age: 2)
+        let name = try store(watchRun("a", track: "[1]"), in: inbox, age: 1)
+        XCTAssertEqual(inbox.entries(), [name])
+        guard case .delivery(let back) = inbox.read(name) else { return XCTFail("unreadable") }
+        XCTAssertEqual(back.payload["track"] as? String, "[1]")
+    }
+
+    func testAnIdThatLooksLikeAPathStaysInTheInbox() throws {
+        let inbox = temporaryInbox()
+        let name = try store(watchRun("../../escape"), in: inbox, age: 0)
+        XCTAssertFalse(name.contains("/"))
+        XCTAssertEqual(inbox.entries(), [name])
+    }
+
+    func testRunsWithNoIdDoNotReplaceEachOther() throws {
+        let inbox = temporaryInbox()
+        let nameless = WatchDelivery(kind: .run, payload: ["track": "[]"])
+        try store(nameless, in: inbox, age: 2)
+        try store(nameless, in: inbox, age: 1)
+        XCTAssertEqual(inbox.entries().count, 2)
+    }
+
+    func testFinisherTimesKeepTheNewestAndSetTheRestAsideWhileRunsAllStay() throws {
+        let inbox = temporaryInbox()
+        let extra = 2
+        let total = WatchInbox.maxRaceResults + extra
+        for i in 0..<total {
+            try store(watchRun("run-\(i)"), in: inbox, age: 1_000)
+            try store(finisherTime(event: "event-\(i)"), in: inbox, age: TimeInterval(500 - i))
+        }
+        let kinds = inbox.entries().compactMap { WatchInbox.kind(of: $0) }
+        XCTAssertEqual(kinds.filter { $0 == .run }.count, total)
+        XCTAssertEqual(kinds.filter { $0 == .raceResult }.count, WatchInbox.maxRaceResults)
+        XCTAssertFalse(inbox.entries().contains(finisherTime(event: "event-0").entryName()))
+        XCTAssertTrue(inbox.entries().contains(finisherTime(event: "event-\(total - 1)").entryName()))
+        XCTAssertEqual(setAsideNames(inbox).count, extra)
+    }
+
+    func testWhatIsSetAsideIsKeptForAWhileAndInNumbersThatStop() throws {
+        let inbox = temporaryInbox()
+        for i in 0..<(WatchInbox.maxSetAside + 3) { inbox.setAside(contents: ["n": i]) }
+        inbox.sweepSetAside()
+        XCTAssertEqual(setAsideNames(inbox).count, WatchInbox.maxSetAside)
+        inbox.sweepSetAside(now: Date(timeIntervalSinceNow: WatchInbox.setAsideKeptFor + 60))
+        XCTAssertTrue(setAsideNames(inbox).isEmpty)
+    }
+
+    // MARK: - Hand-over to Dart
+
+    /// Stands in for the real dispatch, which needs an engine to answer.
+    /// Replies go through `answered` exactly as production's reply handler
+    /// sends them; with `answers` off, Dart has yet to reply.
     private final class RecordingBridge: WatchIngestBridge {
-        var dispatched: [[String: Any]] = []
-        var refuse: [String] = []
+        var dispatched: [(delivery: WatchDelivery, entry: String?)] = []
+        var reply: (WatchDelivery) -> Any? = { _ in true }
+        var answers = true
 
-        override func dispatch(_ payload: [String: Any]) {
-            dispatched.append(payload)
-            if let id = payload["id"] as? String, refuse.contains(id) {
-                buffer(payload)
-            }
+        override func dispatch(_ delivery: WatchDelivery, entry: String?) {
+            dispatched.append((delivery, entry))
+            if answers { answered(delivery, entry: entry, reply: reply(delivery)) }
+        }
+
+        var runIds: [String] {
+            dispatched.compactMap { $0.delivery.payload["id"] as? String }
         }
     }
 
@@ -529,10 +674,6 @@ final class WatchIngestBridgeTests: XCTestCase {
         func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) {}
     }
 
-    private func payload(_ id: String) -> [String: Any] {
-        ["id": id, "track": "[]"]
-    }
-
     /// Holds the bridge's main-queue work until the test runs it. Runner.app
     /// hosts this suite and boots Flutter on the main thread while it runs, so
     /// a wait on the real queue measures the simulator, not the bridge.
@@ -546,103 +687,295 @@ final class WatchIngestBridgeTests: XCTestCase {
         }
     }
 
-    func testFlushDispatchesInArrivalOrder() {
+    private func recordingBridge(_ inbox: WatchInbox, ready: Bool = true) -> RecordingBridge {
         let bridge = RecordingBridge()
-        bridge.pending = [payload("a"), payload("b"), payload("c")]
-        bridge.flushPending()
-        XCTAssertEqual(bridge.dispatched.compactMap { $0["id"] as? String }, ["a", "b", "c"])
-        XCTAssertTrue(bridge.pending.isEmpty)
+        bridge.inbox = inbox
+        if ready {
+            bridge.attach(binaryMessenger: SilentMessenger())
+            bridge.markDartReady()
+            bridge.markRaceReady()
+        }
+        return bridge
     }
 
-    func testFlushClearsTheBufferBeforeDispatchingSoARefusedRunSurvives() {
-        // A run Dart could not take goes back in the pen during the dispatch.
-        // Clearing the buffer after the loop instead of before it would throw
-        // that run away.
-        let bridge = RecordingBridge()
-        bridge.refuse = ["b"]
-        bridge.pending = [payload("a"), payload("b")]
-        bridge.flushPending()
-        XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["b"])
+    private func watchFile(_ contents: Data) throws -> URL {
+        let url = temporaryDirectory().appendingPathComponent("track.json")
+        try contents.write(to: url)
+        return url
     }
 
-    func testFlushOnAnEmptyBufferDispatchesNothing() {
-        let bridge = RecordingBridge()
-        bridge.flushPending()
+    func testARunThatArrivesBeforeDartOutlivesTheApp() throws {
+        // The watch has been told the transfer succeeded and deletes its copy,
+        // so a run held only in memory went with the process.
+        let inbox = temporaryInbox()
+        let track = #"[{"lat":51.5,"lng":-0.12}]"#
+        recordingBridge(inbox, ready: false)
+            .receiveRun(fileAt: try watchFile(Data(track.utf8)), metadata: fullMetadata)
+        XCTAssertEqual(inbox.entries().count, 1)
+
+        let relaunched = recordingBridge(inbox)
+        XCTAssertEqual(relaunched.runIds, ["run-7"])
+        XCTAssertEqual(relaunched.dispatched.first?.delivery.payload["track"] as? String, track)
+        XCTAssertTrue(inbox.entries().isEmpty, "Dart said it has the run")
+    }
+
+    func testAFinisherTimeThatArrivesBeforeDartOutlivesTheApp() {
+        let inbox = temporaryInbox()
+        recordingBridge(inbox, ready: false).receiveUserInfo(raceResult())
+        XCTAssertEqual(inbox.entries().count, 1)
+
+        let relaunched = recordingBridge(inbox)
+        XCTAssertEqual(relaunched.dispatched.map { $0.delivery.kind }, [.raceResult])
+        XCTAssertTrue(inbox.entries().isEmpty)
+    }
+
+    func testAFinisherTimeWaitsForItsOwnHandler() {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox, ready: false)
+        bridge.attach(binaryMessenger: SilentMessenger())
+        bridge.markDartReady()
+        bridge.receiveUserInfo(raceResult())
         XCTAssertTrue(bridge.dispatched.isEmpty)
+        bridge.markRaceReady()
+        XCTAssertEqual(bridge.dispatched.count, 1)
     }
 
-    func testActivationCompletingFlushesThePen() {
-        let bridge = RecordingBridge()
-        bridge.pending = [payload("a")]
-        bridge.session(WCSession.default, activationDidCompleteWith: .activated, error: nil)
-        XCTAssertEqual(bridge.dispatched.compactMap { $0["id"] as? String }, ["a"])
+    func testEntriesGoOldestFirst() throws {
+        let inbox = temporaryInbox()
+        try store(watchRun("c"), in: inbox, age: 1)
+        try store(watchRun("a"), in: inbox, age: 3)
+        try store(watchRun("b"), in: inbox, age: 2)
+        XCTAssertEqual(recordingBridge(inbox).runIds, ["a", "b", "c"])
     }
 
-    func testAFailedActivationDoesNotFlush() {
-        let bridge = RecordingBridge()
-        bridge.pending = [payload("a")]
+    func testARefusedRunStaysAndHoldsUpNoOther() throws {
+        // A refusal is a failed disk write in Dart, not a verdict on the run,
+        // so it is tried again on each contact and never given up.
+        let inbox = temporaryInbox()
+        let refused = try store(watchRun("a"), in: inbox, age: 2)
+        try store(watchRun("b"), in: inbox, age: 1)
+        let bridge = recordingBridge(inbox, ready: false)
+        bridge.reply = { $0.payload["id"] as? String != "a" }
+        bridge.attach(binaryMessenger: SilentMessenger())
+        bridge.markDartReady()
+        XCTAssertEqual(bridge.runIds, ["a", "b"])
+        XCTAssertEqual(inbox.entries(), [refused])
+        for _ in 0..<30 { bridge.flushPending() }
+        XCTAssertEqual(bridge.runIds.count, 32)
+        XCTAssertEqual(inbox.entries(), [refused])
+    }
+
+    func testAnEntryNothingCanReadIsSetAsideAndHoldsUpNoOther() throws {
+        let inbox = temporaryInbox()
+        try store(watchRun("good"), in: inbox, age: 0)
+        try Data("not a property list".utf8)
+            .write(to: inbox.directory.appendingPathComponent("run-bad.plist"))
+        XCTAssertEqual(recordingBridge(inbox).runIds, ["good"])
+        XCTAssertTrue(inbox.entries().isEmpty)
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testATimeDartCanNeverReadIsSetAside() {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        bridge.reply = { _ in WatchIngestBridge.unreadableReply }
+        bridge.receiveUserInfo(raceResult())
+        XCTAssertTrue(inbox.entries().isEmpty)
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testAFinisherTimeMissingAFieldIsSetAsideAndOtherUserInfoIsIgnored() {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        var broken = raceResult()
+        broken.removeValue(forKey: "race_result_run_id")
+        bridge.receiveUserInfo(broken)
+        bridge.receiveUserInfo(["something_else": 1])
+        XCTAssertTrue(bridge.dispatched.isEmpty)
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testAFileWithNoMetadataIsSetAside() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        bridge.receiveRun(fileAt: try watchFile(Data("[]".utf8)), metadata: nil)
+        XCTAssertTrue(bridge.dispatched.isEmpty)
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testARunWhoseTrackIsNotTextKeepsTheRunAndTheFile() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        var metadata = fullMetadata
+        metadata["track_complete"] = true
+        bridge.receiveRun(fileAt: try watchFile(Data([0xFF, 0xFE, 0xFF])), metadata: metadata)
+        let payload = bridge.dispatched.first?.delivery.payload
+        XCTAssertEqual(payload?["track"] as? String, "[]")
+        XCTAssertNil(payload?["track_complete"])
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testAnEntryWithDartIsNotSentTwiceUntilANewEngine() throws {
+        let inbox = temporaryInbox()
+        try store(watchRun("a"), in: inbox, age: 0)
+        let bridge = recordingBridge(inbox, ready: false)
+        bridge.answers = false
+        bridge.attach(binaryMessenger: SilentMessenger())
+        bridge.markDartReady()
+        bridge.flushPending()
+        XCTAssertEqual(bridge.runIds, ["a"])
+        bridge.attach(binaryMessenger: SilentMessenger())
+        bridge.markDartReady()
+        XCTAssertEqual(bridge.runIds, ["a", "a"], "the first engine will never answer")
+    }
+
+    func testARunSentAgainWhileDartHasTheFirstIsNotDeletedByThatAnswer() {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        bridge.answers = false
+        bridge.accept(watchRun("a", track: "[]"))
+        bridge.accept(watchRun("a", track: "[1]"))
+        XCTAssertEqual(bridge.dispatched.count, 1)
+        let first = bridge.dispatched[0]
+        bridge.answered(first.delivery, entry: first.entry, reply: true)
+        XCTAssertEqual(bridge.dispatched.last?.delivery.payload["track"] as? String, "[1]")
+        XCTAssertEqual(inbox.entries().count, 1)
+        let second = bridge.dispatched[1]
+        bridge.answered(second.delivery, entry: second.entry, reply: true)
+        XCTAssertTrue(inbox.entries().isEmpty)
+    }
+
+    func testARunThatCannotBeWrittenIsHeldAndWrittenLater() throws {
+        let bridge = recordingBridge(try brokenInbox(), ready: false)
+        bridge.reply = { _ in nil }
+        bridge.accept(watchRun("a"))
+        XCTAssertEqual(bridge.held.compactMap { $0.payload["id"] as? String }, ["a"])
+
+        let inbox = temporaryInbox()
+        bridge.inbox = inbox
+        bridge.flushPending()
+        XCTAssertTrue(bridge.held.isEmpty)
+        XCTAssertEqual(inbox.entries(), [watchRun("a").entryName()])
+    }
+
+    func testARunThatCannotBeWrittenStillGoesToDart() throws {
+        let bridge = recordingBridge(try brokenInbox())
+        bridge.accept(watchRun("a"))
+        XCTAssertEqual(bridge.runIds, ["a"])
+        XCTAssertTrue(bridge.held.isEmpty)
+    }
+
+    func testActivationCompletingHandsOverWhatWaits() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        try store(watchRun("a"), in: inbox, age: 0)
         bridge.session(WCSession.default, activationDidCompleteWith: .notActivated, error: nil)
         XCTAssertTrue(bridge.dispatched.isEmpty)
-        XCTAssertEqual(bridge.pending.count, 1)
+        bridge.session(WCSession.default, activationDidCompleteWith: .activated, error: nil)
+        XCTAssertEqual(bridge.runIds, ["a"])
+    }
+
+    // MARK: - An account deletion
+
+    private func call(_ bridge: WatchIngestBridge, _ method: String, _ arguments: Any? = nil) -> Any? {
+        var answer: Any?
+        bridge.handleIngestCall(FlutterMethodCall(methodName: method, arguments: arguments)) {
+            answer = $0
+        }
+        return answer
+    }
+
+    func testDartIsToldWhenEachFileStartedAndWhichAreSetAside() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox, ready: false)
+        XCTAssertEqual((call(bridge, "inbox") as? [[String: Any]])?.count, 0)
+
+        bridge.receiveRun(fileAt: try watchFile(Data("[]".utf8)), metadata: fullMetadata)
+        bridge.receiveRun(fileAt: try watchFile(Data([0xFF, 0xFE, 0xFF])), metadata: nil)
+        var broken = raceResult()
+        broken.removeValue(forKey: "race_result_run_id")
+        broken["race_result_started_at"] = "2026-05-22T18:03:00Z"
+        bridge.receiveUserInfo(broken)
+        // What a kill half way through a write can leave.
+        try Data("x".utf8).write(to: inbox.directory.appendingPathComponent(".dat.nosync1"))
+
+        let items = try XCTUnwrap(call(bridge, "inbox") as? [[String: Any]])
+        XCTAssertEqual(items.count, 4)
+        let waiting = items.filter { $0["set_aside"] as? Bool == false }
+        XCTAssertEqual(waiting.compactMap { $0["started_at"] as? String }, ["2026-09-20T06:30:00Z"])
+        let aside = items.filter { $0["set_aside"] as? Bool == true }
+        XCTAssertEqual(aside.compactMap { $0["started_at"] as? String }, ["2026-05-22T18:03:00Z"])
+        XCTAssertTrue(items.allSatisfy { $0["arrived_at"] is String })
+    }
+
+    func testATrackThatIsNotTextIsSetAsideWithWhenItsRunStarted() throws {
+        let inbox = temporaryInbox()
+        let bridge = recordingBridge(inbox)
+        bridge.receiveRun(fileAt: try watchFile(Data([0xFF, 0xFE, 0xFF])), metadata: fullMetadata)
+        XCTAssertEqual(
+            try inbox.inventory().compactMap { $0["started_at"] as? String },
+            ["2026-09-20T06:30:00Z"]
+        )
+    }
+
+    func testErasingTakesTheNamedFilesFromBothFoldersAndNoOther() throws {
+        let inbox = temporaryInbox()
+        let kept = try store(watchRun("kept"), in: inbox, age: 2)
+        let gone = try store(watchRun("gone"), in: inbox, age: 1)
+        inbox.setAside(contents: ["n": 1])
+        let bridge = recordingBridge(inbox, ready: false)
+        let names = [gone, try XCTUnwrap(setAsideNames(inbox).first)]
+        XCTAssertNil(call(bridge, "eraseInbox", names))
+        XCTAssertEqual(inbox.entries(), [kept])
+        XCTAssertTrue(setAsideNames(inbox).isEmpty)
+        XCTAssertNil(call(bridge, "eraseInbox", names), "already gone is done")
+    }
+
+    func testErasingNeverLeavesTheInbox() throws {
+        let inbox = temporaryInbox()
+        try store(watchRun("a"), in: inbox, age: 0)
+        inbox.setAside(contents: ["n": 1])
+        let bridge = recordingBridge(inbox, ready: false)
+        for name in ["", ".", "..", "set_aside", "../watch_inbox"] {
+            XCTAssertTrue(call(bridge, "eraseInbox", [name]) is FlutterError, name)
+        }
+        XCTAssertEqual(inbox.entries().count, 1)
+        XCTAssertEqual(setAsideNames(inbox).count, 1)
+    }
+
+    func testAnInboxThatCannotBeListedIsAnErrorNotAnEmptyOne() throws {
+        let bridge = recordingBridge(try brokenInbox(), ready: false)
+        XCTAssertTrue(call(bridge, "inbox") is FlutterError)
     }
 
     // MARK: - Waiting for Dart
 
-    func testAttachingAnEngineDoesNotDispatchBeforeDartIsReady() {
+    func testAttachingAnEngineDoesNotDispatchBeforeDartIsReady() throws {
         // A dispatch that lands before Dart installs its handler is answered
         // "not implemented" by a channel nobody listens on. That reply used to
         // read as success, and the run was gone.
-        let bridge = RecordingBridge()
-        bridge.pending = [payload("a")]
+        let inbox = temporaryInbox()
+        try store(watchRun("a"), in: inbox, age: 0)
+        let bridge = recordingBridge(inbox, ready: false)
         bridge.attach(binaryMessenger: SilentMessenger())
+        bridge.flushPending()
         XCTAssertTrue(bridge.dispatched.isEmpty)
-        XCTAssertEqual(bridge.pending.count, 1)
+        XCTAssertEqual(inbox.entries().count, 1)
     }
 
-    func testDartReadyFlushesThePen() {
-        let bridge = RecordingBridge()
-        bridge.pending = [payload("a"), payload("b")]
-        bridge.attach(binaryMessenger: SilentMessenger())
-        bridge.markDartReady()
-        XCTAssertEqual(bridge.dispatched.compactMap { $0["id"] as? String }, ["a", "b"])
-        XCTAssertTrue(bridge.pending.isEmpty)
-    }
-
-    func testAFlushBeforeTheEngineIsUpReBuffersRatherThanDropping() {
+    func testAnEngineReplacedBeforeTheHandOverKeepsTheRun() throws {
+        let inbox = temporaryInbox()
+        let name = try store(watchRun("a"), in: inbox, age: 0)
         let bridge = WatchIngestBridge()
-        let main = HeldMainQueue()
-        bridge.runOnMain = main.add
-        bridge.pending = [payload("a"), payload("b")]
-        bridge.flushPending()
-        XCTAssertTrue(bridge.pending.isEmpty)
-        main.drain()
-        XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a", "b"])
-    }
-
-    func testAFlushWithAnEngineButNoReadyDartReBuffersRatherThanDropping() {
-        // Watch activation can land between `attach` and Dart's `ready`.
-        let bridge = WatchIngestBridge()
-        let main = HeldMainQueue()
-        bridge.runOnMain = main.add
-        bridge.attach(binaryMessenger: SilentMessenger())
-        bridge.pending = [payload("a"), payload("b")]
-        bridge.flushPending()
-        main.drain()
-        XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a", "b"])
-    }
-
-    func testANewEngineWaitsForItsOwnReady() {
-        let bridge = WatchIngestBridge()
+        bridge.inbox = inbox
         let main = HeldMainQueue()
         bridge.runOnMain = main.add
         bridge.attach(binaryMessenger: SilentMessenger())
         bridge.markDartReady()
+        // A fresh engine runs a fresh isolate, with no handler yet.
         bridge.attach(binaryMessenger: SilentMessenger())
-        bridge.pending = [payload("a")]
-        bridge.flushPending()
         main.drain()
-        XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a"],
-                       "a re-attached engine runs a fresh isolate with no handler yet")
+        XCTAssertEqual(inbox.entries(), [name])
     }
 
     // MARK: - The hand-off reply
@@ -650,38 +983,25 @@ final class WatchIngestBridgeTests: XCTestCase {
     func testOnlyALiteralTrueReleasesTheRun() {
         XCTAssertTrue(WatchIngestBridge.isHandOff(true))
         XCTAssertTrue(WatchIngestBridge.isHandOff(NSNumber(value: true)))
-        XCTAssertFalse(WatchIngestBridge.isHandOff(false))
-        XCTAssertFalse(WatchIngestBridge.isHandOff(nil))
-        XCTAssertFalse(WatchIngestBridge.isHandOff(FlutterMethodNotImplemented))
-        XCTAssertFalse(
-            WatchIngestBridge.isHandOff(FlutterError(code: "x", message: nil, details: nil))
-        )
-    }
-
-    func testARefusedRunIsHeldAndRetriedWithNoCeiling() {
-        // Dart writes every run to disk before it answers, so a refusal is a
-        // failed disk write, not a verdict on the payload. Holding it and
-        // trying again on each contact is right; giving up after N is a run
-        // lost to a full disk that has since been cleared.
-        let bridge = RecordingBridge()
-        bridge.refuse = ["a"]
-        bridge.pending = [payload("a")]
-        for _ in 0..<20 { bridge.flushPending() }
-        XCTAssertEqual(bridge.dispatched.count, 20)
-        XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a"])
-    }
-
-    // MARK: - Buffer serialisation
-
-    func testConcurrentBufferWritesDoNotLoseARun() {
-        // The buffer is written from the WCSession delegate queue, the main
-        // queue and the channel reply callback. Unserialised this corrupts.
-        let bridge = WatchIngestBridge()
-        let runs = 400
-        DispatchQueue.concurrentPerform(iterations: runs) { i in
-            bridge.buffer(self.payload("run-\(i)"))
+        for reply in [
+            false, nil, "true", FlutterMethodNotImplemented,
+            FlutterError(code: "x", message: nil, details: nil),
+        ] as [Any?] {
+            XCTAssertEqual(WatchIngestBridge.outcome(of: reply), .kept)
         }
-        XCTAssertEqual(bridge.pending.count, runs)
-        XCTAssertEqual(Set(bridge.pending.compactMap { $0["id"] as? String }).count, runs)
+        XCTAssertEqual(WatchIngestBridge.outcome(of: "unreadable"), .unreadable)
+    }
+
+    // MARK: - Serialisation
+
+    func testRunsArrivingTogetherAreAllKept() {
+        let bridge = WatchIngestBridge()
+        bridge.inbox = temporaryInbox()
+        let runs = 100
+        DispatchQueue.concurrentPerform(iterations: runs) { i in
+            bridge.accept(self.watchRun("run-\(i)"))
+        }
+        XCTAssertEqual(bridge.inbox.entries().count, runs)
+        XCTAssertTrue(bridge.held.isEmpty)
     }
 }

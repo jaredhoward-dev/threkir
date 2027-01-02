@@ -79,6 +79,8 @@ struct RaceFinish: Equatable {
     let runId: String
     let durationSeconds: Int
     let distanceMetres: Double
+    /// When the run started, which is how the phone tells whose time it is.
+    var startedAt: Date?
 }
 
 /// The two payloads this watch sends the phone. Flat plist values, the way
@@ -103,13 +105,17 @@ enum RaceEnvelope {
     }
 
     static func result(race: LiveRace, finish: RaceFinish) -> [String: Any] {
-        [
+        var payload: [String: Any] = [
             "race_result_event_id": race.eventId,
             "race_result_instance_start": race.instanceStart,
             "race_result_run_id": finish.runId,
             "race_result_duration_s": finish.durationSeconds,
             "race_result_distance_m": finish.distanceMetres
         ]
+        if let startedAt = finish.startedAt {
+            payload["race_result_started_at"] = ISO8601DateFormatter().string(from: startedAt)
+        }
+        return payload
     }
 }
 

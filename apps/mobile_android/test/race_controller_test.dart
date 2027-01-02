@@ -1615,6 +1615,63 @@ void main() {
       expect(await onDisk(), isEmpty);
     });
 
+    group('a watch result for a run that started at a known time', () {
+      final startedAt = DateTime.utc(2026, 5, 22, 18, 3);
+      WatchRaceResult result({DateTime? startedAt}) => WatchRaceResult(
+            eventId: 'event-1',
+            instanceStart: instance,
+            runId: 'watch-run-1',
+            durationS: 3600,
+            distanceM: 10000,
+            startedAt: startedAt,
+          );
+
+      test('waits for the account that ran it, whoever is signed in',
+          () async {
+        String? signedIn = 'user-b';
+        final social = _FakeSocial();
+        final asked = <DateTime>[];
+        final c = RaceController(social)
+          ..userIdReader = (() => signedIn)
+          ..watchRunOwner = (at, _) {
+            asked.add(at);
+            return (owner: 'user-a', erased: false);
+          };
+        expect(await c.ingestWatchResult(result(startedAt: startedAt)), isTrue);
+        expect(asked, [startedAt]);
+        expect(social.submitted, isEmpty);
+        expect((await onDisk()).single['user_id'], 'user-a');
+
+        signedIn = null;
+        expect(await c.ingestWatchResult(result(startedAt: startedAt)), isTrue);
+        expect(await onDisk(), hasLength(1), reason: 'the same time, twice');
+
+        signedIn = 'user-a';
+        await c.drainPendingResults();
+        expect(social.submitted.single.runId, 'watch-run-1');
+        expect(await onDisk(), isEmpty);
+      });
+
+      test('is dropped when that account was deleted', () async {
+        final social = _FakeSocial();
+        final c = RaceController(social)
+          ..userIdReader = (() => 'user-b')
+          ..watchRunOwner = (_, _) => (owner: null, erased: true);
+        expect(await c.ingestWatchResult(result(startedAt: startedAt)), isTrue);
+        expect(social.submitted, isEmpty);
+        expect(await onDisk(), isEmpty);
+      });
+
+      test('without that time it is the signed-in account\'s', () async {
+        final social = _FakeSocial();
+        final c = RaceController(social)
+          ..userIdReader = (() => 'user-b')
+          ..watchRunOwner = (_, _) => (owner: 'user-a', erased: false);
+        expect(await c.ingestWatchResult(result()), isTrue);
+        expect(social.submitted.single.runId, 'watch-run-1');
+      });
+    });
+
     test('clearPendingRaceResults empties the queue', () async {
       final c = _rc(_FakeSocial(failing: true));
       c.attachRecorder(eventId: 'event-1', instance: instance);

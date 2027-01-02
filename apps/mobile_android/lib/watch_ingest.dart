@@ -1,4 +1,5 @@
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show parseIsoStrict;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -21,7 +22,7 @@ import 'watch_sent_routes.dart';
 /// run is written to the [WatchIngestQueue] on disk FIRST and the bridge is
 /// answered `true` the moment that write lands — signed in or not, online or
 /// not. The upload is then the queue's job, retried on its own triggers. The
-/// Swift side holds a run only until it hears `true`, so `true` has to mean
+/// Swift side keeps a run only until it hears `true`, so `true` has to mean
 /// "this survives the process dying", and only a disk write can promise that.
 class WatchIngest {
   static const _channel = MethodChannel('run_app/watch_ingest');
@@ -61,6 +62,45 @@ class WatchIngest {
       debugPrint('Watch ingest ready signal not delivered: $e');
     });
   }
+
+  /// After an account deletion on this phone: remove what the iPhone keeps
+  /// from the watch and [queue] never had. Called once [WatchIngestQueue.eraseOwner]
+  /// has marked the account's time in the history, which says whose a run is by
+  /// when it started.
+  ///
+  /// A run still waiting goes when it is a deleted account's. One set aside as
+  /// unusable also goes when nobody can be named for it: it holds a GPS track,
+  /// and it can never be anyone's run. Another account's stays.
+  ///
+  /// False or an error leaves the deletion to be finished at the next start.
+  static Future<bool> eraseInbox(WatchIngestQueue queue,
+      {required String? signedIn}) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
+    final files =
+        await _channel.invokeListMethod<Map<Object?, Object?>>('inbox');
+    if (files == null) return false;
+    bool goes(Map<Object?, Object?> file) {
+      final setAside = file['set_aside'] != false;
+      final started = _instant(file['started_at']);
+      // A waiting one that does not say goes by when it arrived.
+      final at = started ?? (setAside ? null : _instant(file['arrived_at']));
+      if (at == null) return setAside;
+      final whose = queue.ownerAt(at, signedIn);
+      return whose.erased || setAside && whose.owner == null;
+    }
+
+    final names = [
+      for (final file in files)
+        if (file['name'] case final String name when goes(file)) name,
+    ];
+    if (names.isNotEmpty) {
+      await _channel.invokeMethod<void>('eraseInbox', names);
+    }
+    return true;
+  }
+
+  static DateTime? _instant(Object? value) =>
+      value is String ? parseIsoStrict(value) : null;
 
   /// The channel's answer for one run: `true` when Dart owns it, `false` when
   /// the bridge must keep holding it.

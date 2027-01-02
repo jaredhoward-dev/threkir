@@ -1291,8 +1291,21 @@ class RaceController extends ChangeNotifier {
   /// native side re-delivers anything this says it is not. A time the
   /// server refuses outright is accounted for by being dropped: redelivering
   /// it would be refused the same way.
+  ///
+  /// The time can arrive after a sign-out or under another account, so it
+  /// belongs to the account the phone had when the run started, as the run
+  /// does. Theirs waits in the queue for them; a deleted account's is dropped.
   Future<bool> ingestWatchResult(WatchRaceResult result) async {
     final uid = _signedInUserId;
+    final startedAt = result.startedAt;
+    final whose =
+        startedAt == null ? null : watchRunOwner?.call(startedAt, uid);
+    if (whose != null && whose.erased) return true;
+    final owner = whose?.owner ?? uid;
+    if (owner != null && owner != uid) {
+      final theirs = _watchResultFor(owner, result);
+      return _inRaceOrder(theirs, () => _queuePendingResult(theirs));
+    }
     Future<void> send() async {
       // An earlier send for this race may have been waited for.
       if (uid != null) _requireSignedIn(uid);
@@ -1316,18 +1329,26 @@ class RaceController extends ChangeNotifier {
       }
     }
     return _deliver(
+      _watchResultFor(uid, result),
+      send: send,
+      label: 'ingestWatchResult',
+    );
+  }
+
+  PendingRaceResult _watchResultFor(String userId, WatchRaceResult result) =>
       PendingRaceResult(
-        userId: uid,
+        userId: userId,
         eventId: result.eventId,
         instanceStart: result.instanceStart,
         runId: result.runId,
         durationS: result.durationS,
         distanceM: result.distanceM,
-      ),
-      send: send,
-      label: 'ingestWatchResult',
-    );
-  }
+      );
+
+  /// Whose run one started at a given time is, with the account signed in now:
+  /// `WatchIngestQueue.ownerAt`. Without it a time is the signed-in account's.
+  ({String? owner, bool erased}) Function(DateTime startedAt, String? signedIn)?
+      watchRunOwner;
 
   /// Join a recording in progress to the user's race if that race is
   /// running: at Start, and again on every race change, so a recording

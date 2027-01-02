@@ -2,6 +2,290 @@ import Flutter
 import Foundation
 import WatchConnectivity
 
+/// One thing the watch sent that Dart has still to take.
+struct WatchDelivery {
+    /// The raw value is the Dart method that takes it and the prefix of its
+    /// inbox file name.
+    enum Kind: String {
+        case run
+        case raceResult
+    }
+
+    let kind: Kind
+    let payload: [String: Any]
+
+    private static let nameCharacters = CharacterSet.alphanumerics
+        .union(CharacterSet(charactersIn: "-"))
+
+    /// Named by what it is about, so the same run, or the same race's time,
+    /// sent twice is one entry. One that does not say gets a name of its own.
+    func entryName() -> String {
+        let identity: [Any?]
+        switch kind {
+        case .run:
+            identity = [payload["id"]]
+        case .raceResult:
+            identity = [
+                payload["race_result_event_id"],
+                payload["race_result_instance_start"],
+            ]
+        }
+        let parts = identity.compactMap { $0 as? String }.filter { !$0.isEmpty }
+        var key = UUID().uuidString
+        if parts.count == identity.count,
+           let encoded = parts.joined(separator: "_")
+               .addingPercentEncoding(withAllowedCharacters: Self.nameCharacters),
+           encoded.utf8.count <= 200 {
+            key = encoded
+        }
+        return "\(kind.rawValue)-\(key).plist"
+    }
+}
+
+/// What the watch sent and Dart has not confirmed, one file each.
+///
+/// In Application Support, which the system never clears, out of backups
+/// because a run's trace is personal location data, and with a protection
+/// class that lets a background launch write while the phone is locked. Each
+/// entry is one atomic write, so a kill leaves a whole entry or none.
+///
+/// A waiting run is never dropped to make room: it is the only copy, and there
+/// is one per finished run. Finisher times keep the newest `maxRaceResults`.
+/// What cannot be read goes to `set_aside`, which keeps the newest
+/// `maxSetAside` for `setAsideKeptFor`.
+struct WatchInbox {
+    enum Reading {
+        case delivery(WatchDelivery)
+        /// The bytes will never make an entry.
+        case unreadable
+        /// The file could not be read now, or is gone.
+        case unavailable
+    }
+
+    /// Matches `PendingRaceResultStore.maxEntries` on the watch and
+    /// `kPendingRaceResultsMax` in `race_controller.dart`.
+    static let maxRaceResults = 20
+    static let maxSetAside = 20
+    static let setAsideKeptFor: TimeInterval = 30 * 24 * 60 * 60
+
+    let directory: URL
+
+    static var defaultDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("watch_inbox", isDirectory: true)
+    }
+
+    var setAsideDirectory: URL {
+        directory.appendingPathComponent("set_aside", isDirectory: true)
+    }
+
+    static func kind(of name: String) -> WatchDelivery.Kind? {
+        guard name.hasSuffix(".plist"), let dash = name.firstIndex(of: "-") else { return nil }
+        return WatchDelivery.Kind(rawValue: String(name[..<dash]))
+    }
+
+    /// Whether the delivery is now on disk.
+    func store(_ delivery: WatchDelivery, as name: String) -> Bool {
+        do {
+            try write(delivery.payload, to: directory, as: name)
+        } catch {
+            Self.log("could not store a \(delivery.kind.rawValue)", error)
+            return false
+        }
+        if delivery.kind == .raceResult {
+            let times = entries().filter { Self.kind(of: $0) == .raceResult }
+            for name in times.dropLast(Self.maxRaceResults) { setAside(name) }
+        }
+        return true
+    }
+
+    /// Every waiting entry, oldest first.
+    func entries() -> [String] {
+        Self.files(in: directory).map(\.lastPathComponent).filter { Self.kind(of: $0) != nil }
+    }
+
+    func read(_ name: String) -> Reading {
+        guard let kind = Self.kind(of: name) else { return .unreadable }
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)) else {
+            return .unavailable
+        }
+        guard let object = try? PropertyListSerialization.propertyList(
+                  from: data, options: [], format: nil
+              ),
+              let payload = object as? [String: Any], !payload.isEmpty
+        else { return .unreadable }
+        return .delivery(WatchDelivery(kind: kind, payload: payload))
+    }
+
+    func remove(_ name: String) {
+        do {
+            try FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        } catch {
+            // It is handed over again, and lands on the same run.
+            Self.log("could not remove a delivered entry", error)
+        }
+    }
+
+    func setAside(_ name: String) {
+        setAside(fileAt: directory.appendingPathComponent(name))
+    }
+
+    /// Move a file nothing here can use out of the way, without deleting it.
+    func setAside(fileAt url: URL) {
+        let fm = FileManager.default
+        let target = setAsideDirectory
+            .appendingPathComponent("\(UUID().uuidString)-\(url.lastPathComponent)")
+        do {
+            try Self.prepare(setAsideDirectory)
+            try fm.moveItem(at: url, to: target)
+            Self.log("set aside an entry that could not be used")
+        } catch {
+            Self.log("could not set an entry aside", error)
+            return
+        }
+        // Its age counts from now, and WCSession's file carries its own class.
+        try? fm.setAttributes([
+            .modificationDate: Date(),
+            .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication,
+        ], ofItemAtPath: target.path)
+    }
+
+    /// Whether it is now on disk.
+    @discardableResult
+    func setAside(contents: [String: Any]) -> Bool {
+        do {
+            try write(contents, to: setAsideDirectory, as: "\(UUID().uuidString).plist")
+            Self.log("set aside a payload that could not be used")
+            return true
+        } catch {
+            Self.log("could not set a payload aside", error)
+            return false
+        }
+    }
+
+    /// Every file here, for Dart to say which an account deletion takes. Dart
+    /// knows who had the phone when; this knows when each run started.
+    ///
+    /// Throws when something cannot be listed or read now, so the deletion is
+    /// tried again rather than counted as done. A file that is no entry, such
+    /// as what a kill leaves of a write, counts as set aside.
+    func inventory() throws -> [[String: Any]] {
+        var items: [[String: Any]] = []
+        for url in try Self.contents(of: directory) {
+            let setAside = Self.kind(of: url.lastPathComponent) == nil
+            if let item = try describe(url, setAside: setAside) { items.append(item) }
+        }
+        for url in try Self.contents(of: setAsideDirectory) {
+            if let item = try describe(url, setAside: true) { items.append(item) }
+        }
+        return items
+    }
+
+    private func describe(_ url: URL, setAside: Bool) throws -> [String: Any]? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+        let object = try? PropertyListSerialization.propertyList(
+            from: data, options: [], format: nil
+        )
+        var item: [String: Any] = [
+            "name": url.lastPathComponent,
+            "set_aside": setAside,
+            "arrived_at": ISO8601DateFormatter().string(from: Self.modified(url)),
+        ]
+        if let payload = object as? [String: Any],
+           let startedAt = payload["started_at"] ?? payload["race_result_started_at"] {
+            item["started_at"] = startedAt
+        }
+        return item
+    }
+
+    /// Delete a file `inventory` named. One already gone is no failure.
+    func erase(_ name: String) throws {
+        guard !name.isEmpty, name != ".", name != "..", name != setAsideDirectory.lastPathComponent,
+              !name.contains("/")
+        else { throw CocoaError(.fileNoSuchFile) }
+        for folder in [directory, setAsideDirectory] {
+            do {
+                try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            } catch CocoaError.fileNoSuchFile {
+                continue
+            }
+        }
+    }
+
+    /// The files in a folder, throwing where `files(in:)` answers none.
+    private static func contents(of folder: URL) throws -> [URL] {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey]
+        ).filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true }
+    }
+
+    func sweepSetAside(now: Date = Date()) {
+        let files = Self.files(in: setAsideDirectory)
+        let newest = Set(files.suffix(Self.maxSetAside))
+        for url in files {
+            let age = now.timeIntervalSince(Self.modified(url))
+            if newest.contains(url), age < Self.setAsideKeptFor { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func write(_ contents: [String: Any], to directory: URL, as name: String) throws {
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: contents, format: .binary, options: 0
+        )
+        try Self.prepare(directory)
+        try data.write(
+            to: directory.appendingPathComponent(name),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
+    }
+
+    private static func prepare(_ directory: URL) throws {
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        )
+        var target = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? target.setResourceValues(values)
+    }
+
+    private static func files(in directory: URL) -> [URL] {
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        )) ?? []
+        let dated: [(url: URL, date: Date)] = urls.map { ($0, modified($0)) }
+        let sorted = dated.sorted { a, b in
+            a.date == b.date
+                ? a.url.lastPathComponent < b.url.lastPathComponent
+                : a.date < b.date
+        }
+        return sorted.map { $0.url }
+    }
+
+    private static func modified(_ url: URL) -> Date {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate ?? .distantPast
+    }
+
+    /// The error's domain and code only: its text carries the file's path, and
+    /// with it the run's id.
+    private static func log(_ message: String, _ error: Error? = nil) {
+        let cause = (error as NSError?).map { " (\($0.domain) \($0.code))" } ?? ""
+        NSLog("%@", "WatchInbox: \(message)\(cause)")
+    }
+}
+
 /// Receives finished runs from the paired Apple Watch via
 /// `WCSession.transferFile(_:metadata:)` and forwards them to Dart via
 /// the `run_app/watch_ingest` method channel, and carries the opposite
@@ -15,16 +299,16 @@ import WatchConnectivity
 ///
 /// The singleton is installed in `AppDelegate` at launch (so the
 /// delegate is live before the Flutter engine exists) and the method
-/// channel is attached as soon as the engine spins up. Runs that arrive
-/// before Dart has installed its handler and said `ready` are held in
-/// memory and flushed when it does.
+/// channel is attached as soon as the engine spins up.
 ///
-/// That holding pen is the only buffer here, and it is not where a run is
-/// kept safe. Dart writes every run to its on-disk `WatchIngestQueue` before
-/// it answers, and answers `true` once the write lands — signed in or not,
-/// online or not — so the queue, which knows the auth state and why an upload
-/// failed, owns every retry. Anything but `true` means Dart could not take the
-/// run at all, and it goes back in the pen (decisions § 1801).
+/// WCSession tells the watch a transfer succeeded, and deletes its own file,
+/// once the delegate method returns, and the watch then deletes its copy. So
+/// every run and finisher time is written to `WatchInbox` before that return,
+/// handed to Dart from there, and deleted only when Dart answers `true`.
+/// Whatever is left goes again at the next `ready` and the next watch contact
+/// (decisions § 3771). Dart writes a run to its on-disk `WatchIngestQueue`
+/// before it answers, signed in or not, online or not, and owns every upload
+/// retry from there (decisions § 1801).
 @objc class WatchIngestBridge: NSObject, WCSessionDelegate {
     @objc static let shared = WatchIngestBridge()
 
@@ -59,27 +343,29 @@ import WatchConnectivity
     /// `kMaxAppleWatchParkCourseLinePoints` in `apple_watch_route_bridge.dart`.
     static let maxParkCourseLinePoints = 200
 
-    /// Finisher times held here while no Flutter engine can take them. Matches
-    /// `PendingRaceResultStore.maxEntries` on the watch and
-    /// `kPendingRaceResultsMax` in `race_controller.dart`: one row per race, so
-    /// the cap only exists so a permanently-failing hand-off cannot grow the
-    /// buffer without limit. Oldest drop first.
-    static let maxPendingRaceResults = 20
-
-    /// `pending` and the ingest channel are touched from three queues: the
-    /// WCSession delegate queue, the main queue, and the method channel's reply
-    /// callback. Unsynchronised access to an `Array` across queues corrupts it.
+    /// The state below and the inbox's files are touched from the WCSession
+    /// delegate queue, the main queue and the channels' reply callbacks. Inbox
+    /// writes and deletes happen inside it, so an entry sent again while the
+    /// first is with Dart is never deleted by the first one's answer.
     private let state = DispatchQueue(label: "com.threkir.watch-ingest.state")
     private var _methodChannel: FlutterMethodChannel?
-    private var _pending: [[String: Any]] = []
-    /// Dart has installed its `run` handler on this engine. Before that a
-    /// dispatch is answered "not implemented" by a channel nobody listens on.
+    /// Dart has installed its handler on this engine. Before that a dispatch
+    /// is answered "not implemented" by a channel nobody listens on.
     private var _dartReady = false
+    private var _raceReady = false
+    /// Entries Dart has been given and has not answered for.
+    private var _inFlight: Set<String> = []
+    /// Of those, the ones the watch sent again meanwhile.
+    private var _rewritten: Set<String> = []
+    /// What could not be written to the inbox (a full disk, a phone not
+    /// unlocked since it started). Written on the next flush.
+    private var _held: [WatchDelivery] = []
+
+    /// Where deliveries wait for Dart. A test hands in its own directory.
+    var inbox = WatchInbox(directory: WatchInbox.defaultDirectory)
 
     private var routeChannel: FlutterMethodChannel?
     private var _raceChannel: FlutterMethodChannel?
-    private var _pendingRaceResults: [[String: Any]] = []
-    private var _raceResultRetries = 0
 
     private var raceChannel: FlutterMethodChannel? {
         state.sync { _raceChannel }
@@ -91,17 +377,20 @@ import WatchConnectivity
     /// any bound worth waiting for.
     var runOnMain: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
 
-    /// The channel, but only once Dart can answer on it.
-    private var readyChannel: FlutterMethodChannel? {
-        state.sync { _dartReady ? _methodChannel : nil }
+    /// The channel a delivery goes down, but only once Dart can answer on it.
+    private func readyChannel(for kind: WatchDelivery.Kind) -> FlutterMethodChannel? {
+        state.sync { () -> FlutterMethodChannel? in
+            switch kind {
+            case .run: return _dartReady ? _methodChannel : nil
+            case .raceResult: return _raceReady ? _raceChannel : nil
+            }
+        }
     }
 
-    var pending: [[String: Any]] {
-        get { state.sync { _pending } }
-        set { state.sync { _pending = newValue } }
-    }
+    var held: [WatchDelivery] { state.sync { _held } }
 
     func activate() {
+        inbox.sweepSetAside()
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -113,12 +402,7 @@ import WatchConnectivity
             binaryMessenger: binaryMessenger
         )
         ingest.setMethodCallHandler { call, result in
-            guard call.method == "ready" else {
-                result(FlutterMethodNotImplemented)
-                return
-            }
-            self.markDartReady()
-            result(nil)
+            self.handleIngestCall(call, result: result)
         }
         let routes = FlutterMethodChannel(
             name: "run_app/watch_route",
@@ -151,17 +435,50 @@ import WatchConnectivity
         state.sync {
             _methodChannel = ingest
             // A new engine runs a new isolate, which has not installed its
-            // handler yet; `ready` from Dart is what releases the pen.
+            // handlers yet; `ready` from Dart is what starts the hand-over. An
+            // engine that is gone never answers for what it was given.
             _dartReady = false
+            _raceReady = false
             _raceChannel = race
-            _raceResultRetries = 0
+            _inFlight.removeAll()
+            _rewritten.removeAll()
         }
-        flushPendingRaceResults()
     }
 
-    /// Dart's `ready`: its handler is installed, so the pen can drain.
+    func handleIngestCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        do {
+            switch call.method {
+            case "ready":
+                markDartReady()
+                result(nil)
+            case "inbox":
+                // Inside `state`, so no write is half done while it is listed.
+                result(try state.sync { try inbox.inventory() })
+            case "eraseInbox":
+                let names = call.arguments as? [String] ?? []
+                try state.sync { for name in names { try inbox.erase(name) } }
+                result(nil)
+            default:
+                result(FlutterMethodNotImplemented)
+            }
+        } catch {
+            result(FlutterError(
+                code: "inbox_unavailable",
+                message: "The watch inbox could not be read or cleared",
+                details: nil
+            ))
+        }
+    }
+
+    /// Dart's `ready`: its handler is installed, so what waits can go.
     func markDartReady() {
         state.sync { _dartReady = true }
+        flushPending()
+    }
+
+    /// The same for finisher times, whose handler Dart installs separately.
+    func markRaceReady() {
+        state.sync { _raceReady = true }
         flushPending()
     }
 
@@ -174,6 +491,9 @@ import WatchConnectivity
     /// wrist forever (decisions § 1712).
     private func handleRaceCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         switch call.method {
+        case "ready":
+            markRaceReady()
+            result(nil)
         case "push":
             guard let args = call.arguments as? [String: Any],
                   let payload = Self.raceUserInfo(from: args) else {
@@ -260,13 +580,19 @@ import WatchConnectivity
               let distance = userInfo["race_result_distance_m"] as? Double,
               distance.isFinite, distance >= 0
         else { return nil }
-        return [
+        var payload: [String: Any] = [
             "race_result_event_id": eventId,
             "race_result_instance_start": instanceStart,
             "race_result_run_id": runId,
             "race_result_duration_s": duration,
             "race_result_distance_m": distance,
         ]
+        // Which account the time belongs to goes by when the run started. An
+        // older watch app does not send it.
+        if let startedAt = userInfo["race_result_started_at"] as? String {
+            payload["race_result_started_at"] = startedAt
+        }
+        return payload
     }
 
     /// A ping the engine cannot take right now is DROPPED, never buffered.
@@ -278,50 +604,6 @@ import WatchConnectivity
         runOnMain { [weak self] in
             self?.raceChannel?.invokeMethod("racePing", arguments: payload)
         }
-    }
-
-    /// The opposite trade: a finisher's official time is the one value in the
-    /// feature nobody can re-derive, so it waits for an engine rather than
-    /// being dropped, and a Dart `false` puts it back.
-    func dispatchRaceResult(_ payload: [String: Any]) {
-        runOnMain { [weak self] in
-            guard let self else { return }
-            guard let channel = self.raceChannel else {
-                self.bufferRaceResult(payload)
-                return
-            }
-            channel.invokeMethod("raceResult", arguments: payload) { [weak self] result in
-                if let ok = result as? Bool, !ok {
-                    self?.requeueRefusedRaceResult(payload)
-                }
-            }
-        }
-    }
-
-    func flushPendingRaceResults() {
-        let snapshot = state.sync { () -> [[String: Any]] in
-            guard _raceResultRetries < Self.maxPendingRaceResults else { return [] }
-            let snapshot = _pendingRaceResults
-            _pendingRaceResults.removeAll()
-            return snapshot
-        }
-        for payload in snapshot { dispatchRaceResult(payload) }
-    }
-
-    private func bufferRaceResult(_ payload: [String: Any]) {
-        state.sync {
-            _pendingRaceResults.append(payload)
-            if _pendingRaceResults.count > Self.maxPendingRaceResults {
-                _pendingRaceResults.removeFirst(
-                    _pendingRaceResults.count - Self.maxPendingRaceResults
-                )
-            }
-        }
-    }
-
-    func requeueRefusedRaceResult(_ payload: [String: Any]) {
-        state.sync { _raceResultRetries += 1 }
-        bufferRaceResult(payload)
     }
 
     // MARK: - Route push (phone -> watch)
@@ -736,7 +1018,6 @@ import WatchConnectivity
     ) {
         guard activationState == .activated else { return }
         flushPending()
-        flushPendingRaceResults()
         flushPendingParkCourseClear()
     }
 
@@ -752,8 +1033,7 @@ import WatchConnectivity
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        guard let payload = Self.raceResultPayload(from: userInfo) else { return }
-        dispatchRaceResult(payload)
+        receiveUserInfo(userInfo)
     }
 
     func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -765,30 +1045,45 @@ import WatchConnectivity
     }
 
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
-        // Anything still in the pen goes ahead of the run just handed over, so
-        // runs reach Dart in arrival order.
-        flushPending()
-        guard let metadata = file.metadata else { return }
+        // WCSession deletes the file when this returns.
+        receiveRun(fileAt: file.fileURL, metadata: file.metadata)
+    }
 
-        // The file itself is the raw JSON array of track points the
-        // watch wrote. Forward it as a string and let the Dart side
-        // decode. `FileManager`-based read because the file URL is a
-        // temporary inbox location we may lose access to momentarily.
-        var track = "[]"
-        if let data = try? Data(contentsOf: file.fileURL),
-           let str = String(data: data, encoding: .utf8) {
-            track = str
+    /// The opposite trade to a ping: a finisher's official time is the one
+    /// value in the feature nobody can re-derive, so it waits in the inbox.
+    func receiveUserInfo(_ userInfo: [String: Any]) {
+        if let payload = Self.raceResultPayload(from: userInfo) {
+            accept(WatchDelivery(kind: .raceResult, payload: payload))
+        } else if userInfo.keys.contains(where: { $0.hasPrefix("race_result_") }) {
+            inbox.setAside(contents: userInfo)
         }
+    }
 
-        let payload = Self.ingestPayload(metadata: metadata, track: track)
-        let dartIsUp = state.sync { () -> Bool in
-            guard _methodChannel != nil, _dartReady else {
-                _pending.append(payload)
-                return false
-            }
-            return true
+    /// The file is the raw JSON array of track points the watch wrote. It is
+    /// forwarded as a string and decoded in Dart.
+    func receiveRun(fileAt url: URL, metadata: [String: Any]?) {
+        guard var fields = metadata, !fields.isEmpty else {
+            inbox.setAside(fileAt: url)
+            return
         }
-        if dartIsUp { dispatch(payload) }
+        let data = try? Data(contentsOf: url)
+        let track: String
+        if let data, let text = String(data: data, encoding: .utf8) {
+            track = text
+        } else {
+            // With the run's own fields where they fit: when it started is what
+            // says whose it is if an account is deleted.
+            var whole = fields
+            whole["track_data"] = data
+            if data == nil || !inbox.setAside(contents: whole) { inbox.setAside(fileAt: url) }
+            // The run still counts without its map, but not as a whole trace.
+            fields.removeValue(forKey: "track_complete")
+            track = "[]"
+        }
+        accept(WatchDelivery(
+            kind: .run,
+            payload: Self.ingestPayload(metadata: fields, track: track)
+        ))
     }
 
     static func ingestPayload(metadata: [String: Any], track: String) -> [String: Any] {
@@ -826,29 +1121,103 @@ import WatchConnectivity
         return payload
     }
 
-    func flushPending() {
-        // Snapshot and clear under the lock, then dispatch outside it: the
-        // dispatch re-enters this queue to re-buffer a run, and a `sync` from
-        // inside a held block would deadlock.
-        let snapshot = state.sync { () -> [[String: Any]] in
-            let snapshot = _pending
-            _pending.removeAll()
-            return snapshot
-        }
-        for payload in snapshot { dispatch(payload) }
+    /// On disk before this returns, then on its way to Dart if Dart is up.
+    func accept(_ delivery: WatchDelivery) {
+        if !keep(delivery) { hold(delivery) }
+        flushPending()
     }
 
-    func dispatch(_ payload: [String: Any]) {
-        runOnMain { [weak self] in
-            guard let self else { return }
-            guard let channel = self.readyChannel else {
-                self.buffer(payload)
-                return
-            }
-            channel.invokeMethod("run", arguments: payload) { [weak self] result in
-                if !Self.isHandOff(result) { self?.buffer(payload) }
+    private func keep(_ delivery: WatchDelivery) -> Bool {
+        let name = delivery.entryName()
+        return state.sync { () -> Bool in
+            guard inbox.store(delivery, as: name) else { return false }
+            if _inFlight.contains(name) { _rewritten.insert(name) }
+            return true
+        }
+    }
+
+    private func hold(_ delivery: WatchDelivery) {
+        state.sync { _held.append(delivery) }
+    }
+
+    /// Hand Dart everything that waits, oldest first. Each entry is on its
+    /// own: one that is refused or cannot be read holds up none of the others.
+    func flushPending() {
+        let fromMemory = state.sync { () -> [WatchDelivery] in
+            let snapshot = _held
+            _held.removeAll()
+            return snapshot
+        }
+        for delivery in fromMemory where !keep(delivery) {
+            dispatch(delivery, entry: nil)
+        }
+        for name in inbox.entries() {
+            guard let kind = WatchInbox.kind(of: name), readyChannel(for: kind) != nil,
+                  state.sync(execute: { _inFlight.insert(name).inserted })
+            else { continue }
+            switch inbox.read(name) {
+            case .delivery(let delivery): dispatch(delivery, entry: name)
+            case .unreadable: settle(name, as: .unreadable)
+            case .unavailable: settle(name, as: .kept)
             }
         }
+    }
+
+    /// `entry` is the inbox file it came from, nil when only memory holds it.
+    func dispatch(_ delivery: WatchDelivery, entry: String?) {
+        runOnMain { [weak self] in
+            guard let self else { return }
+            guard let channel = self.readyChannel(for: delivery.kind) else {
+                self.answered(delivery, entry: entry, reply: nil)
+                return
+            }
+            channel.invokeMethod(
+                delivery.kind.rawValue,
+                arguments: delivery.payload
+            ) { [weak self] reply in
+                self?.answered(delivery, entry: entry, reply: reply)
+            }
+        }
+    }
+
+    func answered(_ delivery: WatchDelivery, entry: String?, reply: Any?) {
+        let outcome = Self.outcome(of: reply)
+        if let entry {
+            settle(entry, as: outcome)
+        } else if outcome == .unreadable {
+            inbox.setAside(contents: delivery.payload)
+        } else if outcome == .kept {
+            hold(delivery)
+        }
+    }
+
+    enum Outcome {
+        case taken
+        case unreadable
+        case kept
+    }
+
+    /// Anything but the two answers Dart gives on purpose keeps the entry.
+    static func outcome(of reply: Any?) -> Outcome {
+        if isHandOff(reply) { return .taken }
+        return (reply as? String) == unreadableReply ? .unreadable : .kept
+    }
+
+    /// Must match `kWatchPayloadUnreadable` in `apple_watch_race_bridge.dart`.
+    static let unreadableReply = "unreadable"
+
+    private func settle(_ name: String, as outcome: Outcome) {
+        let sentAgain = state.sync { () -> Bool in
+            _inFlight.remove(name)
+            if _rewritten.remove(name) != nil { return true }
+            switch outcome {
+            case .taken: inbox.remove(name)
+            case .unreadable: inbox.setAside(name)
+            case .kept: break
+            }
+            return false
+        }
+        if sentAgain { flushPending() }
     }
 
     /// Whether Dart's reply means it now owns the run. Only a literal `true`
@@ -857,16 +1226,10 @@ import WatchConnectivity
     /// handler. Every one of those used to be read as success except `false`,
     /// which is how a run reached a handler-less channel and vanished.
     ///
-    /// There is no retry ceiling on what this sends back to the pen. The old
-    /// one bounded a payload Dart refused for its own reasons, forever; a
-    /// refusal now says nothing about the payload — the queue writes every one,
-    /// decodable or not — so the pen retries on the
-    /// next watch contact or `ready`, and nothing more often.
+    /// There is no retry ceiling: a refusal says nothing about the payload, as
+    /// the queue writes every one, decodable or not. The entry goes again on
+    /// the next watch contact or `ready`, and nothing more often.
     static func isHandOff(_ reply: Any?) -> Bool {
         (reply as? Bool) == true
-    }
-
-    func buffer(_ payload: [String: Any]) {
-        state.sync { _pending.append(payload) }
     }
 }
