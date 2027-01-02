@@ -485,6 +485,22 @@ Deno.test('OAuth tokens are read before the Vault cleanup erases them, revoked a
 	);
 });
 
+Deno.test('the Vault cleanup is the last step that can abort, so a retry can still revoke Strava', () => {
+	const vault = HANDLER.indexOf('cleanupVaultSecrets(adminClient, user.id)');
+	assert(vault !== -1, 'handler must call cleanupVaultSecrets');
+	for (const step of [
+		'deleteUserReports(adminClient, user.id)',
+		'drainUserJobs(adminClient, user.id)',
+		'drainUserRateLimits(adminClient, user.id)',
+		'anonymiseAuthoredSegments(adminClient, user.id)',
+		'await deletePrefix(',
+	]) {
+		const at = HANDLER.indexOf(step);
+		assert(at !== -1, `handler must call ${step}`);
+		assert(at < vault, `${step} can abort, and after the Vault cleanup a retry has no Strava token left to revoke`);
+	}
+});
+
 Deno.test('the rate-limit slot is spent with a ticket, fail-closed, and refunded on a 5xx', () => {
 	// A plain checkRateLimit spend cannot be given back, so three transient
 	// server-side failures locked the user out of erasure for an hour.
