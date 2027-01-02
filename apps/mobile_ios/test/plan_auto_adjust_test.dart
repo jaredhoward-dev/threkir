@@ -44,6 +44,7 @@ AutoAdjustInput _plan({
   List<AutoAdjustResult> applied = const [],
   bool handled = true,
   List<String> answered = const [],
+  List<String> doneToday = const [],
   List<String> untimed = const [],
   List<String> removed = const [],
   List<String> revertedKeys = const [],
@@ -81,7 +82,7 @@ AutoAdjustInput _plan({
         scheduledDate: now.scheduledDate,
         kind: now.kind,
         targetDistanceM: now.targetDistanceM,
-        completed: isPast && now.kind != 'rest' && !isSkipped && !missed.contains(id),
+        completed: (isPast && now.kind != 'rest' && !isSkipped && !missed.contains(id)) || doneToday.contains(id),
         skipped: isSkipped,
         isPast: isPast,
       ));
@@ -906,5 +907,93 @@ void main() {
     expect(eased.trigger, AutoAdjustTrigger.pauseReturn);
     expect(run(ease: false)?.occurrenceKey, run(handled: {eased.occurrenceKey})?.occurrenceKey);
     expect(run(ease: false)?.trigger, isNot(AutoAdjustTrigger.pauseReturn));
+  });
+
+  const makeUpLongs = <double>[16000, 20000, 15000, 17000, 12000];
+
+  test('autoAdjustPlan: a missed long run is dropped the day a later one is run', () {
+    AutoAdjustResult? sunday({List<String> doneToday = const [], List<String> skipped = const []}) =>
+        autoAdjustPlan(_plan(
+          today: '2031-03-23',
+          missed: ['w1d6'],
+          longs: makeUpLongs,
+          doneToday: doneToday,
+          skipped: skipped,
+        ));
+    expect(sunday(doneToday: ['w2d6']), isNull);
+    expect(sunday(skipped: ['w2d6'])?.trigger, AutoAdjustTrigger.missedLongRun);
+  });
+
+  test('autoAdjustPlan: a long run missed before missed days or a pause is not made up after them', () {
+    AutoAdjustResult? sunday(List<String> missed) =>
+        autoAdjustPlan(_plan(today: '2031-03-23', skipped: ['w2d6'], longs: makeUpLongs, missed: missed));
+    expect(sunday(['w1d6'])?.trigger, AutoAdjustTrigger.missedLongRun);
+    expect(sunday(['w1d6', 'w2d1', 'w2d2', 'w2d3']), isNull);
+
+    AutoAdjustResult? saturday(String? pausedFrom) {
+      final input = _plan(
+        today: '2031-03-22',
+        missed: ['w1d6'],
+        longs: makeUpLongs,
+        pause: pausedFrom == null ? null : AutoAdjustPause(fromIso: pausedFrom, untilIso: '2031-03-21'),
+      );
+      return autoAdjustPlan(AutoAdjustInput(
+        planId: input.planId,
+        weeks: input.weeks,
+        todayIso: input.todayIso,
+        pause: input.pause,
+        easeReturn: false,
+      ));
+    }
+
+    expect(saturday(null)?.trigger, AutoAdjustTrigger.missedLongRun);
+    expect(saturday('2031-03-19')?.trigger, AutoAdjustTrigger.missedLongRun);
+    expect(saturday('2031-03-18'), isNull);
+    expect(saturday('2031-03-14'), isNull);
+  });
+
+  test('autoAdjustPlan: a key session is not moved once today was the first session back', () {
+    for (final doneToday in [<String>[], ['w2d0']]) {
+      final result = autoAdjustPlan(_plan(
+        today: '2031-03-17',
+        missed: ['w1d3', 'w1d5', 'w1d6'],
+        doneToday: doneToday,
+      ));
+      expect(_summary(result), ['w2d6 reduce_after_gap 2031-03-23 long 20000 -> 2031-03-23 long 16000']);
+    }
+  });
+
+  test('autoAdjustPlan: no mix of missed days in a fortnight breaks a rule', () {
+    const sessions = ['w1d1', 'w1d2', 'w1d3', 'w1d5', 'w1d6', 'w2d0', 'w2d1', 'w2d2', 'w2d3'];
+    String dayOf(String id) => shiftIsoDate(_start, int.parse(id[1]) * 7 + int.parse(id[3]));
+    final counts = <String, int>{};
+    for (var n = 9; n <= 19; n++) {
+      final today = shiftIsoDate(_start, n);
+      final past = [for (final id in sessions) if (dayOf(id).compareTo(today) < 0) id];
+      for (var mask = 0; mask < 1 << past.length; mask++) {
+        final missed = [
+          for (var i = 0; i < past.length; i++)
+            if (mask & (1 << i) != 0) past[i],
+        ];
+        final input = _plan(today: today, missed: missed, longs: makeUpLongs);
+        final result = autoAdjustPlan(input);
+        counts.update(result?.trigger.wire ?? 'none', (c) => c + 1, ifAbsent: () => 1);
+        if (result == null) continue;
+        _expectServerRules(input, result);
+        final after = _plan(today: today, missed: missed, longs: makeUpLongs, applied: [result]);
+        final hard = {
+          for (final w in after.weeks)
+            for (final wo in w.workouts)
+              if (wo.kind != 'easy' && wo.kind != 'rest' && (wo.completed || !wo.isPast)) wo.scheduledDate,
+        };
+        for (final d in hard) {
+          expect(hard.contains(shiftIsoDate(d, 1)), isFalse, reason: '$today $missed: $d');
+        }
+        final second = autoAdjustPlan(after);
+        expect(second?.occurrenceKey, isNot(result.occurrenceKey));
+        if (result.trigger == AutoAdjustTrigger.missedDays) expect(second, isNull);
+      }
+    }
+    expect(counts, {'none': 1165, 'missed_session': 107, 'missed_days': 14, 'missed_long_run': 256});
   });
 }

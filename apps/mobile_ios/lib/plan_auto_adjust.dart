@@ -376,6 +376,15 @@ bool _inMissedDays(_Frame f, ReplanWorkout wo) {
   return h.days >= kMissedDaysMin && h.missed >= kMissedDaysMinSessions;
 }
 
+/// Whether the runner has had missed days, or a pause as long, since a miss.
+/// That miss is then let go: nothing is added after a gap.
+bool _gapSince(_Frame f, String missedIso) {
+  final pause = f.pause;
+  if (pause != null && pause.days >= kMissedDaysMin && pause.untilIso.compareTo(missedIso) > 0) return true;
+  return f.slots.any((slot) =>
+      slot.wo.scheduledDate.compareTo(missedIso) > 0 && _isMissed(f, slot.wo) && _inMissedDays(f, slot.wo));
+}
+
 AutoAdjustResult? _pauseReturn(_Frame f) {
   final pause = f.pause;
   if (pause == null || pause.days < kBreakMinDays) return null;
@@ -426,7 +435,8 @@ AutoAdjustResult? _missedDays(_Frame f, ReplanWeek cur) {
   ];
   final changes = <AutoAdjustChange>[];
 
-  final firstBack = _earliest(ahead, (_) => true);
+  final backToday = f.slots.any((slot) => slot.wo.scheduledDate == f.today && slot.wo.completed);
+  final firstBack = backToday ? null : _earliest(ahead, (_) => true);
   if (firstBack != null && _qualityKinds.contains(firstBack.kind)) {
     final partner = _earliest(
       ahead,
@@ -446,7 +456,7 @@ AutoAdjustResult? _missedDays(_Frame f, ReplanWeek cur) {
   ReplanWorkout? lastDoneLong;
   for (final slot in f.slots) {
     final wo = slot.wo;
-    if (wo.kind != 'long' || !_isPast(f, wo) || !wo.completed) continue;
+    if (wo.kind != 'long' || !wo.completed) continue;
     if (lastDoneLong == null || wo.scheduledDate.compareTo(lastDoneLong.scheduledDate) > 0) {
       lastDoneLong = wo;
     }
@@ -463,7 +473,7 @@ AutoAdjustResult? _missedLongRun(_Frame f, ReplanWeek cur) {
   var lastLongDone = '';
   for (final slot in f.slots) {
     final wo = slot.wo;
-    if (wo.kind == 'long' && _isPast(f, wo) && wo.completed && wo.scheduledDate.compareTo(lastLongDone) > 0) {
+    if (wo.kind == 'long' && wo.completed && wo.scheduledDate.compareTo(lastLongDone) > 0) {
       lastLongDone = wo.scheduledDate;
     }
   }
@@ -487,7 +497,7 @@ AutoAdjustResult? _missedLongRun(_Frame f, ReplanWeek cur) {
           MakeUpRecommendation.makeUp;
     }
   }
-  if (missed == null || !makeUp) return null;
+  if (missed == null || !makeUp || _gapSince(f, missed.scheduledDate)) return null;
   final key = autoAdjustKey(f.planId, AutoAdjustTrigger.missedLongRun, missedWeek);
   if (f.handled.contains(key)) return null;
 
@@ -534,7 +544,7 @@ AutoAdjustResult? _missedSession(_Frame f, ReplanWeek cur) {
     if (!_qualityKinds.contains(wo.kind) || !_isMissed(f, wo) || _inMissedDays(f, wo)) continue;
     if (missed == null || wo.scheduledDate.compareTo(missed.scheduledDate) > 0) missed = wo;
   }
-  if (missed == null) return null;
+  if (missed == null || _gapSince(f, missed.scheduledDate)) return null;
   final session = missed;
   ShorterSession? fit(ReplanWorkout wo) =>
       shorterSession(f.structures[session.id], session.targetDistanceM, wo.targetDistanceM ?? 0);

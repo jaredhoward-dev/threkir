@@ -277,6 +277,13 @@ function inMissedDays(f: Frame, wo: ReplanWorkout): boolean {
 	return h.days >= MISSED_DAYS_MIN && h.missed >= MISSED_DAYS_MIN_SESSIONS;
 }
 
+/// Whether the runner has had missed days, or a pause as long, since a miss.
+/// That miss is then let go: nothing is added after a gap.
+function gapSince(f: Frame, missedIso: string): boolean {
+	if (f.pause && f.pause.days >= MISSED_DAYS_MIN && f.pause.untilIso > missedIso) return true;
+	return f.slots.some(({ wo }) => wo.scheduledDate > missedIso && isMissed(f, wo) && inMissedDays(f, wo));
+}
+
 function pauseReturn(f: Frame): AutoAdjustResult | null {
 	const pause = f.pause;
 	if (!pause || pause.days < BREAK_MIN_DAYS) return null;
@@ -317,7 +324,8 @@ function missedDays(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	const ahead = cur.workouts.filter((wo) => canChange(f, cur, wo) && wo.kind !== 'rest');
 	const changes: AutoAdjustChange[] = [];
 
-	const firstBack = earliest(ahead, () => true);
+	const backToday = f.slots.some(({ wo }) => wo.scheduledDate === f.today && wo.completed);
+	const firstBack = backToday ? null : earliest(ahead, () => true);
 	if (firstBack && QUALITY_KINDS.has(firstBack.kind)) {
 		const partner = earliest(
 			ahead,
@@ -336,7 +344,7 @@ function missedDays(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 
 	let lastDoneLong: ReplanWorkout | null = null;
 	for (const { wo } of f.slots) {
-		if (wo.kind !== 'long' || !isPast(f, wo) || !wo.completed) continue;
+		if (wo.kind !== 'long' || !wo.completed) continue;
 		if (lastDoneLong === null || wo.scheduledDate > lastDoneLong.scheduledDate) lastDoneLong = wo;
 	}
 	const held = lastDoneLong?.targetDistanceM ?? 0;
@@ -350,7 +358,7 @@ function missedDays(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 	let lastLongDone = '';
 	for (const { wo } of f.slots) {
-		if (wo.kind === 'long' && isPast(f, wo) && wo.completed && wo.scheduledDate > lastLongDone) {
+		if (wo.kind === 'long' && wo.completed && wo.scheduledDate > lastLongDone) {
 			lastLongDone = wo.scheduledDate;
 		}
 	}
@@ -374,7 +382,7 @@ function missedLongRun(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 				}).recommendation === 'make_up';
 		}
 	}
-	if (!missed || !makeUp) return null;
+	if (!missed || !makeUp || gapSince(f, missed.scheduledDate)) return null;
 	const key = autoAdjustKey(f.planId, 'missed_long_run', missedWeek);
 	if (f.handled.has(key)) return null;
 
@@ -421,7 +429,7 @@ function missedSession(f: Frame, cur: ReplanWeek): AutoAdjustResult | null {
 		if (!QUALITY_KINDS.has(wo.kind) || !isMissed(f, wo) || inMissedDays(f, wo)) continue;
 		if (missed === null || wo.scheduledDate > missed.scheduledDate) missed = wo;
 	}
-	if (!missed) return null;
+	if (!missed || gapSince(f, missed.scheduledDate)) return null;
 	const { id, kind, targetDistanceM } = missed;
 	const fit = (wo: ReplanWorkout) => shorterSession(f.structures[id], targetDistanceM, wo.targetDistanceM ?? 0);
 	const day = earliest(
