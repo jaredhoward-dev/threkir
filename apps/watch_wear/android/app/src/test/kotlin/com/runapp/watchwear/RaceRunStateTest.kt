@@ -291,11 +291,13 @@ class RaceRunStateTest {
     }
 
     @Test
-    fun `sign-out's clear empties the queue for every account`() {
+    fun `a sign-out drops the leaving account's results and keeps another's`() {
         withStore { store ->
             store.add(mine)
             store.add(other)
-            store.clear()
+            store.clearFor("u1")
+            assertEquals(listOf(other), store.current())
+            store.clearFor("u2")
             assertEquals(emptyList<PendingRaceResult>(), store.current())
             store.add(mine)
             assertEquals(listOf(mine), store.current())

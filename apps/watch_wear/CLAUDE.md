@@ -248,6 +248,21 @@ a new account is adopted, `claimForReplacedAccount` names the old one on every
 queued run, checkpoint and live recording that names none. Do not read
 `supabase.authedUserId` to decide whose run something is.
 
+Nothing one account does may erase, show or overwrite what another is owed. A
+crashed run is offered only to its own account (`crashedRunFate`); under another
+it is queued for its owner with no prompt, and if that fails or the next account
+starts a run first, `CheckpointStore.save` parks it beside the new checkpoint. A
+sign-out drops only the leaving account's checkpoint and race results
+(`clearFor`). On a switch the old account's routes, map tiles, last run and
+settings are wiped as at sign-out (`forNextAccount`), and a run keeps the race of
+the account it started under.
+
+**An answer can outlive its account.** Any read that ends up in `UiState`, a
+field or a store for one account takes `accountEpoch.mark()` before it asks and
+drops the answer when `isLate`, or uses `accountEpoch.answer { }`. A late
+settings read would otherwise give the next account the last one's public
+default.
+
 **At-rest / cloud backup.** The manifest sets `android:allowBackup="false"`,
 so none of the on-device data (the queued-run track files, the DataStore
 run metadata + route cache, the `EncryptedSharedPreferences` session blob)

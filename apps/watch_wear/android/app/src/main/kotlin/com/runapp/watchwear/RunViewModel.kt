@@ -519,6 +519,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// The account whose session is applied. Unlike `supabase.authedUserId` it
     /// does not move until a direct sign-in's session is adopted.
     private var sessionUserId: String? = null
+    private val accountEpoch = AccountEpoch()
 
     /// The queue as last read, whoever its runs belong to.
     private var lastReadQueue: List<QueuedRun> = emptyList()
@@ -1115,12 +1116,14 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         if (raceRestoreTried || boundRace != null || _state.value.activeRace != null) return
         val uid = supabase.authedUserId ?: return
         raceRestoreTried = true
+        val asked = accountEpoch.mark()
         val restored = try {
             raceResults.restoreActiveRace(uid, System.currentTimeMillis() + (serverClock.offsetMs ?: 0L))
         } catch (e: Throwable) {
             Log.w(TAG, "cached race unreadable; the race is found by the next poll", e)
             null
         } ?: return
+        if (accountEpoch.isLate(asked)) return
         if (boundRace != null || _state.value.activeRace != null) return
         if (restored.course != null) raceCourseFromCacheKey = "${restored.eventId}|${restored.instanceStart}"
         _state.value = _state.value.copy(activeRace = restored)
@@ -1144,8 +1147,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun refreshRace() {
         val token = supabase.currentAccessToken ?: return
         val uid = supabase.authedUserId ?: return
+        val asked = accountEpoch.mark()
         // Withdrawn finishes first, then every result this account owes.
         raceOutbox.replay(token, uid)
+        if (accountEpoch.isLate(asked)) return
         boundRace?.let { bound ->
             refreshBoundRace(token, uid, bound)
             return
@@ -1173,10 +1178,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     windowClosesAtMs = it.windowClosesAtIso?.let(::parseServerInstantMs),
                 )
             }
+            // The next account's run would bind to this one's race.
+            if (accountEpoch.isLate(asked)) return
             if (newState != _state.value.activeRace) {
                 _state.value = _state.value.copy(activeRace = newState)
             }
             cacheActiveRace(uid, newState)
+            if (accountEpoch.isLate(asked)) return
             forgetUndoneUnlessPolled(newState)
         } catch (e: CancellationException) {
             throw e
@@ -1331,6 +1339,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun maybeBindRace(m: RecordingRepository.Metrics) {
+        // The race on offer is the signed-in account's, not that of a run
+        // another one started.
+        if (runOwner(m.ownerUserId, sessionUserId) != sessionUserId) return
         val race = raceToBind(
             alreadyBound = boundRace != null,
             runId = m.runId,
@@ -1770,6 +1781,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             supabase.clearCredentials()
             sessionStore.clear()
             sessionUserId = null
+            accountEpoch.accountChanged()
             leaving
         }
         universalPrivacyDefault = null
@@ -1781,35 +1793,28 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         // next one's session; the user-id check in the replay is the second
         // lock on the same door.
         try {
-            raceResults.clear()
+            raceResults.clearFor(leavingUserId)
         } catch (e: Throwable) {
             Log.w(TAG, "pending race results not cleared on sign-out", e)
         }
         // Drop unsynced runs (+ their track files), all but one cut off
         // mid-upload. See LocalRunStore.clear.
         val kept = store.clear(leavingUserId, cutOffRunId)
-        // And the crash checkpoint, on exactly the same reasoning. It is the
-        // same run payload — distance, start, laps, steps, privacy default and
-        // a track file — reached by a different door, and it survived the wipe
-        // above: `sweepOrphanTracks` deliberately KEEPS the file a checkpoint
-        // names, so after a sign-out `gradeRecovery` still graded `Offer` (no
-        // live recording, nothing queued, the file present) and the next user
-        // to sign in was shown a prompt carrying the previous user's distance.
-        // Accepting it queued that run and drained it under the NEW
-        // credentials — user A's GPS trace into user B's account and Storage
-        // prefix, public if A's privacy default was public. Fail-closed, at
-        // the cost of a crashed run that is never recovered because the runner
-        // signed out before recovering it (decisions § 1301).
-        val stranded = checkpoints.current()
-        checkpoints.clear()
+        // And the crash checkpoint: the same run payload by a different door.
+        // Left behind, it offered the next account this one's distance and
+        // queued its track for them (decisions § 1301), at the cost of a
+        // crashed run the runner signed out before recovering. One that names
+        // another account stays for it (decisions § 3759).
+        val stranded = checkpoints.clearFor(leavingUserId)
         // A checkpoint can outlive the queueing of its run, and then names the
         // same file as a run kept above.
-        if (stranded != null && kept.none { it.trackFilePath == stranded.trackFilePath }) {
+        for (cp in stranded) {
+            if (kept.any { it.trackFilePath == cp.trackFilePath }) continue
             withContext(Dispatchers.IO) {
                 // The checkpoint naming this file is cleared on the line above,
                 // so a throw here leaves an orphan and nothing to retry from.
                 // `sweepOrphanTracks` is the second pass over it.
-                runCatching { File(stranded.trackFilePath).delete() }
+                runCatching { File(cp.trackFilePath).delete() }
             }
         }
         // Drop cached map tiles too — prefetched route tiles reveal where
@@ -1835,7 +1840,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         raceCacheEntry = null
         raceCacheWritten = false
         raceCourseFromCacheKey = null
-        _state.value = _state.value.copy(
+        _state.value = _state.value.forNextAccount().copy(
             authed = false,
             authFault = null,
             syncFault = null,
@@ -1899,13 +1904,48 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun checkRecovery() {
         launchGuarded {
-            val cp = checkpoints.current() ?: return@launchGuarded
-            when (gradeRecovery(cp)) {
-                RecoveryAction.Offer ->
-                    _state.value = _state.value.copy(pendingRecovery = cp)
-                RecoveryAction.Discard -> checkpoints.clear()
+            // Under the lock, so no account change lands between reading whose
+            // a run is and showing it.
+            sessionMutex.withLock {
+                val account = leavingAccount(sessionUserId, storedUserIdOrNull())
+                val recorder = RecordingRepository.metrics.value
+                val live = recorder.runId.takeIf { recorder.stage != RecordingRepository.Stage.Idle }
+                var offered = false
+                for (cp in checkpoints.all()) {
+                    when (crashedRunFate(cp, account, live)) {
+                        CrashedRunFate.Offer -> if (!offered) offered = offerRecovery(cp)
+                        CrashedRunFate.Queue -> queueForOwner(cp)
+                        CrashedRunFate.Leave -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun offerRecovery(cp: Checkpoint): Boolean {
+        when (gradeRecovery(cp)) {
+            RecoveryAction.Offer -> {
+                _state.value = _state.value.copy(pendingRecovery = cp)
+                return true
+            }
+            RecoveryAction.Discard -> checkpoints.clearIfFor(cp.runId)
+            RecoveryAction.Ignore -> Unit
+        }
+        return false
+    }
+
+    /// A failure leaves the checkpoint for the next look: nothing overwrites it.
+    private suspend fun queueForOwner(cp: Checkpoint) {
+        try {
+            when (gradeRecovery(cp, activeRecording = false)) {
+                RecoveryAction.Offer -> queueCheckpoint(cp, cp.ownerUserId)
+                RecoveryAction.Discard -> checkpoints.clearIfFor(cp.runId)
                 RecoveryAction.Ignore -> Unit
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.e(TAG, "another account's crashed run not queued; its checkpoint stays", e)
         }
     }
 
@@ -1926,7 +1966,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// its own answer: `Ignore` already means "leave it completely alone,
     /// neither prompt nor clear", the net stays armed, and the grade is retaken
     /// on the next launch.
-    private suspend fun gradeRecovery(cp: Checkpoint): RecoveryAction {
+    private suspend fun gradeRecovery(
+        cp: Checkpoint,
+        activeRecording: Boolean = RecordingRepository.metrics.value.stage != RecordingRepository.Stage.Idle,
+    ): RecoveryAction {
         val alreadyQueued = try {
             store.contains(cp.runId)
         } catch (e: Throwable) {
@@ -1935,8 +1978,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             return RecoveryAction.Ignore
         }
         return recoveryActionFor(
-            activeRecording = RecordingRepository.metrics.value.stage !=
-                RecordingRepository.Stage.Idle,
+            activeRecording = activeRecording,
             alreadyQueued = alreadyQueued,
             trackFileExists = withContext(Dispatchers.IO) { File(cp.trackFilePath).exists() },
         )
@@ -1956,15 +1998,20 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         val offered = _state.value.pendingRecovery ?: return
         val signedInAtTap = sessionUserId
         launchGuarded {
-            // Read again: an account change may have named its owner since.
-            val cp = checkpoints.current()?.takeIf { it.runId == offered.runId } ?: offered
+            // Read again: an account change may have named its owner since, or
+            // queued it for that owner.
+            val cp = checkpoints.all().firstOrNull { it.runId == offered.runId }
+            if (cp == null || cp.owedToAnother(leavingAccount(sessionUserId, storedUserIdOrNull()))) {
+                _state.value = _state.value.copy(pendingRecovery = null)
+                return@launchGuarded
+            }
             when (gradeRecovery(cp)) {
                 RecoveryAction.Offer -> Unit
                 // The run is captured somewhere strictly better than this
                 // snapshot, so the snapshot goes. This is the only grade that
                 // may clear it.
                 RecoveryAction.Discard -> {
-                    checkpoints.clear()
+                    checkpoints.clearIfFor(cp.runId)
                     _state.value = _state.value.copy(pendingRecovery = null)
                     return@launchGuarded
                 }
@@ -1979,61 +2026,16 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 // (decisions § 1107).
                 RecoveryAction.Ignore -> return@launchGuarded
             }
-            val durationS = checkpointActiveDurationS(cp)
-            // A recovered run is graded the same way the normal stop path
-            // grades one; a checkpoint carrying no coverage measurement claims
-            // none and keeps its average (decisions § 1083).
-            val hr = heartRateClaim(
-                bpmSum = cp.bpmSum,
-                bpmCount = cp.bpmCount,
-                hrAvailableMs = cp.hrAvailableMs,
-                activeElapsedMs = durationS * 1000L,
-            )
-            val avgBpm = hr.avgBpm
-            val sealed = sealTrackFile(cp.trackFilePath) ?: run {
-                checkpoints.clear()
+            val queued = queueCheckpoint(cp, runOwner(cp.ownerUserId, signedInAtTap)) ?: run {
                 _state.value = _state.value.copy(pendingRecovery = null)
                 return@launchGuarded
             }
-            // Counted off the sealed file, as the server's replay will count
-            // it: fixes written after the last checkpoint can open a segment.
-            val segments = withContext(Dispatchers.IO) { trackFileSegmentCount(sealed) }
-            store.save(
-                QueuedRun(
-                    id = cp.runId,
-                    startedAtIso = Instant.ofEpochMilli(cp.startedAtMs).toString(),
-                    durationS = durationS,
-                    distanceM = cp.distanceM,
-                    trackFilePath = sealed.absolutePath,
-                    avgBpm = avgBpm,
-                    hrCoverage = hr.coverage,
-                    activityType = cp.activityType,
-                    laps = cp.laps.map { QueuedLap(it.number, it.atMs, it.distanceM) },
-                    steps = cp.steps,
-                    // Same snapshot the normal stop path stamps — the
-                    // checkpoint carried the privacy default from record
-                    // time, so a recovered run uploads with the runner's
-                    // visibility, not the always-non-public DB default.
-                    isPublic = isPublicFromPrivacyDefault(cp.privacyDefault),
-                    distanceEstimator = cp.distanceEstimator,
-                    distanceStepFilledM = cp.distanceStepFilledM,
-                    distanceStepOverChordM = cp.distanceStepOverChordM,
-                    distanceSegments = segments?.takeIf { it >= 1 },
-                    locationProvider = cp.locationProvider,
-                    gnssSignal = cp.gnssSignal,
-                    trackComplete = cp.trackComplete,
-                    workoutReview = cp.workoutReview,
-                    routeId = cp.routeId,
-                    ownerUserId = runOwner(cp.ownerUserId, signedInAtTap),
-                )
-            )
-            checkpoints.clear()
             _state.value = _state.value.copy(
                 pendingRecovery = null,
                 lastRunSummary = FinishedSummary(
-                    distanceM = cp.distanceM,
-                    durationS = durationS,
-                    avgBpm = avgBpm,
+                    distanceM = queued.distanceM,
+                    durationS = queued.durationS,
+                    avgBpm = queued.avgBpm,
                     lapCount = cp.laps.size,
                     activityType = cp.activityType,
                     steps = cp.steps,
@@ -2046,6 +2048,59 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /// Queue [cp]'s run for [ownerUserId], then drop its checkpoint. Null when
+    /// its track file has gone, which leaves nothing to recover.
+    private suspend fun queueCheckpoint(cp: Checkpoint, ownerUserId: String?): QueuedRun? {
+        val durationS = checkpointActiveDurationS(cp)
+        // A recovered run is graded the same way the normal stop path
+        // grades one; a checkpoint carrying no coverage measurement claims
+        // none and keeps its average (decisions § 1083).
+        val hr = heartRateClaim(
+            bpmSum = cp.bpmSum,
+            bpmCount = cp.bpmCount,
+            hrAvailableMs = cp.hrAvailableMs,
+            activeElapsedMs = durationS * 1000L,
+        )
+        val avgBpm = hr.avgBpm
+        val sealed = sealTrackFile(cp.trackFilePath) ?: run {
+            checkpoints.clearIfFor(cp.runId)
+            return null
+        }
+        // Counted off the sealed file, as the server's replay will count
+        // it: fixes written after the last checkpoint can open a segment.
+        val segments = withContext(Dispatchers.IO) { trackFileSegmentCount(sealed) }
+        val run = QueuedRun(
+            id = cp.runId,
+            startedAtIso = Instant.ofEpochMilli(cp.startedAtMs).toString(),
+            durationS = durationS,
+            distanceM = cp.distanceM,
+            trackFilePath = sealed.absolutePath,
+            avgBpm = avgBpm,
+            hrCoverage = hr.coverage,
+            activityType = cp.activityType,
+            laps = cp.laps.map { QueuedLap(it.number, it.atMs, it.distanceM) },
+            steps = cp.steps,
+            // Same snapshot the normal stop path stamps — the
+            // checkpoint carried the privacy default from record
+            // time, so a recovered run uploads with the runner's
+            // visibility, not the always-non-public DB default.
+            isPublic = isPublicFromPrivacyDefault(cp.privacyDefault),
+            distanceEstimator = cp.distanceEstimator,
+            distanceStepFilledM = cp.distanceStepFilledM,
+            distanceStepOverChordM = cp.distanceStepOverChordM,
+            distanceSegments = segments?.takeIf { it >= 1 },
+            locationProvider = cp.locationProvider,
+            gnssSignal = cp.gnssSignal,
+            trackComplete = cp.trackComplete,
+            workoutReview = cp.workoutReview,
+            routeId = cp.routeId,
+            ownerUserId = ownerUserId,
+        )
+        store.save(run)
+        checkpoints.clearIfFor(cp.runId)
+        return run
+    }
+
     /// If a track file is missing a closing `]` (process killed before
     /// `TrackWriter.close` ran), append one so it parses as JSON. Null when
     /// the file is gone — see `sealTrackFileOrNull` for why that is not
@@ -2053,9 +2108,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun sealTrackFile(path: String): File? =
         withContext(Dispatchers.IO) { sealTrackFileOrNull(File(path)) }
 
+    /// Only the run the prompt showed.
     fun discardCheckpoint() {
+        val offered = _state.value.pendingRecovery ?: return
         launchGuarded {
-            checkpoints.clear()
+            checkpoints.clearIfFor(offered.runId)
             _state.value = _state.value.copy(pendingRecovery = null)
         }
     }
@@ -2064,9 +2121,28 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun adoptSession(s: StoredSession) {
         sessionMutex.withLock {
-            claimForReplacedAccount(s.userId)
+            val replaced = claimForReplacedAccount(s.userId)
+            if (replaced) forgetReplacedAccount()
             sessionStore.save(s)
-            applySession(s)
+            applySession(s, replaced)
+        }
+        // A crashed run is this account's to recover, or is queued for the one
+        // that recorded it.
+        checkRecovery()
+    }
+
+    /// What a sign-out would have wiped that the next account must not see.
+    /// What is owed to the replaced one (runs, race results) stays.
+    private suspend fun forgetReplacedAccount() {
+        accountEpoch.accountChanged()
+        forgetLastRun { lastRunStore.clear() }
+        try {
+            routeStore.clear()
+            com.runapp.watchwear.ui.TileSource.get(getApplication()).clear()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.w(TAG, "replaced account's routes or tiles not cleared", e)
         }
     }
 
@@ -2075,12 +2151,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// no account are then the old one's, and must say so before [nextUserId]
     /// can drain. A failed write refuses the new session rather than upload
     /// them to it.
-    private suspend fun claimForReplacedAccount(nextUserId: String) {
-        val leaving = leavingAccount(sessionUserId, sessionStore.current()?.userId) ?: return
-        if (leaving == nextUserId) return
+    private suspend fun claimForReplacedAccount(nextUserId: String): Boolean {
+        val leaving = leavingAccount(sessionUserId, sessionStore.current()?.userId) ?: return false
+        if (leaving == nextUserId) return false
         RecordingRepository.claimFor(leaving)
         checkpoints.claimFor(leaving)
         store.claimFor(leaving)
+        return true
     }
 
     /// An unreadable store must not stop a sign-out.
@@ -2105,13 +2182,19 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun applySession(s: StoredSession) {
+    private fun applySession(s: StoredSession, replaced: Boolean = false) {
         // Another account can sign in with no sign-out before it. The run this
         // cuts off stays queued and names its account already.
-        if (sessionUserId != null && sessionUserId != s.userId) {
+        if (replaced) {
+            accountEpoch.accountChanged()
             lastRunCheck.cancel()
             endDrains()
             universalPrivacyDefault = null
+            raceRestoreTried = false
+            raceCacheEntry = null
+            raceCacheWritten = false
+            raceCourseFromCacheKey = null
+            _state.value = _state.value.forNextAccount()
         }
         sessionUserId = s.userId
         supabase.applyCredentials(
@@ -2159,7 +2242,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     ///     is the authoritative path for the `followers` nuance.
     private fun applyUniversalPrefsAsync() {
         launchGuarded {
-            val settings = supabase.fetchUniversalSettings() ?: return@launchGuarded
+            // Late, it would give the next account this one's public default.
+            val settings = accountEpoch.answer { supabase.fetchUniversalSettings() } ?: return@launchGuarded
             // privacy_default — stash regardless of stage; the snapshot
             // matters at handleFinishedRun, which can run minutes or
             // hours after the fetch returns.
@@ -2302,10 +2386,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// network refresh in `refreshRoutes` fires when the user opens
     /// the picker.
     private fun loadCachedRoutes() {
+        val asked = accountEpoch.mark()
         launchGuarded {
             try {
                 val cached = routeStore.current()
-                if (cached.isNotEmpty()) {
+                if (cached.isNotEmpty() && !accountEpoch.isLate(asked)) {
                     _state.value = _state.value.copy(routes = cached)
                 }
             } catch (_: Throwable) { /* empty cache is fine */ }
@@ -2327,18 +2412,23 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         _state.value = _state.value.copy(routesLoading = true)
+        val asked = accountEpoch.mark()
         launchGuarded {
             try {
                 val fresh = supabase.fetchRoutes()
+                if (accountEpoch.isLate(asked)) return@launchGuarded
                 routeStore.save(fresh)
+                val recents = routeStore.recentIds.first()
+                if (accountEpoch.isLate(asked)) return@launchGuarded
                 _state.value = _state.value.copy(
-                    routes = sortByRecency(fresh, routeStore.recentIds.first()),
+                    routes = sortByRecency(fresh, recents),
                     routesLoading = false,
                     routesUnavailable = false,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
+                if (accountEpoch.isLate(asked)) return@launchGuarded
                 _state.value = _state.value.copy(
                     routesLoading = false,
                     routesUnavailable = true,
@@ -3113,7 +3203,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // The crash checkpoint's track is the payload a pending recovery
             // rebuilds the run from; it is not queued until the runner
             // accepts the prompt.
-            checkpoints.current()?.trackFilePath?.let { add(it) }
+            checkpoints.all().forEach { add(it.trackFilePath) }
             RecordingRepository.metrics.value.trackFilePath?.let { add(it) }
         }
         withContext(Dispatchers.IO) {

@@ -233,9 +233,11 @@ class RaceResultOutboxTest {
         assertTrue(server.deleted.isEmpty())
         assertEquals(1, store.current().size)
         assertEquals(1, store.voids().size)
-        store.clear()
-        assertTrue(store.current().isEmpty())
-        assertTrue(store.voids().isEmpty())
+        store.clearFor("u1")
+        assertEquals("u1's sign-out keeps what u2 is owed", 1, store.current().size)
+        assertEquals(1, store.voids().size)
+        outbox.replay("t2", "u2")
+        assertEquals(listOf("u2"), server.submitted.map { it.userId })
     }
 
     @Test
@@ -259,7 +261,7 @@ class RaceResultOutboxTest {
         )
         assertNull("another account's course is not this one's", store.cachedCourse("u2", "e1", "i1"))
         assertNull("another race's course is not this one's", store.cachedCourse("u1", "e2", "i1"))
-        store.clear()
+        store.clearFor("u1")
         assertNull("sign-out forgets it", store.cachedCourse("u1", "e1", "i1"))
     }
 }

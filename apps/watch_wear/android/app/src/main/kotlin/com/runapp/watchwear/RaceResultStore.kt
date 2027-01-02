@@ -471,12 +471,24 @@ class RaceResultStore internal constructor(
             }
     }
 
-    /// Sign-out: every queued result, withdrawn finish, cached course, cached
-    /// race, undone finish and the kept clock offset, for every account.
-    suspend fun clear() {
+    /// Sign-out of [leavingUserId]: its queued results and withdrawn finishes,
+    /// and whatever can be read again (the cached course and race, the undone
+    /// finish, the clock offset). A result another account owes stays, and is
+    /// only ever sent under that account (`RaceResultOutbox.replay`).
+    suspend fun clearFor(leavingUserId: String?) {
         dataStore.edit { prefs ->
-            prefs.remove(KEY_PENDING)
-            prefs.remove(KEY_VOIDS)
+            val results = decodeOrEmpty(prefs[KEY_PENDING], warn).filter { it.userId != leavingUserId }
+            if (results.isEmpty()) {
+                prefs.remove(KEY_PENDING)
+            } else {
+                prefs[KEY_PENDING] = pendingJson.encodeToString(pendingSerializer, results)
+            }
+            val voids = decodeVoids(prefs[KEY_VOIDS], warn).filter { it.userId != leavingUserId }
+            if (voids.isEmpty()) {
+                prefs.remove(KEY_VOIDS)
+            } else {
+                prefs[KEY_VOIDS] = pendingJson.encodeToString(voidSerializer, voids)
+            }
             prefs.remove(KEY_COURSE)
             prefs.remove(KEY_ACTIVE)
             prefs.remove(KEY_CLOCK)

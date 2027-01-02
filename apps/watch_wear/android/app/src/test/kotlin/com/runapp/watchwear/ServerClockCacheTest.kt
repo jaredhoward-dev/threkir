@@ -133,7 +133,7 @@ class ServerClockCacheTest {
         assertNull(open().cachedClockOffset())
 
         open().cacheClockOffset(e)
-        open().clear()
+        open().clearFor("u1")
         assertNull("sign-out clears it with the race cache", open().cachedClockOffset())
     }
 
@@ -179,7 +179,7 @@ class ServerClockCacheTest {
             race.indexOf("restoreClockOffset()") in 0 until race.indexOf("raceResults.restoreActiveRace("),
         )
         val teardown = body(vm, "private suspend fun tearDownSession(")
-        assertTrue(teardown.contains("raceResults.clear()"))
+        assertTrue(teardown.contains("raceResults.clearFor(leavingUserId)"))
         assertTrue(teardown.contains("serverClock = ServerClockOffset()"))
         assertTrue(teardown.contains("clockRestoreTried = false"))
     }

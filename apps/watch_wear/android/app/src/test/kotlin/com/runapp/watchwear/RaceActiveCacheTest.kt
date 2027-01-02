@@ -186,7 +186,7 @@ class RaceActiveCacheTest {
     fun `sign-out forgets the race and its course`() = withStore { open ->
         val store = open()
         store.keep(scheduled)
-        store.clear()
+        store.clearFor("u1")
         assertNull(store.cachedActiveRace())
         assertNull(store.cachedCourse("u1", scheduled.eventId, scheduled.instanceStart))
         assertNull("nor does a restart bring it back", open().restoreActiveRace("u1", now))

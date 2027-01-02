@@ -314,7 +314,7 @@ class RaceUndoRestartTest {
             open().keepUndoneFinish(null)
             assertNull(open().undoneFinish())
             open().keepUndoneFinish(entry)
-            open().clear()
+            open().clearFor("u1")
             assertNull(open().undoneFinish())
         } finally {
             job?.cancelAndJoin()
@@ -372,7 +372,7 @@ class RaceUndoRestartTest {
             assertTrue("$sig forgets the undo", body(vm, sig).contains("forgetUndoneFinish()"))
         }
         val teardown = body(vm, "private suspend fun tearDownSession(")
-        assertTrue(teardown.contains("raceResults.clear()"))
+        assertTrue(teardown.contains("raceResults.clearFor(leavingUserId)"))
         assertTrue(teardown.contains("raceUndone = null"))
     }
 }

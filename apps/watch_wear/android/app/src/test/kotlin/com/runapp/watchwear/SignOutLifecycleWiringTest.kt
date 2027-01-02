@@ -87,7 +87,7 @@ class SignOutLifecycleWiringTest {
         assertEquals(
             "the recovered run is saved with the account it was recorded under",
             1,
-            Regex("ownerUserId = runOwner\\(cp\\.ownerUserId, signedInAtTap\\),").findAll(src).count(),
+            Regex("queueCheckpoint\\(cp, runOwner\\(cp\\.ownerUserId, signedInAtTap\\)\\)").findAll(src).count(),
         )
         val finished = functionBody(src, "private suspend fun handleFinishedRun(")
         assertTrue(finished.contains("val owner = runOwner(m.ownerUserId, sessionUserId)"))
@@ -107,6 +107,18 @@ class SignOutLifecycleWiringTest {
         val claim = functionBody(src, "private suspend fun claimForReplacedAccount(")
         for (holder in listOf("RecordingRepository", "checkpoints", "store")) {
             assertTrue("$holder must be claimed", claim.contains("$holder.claimFor(leaving)"))
+        }
+        assertTrue(
+            "a crashed run is settled once the next account is in",
+            adopt.indexOf("checkRecovery()") > adopt.indexOf("applySession("),
+        )
+        assertTrue(
+            "a late settings answer must not give the next account a public default",
+            functionBody(src, "private fun applyUniversalPrefsAsync(")
+                .contains("accountEpoch.answer { supabase.fetchUniversalSettings() } ?: return"),
+        )
+        for (reader in listOf("fun refreshRoutes(", "private suspend fun refreshRace(")) {
+            assertTrue(reader, functionBody(src, reader).contains("accountEpoch.isLate(asked)"))
         }
         assertTrue(
             "no drain runs between a direct sign-in and its adoption",
@@ -132,7 +144,7 @@ class SignOutLifecycleWiringTest {
         assertTrue("must clear the run queue", body.contains("store.clear(leavingUserId, cutOffRunId)"))
         assertTrue(
             "must clear the pending race results, or the next account replays them",
-            body.contains("raceResults.clear()"),
+            body.contains("raceResults.clearFor(leavingUserId)"),
         )
         assertTrue(
             "must clear the tile cache",
@@ -155,12 +167,7 @@ class SignOutLifecycleWiringTest {
     fun `tearDownSession disarms the crash checkpoint and its track file`() {
         val src = read("RunViewModel.kt")
         val body = tearDownBody(src)
-        assertTrue("must clear the crash checkpoint", body.contains("checkpoints.clear()"))
-        // Reading it BEFORE the clear is the only way the path is still known.
-        assertTrue(
-            "must read the checkpoint before clearing it, or its track file cannot be found",
-            body.indexOf("checkpoints.current()") in 0 until body.indexOf("checkpoints.clear()"),
-        )
+        assertTrue("must clear the crash checkpoint", body.contains("val stranded = checkpoints.clearFor(leavingUserId)"))
         assertTrue(
             "must delete the checkpoint's own track file",
             Regex("""File\(\w+\.trackFilePath\)\.delete\(\)""").containsMatchIn(body),
@@ -180,7 +187,7 @@ class SignOutLifecycleWiringTest {
         val src = read("RunViewModel.kt")
         assertTrue(
             "expected sweepOrphanTracks to exempt the live checkpoint's track file",
-            Regex("""checkpoints\.current\(\)""").containsMatchIn(src),
+            Regex("""checkpoints\.all\(\)\.forEach \{ add\(it\.trackFilePath\) \}""").containsMatchIn(src),
         )
     }
 

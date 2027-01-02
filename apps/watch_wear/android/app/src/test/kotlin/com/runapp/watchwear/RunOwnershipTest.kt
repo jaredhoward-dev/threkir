@@ -2,6 +2,7 @@ package com.runapp.watchwear
 
 import com.runapp.watchwear.recording.Checkpoint
 import com.runapp.watchwear.recording.RecordingRepository
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -80,6 +81,50 @@ class RunOwnershipTest {
         val old = checkpoint()
         assertNull(old.ownerUserId)
         assertEquals("user-a", runOwner(old.claimedFor("user-a").ownerUserId, "user-b"))
+    }
+
+    @Test fun `a crashed run is offered to its own account only`() {
+        val mine = checkpoint(""","ownerUserId":"user-a"""")
+        assertEquals(CrashedRunFate.Offer, crashedRunFate(mine, "user-a", null))
+        assertEquals(CrashedRunFate.Queue, crashedRunFate(mine, "user-b", null))
+        assertEquals("signed out, it waits", CrashedRunFate.Leave, crashedRunFate(mine, null, null))
+        assertEquals(CrashedRunFate.Offer, crashedRunFate(checkpoint(), "user-b", null))
+        assertEquals(CrashedRunFate.Offer, crashedRunFate(checkpoint(), null, null))
+    }
+
+    @Test fun `a run still recording is left alone, and does not stop another being queued`() {
+        val mine = checkpoint(""","ownerUserId":"user-a"""")
+        assertEquals(CrashedRunFate.Leave, crashedRunFate(mine, "user-b", mine.runId))
+        assertEquals(CrashedRunFate.Queue, crashedRunFate(mine, "user-b", "other-run"))
+    }
+
+    @Test fun `an answer for an account that has gone is dropped`() = runBlocking {
+        val epoch = AccountEpoch()
+        assertEquals("public", epoch.answer { "public" })
+        assertNull(epoch.answer { epoch.accountChanged(); "public" })
+        assertEquals("the next account's own answer is taken", "private", epoch.answer { "private" })
+    }
+
+    @Test fun `the next account starts from none of the last one's settings`() {
+        val shown = UiState(
+            stage = Stage.PostRun,
+            thisRunId = "a-run",
+            pendingRecovery = checkpoint(),
+            hrZoneCutoffs = listOf(100, 120),
+            bodyWeightKg = 70.0,
+            rejectedRunIds = setOf("a-run"),
+            routesLoading = true,
+            voiceFeedbackEnabled = false,
+            batteryPercent = 50,
+        )
+        assertEquals(UiState(batteryPercent = 50), shown.forNextAccount())
+    }
+
+    @Test fun `a recording goes on through an account change`() {
+        val next = UiState(stage = Stage.Running, thisRunId = "r", distanceM = 5.0).forNextAccount()
+        assertEquals(Stage.Running, next.stage)
+        assertEquals("r", next.thisRunId)
+        assertEquals(5.0, next.distanceM, 0.0)
     }
 
     @Test fun `a checkpoint that names its account is not claimed by another`() {
