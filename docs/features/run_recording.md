@@ -310,7 +310,7 @@ Since [decisions § 828](../architecture/decisions.md) every other `LocalRunStor
 
 The **terminal** save (`LocalRunStore.saveRecording`, called from `_stop`) encodes the full `Run` — including the entire multi-day track — off the UI isolate via `compute()`, joining `saveInProgress`/`loadInProgress` in offloading heavy JSON work so finishing a 150-300k-point ultra doesn't freeze the app. The atomic tmp+rename write stays on the calling isolate. An architecture guard pins that `save` uses `compute(` and not the on-isolate `writeJsonAtomic`.
 
-Writes go through `in_progress.json.tmp` followed by an atomic POSIX `rename`. The previous in-place `writeAsString` truncated the canonical file before writing the new payload — a process killed mid-write left a partial file behind and the run was lost. With atomic rename, a crash during the new write leaves `in_progress.json` pointing at the last-known-good checkpoint until the new file is fully flushed + renamed.
+Each tick appends one line to `in_progress.json`: the run's header and the waypoints since the last line. A kill or a full disk mid-append leaves half a line, which the reader skips; the next append starts a line of its own, so the points it carries are not lost with it (decisions § 3766). `loadInProgress` deletes a file with no readable line in it, never one it merely failed to read.
 
 ### Stop-button ordering: save before clearing the recovery file
 

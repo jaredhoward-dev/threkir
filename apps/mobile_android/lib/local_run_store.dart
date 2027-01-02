@@ -2326,8 +2326,10 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run?> loadInProgress() async {
     final file = _inProgressFile;
     if (!file.existsSync()) return null;
+    var read = false;
     try {
       final data = await compute(_readInProgress, file.path);
+      read = true;
       if (data == null) {
         // File existed but had no parseable record (truly corrupt
         // or empty). Delete so the next session doesn't keep
@@ -2349,6 +2351,8 @@ class LocalRunStore extends ChangeNotifier {
       }));
     } catch (e) {
       debugPrint('Failed to load in-progress run: $e');
+      // A read that failed may work next time; the run is still in the file.
+      if (!read) return null;
       try {
         await file.delete();
       } catch (e2) {
@@ -4165,13 +4169,29 @@ Future<void> _appendInProgressLine(Map<String, dynamic> args) async {
   final path = args['path'] as String;
   final data = args['data'] as Map<String, dynamic>;
   final f = File(path);
+  final cutShort = await _endsMidLine(f);
   // FileMode.writeOnlyAppend creates the file if missing.
   final sink = f.openWrite(mode: FileMode.writeOnlyAppend);
   try {
+    // Joined to half a line, this record would be as unreadable as that one.
+    if (cutShort) sink.writeln();
     sink.writeln(jsonEncode(data));
     await sink.flush();
   } finally {
     await sink.close();
+  }
+}
+
+Future<bool> _endsMidLine(File file) async {
+  if (!file.existsSync()) return false;
+  final reader = await file.open();
+  try {
+    final length = await reader.length();
+    if (length == 0) return false;
+    await reader.setPosition(length - 1);
+    return await reader.readByte() != 0x0A;
+  } finally {
+    await reader.close();
   }
 }
 
@@ -4206,7 +4226,7 @@ String? checkpointOwner(File file) {
 Future<Map<String, dynamic>?> _readInProgress(String path) async {
   final file = File(path);
   if (!file.existsSync()) return null;
-  final raw = await file.readAsString();
+  final raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
   if (raw.isEmpty) return null;
   Map<String, dynamic>? header;
   final waypoints = <dynamic>[];
