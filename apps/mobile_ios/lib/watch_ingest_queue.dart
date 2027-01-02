@@ -353,14 +353,21 @@ class WatchIngestQueue {
 
     for (final file in files) {
       if (api.userId != currentUserId) return;
-      // Two failure classes, and they need opposite handling. A read/decode
+      // Two failure classes, and they need opposite handling. A decode
       // failure is PERMANENT — the bytes will not improve, so retrying it on
       // every sign-in is a forever-loop that also reports a phantom queued run
-      // — while an upload failure is TRANSIENT and must keep retrying.
+      // — while a failed read or upload is TRANSIENT and must keep retrying.
+      final List<int> bytes;
+      try {
+        bytes = await file.readAsBytes();
+      } catch (e) {
+        debugPrint('WatchIngestQueue.drain read failed for ${file.path}: $e');
+        continue;
+      }
       final cm.Run run;
       final bool? isPublic;
       try {
-        final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        final raw = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
         // Envelope-or-bare format detection. New format has a `payload`
         // key whose value is a Map; bare format is the payload itself
         // (which carries `id`/`started_at`/...). Legacy files from
