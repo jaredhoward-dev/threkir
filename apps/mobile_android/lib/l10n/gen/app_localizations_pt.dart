@@ -701,6 +701,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas mantêm mapas mais curtos do que os do ficheiro, porque outras pessoas podem ver as corridas. Para ter os mapas completos, torne as corridas visíveis só para si e escolha novamente o ficheiro. Se tiver um treinador associado à sua conta, ele também pode ver as suas corridas.',
+      one:
+          '$count corrida mantém um mapa mais curto do que o do ficheiro, porque outras pessoas podem ver a corrida. Para ter o mapa completo, torne a corrida visível só para si e escolha novamente o ficheiro. Se tiver um treinador associado à sua conta, ele também pode ver as suas corridas.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4305,6 +4318,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Nome da rota';
 
   @override
+  String get runDetailMapFileMissing =>
+      'Falta o ficheiro do mapa desta corrida';
+
+  @override
   String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
 
   @override
@@ -5723,9 +5740,9 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count esforços de outros corredores nos seus segmentos serão eliminados.',
+          '$count tentativas de outros corredores nos seus segmentos serão eliminadas.',
       one:
-          '$count esforço de outros corredores nos seus segmentos será eliminado.',
+          '$count tentativa de outros corredores nos seus segmentos será eliminada.',
     );
     return '$_temp0';
   }
@@ -8870,15 +8887,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planDetailMissedLongMakeUp =>
-      'Perdeu o longão desta semana — encaixe se puder. É a sessão que mais importa.';
+      'Falhou o longão desta semana — encaixe se puder. É a sessão que mais importa.';
 
   @override
   String get planDetailMissedLongTaper =>
-      'Perdeu um longão, mas está em polimento — deixe para lá e chegue à prova com as pernas frescas.';
+      'Falhou um longão, mas está em polimento — deixe para lá e chegue à prova com as pernas frescas.';
 
   @override
   String get planDetailMissedLongRecovery =>
-      'Perdeu um longão — não tente repor. Uma semana de recuperação vem aí e o seu corpo vai aproveitar o descanso.';
+      'Falhou um longão — não tente repor. Uma semana de recuperação vem aí e o seu corpo vai aproveitar o descanso.';
 
   @override
   String get planDetailReplan => 'Replanear as semanas restantes';
@@ -8895,7 +8912,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planDetailAdjustReplanDesc =>
-      'Repõe um longão perdido, ou alivia a semana seguinte depois de correr mais do que o planeado. Use quando uma semana não correu como planeado.';
+      'Repõe um longão falhado, ou alivia a semana seguinte depois de correr mais do que o planeado. Use quando uma semana não correu como planeado.';
 
   @override
   String get planDetailAdjustAdaptiveDesc =>
@@ -9097,7 +9114,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String planDetailReplanMakeUp(String from, String to) {
-    return 'Longão $from → $to — repor um longão perdido';
+    return 'Longão $from → $to — repor um longão falhado';
   }
 
   @override
@@ -13590,7 +13607,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os segmentos são associados por rota — vincule esta corrida a uma rota guardada para competir nas classificações dela.';
 
   @override
-  String get runSegEffortsEmpty => 'Nenhum esforço de segmento nesta corrida.';
+  String get runSegEffortsEmpty =>
+      'Nenhuma tentativa de segmento nesta corrida.';
 
   @override
   String get runSegEffortsUntimed =>
@@ -13756,11 +13774,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get segmentsPanelLeaderboardEmptyFiltered =>
-      'Nenhum esforço corresponde a este filtro — tente ampliá-lo.';
+      'Nenhuma tentativa corresponde a este filtro — tente ampliá-lo.';
 
   @override
   String get segmentsPanelLeaderboardEmpty =>
-      'Ainda não há esforços — seja a primeira pessoa a correr este segmento.';
+      'Ainda não há tentativas — seja a primeira pessoa a correr este segmento.';
 
   @override
   String get segmentOldMatchNote =>
@@ -17591,14 +17609,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String coachingAthleteMissedCount(int n) {
-    return 'Perdidos: $n';
+    return 'Falhados: $n';
   }
 
   @override
   String get coachingAthleteStatusDone => 'Feito';
 
   @override
-  String get coachingAthleteStatusMissed => 'Perdido';
+  String get coachingAthleteStatusMissed => 'Falhado';
 
   @override
   String get coachingAthleteStatusUpcoming => 'Próximo';
@@ -23293,6 +23311,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get workoutEditClearsSteps =>
       'Ao guardar, os passos do treino são apagados, porque já não correspondem.';
+
+  @override
+  String get workoutEditCutsSteps =>
+      'Ao guardar, o treino fica com menos repetições ou com a parte rápida mais curta, para se ajustar à nova distância. Voltar a aumentar a distância não repõe o que foi cortado.';
 
   @override
   String gymPercentOfMax(String percent) {
@@ -30981,6 +31003,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas mantêm mapas mais curtos que os do arquivo, porque outras pessoas podem ver as corridas. Para ter os mapas completos, deixe as corridas visíveis só para você e escolha o arquivo de novo. Se você tiver um treinador vinculado à sua conta, ele também pode ver suas corridas.',
+      one:
+          '$count corrida mantém um mapa mais curto que o do arquivo, porque outras pessoas podem ver a corrida. Para ter o mapa completo, deixe a corrida visível só para você e escolha o arquivo de novo. Se você tiver um treinador vinculado à sua conta, ele também pode ver suas corridas.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -34582,6 +34617,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailRouteNameLabel => 'Nome da rota';
+
+  @override
+  String get runDetailMapFileMissing => 'Falta o arquivo do mapa desta corrida';
 
   @override
   String get runDetailNoGpsTrack => 'Sem trajeto GPS para esta corrida';
@@ -53557,6 +53595,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Ao salvar, as etapas do treino são apagadas, porque não correspondem mais.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'Ao salvar, o treino fica com menos repetições ou com a parte rápida mais curta, para se ajustar à nova distância. Aumentar a distância de novo não traz de volta o que foi cortado.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent% do seu máximo';
   }
@@ -53626,7 +53668,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get planDetailAriaSkippedSuffix => ', ignorado';
 
   @override
-  String get planDetailAriaMissedSuffix => ', não realizado';
+  String get planDetailAriaMissedSuffix => ', perdido';
 
   @override
   String get planDetailAriaTodaySuffix => ', hoje';

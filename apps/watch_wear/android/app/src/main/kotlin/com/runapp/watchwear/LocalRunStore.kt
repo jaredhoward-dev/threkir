@@ -77,6 +77,11 @@ data class QueuedRun(
     /// `runs.route_id`: the saved route the run followed. Null on a free run,
     /// a park course, or a run queued before the watch linked its runs.
     val routeId: String? = null,
+    /// The account the run was recorded under ([runOwner]). Only that account
+    /// uploads it. Null on a run saved signed out or queued before the field
+    /// existed: whoever is signed in uploads it, and an account that is replaced
+    /// by another keeps it ([queueAfterClaim]).
+    val ownerUserId: String? = null,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "watch_wear")
@@ -107,6 +112,27 @@ internal fun queueAfterSave(raw: String?, run: QueuedRun): String =
 internal fun queueAfterRemove(raw: String?, id: String): String =
     encodeQueue(decodeQueue(raw).filter { it.id != id })
 
+/// The queued runs [userId] may upload: its own and those no account is named on.
+internal fun runsUploadableBy(userId: String?, runs: List<QueuedRun>): List<QueuedRun> =
+    runs.filter { it.ownerUserId == null || it.ownerUserId == userId }
+
+/// What a sign-out of [leavingUserId] leaves in the queue: another account's
+/// runs, and the one whose upload the sign-out cut off, named as the leaving
+/// account's so no other can upload it.
+internal fun runsKeptAtSignOut(
+    runs: List<QueuedRun>,
+    leavingUserId: String?,
+    cutOffRunId: String?,
+): List<QueuedRun> = runs.mapNotNull { run ->
+    val owner = run.ownerUserId ?: leavingUserId
+    when {
+        owner == null -> null
+        owner != leavingUserId -> run
+        run.id == cutOffRunId -> run.copy(ownerUserId = owner)
+        else -> null
+    }
+}
+
 /// DataStore-backed queue of finished runs awaiting upload.
 class LocalRunStore(private val context: Context) {
 
@@ -129,6 +155,13 @@ class LocalRunStore(private val context: Context) {
     suspend fun contains(id: String): Boolean =
         queue.first().any { it.id == id }
 
+    /// Name the account another one is replacing on every run that names none.
+    suspend fun claimFor(leavingUserId: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_QUEUE]?.let { prefs[KEY_QUEUE] = queueAfterClaim(it, leavingUserId) }
+        }
+    }
+
     /// Move any queued run whose track still sits in the pre-migration cache
     /// directory into [durableDir], rewriting the queue entry in the same
     /// transaction so the pair can never disagree about where the payload is.
@@ -142,25 +175,30 @@ class LocalRunStore(private val context: Context) {
         return migrated
     }
 
-    /// Wipe the entire upload queue, including the on-disk track files
-    /// the queued runs reference.
+    /// Drop the leaving account's runs and their on-disk track files. Returns
+    /// what stays: see [runsKeptAtSignOut].
     ///
-    /// Called from sign-out teardown ([RunViewModel.tearDownSession]).
-    /// The queue holds finished-but-unsynced runs, and `drainQueue`
-    /// uploads them under whatever session is current at drain time — so
-    /// leaving another user's runs queued across a sign-out would upload
-    /// user A's GPS traces into user B's account. Clearing on sign-out is
-    /// fail-closed against that cross-user leak. The trade-off is that a
-    /// run recorded offline and not yet synced is dropped on sign-out; in
-    /// practice the queue is drained on every run-stop and every
-    /// offline→online edge, so it's normally empty before a deliberate
+    /// Called from sign-out teardown ([RunViewModel.tearDownSession]). The
+    /// trade-off is that a run recorded offline and not yet synced is dropped
+    /// on sign-out; in practice the queue is drained on every run-stop and
+    /// every offline→online edge, so it's normally empty before a deliberate
     /// sign-out. Deleting the track files too keeps the previous user's
-    /// traces from lingering recoverably on disk.
-    suspend fun clear() {
+    /// traces from lingering recoverably on disk. The one exception is the run
+    /// whose upload this sign-out cut off: it would have been saved had the
+    /// sign-out not ended the request (decisions § 3759).
+    suspend fun clear(leavingUserId: String?, cutOffRunId: String?): List<QueuedRun> {
         var dropped: List<QueuedRun> = emptyList()
+        var kept: List<QueuedRun> = emptyList()
         context.dataStore.edit { prefs ->
-            dropped = decodeQueue(prefs[KEY_QUEUE])
-            prefs.remove(KEY_QUEUE)
+            val queued = decodeQueue(prefs[KEY_QUEUE])
+            kept = runsKeptAtSignOut(queued, leavingUserId, cutOffRunId)
+            val keptIds = kept.map { it.id }.toSet()
+            dropped = queued.filter { it.id !in keptIds }
+            if (kept.isEmpty()) {
+                prefs.remove(KEY_QUEUE)
+            } else {
+                prefs[KEY_QUEUE] = encodeQueue(kept)
+            }
         }
         for (run in dropped) {
             // `delete()` answers false rather than throwing on a file that is
@@ -170,5 +208,6 @@ class LocalRunStore(private val context: Context) {
             // the previous user's trace is not left on disk indefinitely.
             runCatching { File(run.trackFilePath).delete() }
         }
+        return kept
     }
 }

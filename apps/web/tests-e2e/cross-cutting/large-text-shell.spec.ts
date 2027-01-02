@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { openAtTextSize } from '../fixtures/large-text';
+import { STATIC_ROUTES } from '../fixtures/reflow';
 import { MIN_TAP_TARGET_PX } from '../fixtures/tap-targets';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
@@ -37,7 +38,7 @@ test.describe('the app shell at a large text size', () => {
 	});
 
 	async function openLarge(page: Page) {
-		await openAtTextSize(page, '/challenges', 32);
+		await openAtTextSize(page, '/challenges', 32, STATIC_ROUTES['/challenges']);
 		await expect(page.locator('#main-content .page')).toBeVisible();
 	}
 

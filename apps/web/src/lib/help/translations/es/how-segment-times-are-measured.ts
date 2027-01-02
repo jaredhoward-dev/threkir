@@ -60,15 +60,15 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Esfuerzos anteriores',
+			heading: 'Intentos anteriores',
 			blocks: [
 				{
 					type: 'p',
-					text: 'Los esfuerzos grabados antes de que los segmentos tuvieran líneas se midieron a la manera antigua, pasando cerca del inicio y del final. Cada uno se vuelve a medir con las líneas la próxima vez que su corredor abre la carrera en la web. Su tiempo puede cambiar, y puede desaparecer si la carrera nunca cruzó las líneas.',
+					text: 'Los intentos grabados antes de que los segmentos tuvieran líneas se midieron a la manera antigua, pasando cerca del inicio y del final. Cada uno se vuelve a medir con las líneas la próxima vez que su corredor abre la carrera en la web. Su tiempo puede cambiar, y puede desaparecer si la carrera nunca cruzó las líneas.',
 				},
 				{
 					type: 'p',
-					text: 'Hasta que todos los esfuerzos de un segmento se hayan vuelto a medir, su clasificación indica que algunos esfuerzos anteriores se midieron a la manera antigua.',
+					text: 'Hasta que todos los intentos de un segmento se hayan vuelto a medir, su clasificación indica que algunos intentos anteriores se midieron a la manera antigua.',
 				},
 			],
 		},

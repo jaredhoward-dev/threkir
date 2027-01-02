@@ -194,6 +194,7 @@ void main() {
       volumes: const [40000, 40000, 28000, 40000, 40000],
       firstLongM: 26000,
       laterLongM: 22000,
+      longsDone: false,
     );
     await _pump(tester,
         training: training,

@@ -9,7 +9,8 @@
  * rules are the safe, defensible ones a coach would actually use, not an
  * aggressive optimiser:
  *
- *  - The past is frozen. Nothing dated before today is touched.
+ *  - The past is frozen. Nothing dated before today is touched, nor a
+ *    workout already done or skipped.
  *  - The taper is sacred. Weeks in the `taper` / `race` phase are never
  *    modified — freshness for race day beats any make-up.
  *  - Missed *easy* volume is let go (you don't cram missed easy miles —
@@ -48,6 +49,9 @@ export interface ReplanWorkout {
 	skipped: boolean;
 	/// scheduledDate strictly before today.
 	isPast: boolean;
+	/// A missed long run already made this one longer
+	/// (`plan_workouts.lengthened_from_m`), so nothing makes it longer again.
+	lengthened?: boolean;
 }
 
 export interface ReplanWeek {
@@ -73,6 +77,9 @@ export interface ReplanChange {
 	field: 'target_distance_m';
 	fromMetres: number;
 	toMetres: number;
+	/// The missed long runs a `make_up_long` answers. Applying it records them
+	/// as answered, so the same miss never stretches a second run.
+	makesUp?: string[];
 }
 
 export interface ReplanResult {
@@ -104,7 +111,7 @@ export function easeOffNextWeek(
 	if (!nextWeek) return [];
 	const changes: ReplanChange[] = [];
 	for (const wo of nextWeek.workouts) {
-		if (wo.isPast || wo.kind === 'rest' || wo.kind === 'long') continue;
+		if (wo.isPast || wo.completed || wo.skipped || wo.kind === 'rest' || wo.kind === 'long') continue;
 		if (wo.targetDistanceM == null || wo.targetDistanceM <= 0) continue;
 		if (skipWorkoutIds.has(wo.id)) continue;
 		changes.push({
@@ -148,7 +155,7 @@ export function replanRemaining(input: {
 	for (const week of weeks) {
 		if (isTaper(week.phase)) continue;
 		for (const wo of week.workouts) {
-			if (wo.isPast || wo.kind !== 'long') continue;
+			if (wo.isPast || wo.completed || wo.skipped || wo.kind !== 'long') continue;
 			if (nextLong === null || wo.scheduledDate < nextLong.scheduledDate) nextLong = wo;
 		}
 	}
@@ -158,24 +165,36 @@ export function replanRemaining(input: {
 	// triggers a forward make-up. The adherence banner already surfaces it.
 	// With several outstanding missed long runs the make-up honours the
 	// LARGEST one (the most demanding session to recover) — a 30 km miss
-	// outranks an earlier 24 km miss — not whichever happened first.
+	// outranks an earlier 24 km miss — not whichever happened first. A miss is
+	// let go once a later long run is done, as in `plan_auto_adjust`.
+	let lastLongDone = '';
+	for (const week of weeks) {
+		for (const wo of week.workouts) {
+			if (wo.kind === 'long' && wo.completed && wo.scheduledDate > lastLongDone) {
+				lastLongDone = wo.scheduledDate;
+			}
+		}
+	}
+	const makesUp: string[] = [];
 	let maxMissedLong = 0;
 	for (let i = 0; i < weeks.length; i++) {
 		const week = weeks[i];
 		for (const wo of week.workouts) {
 			if (wo.kind !== 'long' || !wo.isPast || wo.completed || wo.skipped) continue;
+			if (wo.scheduledDate < lastLongDone) continue;
 			const advice = missedWorkoutAdvice({
 				kind: 'long',
 				isTaper: isTaper(week.phase),
 				recoveryWeekImminent: recoveryWeekImminent(weeks, i),
 			});
 			if (advice.recommendation !== 'make_up') continue;
+			makesUp.push(wo.id);
 			maxMissedLong = Math.max(maxMissedLong, wo.targetDistanceM ?? 0);
 		}
 	}
 	// Make up by ensuring the NEXT future long run doesn't regress below the
 	// largest missed distance — capped so it can't spike.
-	if (nextLong && maxMissedLong > 0) {
+	if (nextLong && maxMissedLong > 0 && !nextLong.lengthened) {
 		const plannedNext = nextLong.targetDistanceM ?? 0;
 		if (plannedNext > 0) {
 			const capped = Math.min(maxMissedLong, Math.round(plannedNext * (1 + MAKE_UP_MAX_INCREASE)));
@@ -187,6 +206,7 @@ export function replanRemaining(input: {
 					field: 'target_distance_m',
 					fromMetres: plannedNext,
 					toMetres: capped,
+					makesUp,
 				});
 			}
 		}

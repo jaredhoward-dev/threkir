@@ -110,9 +110,9 @@ export function mapEventToBillingIssue(
 /// `currentTier` is the user's tier at the time the event arrives —
 /// matters for deactivating events because a `lifetime` holder might
 /// also have had a monthly sub for another entitlement; cancelling that
-/// shouldn't reset them. `null` / `undefined` means "we don't know yet"
-/// and is treated as not-lifetime (the conservative default — if a
-/// fetch fails the safest thing is to apply the deactivation).
+/// shouldn't reset them. `null` / `undefined` means there is no profile row
+/// and is treated as not-lifetime. A read that failed must not reach here:
+/// `applyRevenueCatEvent` answers 500 for it.
 ///
 /// `cancellation` carries a CANCELLATION's `expiration_at_ms` and
 /// `cancel_reason`: one that leaves the paid period running changes

@@ -34,6 +34,7 @@ class MetadataKeys {
   static const String elevationM = 'elevation_m';
   static const String editedHere = 'edited_here';
   static const String trackHeldBack = 'track_held_back';
+  static const String trackOutdated = 'track_outdated';
   static const String event = 'event';
   static const String eventId = 'event_id';
   static const String expectedReturnAt = 'expected_return_at';
@@ -94,6 +95,7 @@ class MetadataKeys {
   static const String steps = 'steps';
   static const String stravaActivityType = 'strava_activity_type';
   static const String stravaId = 'strava_id';
+  static const String stravaTrack = 'strava_track';
   static const String subSport = 'sub_sport';
   static const String title = 'title';
   static const String trackComplete = 'track_complete';

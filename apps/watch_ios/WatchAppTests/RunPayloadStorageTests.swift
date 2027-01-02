@@ -131,6 +131,114 @@ final class RunPayloadStorageTests: XCTestCase {
         )
     }
 
+    /// The directory listing and the outbox can spell the same file's path
+    /// differently (`/private/var` and `/var`).
+    func testAPendingExportIsKeptHoweverItsPathIsSpelled() {
+        let listed = URL(fileURLWithPath: "/private/var/run_checkpoint/a.json")
+        let queued = URL(fileURLWithPath: "/var/run_checkpoint/a.json")
+        XCTAssertEqual(
+            RunPayloadStorage.exportsToSweep(
+                candidates: [(url: listed, modified: .distantPast)], pending: [queued], now: Date()
+            ),
+            []
+        )
+    }
+
+    // MARK: - a transfer WCSession gave up on
+
+    private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
+        let suite = "RunPayloadStorageTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try body(defaults)
+    }
+
+    func testAFailedTransferIsQueuedAgainWithItsMetadata() throws {
+        let export = durable.appendingPathComponent("run-a.json")
+        write(export, "[]")
+        try withDefaults { defaults in
+            XCTAssertTrue(FailedRunTransferStore.keep(
+                fileURL: export, metadata: ["id": "run-a", "distance_m": 5_000.0],
+                defaults: defaults, directory: durable
+            ))
+            XCTAssertEqual(
+                FailedRunTransferStore.fileURLs(defaults: defaults, directory: durable).map(\.lastPathComponent),
+                ["run-a.json"]
+            )
+
+            var queued: [(URL, [String: Any])] = []
+            FailedRunTransferStore.requeue(defaults: defaults, directory: durable) { queued.append(($0, $1)) }
+
+            XCTAssertEqual(queued.count, 1)
+            XCTAssertEqual(queued.first?.0.lastPathComponent, "run-a.json")
+            XCTAssertEqual(queued.first?.1["id"] as? String, "run-a")
+            XCTAssertEqual(queued.first?.1["distance_m"] as? Double, 5_000)
+            XCTAssertTrue(FailedRunTransferStore.fileURLs(defaults: defaults, directory: durable).isEmpty,
+                          "the outbox holds it now; offering it twice would send it twice")
+        }
+    }
+
+    /// Both stores are sent from one place, which activation and a phone back
+    /// in reach share, so a finisher time does not wait for the next launch.
+    func testAFailedFinisherTimeIsSentAgainWithTheFailedRuns() throws {
+        let export = durable.appendingPathComponent("run-a.json")
+        write(export, "[]")
+        try withDefaults { defaults in
+            FailedRunTransferStore.keep(
+                fileURL: export, metadata: ["id": "run-a"], defaults: defaults, directory: durable
+            )
+            PendingRaceResultStore.append(["race_result_event_id": "event-1"], defaults: defaults)
+            var runs: [String] = []
+            var results: [String] = []
+            func resend() -> Bool {
+                WatchConnectivityManager.resendWaiting(
+                    defaults: defaults,
+                    directory: durable,
+                    queueRun: { url, _ in runs.append(url.lastPathComponent) },
+                    queueRaceResult: { results.append($0["race_result_event_id"] as? String ?? "") }
+                )
+            }
+            XCTAssertTrue(resend())
+            XCTAssertEqual(runs, ["run-a.json"])
+            XCTAssertEqual(results, ["event-1"])
+
+            XCTAssertFalse(resend(), "both are the outbox's now")
+            XCTAssertEqual(results.count, 1)
+
+            PendingRaceResultStore.append(["race_result_event_id": "event-2"], defaults: defaults)
+            XCTAssertFalse(resend(), "no run was waiting")
+            XCTAssertEqual(results, ["event-1", "event-2"], "and the finisher time goes all the same")
+        }
+    }
+
+    func testTheSameRunFailingTwiceIsKeptOnce() throws {
+        let export = durable.appendingPathComponent("run-a.json")
+        write(export, "[]")
+        try withDefaults { defaults in
+            for _ in 0..<2 {
+                FailedRunTransferStore.keep(
+                    fileURL: export, metadata: ["id": "run-a"], defaults: defaults, directory: durable
+                )
+            }
+            XCTAssertEqual(FailedRunTransferStore.fileURLs(defaults: defaults, directory: durable).count, 1)
+        }
+    }
+
+    func testATransferWithNothingLeftToSendIsNotKept() throws {
+        let gone = durable.appendingPathComponent("gone.json")
+        let export = durable.appendingPathComponent("run-a.json")
+        write(export, "[]")
+        try withDefaults { defaults in
+            XCTAssertFalse(FailedRunTransferStore.keep(
+                fileURL: gone, metadata: ["id": "gone"], defaults: defaults, directory: durable
+            ))
+            XCTAssertFalse(FailedRunTransferStore.keep(
+                fileURL: export, metadata: nil, defaults: defaults, directory: durable
+            ))
+            XCTAssertTrue(FailedRunTransferStore.fileURLs(defaults: defaults, directory: durable).isEmpty)
+        }
+    }
+
     func testAFreshExportIsNeverSwept() {
         let fresh = durable.appendingPathComponent("fresh.json")
         let candidates = [(url: fresh, modified: Date())]

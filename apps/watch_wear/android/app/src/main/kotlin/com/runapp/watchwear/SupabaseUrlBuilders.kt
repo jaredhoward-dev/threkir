@@ -143,10 +143,15 @@ internal const val TRACK_UPLOAD_CONTENT_TYPE = "application/gzip"
 /// so peak memory is O(buffer) regardless of track size.
 internal fun gzipTrackToTempFile(src: File): File {
     val out = File.createTempFile("track_", ".gz", src.parentFile)
-    src.inputStream().use { input ->
-        GZIPOutputStream(out.outputStream().buffered()).use { gz ->
-            input.copyTo(gz, bufferSize = 8192)
+    try {
+        src.inputStream().use { input ->
+            GZIPOutputStream(out.outputStream().buffered()).use { gz ->
+                input.copyTo(gz, bufferSize = 8192)
+            }
         }
+    } catch (e: Throwable) {
+        out.delete()
+        throw e
     }
     return out
 }

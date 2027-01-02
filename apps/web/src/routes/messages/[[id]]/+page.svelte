@@ -4,8 +4,9 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { dmUnreadStore } from '#lib/stores/dm_unread.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -73,7 +74,7 @@
 	let sending = $state(false);
 	let loadingThread = $state(false);
 	let sendError = $state<string | null>(null);
-	let threadError = $state(false);
+	let threadError = $state<MessageKey | null>(null);
 	// The thread is read from its newest end, a page at a time (dm_thread.ts).
 	let hasMore = $state(false);
 	let loadingEarlier = $state(false);
@@ -190,7 +191,7 @@
 		if (!id || !auth.user) {
 			messages = [];
 			hasMore = false;
-			threadError = false;
+			threadError = null;
 			return;
 		}
 		void openThread(id);
@@ -205,7 +206,7 @@
 		// call for the SAME id, so a re-invocation swallowed the first call's
 		// failure and the retry banner never rendered.
 		loadingThread = true;
-		threadError = false;
+		threadError = null;
 		earlierError = false;
 		try {
 			const result = await fetchDmThread(parseDmThreadRouteId(id));
@@ -213,11 +214,11 @@
 			localWrites++;
 			messages = result.messages;
 			hasMore = result.hasMore;
-		} catch {
+		} catch (e) {
 			if (id !== activeId) return;
 			messages = [];
 			hasMore = false;
-			threadError = true;
+			threadError = loadFailedKey(e, 'messages.threadLoadFailed');
 			return;
 		} finally {
 			if (id === activeId) loadingThread = false;
@@ -814,7 +815,7 @@
 			<p class="muted center">{tr('shell.loading')}</p>
 		{:else if threadError}
 			<p class="muted center" role="alert">
-				{tr('messages.threadLoadFailed')}
+				{tr(threadError)}
 				<button
 					type="button"
 					class="btn btn-secondary btn-sm"

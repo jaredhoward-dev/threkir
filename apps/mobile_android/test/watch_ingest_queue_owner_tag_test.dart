@@ -266,6 +266,28 @@ void main() {
       expect(await drainedBy('user-a'), {'late'});
     });
 
+    test('a finisher time is asked about the same way', () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.setLastKnownOwner('user-b');
+      expect(queue.ownerAt(DateTime.utc(2026, 4, 10), 'user-b'),
+          (owner: 'user-a', erased: false));
+      await queue.eraseOwner('user-a');
+      expect(queue.ownerAt(DateTime.utc(2026, 4, 10), 'user-b'),
+          (owner: null, erased: true));
+    });
+
+    test('a run the bridge hands over twice is sent as the one run', () async {
+      // The bridge deletes its copy after the answer, so a kill between the
+      // two brings the run again at the next launch.
+      await queue.setLastKnownOwner('user-a');
+      final api = _FakeApiClient()..fakeUserId = 'user-a';
+      await queue.enqueue(_payload(), owner: 'user-a');
+      await queue.enqueue(_payload(), owner: 'user-a');
+      await queue.drain(api);
+      expect(api.saved.map((r) => r.id).toSet(), {'watch-1'});
+      expect(queue.pendingCount, 0);
+    });
+
     test('the history survives a restart', () async {
       await queue.setLastKnownOwner('user-a');
       await queue.setLastKnownOwner('user-b');
@@ -422,6 +444,39 @@ void main() {
 
       // A second sign-in must not re-read it.
       await queue.drain(api);
+      expect(queue.rejectedCount, 1);
+    });
+
+    test('a run whose file cannot be read right now stays queued', () async {
+      await queue.setLastKnownOwner('user-a');
+      await queue.enqueue(_payload(id: 'a-run-1'));
+      final file = Directory('${tempDir.path}/watch_ingest_queue')
+          .listSync()
+          .whereType<File>()
+          .singleWhere((f) => f.path.endsWith('.json'));
+      Process.runSync('chmod', ['000', file.path]);
+
+      final api = _FakeApiClient()..fakeUserId = 'user-a';
+      await queue.drain(api);
+
+      expect(api.saved, isEmpty);
+      expect(queue.rejectedCount, 0);
+      expect(queue.pendingCount, 1);
+
+      Process.runSync('chmod', ['600', file.path]);
+      await queue.drain(api);
+      expect(api.saved.single.id, 'a-run-1');
+      expect(queue.pendingCount, 0);
+    });
+
+    test('bytes that are not text are quarantined, not retried forever',
+        () async {
+      File('${tempDir.path}/watch_ingest_queue/garbled.json')
+          .writeAsBytesSync([0x7b, 0xff, 0xfe, 0x7d]);
+
+      await queue.drain(_FakeApiClient()..fakeUserId = 'user-a');
+
+      expect(queue.pendingCount, 0);
       expect(queue.rejectedCount, 1);
     });
 

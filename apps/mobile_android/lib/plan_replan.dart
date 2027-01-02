@@ -6,7 +6,8 @@
 /// Deliberately conservative — this rewrites someone's training, so the rules
 /// are the safe, defensible ones a coach would actually use:
 ///
-///  - The past is frozen. Nothing dated before today is touched.
+///  - The past is frozen. Nothing dated before today is touched, nor a
+///    workout already done or skipped.
 ///  - The taper is sacred. Weeks in the `taper` / `race` phase are never
 ///    modified — freshness for race day beats any make-up.
 ///  - Missed *easy* volume is let go. Only the long run is worth a make-up.
@@ -42,6 +43,10 @@ class ReplanWorkout {
   /// scheduledDate strictly before today.
   final bool isPast;
 
+  /// A missed long run already made this one longer
+  /// (`plan_workouts.lengthened_from_m`), so nothing makes it longer again.
+  final bool lengthened;
+
   const ReplanWorkout({
     required this.id,
     required this.scheduledDate,
@@ -50,6 +55,7 @@ class ReplanWorkout {
     required this.completed,
     required this.skipped,
     required this.isPast,
+    this.lengthened = false,
   });
 }
 
@@ -87,12 +93,17 @@ class ReplanChange {
   final double fromMetres;
   final double toMetres;
 
+  /// The missed long runs a [ReplanReason.makeUpLong] answers. Applying it
+  /// records them as answered, so the same miss never stretches a second run.
+  final List<String> makesUp;
+
   const ReplanChange({
     required this.workoutId,
     required this.scheduledDate,
     required this.reason,
     required this.fromMetres,
     required this.toMetres,
+    this.makesUp = const [],
   });
 }
 
@@ -134,7 +145,7 @@ List<ReplanChange> easeOffNextWeek(
   if (nextWeek == null) return const [];
   final changes = <ReplanChange>[];
   for (final wo in nextWeek.workouts) {
-    if (wo.isPast || wo.kind == 'rest' || wo.kind == 'long') continue;
+    if (wo.isPast || wo.completed || wo.skipped || wo.kind == 'rest' || wo.kind == 'long') continue;
     final td = wo.targetDistanceM;
     if (td == null || td <= 0) continue;
     if (skipWorkoutIds.contains(wo.id)) continue;
@@ -181,7 +192,7 @@ ReplanResult replanRemaining({
   for (final week in sorted) {
     if (_isTaper(week.phase)) continue;
     for (final wo in week.workouts) {
-      if (wo.isPast || wo.kind != 'long') continue;
+      if (wo.isPast || wo.completed || wo.skipped || wo.kind != 'long') continue;
       if (nextLong == null ||
           wo.scheduledDate.compareTo(nextLong.scheduledDate) < 0) {
         nextLong = wo;
@@ -192,7 +203,19 @@ ReplanResult replanRemaining({
   // ── 1. Missed long runs in past weeks → make up in the future ──
   // With several outstanding missed long runs the make-up honours the
   // LARGEST one (the most demanding session to recover), not whichever
-  // happened first.
+  // happened first. A miss is let go once a later long run is done, as in
+  // `plan_auto_adjust`.
+  var lastLongDone = '';
+  for (final week in sorted) {
+    for (final wo in week.workouts) {
+      if (wo.kind == 'long' &&
+          wo.completed &&
+          wo.scheduledDate.compareTo(lastLongDone) > 0) {
+        lastLongDone = wo.scheduledDate;
+      }
+    }
+  }
+  final makesUp = <String>[];
   var maxMissedLong = 0.0;
   for (var i = 0; i < sorted.length; i++) {
     final week = sorted[i];
@@ -200,17 +223,19 @@ ReplanResult replanRemaining({
       if (wo.kind != 'long' || !wo.isPast || wo.completed || wo.skipped) {
         continue;
       }
+      if (wo.scheduledDate.compareTo(lastLongDone) < 0) continue;
       final advice = missedWorkoutAdvice(MissedWorkoutInput(
         kind: 'long',
         isTaper: _isTaper(week.phase),
         recoveryWeekImminent: recoveryWeekImminent(sorted, i),
       ));
       if (advice.recommendation != MakeUpRecommendation.makeUp) continue;
+      makesUp.add(wo.id);
       final missed = wo.targetDistanceM ?? 0;
       if (missed > maxMissedLong) maxMissedLong = missed;
     }
   }
-  if (nextLong != null && maxMissedLong > 0) {
+  if (nextLong != null && maxMissedLong > 0 && !nextLong.lengthened) {
     final plannedNext = nextLong.targetDistanceM ?? 0;
     if (plannedNext > 0) {
       final capped =
@@ -224,6 +249,7 @@ ReplanResult replanRemaining({
           reason: ReplanReason.makeUpLong,
           fromMetres: plannedNext,
           toMetres: capped,
+          makesUp: makesUp,
         ));
       }
     }

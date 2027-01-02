@@ -95,6 +95,15 @@ struct RunCheckpoint: Codable {
     // the line is not stored: a continued run replays its track through the
     // route model.
     let routeId: String?
+    // True once the runner stopped the run. It is then kept only so a process
+    // ended before the run reached the phone does not lose it: it may be saved
+    // or discarded, never continued. Nil on a run in progress and from an
+    // older build, which wrote no checkpoint at the stop.
+    let finished: Bool?
+    // The event the run was a race in, set once its finisher time has been
+    // reported (`CheckpointStore.stampRace`). Nil on any other run and from an
+    // older build.
+    var raceEventId: String?
 
     init(
         id: String,
@@ -119,6 +128,8 @@ struct RunCheckpoint: Codable {
         trackComplete: Bool? = nil,
         workoutReview: WorkoutReview? = nil,
         routeId: String? = nil,
+        finished: Bool? = nil,
+        raceEventId: String? = nil,
         version: Int = RunCheckpoint.currentVersion
     ) {
         self.version = version
@@ -144,6 +155,8 @@ struct RunCheckpoint: Codable {
         self.trackComplete = trackComplete
         self.workoutReview = workoutReview
         self.routeId = routeId
+        self.finished = finished
+        self.raceEventId = raceEventId
     }
 
     /// Every field is decoded with a fallback default rather than the
@@ -181,6 +194,8 @@ struct RunCheckpoint: Codable {
         trackComplete = try c.decodeIfPresent(Bool.self, forKey: .trackComplete)
         workoutReview = try? c.decodeIfPresent(WorkoutReview.self, forKey: .workoutReview)
         routeId = try c.decodeIfPresent(String.self, forKey: .routeId)
+        finished = try c.decodeIfPresent(Bool.self, forKey: .finished)
+        raceEventId = try c.decodeIfPresent(String.self, forKey: .raceEventId)
     }
 }
 
@@ -375,10 +390,9 @@ class CheckpointStore {
 
     /// Delete every track file except `keep`.
     ///
-    /// The NDJSON now outlives the UserDefaults checkpoint — a finished run
-    /// streams its payload straight from the file, so `stop()` can no longer
-    /// delete it — which means a discarded recovery, or a process kill
-    /// between stop and reset, can strand one. Starting a new run is the
+    /// The NDJSON outlives the UserDefaults checkpoint: a finished run streams
+    /// its payload straight from the file, so a discarded recovery, or a
+    /// process kill between the sync and the reset, can strand one. Starting a new run is the
     /// moment nothing can still want the old ones.
     static func purgeTrackFiles(except keep: URL) {
         guard let entries = try? FileManager.default.contentsOfDirectory(
@@ -395,6 +409,15 @@ class CheckpointStore {
         guard let data = UserDefaults.standard.data(forKey: defaultsKey) else { return nil }
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(RunCheckpoint.self, from: data)
+    }
+
+    /// Keep the race a run belonged to with the run, so one saved after a
+    /// relaunch still links to its event.
+    static func stampRace(eventId: String, runId: String) {
+        guard var checkpoint = peekCheckpoint(), checkpoint.id == runId else { return }
+        checkpoint.raceEventId = eventId
+        guard let data = try? encoder.encode(checkpoint) else { return }
+        UserDefaults.standard.set(data, forKey: defaultsKey)
     }
 
     static func clearStatic() {

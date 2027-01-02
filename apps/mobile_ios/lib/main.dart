@@ -470,8 +470,9 @@ void main() async {
   // first left the run untagged, which `filterRunsForCurrentUser` reads
   // as adoptable — so on a shared device the next account to sign in
   // would push a previous user's crashed run as its own (§67).
+  await keepSetAsideRecordings(store);
   try {
-    var partial = await store.loadInProgress();
+    var partial = await loadUnfinishedRecording(store);
     final owner = partial == null ? null : recordingOwner(partial);
     final ownerErased =
         partial == null ? store.erasedRecordingLeft : store.isErased(owner);
@@ -525,7 +526,8 @@ void main() async {
   // closed is there to be read.
   unawaited(StravaImportService.of(store).resume(api: api));
 
-  final raceController = RaceController(social);
+  final raceController = RaceController(social)
+    ..watchRunOwner = watchQueue.ownerAt;
   // start() -> _refresh() reads Supabase.instance.client, which throws until
   // init resolves; the unawaited call would otherwise abort the isolate.
   if (hasSupabase && api != null) {
@@ -659,6 +661,10 @@ void main() async {
         // session invalidates any prior auth-rejection backoff that
         // would otherwise stall the drain for up to 30 min.
         gymStore.onSignIn(apiNonNull);
+        // What the phone last put on the Wear OS watch names the account it
+        // belongs to, and the watch shows it to no other.
+        WearRoutesBridge().attach(routeStore);
+        unawaited(WatchParkCourses().attach());
         syncService.triggerSync('signin').catchError((Object e) {
           debugPrint('Sync on signedIn failed: $e');
         });
@@ -793,6 +799,7 @@ void main() async {
     AppleWatchRouteBridge().attach(routeStore);
     // The park courses the runner navigated, restated to the Wear OS watch,
     // with the phone's park course voice switch (re-sent when it changes).
+    WatchParkCourses().currentUserIdProvider = () => api?.userId;
     unawaited(WatchParkCourses().attach(preferences: prefs));
     // Native-push device-token registration. No-ops when Firebase isn't
     // configured on the device (FirebasePushMessaging.isAvailable == false).

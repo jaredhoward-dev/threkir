@@ -40,6 +40,10 @@ func (w *Worker) handleSafetySms(ctx context.Context, job *Job) error {
 		return errors.New("payload missing template")
 	}
 
+	if err := w.dropIfRunEnded(ctx, job, p.Template, p.RunID); err != nil {
+		return err
+	}
+
 	to := p.ContactPhone
 	if to == "" {
 		w.Log.Warn("safety_sms: no recipient phone", "template", p.Template)
@@ -59,6 +63,11 @@ func (w *Worker) handleSafetySms(ctx context.Context, job *Job) error {
 		return nil
 	}
 	if err := w.Sms.Send(ctx, to, body); err != nil {
+		// A second copy of an alert is better than none.
+		var unanswered *unansweredTextError
+		if errors.As(err, &unanswered) {
+			unanswered.repeat = true
+		}
 		return fmt.Errorf("send: %w", err)
 	}
 	w.Log.Info("safety_sms: sent", "template", p.Template)

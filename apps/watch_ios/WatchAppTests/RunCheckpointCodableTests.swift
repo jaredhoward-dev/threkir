@@ -226,4 +226,14 @@ final class RunCheckpointCodableTests: XCTestCase {
         XCTAssertEqual(cp.averageBPM, 161.0)
         XCTAssertEqual(cp.trackPointCount, 400)
     }
+
+    /// A checkpoint from a build predating the field is a run in progress,
+    /// which may still be continued.
+    func testAbsentFinishedDecodesAsARunInProgress() throws {
+        let cp = try JSONDecoder().decode(RunCheckpoint.self, from: Data("{}".utf8))
+        XCTAssertNil(cp.finished)
+        XCTAssertNil(cp.raceEventId)
+        let stopped = try JSONDecoder().decode(RunCheckpoint.self, from: Data("{\"finished\":true}".utf8))
+        XCTAssertEqual(stopped.finished, true)
+    }
 }

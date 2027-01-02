@@ -880,6 +880,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                     completed: isWorkoutCompleted(x),
                     skipped: _isWorkoutSkipped(x),
                     answered: x.missedAckAt != null,
+                    lengthened: x.lengthenedFromM != null,
                   ),
               ],
             ),
@@ -1219,7 +1220,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final input = _buildReplanInput(plan);
     final changes = preferVolumeAnchor(
       _volumeAnchor(input),
-      replanRemaining(weeks: input, today: toIsoDate(widget.now())).changes,
+      replanRemaining(
+        weeks: input,
+        today: toIsoDate(widget.now()),
+      ).changes,
     );
     if (changes.isEmpty) {
       setState(() => _replanPreview = null);
@@ -1590,10 +1594,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final changes = _replanPreview;
     if (changes == null || _bulkBusy) return;
     final l10n = AppLocalizations.of(context);
-    final answers = _makeUpAnswers;
+    final fromPrompt = _makeUpAnswers != null;
+    final answers = _makeUpAnswers ??
+        [
+          if (plan.status == 'active')
+            for (final c in changes) ...c.makesUp,
+        ];
     setState(() => _bulkBusy = true);
     try {
-      await (answers != null
+      await (answers.isNotEmpty
               ? widget.training.answerMissedWorkouts(
                   planId: plan.id,
                   workoutIds: answers,
@@ -1624,7 +1633,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       });
       showTopBanner(
           context,
-          answers != null
+          fromPrompt
               ? l10n.missedPromptSaveFailed(friendlyError(l10n, e))
               : l10n.planDetailBulkFailed(friendlyError(l10n, e)));
       await _load();

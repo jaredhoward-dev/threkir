@@ -27,6 +27,9 @@ func (f *fakeNativePushSender) Send(_ context.Context, token string, msg nativep
 	}
 	idx := len(f.sent) - 1
 	if idx < len(f.statuses) {
+		if status := f.statuses[idx]; status == 401 {
+			return status, nativepush.ErrCredentialsRefused
+		}
 		return f.statuses[idx], nil
 	}
 	return 200, nil
@@ -282,7 +285,7 @@ func TestNativePush_TransportErrorRetriesUnstamped(t *testing.T) {
 	}
 }
 
-// A permanent 4xx for one token (e.g. 400 bad payload, 403 bad auth) is
+// A permanent 4xx for one token (e.g. 400 bad payload) is
 // dropped, not retried — the row still reaches terminal state.
 func TestNativePush_PermanentStatusDroppedNotRetried(t *testing.T) {
 	be := seededNativeBackend(eventReminderRow(), nil, androidToken("tok-a"))
@@ -297,5 +300,38 @@ func TestNativePush_PermanentStatusDroppedNotRetried(t *testing.T) {
 	}
 	if len(be.markedNativePushed) != 1 {
 		t.Errorf("row must still be stamped, got %v", be.markedNativePushed)
+	}
+}
+
+// FCM refusing our own credentials says nothing about the phone: the row must
+// not read as sent, and the job must end up where jobs-failed-alert sees it.
+func TestNativePush_OurCredentialsRefusedIsNotSent(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		statuses  []int
+		retried   bool
+		pruned    int
+		sendCount int
+	}{
+		{"every device refused", []int{401, 401}, true, 0, 2},
+		{"another device got it", []int{200, 401}, false, 0, 2},
+		{"a dead token beside it is still pruned", []int{404, 401}, true, 1, 2},
+		{"an outage beside it is retried", []int{401, 503}, true, 0, 2},
+	} {
+		be := seededNativeBackend(eventReminderRow(), nil, androidToken("tok-a"), iosToken("tok-b"))
+		sender := &fakeNativePushSender{statuses: tc.statuses}
+		err := newNativePushTestWorker(be, sender).handleNativePush(context.Background(), nativePushJob("n1"))
+		if err == nil {
+			t.Fatalf("%s: the job finished as done", tc.name)
+		}
+		if isTransient(err) != tc.retried {
+			t.Errorf("%s: retried = %v, want %v (%v)", tc.name, !tc.retried, tc.retried, err)
+		}
+		if len(be.markedNativePushed) != 0 {
+			t.Errorf("%s: stamped as sent", tc.name)
+		}
+		if len(be.clearedTokens) != tc.pruned || len(sender.sent) != tc.sendCount {
+			t.Errorf("%s: pruned %v, sent %v", tc.name, be.clearedTokens, sender.sent)
+		}
 	}
 }

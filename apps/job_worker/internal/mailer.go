@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net"
 	"net/smtp"
 	"net/textproto"
@@ -78,10 +79,16 @@ func (s *SMTPSender) Send(ctx context.Context, to string, msg Email) error {
 	}
 	raw := buildMIME(s.From, to, msg)
 	if err := s.deliver(ctx, extractAddr(s.From), to, []byte(raw)); err != nil {
-		// Surface as a transient-classifiable error: a refused
-		// connection / 4xx greylist should defer + retry rather than
-		// burn the notification. The worker's isTransient sniffs the
-		// message for network markers; SMTP 4xx text contains them.
+		// Wrapped whole: isTransient reads the reply code and the
+		// connection error underneath.
+		if errors.Is(err, io.EOF) {
+			// The server hung up before it had the message. A bare EOF
+			// elsewhere is an empty file, which no retry fills.
+			var unanswered *unansweredSendError
+			if !errors.As(err, &unanswered) {
+				err = io.ErrUnexpectedEOF
+			}
+		}
 		return fmt.Errorf("smtp send: %w", err)
 	}
 	return nil
@@ -98,6 +105,23 @@ type unansweredSendError struct{ err error }
 
 func (e *unansweredSendError) Error() string { return "no answer after the message: " + e.err.Error() }
 func (e *unansweredSendError) Unwrap() error { return e.err }
+
+var recordSentBackoff = 500 * time.Millisecond
+
+// recordSent writes down that a message went out, trying three times: failing
+// the job over a dropped connection here would send the message again. The
+// job's own context may have ended during the send, so the write outlives it.
+func recordSent(ctx context.Context, record func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	for attempt := 1; ; attempt++ {
+		err := record(ctx)
+		if err == nil || attempt == 3 {
+			return err
+		}
+		sleep(ctx, time.Duration(attempt)*recordSentBackoff)
+	}
+}
 
 // watchedConn remembers a failed write. net/smtp buffers the message and drops
 // the error of the flush that sends it.

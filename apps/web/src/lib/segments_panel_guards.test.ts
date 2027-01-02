@@ -212,7 +212,7 @@ test('/segments/[id] cannot strand the page on a failed segment fetch', () => {
 	const loader = source.match(/async function loadSegment[\s\S]*?\n\t\}/);
 	assert.ok(loader, 'loadSegment body missing');
 	assert.match(loader![0], /try \{/, 'the segment fetch must be guarded');
-	assert.match(loader![0], /loadFailed = true/, 'a failed fetch must set loadFailed');
+	assert.match(loader![0], /loadFailed = loadFailedKey\(/, 'a failed fetch must set loadFailed');
 	assert.match(
 		loader![0],
 		/finally \{\s*(?:if \(seq === loadSeq\) )?loading = false;/,

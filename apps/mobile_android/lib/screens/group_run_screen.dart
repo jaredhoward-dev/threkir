@@ -15,6 +15,7 @@ import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../preferences.dart';
+import '../race_results_poll.dart';
 import '../recurrence.dart';
 import '../screen_names.dart';
 import '../social_service.dart';
@@ -94,6 +95,10 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   bool _goingStarted = false;
   final _open = SingleFlight();
 
+  /// Asks now and then whether the run is still there (decisions § 3770).
+  late final RaceResultsPoll _runCheck =
+      RaceResultsPoll(ask: _checkStillThere, onNote: () {});
+
   ApiClient get _client => _api ??= widget.api ?? ApiClient();
 
   @override
@@ -106,7 +111,14 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _runCheck.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _runCheck.covered = ModalRoute.of(context)?.isCurrent == false;
   }
 
   @override
@@ -114,24 +126,28 @@ class _GroupRunScreenState extends State<GroupRunScreen>
     if (state == AppLifecycleState.resumed) unawaited(_checkStillThere());
   }
 
-  /// Asked on the way back to the app and after a refused write. A check that
-  /// fails is no answer and says nothing.
-  Future<void> _checkStillThere() async {
+  /// Asked on the way back to the app, after a refused write and by
+  /// [_runCheck]. A check that fails is no answer, says nothing and returns
+  /// false.
+  Future<bool> _checkStillThere() async {
     final e = _event;
-    if (e == null) return;
+    if (e == null) return true;
+    _runCheck.askedElsewhere();
     final landed = _landedSeq;
     try {
       final there = await widget.social
           .canReadEvent(e.row.id)
           .timeout(kBackendLoadTimeout);
-      if (!mounted || landed != _landedSeq) return;
+      if (!mounted || landed != _landedSeq) return true;
       if (!there) {
         setState(() => _gone = true);
       } else if (_gone) {
         await _load();
       }
+      return true;
     } catch (err) {
       debugPrint('GroupRunScreen run check failed: $err');
+      return !mounted || landed != _landedSeq;
     }
   }
 
@@ -154,6 +170,7 @@ class _GroupRunScreenState extends State<GroupRunScreen>
   }
 
   Future<void> _load() async {
+    _runCheck.askedElsewhere();
     if (_event == null) setState(() => _phase = _Phase.loading);
     try {
       final ref = await widget.social
@@ -471,6 +488,8 @@ class _GroupRunScreenState extends State<GroupRunScreen>
 
   @override
   Widget build(BuildContext context) {
+    _runCheck.follow(_gone || _deleting ? null : _event?.row.id,
+        finished: false);
     final l10n = AppLocalizations.of(context);
     switch (_phase) {
       case _Phase.loading:

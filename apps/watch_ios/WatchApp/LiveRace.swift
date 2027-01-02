@@ -79,6 +79,8 @@ struct RaceFinish: Equatable {
     let runId: String
     let durationSeconds: Int
     let distanceMetres: Double
+    /// When the run started, which is how the phone tells whose time it is.
+    var startedAt: Date?
 }
 
 /// The two payloads this watch sends the phone. Flat plist values, the way
@@ -103,13 +105,17 @@ enum RaceEnvelope {
     }
 
     static func result(race: LiveRace, finish: RaceFinish) -> [String: Any] {
-        [
+        var payload: [String: Any] = [
             "race_result_event_id": race.eventId,
             "race_result_instance_start": race.instanceStart,
             "race_result_run_id": finish.runId,
             "race_result_duration_s": finish.durationSeconds,
             "race_result_distance_m": finish.distanceMetres
         ]
+        if let startedAt = finish.startedAt {
+            payload["race_result_started_at"] = ISO8601DateFormatter().string(from: startedAt)
+        }
+        return payload
     }
 }
 
@@ -141,10 +147,8 @@ struct LiveRaceState: Equatable {
 
     private(set) var race: LiveRace?
     private(set) var lastPingUptime: TimeInterval?
-    /// In memory only. A watch killed between the finisher report and the
-    /// sync loses the row's `event_id` link, not the finisher time —
-    /// `PendingRaceResultStore` is what makes the time itself durable, and
-    /// the link is re-derivable from `event_results` by anyone who needs it.
+    /// In memory only. What survives a relaunch is the copy
+    /// `CheckpointStore.stampRace` keeps with the run itself.
     private(set) var finishedRun: RaceRunStamp?
 
     init(race: LiveRace? = nil) {

@@ -2050,6 +2050,30 @@ func (c *SupabaseClient) FetchUserEmail(ctx context.Context, userID string) (str
 	return out.Email, nil
 }
 
+// RunInProgress reads the flag a recording's live row carries until the run is
+// saved, which is what enqueue_safety_overdue_emails goes by.
+func (c *SupabaseClient) RunInProgress(ctx context.Context, runID string) (bool, error) {
+	q := url.Values{}
+	q.Set("id", "eq."+runID)
+	q.Set("metadata->>in_progress", "eq.true")
+	q.Set("select", "id")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/rest/v1/"+schema.TableRuns+"?"+q.Encode(), nil)
+	if err != nil {
+		return false, err
+	}
+	body, err := c.do(ctx, req)
+	if err != nil {
+		return false, err
+	}
+	var rows []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return false, err
+	}
+	return len(rows) > 0, nil
+}
+
 // MarkNotificationEmailed stamps email_sent_at so the row reaches a
 // terminal state — sent OR deliberately skipped (opted-out category, no
 // address). Idempotent: re-stamping an already-stamped row is harmless.

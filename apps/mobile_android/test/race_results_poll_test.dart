@@ -114,6 +114,21 @@ void main() {
     });
   });
 
+  testWidgets('an ask by another path puts the next one a whole period off',
+      (tester) async {
+    start(tester);
+    poll.follow('e1', finished: false);
+    await tester.pump(const Duration(seconds: 90));
+    poll.askedElsewhere();
+    await tester.pump(const Duration(seconds: 119));
+    expect(asks, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(asks, 1);
+    await tester.pump(const Duration(minutes: 2));
+    expect(asks, 2);
+    poll.dispose();
+  });
+
   testWidgets('it asks every two minutes, one question at a time',
       (tester) async {
     start(tester);

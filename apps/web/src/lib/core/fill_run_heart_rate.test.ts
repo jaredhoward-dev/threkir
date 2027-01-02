@@ -26,6 +26,8 @@ interface Row {
 	duration_s?: number;
 	distance_m?: number;
 	followers_only?: boolean;
+	import_provenance?: string | null;
+	strava_track?: string | null;
 }
 
 const account = {
@@ -40,6 +42,11 @@ const account = {
 	map: null as Uint8Array | null,
 	mapSize: null as number | null,
 	uploads: [] as string[],
+	/// What `strava_map_completion` answers; null for a server without it.
+	completion: 'allowed' as string | null,
+	/// What it answers from the second ask on, when that differs.
+	completionLater: undefined as string | undefined,
+	writesFail: false,
 };
 
 async function answer(input: string | URL | Request, init?: RequestInit): Promise<Response> {
@@ -48,6 +55,13 @@ async function answer(input: string | URL | Request, init?: RequestInit): Promis
 	const method = init?.method ?? request?.method ?? 'GET';
 	if (url.pathname.endsWith('/rpc/get_my_profile')) {
 		return Response.json([{ health_data_consent_at: account.consent ? '2026-01-01T00:00:00Z' : null }]);
+	}
+	if (url.pathname.endsWith('/rpc/strava_map_completion')) {
+		const said = account.completion;
+		account.completion = account.completionLater ?? said;
+		return said === null
+			? Response.json({ code: 'PGRST202', message: 'no such function' }, { status: 404 })
+			: Response.json(said);
 	}
 	if (url.pathname.includes('/object/list/')) {
 		return Response.json(account.files.map((name) => ({ name, updated_at: 'then', metadata: { size: account.mapSize } })));
@@ -63,6 +77,7 @@ async function answer(input: string | URL | Request, init?: RequestInit): Promis
 	assert.ok(url.pathname.endsWith('/rest/v1/runs'), url.pathname);
 	const id = url.searchParams.get('id')!.replace('eq.', '');
 	const run = account.runs[id];
+	if (method === 'PATCH' && account.writesFail) return Response.json({ message: 'down' }, { status: 403 });
 	if (method === 'PATCH') {
 		account.writes.push(id);
 		Object.assign(run, JSON.parse(String(init?.body ?? (await request?.text()))));
@@ -249,6 +264,85 @@ test('a map that is gone or corrupt is put back from the archive, and any other 
 	assert.deepEqual(account.uploads, []);
 	assert.equal(await attach(), true);
 	assert.equal(account.uploads.length, 1);
+});
+
+test('a map that is only the first track of its file is replaced by the whole, and no other is (decisions § 3764)', async () => {
+	const at = (minute: number) => ({ lat: 1 + minute / 1000, lng: 2, ts: `2026-06-01T07:${String(minute).padStart(2, '0')}:00Z` });
+	const firstTrack = [at(0), at(5), at(10)];
+	const track = [...firstTrack, at(12), at(30)];
+	const attach = (figures = recorded) =>
+		attachRunTrack('g', {
+			track,
+			firstTrack,
+			embedded_bests: { fastest_5k_s: 1500, fastest_10k_s: 3600 },
+			recorded: figures,
+		});
+	const set = (points: unknown, run: Partial<Row> = {}) => {
+		const map = whole(points);
+		account.runs = { g: { ...lostMap('g'), import_provenance: null, strava_track: null, ...run } };
+		Object.assign(account, { map, files: ['g.json.gz'], mapSize: map.byteLength, uploads: [], writes: [] });
+	};
+
+	set(firstTrack, { fastest_5k_s: 1600, fastest_10k_s: 3500 });
+	account.writesFail = true;
+	await assert.rejects(attach());
+	assert.equal(account.uploads.length, 0, 'the map stays short, so the next import tries the bests again');
+	account.writesFail = false;
+	assert.equal(await attach(), true);
+	assert.deepEqual(account.uploads.map((p) => p.split('/').at(-1)), ['g.json.gz']);
+	assert.deepEqual([account.runs.g.fastest_5k_s, account.runs.g.fastest_10k_s], [1500, 3500], 'the quicker of the two');
+
+	for (const [what, points, run, figures] of [
+		['the whole map', track, {}, recorded],
+		['cropped inside the first track', firstTrack.slice(0, 2), {}, recorded],
+		['cropped inside the second', track.slice(0, 4), {}, recorded],
+		['brought over the Strava link', firstTrack, { import_provenance: 'recorded' }, recorded],
+		["given Strava's own track by a sync", firstTrack, { strava_track: 'stored' }, recorded],
+		['cropped, its figures with it', firstTrack, { duration_s: 600 }, recorded],
+		['an archive that states the crop', firstTrack, { duration_s: 600, distance_m: 1100 }, { ...recorded, durationS: 600, distanceM: 1100 }],
+	] as const) {
+		set(points, run);
+		assert.equal(await attach(figures), false, what);
+		assert.deepEqual([account.uploads, account.writes], [[], []], what);
+	}
+
+	for (const [completion, found] of [
+		['shared', 'shared'],
+		['unclear', false],
+	] as const) {
+		set(firstTrack, { fastest_5k_s: 1600 });
+		account.completion = completion;
+		assert.equal(await attach(), found);
+		assert.deepEqual([account.uploads, account.writes], [[], []], completion);
+	}
+	for (const [later, found] of [
+		['shared', 'shared'],
+		['unclear', false],
+	] as const) {
+		set(firstTrack, { fastest_5k_s: 1600 });
+		Object.assign(account, { completion: 'allowed', completionLater: later });
+		assert.equal(await attach(), found, `${later} by the time the map would go up`);
+		assert.equal(account.uploads.length, 0);
+	}
+	account.completionLater = undefined;
+	set(firstTrack);
+	account.completion = null;
+	await assert.rejects(attach(), 'a server that cannot say');
+	assert.deepEqual([account.uploads, account.writes], [[], []]);
+	account.completion = 'allowed';
+
+	set(firstTrack, { strava_track: 'stored' });
+	account.map = null;
+	account.files = [];
+	account.download = { status: 400, body: { statusCode: '404', error: 'not_found', message: 'Object not found' } };
+	assert.equal(await attach(), 'unfit', "a lost map that was Strava's own is not put back from the file");
+	assert.deepEqual(account.uploads, []);
+
+	set(firstTrack);
+	account.map = null;
+	account.download = { status: 500, body: { message: 'down' } };
+	await assert.rejects(attach());
+	assert.deepEqual(account.uploads, []);
 });
 
 test("a Garmin file's map is put back on the Garmin run that still has its figures", async () => {

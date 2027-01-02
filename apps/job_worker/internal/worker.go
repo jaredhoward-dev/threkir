@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"net/http"
+	"net/textproto"
+	"net/url"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -163,6 +166,9 @@ type Backend interface {
 	FetchUserSettingsPrefs(ctx context.Context, userID string) (map[string]interface{}, error)
 	FetchUserEmail(ctx context.Context, userID string) (string, error)
 	MarkNotificationEmailed(ctx context.Context, notificationID string) error
+	// RunInProgress reports whether a run is still being recorded. False for a
+	// run that was saved, or is gone.
+	RunInProgress(ctx context.Context, runID string) (bool, error)
 	// Lifecycle-email path — used by the kind='lifecycle_email' handler
 	// (migration 20261202_001). The send-once guard reads + writes
 	// lifecycle_email_log so a job retry can't re-send a welcome.
@@ -359,7 +365,7 @@ type Config struct {
 	// endpoint it replaces, which had no clock at all. Zero falls back
 	// to ExportJobTimeout.
 	ExportTimeout  time.Duration
-	TransientDelay int // seconds; defer_job's delay_seconds
+	TransientDelay int // seconds; the first retry's wait, see retryDelaySeconds
 	// ShutdownGrace is how long a job already running may go on once the
 	// worker is told to stop. Zero falls back to DefaultShutdownGrace.
 	ShutdownGrace time.Duration
@@ -431,6 +437,10 @@ type Worker struct {
 	// Wired in main.go when STRAVA_CLIENT_ID + STRAVA_CLIENT_SECRET
 	// are both set.
 	Strava StravaIngestor
+	// TokenSaveWait is the first wait before a refreshed Strava pair that could
+	// not be stored is saved again; each later one is four times longer. Zero is
+	// 250 ms.
+	TokenSaveWait time.Duration
 	// Email is the transport for kind='notification_email' jobs. Nil
 	// disables the send path — the handler finishes those jobs done but
 	// leaves the notification rows pending so a later email-enabled
@@ -633,13 +643,22 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 		return
 	}
 
+	var dropped *droppedError
+	if errors.As(err, &dropped) {
+		if ferr := w.Backend.FinishJob(ctx, job.ID, "cancelled", ptr(dropped.reason)); ferr != nil {
+			logger.Error("finish_job(cancelled) failed", "err", ferr)
+		}
+		logger.Info("job dropped", "reason", dropped.reason)
+		return
+	}
+
 	// Classify: transient errors get defer_job; everything else is
 	// finish_job(failed). HTTP 5xx + network timeouts are transient;
 	// 4xx (bad payload, missing run, RLS denial) is permanent. Same
 	// shape as the watch's drain classifier.
 	msg := err.Error()
 	if isTransient(err) {
-		delay := w.Config.TransientDelay
+		delay := retryDelaySeconds(w.Config.TransientDelay, job)
 		var later *RetryAfterError
 		if errors.As(err, &later) {
 			delay = int(later.After / time.Second)
@@ -666,6 +685,57 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 		logger.Error("finish_job(failed) failed", "err", ferr)
 	}
 	logger.Error("job failed", "err", err)
+}
+
+// retryDelaySeconds is the wait after a transient failure: base, then four
+// times longer after each further attempt, at most an hour. At the queue's
+// default of five attempts that is about 42 minutes, so mail and pushes outlast
+// an outage of the service that carries them. An export keeps the short wait:
+// somebody is watching it, and it has two attempts.
+//
+// A safety alert is tried every base seconds for its first two and a half
+// minutes, and then every two minutes: an outage that ends must not leave it
+// waiting. jobs_safety_attempts gives it thirty attempts, about fifty minutes.
+func retryDelaySeconds(base int, job *Job) int {
+	delay := base
+	attempt, longest := job.Attempts, maxRetryDelaySeconds
+	switch job.Kind {
+	case "data_export":
+		return delay
+	case "safety_email", "safety_sms":
+		attempt -= safetyQuickRetries - 1
+		longest = maxSafetyRetryDelaySeconds
+	}
+	for i := int16(1); i < attempt && delay < longest; i++ {
+		delay *= 4
+	}
+	return max(base, min(delay, longest))
+}
+
+// droppedError ends a job whose work is no longer wanted. The row is closed as
+// cancelled and keeps the reason.
+type droppedError struct{ reason string }
+
+func (e *droppedError) Error() string { return e.reason }
+
+const (
+	maxRetryDelaySeconds       = 3600
+	maxSafetyRetryDelaySeconds = 120
+	safetyQuickRetries         = 5
+)
+
+// credentialsRefusedError is a push service refusing this deployment's own
+// credentials. It says nothing about the device, so the notification is not
+// marked as sent. Retried unless another of the runner's devices already got
+// it: a broken key stays broken, and each retry would alert that device again.
+type credentialsRefusedError struct {
+	service   string
+	status    int
+	delivered bool
+}
+
+func (e *credentialsRefusedError) Error() string {
+	return fmt.Sprintf("%s refused our own credentials (status %d)", e.service, e.status)
 }
 
 // cutOff reports whether the shutdown, rather than the job, ended this attempt.
@@ -1056,9 +1126,13 @@ type cutAnswerError struct{ err error }
 func (e *cutAnswerError) Error() string { return e.err.Error() }
 func (e *cutAnswerError) Unwrap() error { return e.err }
 
-// isTransient classifies an error as worth-retrying. Network blips,
-// 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.
-// Other 4xx, malformed payload, missing run, RLS denial → permanent.
+// isTransient classifies an error as worth-retrying. Any request that got no
+// complete answer, 5xx upstream, request timeouts, and the retry-shaped 4xx →
+// defer + retry. Other 4xx, malformed payload, missing run, RLS denial →
+// permanent.
+//
+// SMTP numbers the other way round: a 4yz reply (a throttled relay, greylisting)
+// asks for the message again later and a 5yz refuses it for good.
 //
 // 429 in particular says "come back later", not "this will never work":
 // handler_web_push and nativepush both raise it deliberately meaning retry,
@@ -1074,11 +1148,34 @@ func isTransient(err error) bool {
 	if errors.As(err, &hErr) {
 		return isRetryableUpstreamStatus(hErr.StatusCode)
 	}
+	var text *unansweredTextError
+	if errors.As(err, &text) {
+		return text.repeat
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
+	var refused *credentialsRefusedError
+	if errors.As(err, &refused) {
+		return !refused.delivered
+	}
 	var unanswered *unansweredSendError
 	if errors.As(err, &unanswered) {
+		return true
+	}
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return reply.Code >= 400 && reply.Code < 500
+	}
+	var cut *cutAnswerError
+	var netErr *net.OpError
+	if errors.As(err, &cut) || errors.As(err, &netErr) {
+		return true
+	}
+	// http.Client reports every failed exchange as a *url.Error; url.Parse uses
+	// the same type for an address no retry will mend.
+	var exchange *url.Error
+	if errors.As(err, &exchange) && exchange.Op != "parse" {
 		return true
 	}
 	msg := strings.ToLower(err.Error())

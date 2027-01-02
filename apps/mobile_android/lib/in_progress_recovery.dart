@@ -14,9 +14,10 @@
 /// `store.clearInProgress`; we just classify.
 
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'l10n/gen/app_localizations.dart';
-import 'local_run_store.dart' show LocalRunStore;
+import 'local_run_store.dart' show LocalRunStore, recordingOwner;
 import 'preferences.dart';
 
 enum InProgressOutcome {
@@ -166,10 +167,40 @@ Run finishedFromPartial(Run partial) {
 /// (decisions § 3476). Nothing is saved when [owner]'s account has been deleted
 /// (§ 3501). The caller clears the checkpoint once this returns.
 Future<void> keepPartialFor(
-    LocalRunStore store, Run partial, String owner) async {
+    LocalRunStore store, Run partial, String? owner) async {
   if (!_hasContent(partial)) return;
   await store.saveRecording(finishedFromPartial(partial),
       owner: owner, unlessHeld: true);
+}
+
+/// The recording the last session did not finish, or null. One whose Stop had
+/// saved it before the app was killed is cleared instead: offered back, Finish
+/// would write the checkpoint over the whole run.
+Future<Run?> loadUnfinishedRecording(LocalRunStore store) async {
+  final partial = await store.loadInProgress();
+  if (partial == null || !store.holdsAllOf(partial)) return partial;
+  await store.clearInProgress();
+  return null;
+}
+
+/// Save each recording a new one moved aside
+/// ([LocalRunStore.setInProgressAside]) as a finished run of whoever started
+/// it, or of [departing] when it names nobody. One that cannot be saved now
+/// stays for the next launch.
+Future<void> keepSetAsideRecordings(LocalRunStore store,
+    {String? departing}) async {
+  for (final file in store.setAsideRecordings) {
+    try {
+      final partial = await store.readSetAside(file);
+      if (partial != null) {
+        await keepPartialFor(
+            store, partial, recordingOwner(partial) ?? departing);
+      }
+      if (file.existsSync()) await file.delete();
+    } catch (e) {
+      debugPrint('Recording set aside not saved: $e');
+    }
+  }
 }
 
 /// The floor a partial nobody was asked about must clear to be saved as a run

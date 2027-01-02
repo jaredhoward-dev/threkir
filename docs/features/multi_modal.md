@@ -1072,7 +1072,12 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   that the calorie and water goals leave them out, with Retry; the Targets
   page's total and workouts row read Unknown, as web's do. The phone's
   own run and gym stores are not used instead: they do not hold a workout
-  logged elsewhere and not pulled yet, so their sum could be short too.
+  logged elsewhere and not pulled yet, so their sum could be short too. They do
+  say when to ask again: the Nutrition page listens to both
+  (`AccountWorkoutDays`), and a run or workout that was sent, pulled, restored
+  or deleted has its own days read again in one request once the stores have
+  been quiet for two seconds (decisions § 3770). A draft, an unsent edit or a
+  new name asks nothing.
   On web the two day reads go through `fetchRunsWithError` and
   `fetchGymWorkoutsWithError`, and `dayExercise` (`day_exercise.ts`) answers
   `known: false` when either failed. `/nutrition` keeps the diary and puts the

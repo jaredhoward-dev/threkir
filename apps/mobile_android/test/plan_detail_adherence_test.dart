@@ -78,6 +78,14 @@ class _FakeTraining extends TrainingService {
   }) async {
     updated.addAll(distances);
   }
+
+  @override
+  Future<void> answerMissedWorkouts({
+    required String planId,
+    required List<String> workoutIds,
+    Map<String, double> distances = const {},
+  }) =>
+      applyReplan(planId: planId, distances: distances);
 }
 
 class _FakeSocial extends SocialService {

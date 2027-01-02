@@ -85,6 +85,8 @@ func (w *Worker) handleWebPush(ctx context.Context, job *Job) error {
 	}
 
 	var transient *HTTPError
+	var refused *credentialsRefusedError
+	delivered := false
 	for _, s := range subs {
 		status, sendErr := w.WebPush.Send(ctx, webpush.Subscription{
 			Endpoint: s.Endpoint,
@@ -105,6 +107,11 @@ func (w *Worker) handleWebPush(ctx context.Context, job *Job) error {
 			if err := w.Backend.ClearPushSubscription(ctx, n.UserID, s.DeviceID); err != nil {
 				w.Log.Warn("web_push: prune failed", "device_id", s.DeviceID, "err", err)
 			}
+		case status == http.StatusUnauthorized:
+			// The VAPID signature was refused. A 403 is left below: push services
+			// use it for a subscription made with another key as well.
+			w.Log.Error("web_push: push service refused our VAPID credentials", "device_id", s.DeviceID, "status", status)
+			refused = &credentialsRefusedError{service: "web push", status: status}
 		case isRetryableUpstreamStatus(status):
 			// Push service throttling or down — retry the whole job. Shares the
 			// worker's classifier so the two cannot disagree: hand-rolling
@@ -114,6 +121,7 @@ func (w *Worker) handleWebPush(ctx context.Context, job *Job) error {
 			w.Log.Warn("web_push: transient push-service status", "device_id", s.DeviceID, "status", status)
 			transient = &HTTPError{StatusCode: status}
 		case status >= 200 && status < 300:
+			delivered = true
 			w.Log.Info("web_push: sent", "kind", n.Kind, "device_id", s.DeviceID, "status", status)
 		default:
 			// Other 4xx (400 bad payload, 413 too large) — permanent for this
@@ -127,7 +135,13 @@ func (w *Worker) handleWebPush(ctx context.Context, job *Job) error {
 		// attempt re-sends (Tag coalesces on the client).
 		return transient
 	}
-	if err := w.Backend.MarkNotificationWebPushed(ctx, n.ID); err != nil {
+	if refused != nil {
+		refused.delivered = delivered
+		return refused
+	}
+	if err := recordSent(ctx, func(ctx context.Context) error {
+		return w.Backend.MarkNotificationWebPushed(ctx, n.ID)
+	}); err != nil {
 		return fmt.Errorf("mark sent: %w", err)
 	}
 	return nil

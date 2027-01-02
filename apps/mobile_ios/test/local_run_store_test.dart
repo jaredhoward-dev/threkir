@@ -203,6 +203,95 @@ void main() {
     expect(await held(), (2, true));
   });
 
+  test('a short track is marked when the row moves, and is replaced by the '
+      "account's once (decisions § 3770)", () async {
+    final at = DateTime.utc(2026, 4, 10, 8);
+    List<Waypoint> line(int minutes) => [
+          Waypoint(lat: 1, lng: 1, timestamp: at),
+          Waypoint(
+              lat: 1 + minutes * 0.0018,
+              lng: 1,
+              timestamp: at.add(Duration(minutes: minutes))),
+        ];
+    Run run(String updated,
+            {List<Waypoint> track = const [],
+            RunSource source = RunSource.strava,
+            String? title}) =>
+        Run(
+          id: 'R',
+          startedAt: at,
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          track: track,
+          source: source,
+          externalId: 'strava:1',
+          metadata: {
+            MetadataKeys.trackUrl: 'user-1/R.json.gz',
+            MetadataKeys.serverUpdatedAt: updated,
+            MetadataKeys.title: ?title,
+          },
+        );
+    late LocalRunStore store;
+    late Directory dir;
+    Future<void> start(Run held) async {
+      store = LocalRunStore();
+      dir = tempDir.createTempSync();
+      await store.init(overrideDirectory: dir);
+      await store.saveFromRemote(held);
+    }
+
+    Future<(int, bool)> held() async {
+      final run = (await store.runById('R'))!;
+      return (run.track.last.timestamp!.difference(at).inMinutes,
+          trackIsOutdated(run));
+    }
+
+    for (final (had, pulled, marked) in [
+      (run('1', track: line(9)), run('2'), true),
+      (run('1', track: line(9)), run('1', title: 'Same version'), false),
+      (run('1', track: line(25)), run('2'), false),
+      (
+        run('1', track: line(9), source: RunSource.app),
+        run('2', source: RunSource.app),
+        false
+      ),
+    ]) {
+      await start(had);
+      await store.saveManyFromRemote([pulled]);
+      expect((await held()).$2, marked, reason: '$pulled');
+    }
+
+    await start(run('1', track: line(9)));
+    expect(await store.takeAccountTrack(run('1'), line(25)), isNull,
+        reason: 'not marked');
+    await store.saveFromRemote(run('2'));
+    await store.update(
+        (await store.runById('R'))!..metadata![MetadataKeys.title] = 'Mine');
+    final seen = (await store.runById('R'))!;
+    expect(await store.takeAccountTrack(seen, const []), isNull);
+    expect(await held(), (9, true));
+
+    // A row that moved while the file was read may speak of a later file.
+    await store.saveFromRemote(run('3'));
+    await store.takeAccountTrack(seen, line(20));
+    expect(await held(), (20, true));
+    await store.takeAccountTrack((await store.runById('R'))!, line(25));
+    expect(await held(), (25, false));
+    await store.saveFromRemote(run('4'));
+    expect(await held(), (25, false));
+
+    final reopened = LocalRunStore();
+    await reopened.init(overrideDirectory: dir);
+    expect((await reopened.runById('R'))!.track, hasLength(2));
+
+    // A track the account has not been sent is never replaced.
+    await start(run('1', track: line(9)));
+    await store.saveFromRemote(run('2'));
+    final own = (await store.runById('R'))!;
+    await store.save(own);
+    expect(await store.takeAccountTrack(own, line(25)), isNull);
+  });
+
   group('a local edit is durably pending', () {
     test('update() of a synced run survives a cold reload as a pending edit',
         () async {
@@ -851,6 +940,62 @@ void main() {
       await f.writeAsString('this is not json');
       expect(await store.loadInProgress(), isNull);
       expect(f.existsSync(), isFalse);
+    });
+
+    Waypoint trackPoint(int i) => Waypoint(
+          lat: 51.5 + i * 0.001,
+          lng: -0.1,
+          timestamp: DateTime(2026, 4, 10, 8, 0, i),
+        );
+
+    test('a line cut short does not take the next checkpoint with it',
+        () async {
+      // A full disk or a kill mid-append leaves half a line with no newline.
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      final track = [for (var i = 0; i < 6; i++) trackPoint(i)];
+      await store
+          .saveInProgress(makeRun(id: 'live', track: track.sublist(0, 2)));
+      final f = File('${tempDir.path}/in_progress.json');
+      f.writeAsStringSync('{"h":{"id":"live","dur', mode: FileMode.append);
+
+      final resumed = LocalRunStore();
+      await resumed.init(overrideDirectory: tempDir);
+      expect((await resumed.loadInProgress())!.track, hasLength(2));
+      await resumed
+          .saveInProgress(makeRun(id: 'live', track: track.sublist(0, 4)));
+      await resumed.saveInProgress(makeRun(id: 'live', track: track));
+
+      final loaded = await resumed.loadInProgress();
+      expect(loaded!.track.map((w) => w.timestamp!.second), [0, 1, 2, 3, 4, 5]);
+    });
+
+    test('a line cut inside a character leaves the rest readable', () async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.saveInProgress(
+          makeRun(id: 'live', track: [trackPoint(0), trackPoint(1)]));
+      final f = File('${tempDir.path}/in_progress.json');
+      f.writeAsBytesSync([...'{"h":{"id":"C'.codeUnits, 0xC3],
+          mode: FileMode.append);
+
+      expect((await store.loadInProgress())?.track, hasLength(2));
+      expect(f.existsSync(), isTrue);
+    });
+
+    test('a checkpoint that cannot be read just now is not deleted', () async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.saveInProgress(makeRun(id: 'live', track: [trackPoint(0)]));
+      final f = File('${tempDir.path}/in_progress.json');
+      Process.runSync('chmod', ['000', f.path]);
+      addTearDown(() => Process.runSync('chmod', ['600', f.path]));
+
+      expect(await store.loadInProgress(), isNull);
+      expect(f.existsSync(), isTrue);
+
+      Process.runSync('chmod', ['600', f.path]);
+      expect((await store.loadInProgress())?.id, 'live');
     });
 
     test('saveInProgress overwrites previous content', () async {
@@ -1912,7 +2057,7 @@ void main() {
         final writes = RegExp(
           r"write(?:Json|String)Atomic\(\s*(?:file\b|_files\.of\(|File\('\$\{_dir\.path\}/\$)",
         ).allMatches(source).toList();
-        expect(writes, hasLength(7));
+        expect(writes, hasLength(8));
         for (final w in writes) {
           final before = source.substring(0, w.start).split('\n');
           final near = before.skip(before.length - 12).join('\n');

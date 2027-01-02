@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
@@ -134,7 +135,7 @@
 
 	let results = $state<RaceListingResult[]>([]);
 	let loading = $state(true);
-	let error = $state(false);
+	let error = $state<MessageKey | null>(null);
 
 	let showEditor = $state(false);
 
@@ -246,7 +247,7 @@
 		const seq = ++runSeq;
 		runsOut++;
 		loading = true;
-		error = false;
+		error = null;
 		const f: RaceListingFilters = {};
 		if (query.trim()) f.query = query.trim();
 		if (distance) f.distance = distance;
@@ -265,8 +266,8 @@
 			if (seq !== runSeq) return;
 			results = rows;
 			probeLegsIn(results);
-		} catch {
-			if (seq === runSeq) error = true;
+		} catch (e) {
+			if (seq === runSeq) error = loadFailedKey(e, 'races.searchFailed');
 		} finally {
 			if (seq === runSeq) loading = false;
 			runsOut--;
@@ -304,7 +305,7 @@
 	type ListedCourse = ParkCourseSummary & { park: Park };
 	let courses = $state<ListedCourse[]>([]);
 	let coursesLoading = $state(true);
-	let coursesFailed = $state(false);
+	let coursesFailed = $state<MessageKey | null>(null);
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsFailed = $state(false);
 	// Until the records answer, a course says nothing about its record rather
@@ -472,13 +473,13 @@
 
 	async function loadCourses() {
 		coursesLoading = true;
-		coursesFailed = false;
+		coursesFailed = null;
 		try {
 			const [rows, parks] = await Promise.all([fetchAllParkCourses(), fetchParks()]);
 			courses = joinCourseParks(rows, parks);
 		} catch (e) {
 			console.error('park courses read failed', e);
-			coursesFailed = true;
+			coursesFailed = loadFailedKey(e, 'parks.loadFailed');
 		} finally {
 			coursesLoading = false;
 		}
@@ -1012,7 +1013,7 @@
 				<p class="state-msg">{m('races.loading')}</p>
 			{:else if error}
 				<div class="races-error" role="alert" data-testid="races-error">
-					<span>{m('races.searchFailed')}</span>
+					<span>{m(error)}</span>
 					<button type="button" class="btn btn-outline" onclick={handsFocus(run, ['[data-testid="races-error"] button', '#races-upcoming-heading'])}>{m('races.retry')}</button>
 				</div>
 			{:else if results.length === 0}
@@ -1099,7 +1100,7 @@
 				<p class="state-msg">{m('parks.loading')}</p>
 			{:else if coursesFailed}
 				<div class="races-error" role="alert" data-testid="races-any-time-error">
-					<span>{m('parks.loadFailed')}</span>
+					<span>{m(coursesFailed)}</span>
 					<button type="button" class="btn btn-outline" onclick={handsFocus(loadCourses, ['[data-testid="races-any-time-error"] button', '#races-any-time-heading'])}>{m('parks.retry')}</button>
 				</div>
 			{:else if anyTimeCount === 0 && courseTerms.length > 0 && placesPending}

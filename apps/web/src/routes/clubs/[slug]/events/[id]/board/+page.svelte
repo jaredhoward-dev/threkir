@@ -4,9 +4,10 @@
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
@@ -42,7 +43,7 @@
 	let starting = $state(true);
 	let refreshing = $state(false);
 	let loaded = $state(false);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let loadSeq = 0;
 	let denied = $state(false);
 	let busy = $state<string | null>(null);
@@ -117,13 +118,13 @@
 			crossings = crossed;
 			markedDnf = dnfs;
 			loaded = true;
-			loadFailed = false;
+			loadFailed = null;
 		} catch (e) {
 			if (seq !== loadSeq) return;
 			if (/42501|organiser|permission/i.test(thrownMessage(e))) {
 				denied = true;
 			} else {
-				loadFailed = true;
+				loadFailed = loadFailedKey(e, 'checkpoint.loadFailed');
 			}
 		} finally {
 			if (seq === loadSeq) {
@@ -298,7 +299,7 @@
 
 		{#if loadFailed}
 			<p class="load-failed" role="alert" data-testid="board-load-failed">
-				{loaded ? m('checkpoint.refreshFailed') : m('checkpoint.loadFailed')}
+				{loaded ? m('checkpoint.refreshFailed') : m(loadFailed)}
 			</p>
 		{/if}
 

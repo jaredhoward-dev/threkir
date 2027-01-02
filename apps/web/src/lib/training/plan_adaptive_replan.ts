@@ -205,7 +205,10 @@ export function adaptiveReplanRemaining(input: {
 	const agree = reason === 'trend_underfitness' ? under : over;
 	const confidence: AdaptiveConfidence = agree >= window.length ? 'high' : 'medium';
 
-	const { changes } = replanRemaining({ weeks, today: input.today });
+	const { changes } = replanRemaining({
+		weeks,
+		today: input.today,
+	});
 	return {
 		changes,
 		reason,

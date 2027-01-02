@@ -47,7 +47,8 @@ internal data class TodayGlance(
 /// Today's workout for the glances, or null when there is none to offer.
 ///
 /// The same rule the pre-run screen applies ([offeredWorkout]): only a push
-/// scheduled for the watch's own [today]. On top of it, a workout this watch
+/// scheduled for the watch's own [today], from the plan of [account], who is
+/// signed in on the watch. On top of it, a workout this watch
 /// already recorded a run against is not offered again — [lastRun] carries
 /// the plan workout the last run followed, and the phone only learns the
 /// session is done when it next reads the plan, so without this the tile
@@ -58,11 +59,12 @@ internal data class TodayGlance(
 internal fun todayGlance(
     push: WorkoutPush?,
     lastRun: LastRun?,
+    account: String?,
     today: LocalDate,
     zone: ZoneId,
     locale: Locale = Locale.getDefault(),
 ): TodayGlance? {
-    val workout = offeredWorkout(push, today) ?: return null
+    val workout = offeredWorkout(push, today, account) ?: return null
     if (lastRun?.planWorkoutId == workout.planWorkoutId) return null
     val unit = DistanceUnit.fromPref(lastRun?.unit)
     return TodayGlance(

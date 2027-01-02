@@ -14,12 +14,14 @@
 		type RaceListingDetail
 	} from '#lib/core/data.ts';
 	import { formatDate } from '#lib/format/time.ts';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 
 	let loading = $state(true);
-	let failed = $state(false);
+	let failed = $state<MessageKey | null>(null);
 	let clubs = $state<OrganiserClubCandidate[]>([]);
 	let queue = $state<RaceCourseReviewQueueItem[]>([]);
 	let races = $state<RaceListingDetail[]>([]);
@@ -33,7 +35,7 @@
 
 	async function load(showLoading: boolean) {
 		if (showLoading) loading = true;
-		failed = false;
+		failed = null;
 		try {
 			const [clubRead, items] = await Promise.all([
 				fetchMyClubsWithError(),
@@ -41,7 +43,7 @@
 			]);
 			if (clubRead.error) {
 				console.error('course suggestion queue: club read failed', clubRead.error);
-				failed = true;
+				failed = loadFailedKey(clubRead.error, 'raceCourse.queueLoadFailed');
 				return;
 			}
 			const details = await fetchRaceListings(items.map((i) => i.listingId));
@@ -50,7 +52,7 @@
 			races = details;
 		} catch (e) {
 			console.error('course suggestion queue load failed', e);
-			failed = true;
+			failed = loadFailedKey(e, 'raceCourse.queueLoadFailed');
 		} finally {
 			loading = false;
 		}
@@ -75,7 +77,7 @@
 		<p class="state-msg">{m('raceCourse.queueLoading')}</p>
 	{:else if failed}
 		<div class="queue-error" role="alert" data-testid="race-course-queue-error">
-			<span>{m('raceCourse.queueLoadFailed')}</span>
+			<span>{m(failed)}</span>
 			<button type="button" class="btn btn-outline" onclick={handsFocus(() => load(true), ['[data-testid="race-course-queue-error"] button', '#main-content h1'])}>
 				{m('races.retry')}
 			</button>

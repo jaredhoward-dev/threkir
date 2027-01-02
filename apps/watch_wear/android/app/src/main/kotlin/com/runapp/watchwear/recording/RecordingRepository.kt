@@ -112,6 +112,9 @@ object RecordingRepository {
         /// The saved route this run follows, which the finished run is linked
         /// to (`runs.route_id`). Null on a free run and on a park course.
         val routeId: String? = null,
+        /// The account signed in when this recording started. Null when nobody
+        /// was: see `runOwner`.
+        val ownerUserId: String? = null,
         /// Cumulative step count since this run started. Null when the
         /// device has no pedometer (or before the first sensor sample).
         /// Writes to `metadata.steps` on save when non-null.
@@ -159,6 +162,13 @@ object RecordingRepository {
     /// writes `stage` itself.
     fun update(transform: (Metrics) -> Metrics) {
         _metrics.update(transform)
+    }
+
+    /// Name the account another one is replacing on a run that names none.
+    fun claimFor(leavingUserId: String) {
+        _metrics.update {
+            if (it.stage != Stage.Idle && it.ownerUserId == null) it.copy(ownerUserId = leavingUserId) else it
+        }
     }
 
     fun reset() {

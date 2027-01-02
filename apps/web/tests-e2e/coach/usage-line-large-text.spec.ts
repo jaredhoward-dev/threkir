@@ -77,11 +77,9 @@ for (const { tier, user } of [
 					})
 				);
 
-				await openAtTextSize(page, '/coach', 32);
-				await page.evaluate((d) => document.documentElement.setAttribute('dir', d), dir);
-
 				const bar = page.locator('.usage-bar');
-				await expect(bar.locator(`.tier-${tier}`)).toBeVisible({ timeout: 15_000 });
+				await openAtTextSize(page, '/coach', 32, bar.locator(`.tier-${tier}`));
+				await page.evaluate((d) => document.documentElement.setAttribute('dir', d), dir);
 				await expect(bar.locator('.usage-count')).toContainText(/\d/);
 				expect(await faults(bar), 'before a message').toEqual([]);
 

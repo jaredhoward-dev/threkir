@@ -371,7 +371,7 @@ void main() {
         expect(branch, contains(call));
       }
       expect(code.indexOf('await finishSignOut('),
-          lessThan(code.indexOf('await store.loadInProgress()')));
+          lessThan(code.indexOf('await loadUnfinishedRecording(store)')));
     });
   });
 

@@ -386,6 +386,10 @@ export type StravaRefreshFailureReason = 'invalid_grant';
 /// No answer at all (the connection failed, or dropped before the tokens were
 /// read) is the same: null, no callback, and nothing thrown, so every caller
 /// reads it as failed for now.
+///
+/// So is a new pair that could not be stored: Strava has already replaced the
+/// old refresh token, so the save is tried again after each of `saveWaitsMs`,
+/// and one that never lands is never reported as a refresh.
 export async function refreshStravaToken(
 	supabase: DbClient,
 	userId: string,
@@ -393,6 +397,7 @@ export async function refreshStravaToken(
 	onPermanentFailure?: (reason: StravaRefreshFailureReason) => Promise<void>,
 	onKeptRefusal?: () => Promise<void>,
 	rereadWaitsMs: readonly number[] = REFUSED_REREAD_WAITS_MS,
+	saveWaitsMs: readonly number[] = SAVE_WAITS_MS,
 ): Promise<string | null> {
 	const client = stravaClient();
 	if (!client) {
@@ -457,14 +462,8 @@ export async function refreshStravaToken(
 	// return the caller's freshly-fetched access token regardless
 	// since Strava already issued it (the old one is invalidated
 	// either way).
-	const { data: applied } = await supabase.rpc('set_integration_tokens_cas', {
-		p_user_id: userId,
-		p_provider: 'strava',
-		p_expected_refresh_token: refreshToken,
-		p_access_token: tokens.access_token,
-		p_refresh_token: tokens.refresh_token,
-		p_token_expiry: new Date(tokens.expires_at * 1000).toISOString(),
-	});
+	const applied = await storeRefreshedPair(supabase, userId, refreshToken, tokens, saveWaitsMs);
+	if (applied === null) return null;
 	if (applied === false) {
 		// Race lost — log so the metric counter can pick this up,
 		// but the caller's fresh access token is still usable for the
@@ -472,6 +471,42 @@ export async function refreshStravaToken(
 		console.warn('refreshStravaToken: CAS race lost — another caller already rotated', { userId });
 	}
 	return tokens.access_token;
+}
+
+/// How long the save of a new pair waits between tries: under four seconds in all.
+const SAVE_WAITS_MS: readonly number[] = [250, 1000, 2500];
+
+/// Store the pair Strava just issued in place of [expected]. False when the link
+/// no longer holds [expected], which is also what a second try finds when the
+/// first landed and only its answer was lost. Null when it could not be stored.
+async function storeRefreshedPair(
+	supabase: DbClient,
+	userId: string,
+	expected: string,
+	tokens: StravaTokens,
+	waitsMs: readonly number[],
+): Promise<boolean | null> {
+	for (let attempt = 0;; attempt++) {
+		const { data, error } = await supabase.rpc('set_integration_tokens_cas', {
+			p_user_id: userId,
+			p_provider: 'strava',
+			p_expected_refresh_token: expected,
+			p_access_token: tokens.access_token,
+			p_refresh_token: tokens.refresh_token,
+			p_token_expiry: new Date(tokens.expires_at * 1000).toISOString(),
+		});
+		if (!error) return data !== false;
+		const wait = waitsMs[attempt];
+		if (wait === undefined) {
+			console.error(
+				'refreshStravaToken: the new pair was not stored, so this link may have to be connected again (code):',
+				error.code ?? 'unknown',
+				{ userId },
+			);
+			return null;
+		}
+		await new Promise((resolve) => setTimeout(resolve, wait));
+	}
 }
 
 /// How long a refused refresh waits for the refresh that beat it to store its

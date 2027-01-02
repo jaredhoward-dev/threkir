@@ -17,7 +17,7 @@ function wo(
 	targetDistanceM: number | null,
 	extra: Partial<MissedPromptWorkout> = {}
 ): MissedPromptWorkout {
-	return { id, scheduledDate, kind, targetDistanceM, completed: false, skipped: false, answered: false, ...extra };
+	return { id, scheduledDate, kind, targetDistanceM, completed: false, skipped: false, answered: false, lengthened: false, ...extra };
 }
 
 function week(
@@ -194,6 +194,30 @@ test('a missed walk-run session is answered with repeating the week, never a mak
 	assert.equal(p?.workoutId, 'wr-9');
 	assert.equal(p?.advice.recommendation, 'skip');
 	assert.equal(p?.advice.reason, 'repeat_week');
+	assert.equal(p?.makeUp, null);
+	assert.deepEqual(p?.makeUpAnswers, []);
+});
+
+test('a missed long run from before the last one done is neither made up nor answered', () => {
+	const weeks = [
+		week(0, 'build', 40000, [wo('old', '2026-02-22', 'long', 22000)]),
+		week(1, 'build', 41000, [wo('done', '2026-03-01', 'long', 17000, { completed: true })]),
+		week(2, 'build', 42000, [wo('new', '2026-03-08', 'long', 19000)]),
+		week(3, 'build', 44000, [wo('next', '2026-03-15', 'long', 18000)])
+	];
+	const p = missedWorkoutPrompt({ weeks, today: TODAY });
+	assert.equal(p?.makeUp?.toMetres, 19000);
+	assert.deepEqual(p?.makeUpAnswers, ['new']);
+});
+
+test('a next long run already made longer once asks with no make-up', () => {
+	const weeks = (lengthened: boolean) => [
+		week(0, 'build', 42000, [wo('new', '2026-03-08', 'long', 19000)]),
+		week(1, 'build', 44000, [wo('next', '2026-03-15', 'long', 18000, { lengthened })])
+	];
+	assert.ok(missedWorkoutPrompt({ weeks: weeks(false), today: TODAY })?.makeUp);
+	const p = missedWorkoutPrompt({ weeks: weeks(true), today: TODAY });
+	assert.equal(p?.workoutId, 'new');
 	assert.equal(p?.makeUp, null);
 	assert.deepEqual(p?.makeUpAnswers, []);
 });

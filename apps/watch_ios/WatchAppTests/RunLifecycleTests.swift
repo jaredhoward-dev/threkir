@@ -139,7 +139,7 @@ final class RunLifecycleTests: XCTestCase {
         XCTAssertEqual(run?.trackPointCount, 32, "both halves of the run are in one track")
         XCTAssertEqual(run?.distanceMetres ?? -1, live, accuracy: 0.0001)
         XCTAssertFalse(run?.laps.isEmpty ?? true)
-        XCTAssertNil(CheckpointStore.peekCheckpoint(), "a stopped run is not offered back as unsaved")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.finished, true, "kept until the phone has the run")
     }
 
     func testStoppingFromPauseFinishesTheRun() {
@@ -154,7 +154,125 @@ final class RunLifecycleTests: XCTestCase {
         XCTAssertEqual(wm.state, .finished, "the paused screen's hold-to-stop ends the run")
         XCTAssertEqual(wm.finishedRun?.id, "lifecycle-stop-paused")
         XCTAssertEqual(wm.finishedRun?.distanceMetres ?? -1, banked, accuracy: 0.0001)
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.finished, true)
+        XCTAssertNil(CheckpointStore.peekCheckpoint()?.pausedAt)
+    }
+
+    // MARK: - Stopped, and the app ended before the sync
+
+    /// The finished run is in memory only, so an app ended on the summary
+    /// screen used to lose it. A second manager stands in for the relaunch.
+    func testAStoppedRunThatWasNeverSyncedIsOfferedBackWhole() throws {
+        let wm = newManager()
+        let store = beginRun(
+            on: wm,
+            id: "lifecycle-ended-on-summary",
+            distance: 5_000,
+            laps: [LapMark(index: 1, atSeconds: 300, distanceMetres: 1_000)],
+            steps: 6_000
+        )
+        feed(wm, leg(from: 51.5, at: 0, seconds: 10))
+        wm.stop()
+        let stopped = try XCTUnwrap(wm.finishedRun)
+
+        let relaunched = newManager()
+        relaunched.checkForPendingRecovery()
+
+        XCTAssertEqual(relaunched.state, .recovering)
+        XCTAssertFalse(relaunched.canContinueRecoveredRun, "the runner ended this run; it is saved or discarded")
+        XCTAssertFalse(relaunched.continueRecoveredRun())
+        let saved = try XCTUnwrap(relaunched.recoverRun())
+        XCTAssertEqual(saved.id, stopped.id)
+        XCTAssertEqual(saved.trackFileURL, store.trackFileURL)
+        XCTAssertEqual(saved.trackPointCount, stopped.trackPointCount)
+        XCTAssertEqual(saved.distanceMetres, stopped.distanceMetres, accuracy: 0.0001)
+        XCTAssertEqual(saved.durationSeconds, stopped.durationSeconds)
+        XCTAssertEqual(saved.laps, stopped.laps)
+        XCTAssertEqual(saved.steps, stopped.steps)
+        XCTAssertEqual(saved.trackComplete, stopped.trackComplete)
+        XCTAssertNotNil(CheckpointStore.peekCheckpoint(), "still kept: saving it has not handed it to the phone")
+    }
+
+    func testASyncedRunIsNotOfferedBack() {
+        let wm = newManager()
+        beginRun(on: wm)
+        wm.stop()
+
+        wm.clearRecovery(ofRun: wm.finishedRun?.id ?? "")
+
+        let relaunched = newManager()
+        relaunched.checkForPendingRecovery()
+        XCTAssertEqual(relaunched.state, .idle)
+    }
+
+    /// Start was live until the Health prompt was answered, and starting
+    /// deletes every other track and takes the one checkpoint. `start()` traps
+    /// in the test host past its guard, so returning at all is the pass.
+    func testStartLeavesAWaitingRunAlone() throws {
+        let wm = newManager()
+        let store = beginRun(on: wm, id: "lifecycle-waiting")
+        feed(wm, leg(from: 51.5, at: 0, seconds: 10))
+        wm.stop()
+
+        let relaunched = newManager()
+        XCTAssertEqual(relaunched.state, .idle)
+        relaunched.start()
+
+        XCTAssertEqual(relaunched.state, .recovering, "the waiting run is offered instead")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.id, "lifecycle-waiting")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.trackFileURL.path))
+
+        relaunched.start()
+        XCTAssertEqual(relaunched.state, .recovering)
+    }
+
+    func testStartDoesNothingOverALiveOrFinishedRun() {
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-live")
+        wm.start()
+        XCTAssertEqual(wm.state, .recording)
+        wm.stop()
+        wm.start()
+        XCTAssertEqual(wm.state, .finished)
+        XCTAssertEqual(wm.finishedRun?.id, "lifecycle-live")
+    }
+
+    func testAnUploadFinishingLateLeavesTheNextRunsCheckpoint() {
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-next")
+        wm.clearRecovery(ofRun: "lifecycle-earlier")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.id, "lifecycle-next")
+        wm.clearRecovery(ofRun: "lifecycle-next")
         XCTAssertNil(CheckpointStore.peekCheckpoint())
+    }
+
+    /// The event used to be held in memory alone, so a race run saved after a
+    /// relaunch reached the phone without its link.
+    func testARaceRunSavedAfterARelaunchKeepsItsEvent() {
+        var race = LiveRaceState(race: LiveRace(
+            eventId: "event-1", instanceStart: "2026-05-22T18:00:00+00:00", status: .running, eventTitle: nil
+        ))
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-race")
+        var reported = false
+        wm.liveRaceRelay = LiveRaceRelay(finish: { finish in
+            reported = WatchConnectivityManager.report(finish, in: &race) != nil
+        })
+        wm.stop()
+        XCTAssertTrue(reported)
+
+        let saved = newManager().recoverRun()
+        XCTAssertEqual(saved?.id, "lifecycle-race")
+        XCTAssertEqual(saved?.raceEventId, "event-1")
+        XCTAssertEqual(CheckpointStore.peekCheckpoint()?.finished, true, "the stamp keeps the rest of it")
+    }
+
+    func testARunThatWasNoRaceIsNotStamped() {
+        let wm = newManager()
+        beginRun(on: wm, id: "lifecycle-no-race")
+        wm.stop()
+        CheckpointStore.stampRace(eventId: "event-1", runId: "another-run")
+        XCTAssertNil(newManager().recoverRun()?.raceEventId)
     }
 
     // MARK: - Finished, then the next run

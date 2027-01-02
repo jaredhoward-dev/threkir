@@ -70,7 +70,7 @@
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus, handsFocusOnLeave, handsFocusToNext } from '#lib/util/focus_handoff.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import {
 		officialDistanceInputValue,
 		parseOfficialDistanceInput,
@@ -123,7 +123,7 @@
 	let markerSnap = $state(true);
 	let markerPendingDrag = $state<{ id: string; lat: number; lng: number } | null>(null);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let lineRetrying = $state(false);
 	let reviews = $state<any[]>([]);
 	let reviewsError = $state(false);
@@ -182,13 +182,13 @@
 
 	async function loadRoute() {
 		loading = true;
-		loadFailed = false;
+		loadFailed = null;
 		try {
 			route = await fetchRouteById(data.id);
 		} catch (e) {
 			console.error('fetchRouteById failed', e);
 			route = null;
-			loadFailed = true;
+			loadFailed = loadFailedKey(e, 'routeDetail.loadFailedBody');
 			return;
 		} finally {
 			loading = false;
@@ -290,9 +290,6 @@
 	let tagsSaving = $state(false);
 
 	let isOwner = $derived(route !== null && auth.user?.id === route.user_id);
-	/// The runner's own route, read while their sign-in could not be refreshed:
-	/// the line is the visitor's, clipped by their own privacy zones.
-	let ownCopyUnread = $derived(isOwner && route?.viewer_unread === true);
 	const shownClimbM = $derived(
 		reversed ? reverseClimbM(route?.elevation_m, savedLine, isOwner) : (route?.elevation_m ?? null),
 	);
@@ -1000,14 +997,14 @@
 
 {#if loading}
 	<div class="route-detail"><p class="loading">&nbsp;</p></div>
-{:else if loadFailed || ownCopyUnread}
+{:else if loadFailed}
 	<div class="route-detail">
 		<a href={back.href} class="back-link page-back" onclick={back.handle}>
 			<span class="material-symbols">arrow_back</span> {m(ROUTE_BACK_KEY[backPlace])}
 		</a>
 		<div class="not-found" role="alert" data-testid="route-load-error">
 			<h1>{m('routeDetail.loadFailedTitle')}</h1>
-			<p>{m('routeDetail.loadFailedBody')}</p>
+			<p>{m(loadFailed)}</p>
 			<button type="button" class="btn btn-primary" onclick={handsFocus(loadRoute, ['[data-testid="route-load-error"] button', '#main-content h1'])}>
 				{m('routeDetail.retry')}
 			</button>

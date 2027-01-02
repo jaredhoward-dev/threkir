@@ -241,6 +241,8 @@ type fakeBackend struct {
 	tokensByUser         map[string]TokenPair
 	getTokenErrs         map[string]error
 	setTokenErrs         map[string]error
+	openRuns             map[string]bool
+	openRunsErr          error
 	// token_refresh outputs
 	getTokenCalls []string
 	setTokenCalls []setTokenCall
@@ -549,6 +551,12 @@ func (f *fakeBackend) FetchUserEmail(_ context.Context, userID string) (string, 
 		return "", err
 	}
 	return f.userEmails[userID], nil
+}
+
+func (f *fakeBackend) RunInProgress(_ context.Context, runID string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.openRuns[runID], f.openRunsErr
 }
 
 func (f *fakeBackend) MarkNotificationEmailed(_ context.Context, id string) error {
@@ -2238,6 +2246,7 @@ func keys[K comparable, V any](m map[K]V) []K {
 func newTokenRefreshWorker(be Backend, st StravaIngestor) *Worker {
 	w := newTestWorker(be, nil)
 	w.Strava = st
+	w.TokenSaveWait = time.Millisecond
 	return w
 }
 
@@ -2571,7 +2580,9 @@ func TestTokenRefresh_SupabaseWriteFailureDoesNotDisconnect(t *testing.T) {
 		"frank": &HTTPError{StatusCode: 400, Method: "POST", Endpoint: "/rest/v1/rpc/set_integration_tokens_cas"},
 	}
 	be.jobs = []*Job{{ID: 10, Kind: "token_refresh", Payload: []byte(`{}`)}}
-	w := newTokenRefreshWorker(be, &fakeStrava{})
+	w := newTokenRefreshWorker(be, &fakeStrava{byToken: map[string]StravaTokenResponse{
+		"rt-frank": {AccessToken: "fresh", RefreshToken: "rt-next", ExpiresAt: 1_900_000_000},
+	}})
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_ = w.Run(ctx)

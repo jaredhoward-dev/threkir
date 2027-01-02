@@ -125,7 +125,7 @@ test('policy notices: the summary reads each notice after the tasks ran, and wri
 	const ids = prodConfigStages().map((s) => s.id);
 	assert.ok(ids.indexOf('ops-tasks') < ids.indexOf('policy-notices'), 'a test or a start the same sync ran shows in it');
 	const sql = policyNoticesStage().sql ?? '';
-	for (const column of ['state', 'sent_on', 'accounts_left', 'test_emails_sent', 'emailed', 'email_failed']) {
+	for (const column of ['state', 'sent_on', 'new_accounts_from', 'new_accounts_included', 'left_out', 'accounts_left', 'test_emails_sent', 'emailed', 'email_failed']) {
 		assert.ok(sql.includes(` as ${column}`), column);
 	}
 	assert.ok(sql.includes('private.policy_notice_status(n.key)'));

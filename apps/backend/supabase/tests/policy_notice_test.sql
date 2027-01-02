@@ -8,11 +8,18 @@
 --   * who cannot be mailed is counted, a marketing opt-out does not count;
 --   * the send date is the later of the last inbox row and the last email, set
 --     only once every account has been dealt with;
+--   * starting needs the day new accounts are left out from, or a plain choice
+--     to leave nobody out, and neither changes afterwards (decisions § 3757);
+--   * an account created from 00:00 UTC that day gets neither the inbox row nor
+--     the email, and the totals say so;
 --   * no client role can read it or run it.
 
 begin;
 
-select plan(51);
+select plan(77);
+
+-- West of UTC, where midnight comes hours later: only the UTC day may count.
+set local timezone = 'America/Los_Angeles';
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, created_at, instance_id, aud, role)
 select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', v.confirmed, now() - interval '10 days',
@@ -27,6 +34,24 @@ select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', v.conf
     ('7', 'notice-refused@example.com', now()),
     ('8', 'notice-lost@example.com', now())
   ) as v (n, email, confirmed);
+
+create temporary table cutoff as
+  select (now() at time zone 'UTC')::date - 5 as day;
+update private.feature_flags set new_accounts_from = null;
+update private.feature_flags set enabled = false, testers = true, new_accounts_from = (select day from cutoff)
+ where name = 'mcp_training_write';
+-- An earlier day on a switch the notice is not about changes nothing.
+update private.feature_flags set enabled = false, testers = true, new_accounts_from = (select day - 30 from cutoff)
+ where name = 'saved_place';
+insert into auth.users (id, email, encrypted_password, email_confirmed_at, created_at, instance_id, aud, role)
+select ('a0710000-0000-4000-8000-00000000000' || v.n)::uuid, v.email, '', now(),
+       (c.day::timestamp at time zone 'UTC') + v.after_midnight,
+       '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'
+  from cutoff c, (values
+    ('a', 'notice-day-before@example.com', interval '-1 microsecond'),
+    ('b', 'notice-midnight@example.com', interval '0'),
+    ('c', 'notice-that-day@example.com', interval '12 hours')
+  ) as v (n, email, after_midnight);
 
 insert into public.email_suppressions (email, reason) values
   ('notice-bounced@example.com', 'bounce'),
@@ -67,7 +92,7 @@ select private.advance_policy_notices();
 select is((select count(*)::int from private.policy_notice_deliveries), 0, 'the tick sends nothing by itself');
 select is(pg_temp.info('sent_on'), null, 'and there is no send date');
 select throws_ok(
-  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') $$,
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff)) $$,
   '55000', null, 'a notice nobody tested does not start');
 select throws_ok(
   $$ select private.send_policy_notice_test('no_such_notice', pg_temp.acct('1')) $$,
@@ -102,7 +127,7 @@ select is(
   public.claim_policy_notice_email('connector_changes', pg_temp.acct('1')) ->> 'send', 'false',
   'a second claim of the same email is refused');
 select throws_ok(
-  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') $$,
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff)) $$,
   '55000', null, 'a test email still on its way is not a tested notice');
 select public.finish_policy_notice_email('connector_changes', pg_temp.acct('1'), 'sent');
 
@@ -110,17 +135,81 @@ savepoint corrected_text;
 select private.send_policy_notice_test('connector_changes');
 select is(pg_temp.mail_jobs('1'), 2, 'a test repeated after its email went out sends another');
 select throws_ok(
-  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') $$,
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff)) $$,
   '55000', null, 'and starting waits for that one, so a corrected text is seen first');
 rollback to savepoint corrected_text;
 
 -- ── starting ────────────────────────────────────────────────────────────────
 
 select throws_ok(
-  $$ select private.start_policy_notice('connector_changes', 'approved') $$,
+  $$ select private.start_policy_notice('connector_changes', 'approved', (select day from cutoff)) $$,
   '22023', null, 'starting needs the link to the sign-off');
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') $$,
+  '%needs the day from which new accounts are left out%', 'starting needs a choice about new accounts');
+select throws_ok(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', null, null) $$,
+  '22023', null, 'an empty choice is no choice');
+select throws_ok(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff), true) $$,
+  '22023', null, 'nor is a day together with leaving nobody out');
+select throws_ok(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', '-infinity') $$,
+  '22023', null, 'and the day is a real one');
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day - 1 from cutoff)) $$,
+  '%the first connector switch on for new accounts is on from%', 'a day before any switch was on would leave out people nobody told');
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day + 1 from cutoff)) $$,
+  '%the first connector switch on for new accounts is on from%', 'a later day would mail people a switch is already on for');
+savepoint no_switch;
+update private.feature_flags set new_accounts_from = null;
+select throws_like(
+  $$ select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff)) $$,
+  '%is on from no day', 'with no such switch there is nobody to leave out');
+rollback to savepoint no_switch;
+select throws_ok(
+  $$ update private.policy_notices set started_at = now(), signoff = 'https://github.com/jaredhoward-dev/threkir/issues/1684' where key = 'connector_changes' $$,
+  '23514', null, 'nor does the table take a start without the choice');
+select is(pg_temp.info('state'), 'not_started', 'every refusal leaves it not started');
+select is(pg_temp.info('new_accounts_from'), null, 'with no day');
+
+savepoint nobody_left_out;
 select is(
-  private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684') ->> 'state',
+  private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', p_include_new_accounts => true) ->> 'new_accounts_included',
+  'true', 'the operator can choose to leave nobody out');
+select private.advance_policy_notices(100000);
+select is(
+  array[pg_temp.inbox('a'), pg_temp.inbox('b'), pg_temp.inbox('c')], array[1, 1, 1],
+  'and then every account that exists gets it');
+select is(pg_temp.tally('left_out'), 0, 'with none left out');
+rollback to savepoint nobody_left_out;
+
+savepoint new_tester;
+select private.send_policy_notice_test('connector_changes', pg_temp.acct('c'));
+select is(
+  array[pg_temp.inbox('c'), pg_temp.mail_jobs('c')], array[1, 1],
+  'a test reaches the account it names, however new');
+select public.claim_policy_notice_email('connector_changes', pg_temp.acct('c'));
+select public.finish_policy_notice_email('connector_changes', pg_temp.acct('c'), 'sent');
+select private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff));
+select private.advance_policy_notices(100000);
+select is(
+  array[pg_temp.inbox('c'), pg_temp.mail_jobs('c'), pg_temp.inbox('b')], array[1, 1, 0],
+  'and the send adds nothing to it');
+select is(
+  pg_temp.tally('left_out'),
+  (select count(*)::int from auth.users u, cutoff c
+    where u.deleted_at is null and u.created_at >= c.day::timestamp at time zone 'UTC'
+      and u.id <> pg_temp.acct('c')),
+  'it counts as told, not as left out');
+rollback to savepoint new_tester;
+
+create temporary table accounts_at_start as
+  select u.id, coalesce(u.created_at >= c.day::timestamp at time zone 'UTC', false) as is_new
+    from auth.users u, cutoff c where u.deleted_at is null;
+select is(
+  private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1684', (select day from cutoff)) ->> 'state',
   'sending', 'a tested notice starts');
 select is(
   private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1') ->> 'signoff',
@@ -128,6 +217,21 @@ select is(
 select throws_ok(
   $$ select private.send_policy_notice_test('connector_changes', pg_temp.acct('2')) $$,
   '55000', null, 'and there are no more tests');
+select is(
+  pg_temp.info('new_accounts_from'), (select to_char(day, 'YYYY-MM-DD') from cutoff), 'the status names the day');
+select throws_ok(
+  $$ update private.policy_notices set new_accounts_from = new_accounts_from + 1 where key = 'connector_changes' $$,
+  '55000', null, 'which cannot move once the notice has started');
+select throws_ok(
+  $$ update private.policy_notices set new_accounts_from = null, new_accounts_included = true where key = 'connector_changes' $$,
+  '55000', null, 'or be dropped');
+select throws_ok(
+  $$ update private.policy_notices set started_at = null where key = 'connector_changes' $$,
+  '55000', null, 'and the notice cannot be set back to start again');
+select is(
+  (private.start_policy_notice('connector_changes', 'https://github.com/jaredhoward-dev/threkir/issues/1', null, true)
+     ->> 'new_accounts_from')::date,
+  (select day from cutoff), 'starting it again with another choice changes nothing');
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, created_at, instance_id, aud, role)
 values (pg_temp.acct('9'), 'notice-later@example.com', '', now(), clock_timestamp() + interval '1 minute',
@@ -137,6 +241,9 @@ values (pg_temp.acct('9'), 'notice-later@example.com', '', now(), clock_timestam
 
 create temporary table left_at_start as
   select pg_temp.info('accounts_left')::int as n;
+select is(
+  (select n from left_at_start), (select count(*)::int - 1 from accounts_at_start where not is_new),
+  'everyone from before the day is left to do but the tester, who has it');
 select private.advance_policy_notices(2);
 select is(pg_temp.info('accounts_left')::int, (select n - 2 from left_at_start), 'a tick adds one batch');
 select private.advance_policy_notices(2);
@@ -160,6 +267,12 @@ select is(
   (select max(c)::int from (select count(*) as c from public.notifications where kind = 'policy_notice' group by user_id) x),
   1, 'nobody has two inbox rows');
 select is(pg_temp.inbox('9'), 0, 'an account made after the start is left out');
+select is(
+  array[pg_temp.inbox('a'), pg_temp.mail_jobs('a')], array[1, 1],
+  'an account made in the last moment before the day gets both');
+select is(
+  array[pg_temp.inbox('b'), pg_temp.mail_jobs('b'), pg_temp.inbox('c'), pg_temp.mail_jobs('c')], array[0, 0, 0, 0],
+  'one made at 00:00 UTC that day, or later, gets neither');
 select is(pg_temp.info('sent_on'), null, 'no send date while emails wait');
 
 -- ── what becomes of each email ──────────────────────────────────────────────
@@ -171,6 +284,9 @@ select public.claim_policy_notice_email('connector_changes', d.user_id)
 select public.finish_policy_notice_email('connector_changes', d.user_id, 'sent')
   from private.policy_notice_deliveries d
  where d.email_status = 'sending' and d.user_id::text not like 'a0710000-%';
+
+select public.claim_policy_notice_email('connector_changes', pg_temp.acct('a'));
+select public.finish_policy_notice_email('connector_changes', pg_temp.acct('a'), 'sent');
 
 create temporary table claims as
   select n, public.claim_policy_notice_email('connector_changes', pg_temp.acct(n)) as c
@@ -237,6 +353,17 @@ select is(
   array[pg_temp.tally('no_address') >= 1, pg_temp.tally('unverified') >= 1, pg_temp.tally('suppressed') >= 1]
     || array[pg_temp.tally('gave_up') = 1, pg_temp.tally('email_unconfirmed') = 1],
   array[true, true, true, true, true], 'and who could not be reached is counted');
+
+select is(
+  array[pg_temp.tally('in_app'), pg_temp.tally('left_out')],
+  (select array[
+     count(*) filter (where exists (
+       select 1 from public.notifications n where n.kind = 'policy_notice' and n.user_id = s.id))::int,
+     count(*) filter (where s.is_new)::int] from accounts_at_start s),
+  'the totals are the accounts that got it and the new ones that did not');
+select is(
+  pg_temp.tally('in_app') + pg_temp.tally('left_out'), (select count(*)::int from accounts_at_start),
+  'which together are every account there was at the start');
 
 create temporary table sent_before as
   select n.sent_at, n.counts, (select count(*) from public.jobs) as jobs

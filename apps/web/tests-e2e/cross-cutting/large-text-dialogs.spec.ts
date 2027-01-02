@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
-import { brokenIcons, itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
+import { brokenIcons, cutFieldValues, itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
+import { STATIC_ROUTES } from '../fixtures/reflow';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 import { pickRunAction } from '../fixtures/run-actions.ts';
@@ -25,6 +26,8 @@ const MENU_SCREENS = [...SCREENS, { width: 390, height: 844, px: 16 }];
 interface Surface {
 	name: string;
 	route: string;
+	/** What the route draws once its own read has landed. */
+	shows: string;
 	open: (page: Page) => Promise<void>;
 	/** The button the dialog is there for. */
 	main: RegExp;
@@ -34,24 +37,28 @@ const DIALOGS: Surface[] = [
 	{
 		name: 'log a gym workout',
 		route: '/gym',
+		shows: STATIC_ROUTES['/gym'],
 		open: (page) => page.getByTestId('gym-log').click(),
 		main: /^Save workout$/
 	},
 	{
 		name: 'new training plan',
 		route: '/plans',
+		shows: STATIC_ROUTES['/plans'],
 		open: (page) => page.getByTestId('plans-new').click(),
 		main: /^Create plan$/
 	},
 	{
 		name: 'add a run',
 		route: '/runs',
+		shows: STATIC_ROUTES['/runs'],
 		open: (page) => page.getByTestId('runs-add').click(),
 		main: /^(Save|Add) run$/
 	},
 	{
 		name: 'pick run dates',
 		route: '/runs',
+		shows: STATIC_ROUTES['/runs'],
 		open: async (page) => {
 			await page.getByTestId('runs-date-range').selectOption('custom');
 		},
@@ -60,30 +67,35 @@ const DIALOGS: Surface[] = [
 	{
 		name: 'confirm making a run private',
 		route: `/runs/${RUNNER_PUBLIC_RUN_ID}`,
+		shows: '[data-testid="run-actions-trigger"]',
 		open: (page) => pickRunAction(page, 'run-make-private'),
 		main: /^Make private$/
 	},
 	{
 		name: 'new session plan',
 		route: '/sessions',
+		shows: STATIC_ROUTES['/sessions'],
 		open: (page) => page.locator('#main-content').getByRole('button', { name: /new session/i }).first().click(),
 		main: /^Save/
 	},
 	{
 		name: 'confirm deleting a club',
 		route: '/clubs/richmond-run-club',
+		shows: '[data-testid="club-invite-card"]',
 		open: (page) => page.getByRole('button', { name: 'Delete club' }).click(),
 		main: /^Delete$/
 	},
 	{
 		name: 'confirm deleting the account, with its typed word',
 		route: '/settings/account',
+		shows: '.identity-list',
 		open: (page) => page.getByRole('button', { name: 'Delete Account' }).click(),
 		main: /delete/i
 	},
 	{
 		name: 'add shoes',
 		route: '/settings/gear',
+		shows: '#gear-rotation-name',
 		open: (page) => page.getByRole('button', { name: /(New|Add) shoes$/ }).first().click(),
 		main: /^(Save|Add|Create)/
 	}
@@ -93,21 +105,25 @@ const MENUS: Omit<Surface, 'main'>[] = [
 	{
 		name: 'log',
 		route: '/history',
+		shows: STATIC_ROUTES['/history'],
 		open: (page) => page.locator('#main-content .action-menu-trigger').first().click()
 	},
 	{
 		name: 'club actions',
 		route: '/clubs/richmond-run-club',
+		shows: '[data-testid="club-invite-card"]',
 		open: (page) => page.getByTestId('club-actions-trigger').click()
 	},
 	{
 		name: 'gym workout actions',
 		route: '/gym/a2000001-0000-0000-0000-000000000003',
+		shows: '[data-testid="gym-actions-trigger"]',
 		open: (page) => page.getByTestId('gym-actions-trigger').click()
 	},
 	{
 		name: 'plan row actions',
 		route: '/plans',
+		shows: STATIC_ROUTES['/plans'],
 		open: (page) => page.locator('#main-content .action-menu-trigger').first().click()
 	}
 ];
@@ -204,7 +220,7 @@ function keptFrom(item: Locator): Promise<string> {
 }
 
 async function openSurface(page: Page, surface: Omit<Surface, 'main'>, px: number) {
-	await openAtTextSize(page, surface.route, px);
+	await openAtTextSize(page, surface.route, px, surface.shows);
 	const before = { ...(await itemsWiderThanScreen(page)), icons: await brokenIcons(page) };
 	await surface.open(page);
 	return async () => {
@@ -254,6 +270,7 @@ for (const { width, height, px } of SCREENS) {
 				expect.soft(room.body, 'room left for the content').toBeGreaterThanOrEqual(room.wanted);
 
 				expect.soft(await cutInside(dialog), 'cut or too wide').toEqual([]);
+				expect.soft(await cutFieldValues(page), 'field values cut').toEqual([]);
 				expect.soft(await keptFrom(dialog.getByRole('heading', { level: 2 }).first()), 'title').toBe('');
 				expect.soft(await keptFrom(dialog.getByRole('button', { name: surface.main }).last()), 'main button').toBe('');
 				expect.soft(await keptFrom(dialog.locator('.modal-close')), 'close button').toBe('');
@@ -286,7 +303,7 @@ for (const { locale, width, px } of [
 
 		test('no word lies over another', async ({ page }) => {
 			await setStorageOnLoad(page, { local: { locale } });
-			await openAtTextSize(page, '/plans', px);
+			await openAtTextSize(page, '/plans', px, STATIC_ROUTES['/plans']);
 			await page.getByTestId('plans-new').click();
 			const rows = page.getByRole('dialog').locator('.week-row');
 			await expect(rows.first()).toBeVisible();
@@ -331,6 +348,7 @@ for (const { width, height, px } of MENU_SCREENS) {
 					{
 						name: 'routes view',
 						route: '/routes',
+						shows: STATIC_ROUTES['/routes'],
 						open: (p) => p.getByTestId('routes-view-menu-button').click()
 					},
 					px
@@ -370,34 +388,38 @@ for (const { width, height, px } of MENU_SCREENS) {
 }
 
 /** Panels that hang from a button: each has a screen it left before it was kept on the page. */
-const HANGING: { name: string; route: string; trigger: string; panel: string }[] = [
+const HANGING: { name: string; route: string; shows: string; trigger: string; panel: string }[] = [
 	{
 		name: 'the routes view menu',
 		route: '/routes',
+		shows: STATIC_ROUTES['/routes'],
 		trigger: '[data-testid="routes-view-menu-button"]',
 		panel: '#routes-view-menu-list'
 	},
 	{
 		name: 'the park courses tip',
 		route: '/parks?view=list',
+		shows: '[data-testid="parks-region"]',
 		trigger: '[data-testid="parks-how-it-works"]',
 		panel: '[data-testid="parks-how-it-works-panel"]'
 	},
 	{
 		name: 'the Strava import tip',
 		route: '/settings/integrations',
+		shows: '[data-testid="info-strava-bulk"]',
 		trigger: '[data-testid="info-strava-bulk"]',
 		panel: '[data-testid="info-strava-bulk-panel"]'
 	},
 	{
 		name: 'the list of help guides',
 		route: '/clubs/richmond-run-club',
+		shows: '[data-testid="club-invite-card"]',
 		trigger: 'details.help-link-menu > summary',
 		panel: 'details.help-link-menu > ul'
 	}
 ];
 
-for (const { name, route, trigger, panel } of HANGING) {
+for (const { name, route, shows, trigger, panel } of HANGING) {
 	test(`${name} stays on the page, beside the side menu`, async ({ page }) => {
 		for (const { width, height, px } of [
 			{ width: 320, height: 640, px: 16 },
@@ -407,7 +429,7 @@ for (const { name, route, trigger, panel } of HANGING) {
 			{ width: 640, height: 360, px: 24 }
 		]) {
 			await page.setViewportSize({ width, height });
-			await openAtTextSize(page, route, px);
+			await openAtTextSize(page, route, px, shows);
 			for (const dir of ['ltr', 'rtl']) {
 				const at = `${width} px, ${px / 0.16} %, ${dir}`;
 				await page.evaluate((d) => (document.documentElement.dir = d), dir);
@@ -439,7 +461,7 @@ for (const { width, px } of [
 		test.use({ viewport: { width, height: 844 } });
 
 		test('its last row of buttons is whole', async ({ page }) => {
-			await openAtTextSize(page, '/sessions', px);
+			await openAtTextSize(page, '/sessions', px, STATIC_ROUTES['/sessions']);
 			await page.locator('#main-content').getByRole('button', { name: /new session/i }).first().click();
 			const dialog = page.getByRole('dialog');
 			const remove = dialog.getByRole('button', { name: 'Remove movement' });

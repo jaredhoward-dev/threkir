@@ -79,6 +79,9 @@ apps/watch_wear/
             │   ├── SessionStore.kt          # EncryptedSharedPreferences cache of the auth session (tokens encrypted at rest)
             │   ├── SingleFlight.kt          # coalesces concurrent token refreshes (rotating refresh token)
             │   ├── OneAtATime.kt            # one job at a time, cancellable: the deleted-run check
+            │   ├── RunOwnership.kt          # whose a run is when another account signs in
+            │   ├── EndableWork.kt           # work a sign-out ends without cancelling its callers: the drain
+            │   ├── OkHttpAwait.kt           # a request that is cancelled with its coroutine
             │   ├── PostRunDeletedRun.kt     # pure: the summary a run deleted elsewhere leaves behind
             │   ├── RaceSessionClient.kt     # race-mode REST client: armed/running poll, chosen course, pings, `event_results` upsert
             │   ├── RaceFinish.kt            # finish detector, Kotlin half of the `race_finish` parity pair (30 m zone, 90 % gate, closest approach) + `ServerClockOffset`
@@ -182,7 +185,19 @@ compares the path and the `DataMap` key set against the phone's writer, in both
 directions.
 `RunViewModel.refreshIfExpired` exchanges the refresh token for a new
 access token automatically, and `drainQueue` retries once on HTTP 401 by
-refreshing then re-pushing.
+refreshing then re-pushing. Renewals are shared through one `SingleFlight` per
+session: `SupabaseClient` replaces it when the account leaves or changes, so the
+next account never joins a renewal made for the last one, and a late answer for
+a session that has ended is dropped. When the phone pushes the same account other
+tokens while a renewal is out, the pair the server issued later is kept
+(`issuedLater`, by the access token's `iat`).
+
+**Requests end with their coroutine** ([decisions § 3759](../../docs/architecture/decisions.md)).
+`SupabaseClient` and `RaceSessionClient` go through `Call.await`
+(`OkHttpAwait.kt`): cancelling the coroutine cancels the OkHttp call and returns
+at once. So every `catch` of
+`Throwable` around a client call must rethrow `CancellationException` first; a
+cancelled upload is not a failed one.
 
 **Fallback — direct sign-in on the watch.** For standalone Wear OS
 users (LTE watch, no paired Android phone), the pre-run screen has a
@@ -210,15 +225,54 @@ the user-initiated `signOut` and the phone-side `SessionEvent.Cleared`
 signal): in-memory Supabase credentials, the **encrypted** session
 (`SessionStore`, now `EncryptedSharedPreferences` — the access + refresh
 tokens are bearer credentials, never plaintext on disk), the route cache
-(`LocalRouteStore`), the upload queue **and its on-disk track files**
-(`LocalRunStore.clear()`), and the map-tile cache (`TileSource.clear()`).
-Clearing the run queue on sign-out is **fail-closed against cross-user
-upload** — `drainQueue` uploads under whatever session is current at
-drain time, so a run left queued across a sign-out would post user A's
-GPS trace into user B's account. The trade-off is that an offline,
-not-yet-synced run is dropped on sign-out; in practice the queue drains
-on every run-stop and every offline→online edge, so it's normally empty
-before a deliberate sign-out.
+(`LocalRouteStore`), the leaving account's queued runs **and their on-disk
+track files** (`LocalRunStore.clear`), and the map-tile cache
+(`TileSource.clear()`). An offline, not-yet-synced run is therefore dropped on
+sign-out; in practice the queue drains on every run-stop and every
+offline→online edge, so it's normally empty before a deliberate sign-out.
+
+It also ends the running drain (`endDrains`; every drain runs inside
+`EndableWork`), so the next account's sign-in does not wait for a request on a
+dead network. The run that drain was uploading is the one exception to the wipe:
+it stays queued with its track. Each `QueuedRun` carries `ownerUserId`, the
+account it was recorded under, and `runsUploadableBy` is what a drain uploads and
+the Sync chip counts, so a kept run waits for its own account and is neither
+uploaded nor shown under another. A run with no owner (started signed out, or
+queued by an older build) goes to whoever is signed in.
+
+**An account can change with no sign-out.** The phone replaces one data item, so
+the watch may see only the new session. The owner is therefore set when the
+recording starts and carried in `Metrics` and `Checkpoint`; Stop and Recover
+save the run for that account (`runOwner`), not the one signed in by then. Before
+a new account is adopted, `claimForReplacedAccount` names the old one on every
+queued run, checkpoint and live recording that names none. Do not read
+`supabase.authedUserId` to decide whose run something is.
+
+Nothing one account does may erase, show or overwrite what another is owed. A
+crashed run is offered only to its own account (`crashedRunFate`); under another
+it is queued for its owner with no prompt, and if that fails or the next account
+starts a run first, `CheckpointStore.save` parks it beside the new checkpoint. A
+sign-out drops only the leaving account's checkpoint, race results, cached race
+and undone finish (`clearFor`). On a switch the old account's routes, map tiles, last run and
+settings are wiped as at sign-out (`forNextAccount`), and a run keeps the race of
+the account it started under.
+
+**An answer can outlive its account.** Any read that ends up in `UiState`, a
+field or a store for one account takes `accountEpoch.mark()` before it asks and
+drops the answer when `isLate`, or uses `accountEpoch.answer { }`. A late
+settings read would otherwise give the next account the last one's public
+default.
+
+**What the phone sends names its account.** `/todays_workout` (`user_id` inside
+the JSON), `/saved_routes` and `/park_courses` (a `user_id` key) each stay in the
+Data Layer after a sign-out or a switch, so the watch reads them through
+`ownedBy(ownerUserId, sessionUserId)`: another account's push is neither shown
+nor started, and one with no account is nobody's. `applySession` reads all three
+again, since a push can land before the session it belongs to. The tile and the
+complication apply the same rule with the account in `SessionStore`, and a run
+finished after its account left does not become the face's last run. Anything new
+the phone sends, or the watch keeps about a person, needs the same owner
+(decisions § 3759).
 
 **At-rest / cloud backup.** The manifest sets `android:allowBackup="false"`,
 so none of the on-device data (the queued-run track files, the DataStore
@@ -532,18 +586,14 @@ is not a denial — `POST_NOTIFICATIONS` is only requested from API 33
   (`apps/mobile_android/lib/ble_heart_rate.dart`). Persona samsung #33
   flipped the optical-HR default on; the BLE-on-wrist half stays out of
   scope until there's demand.
-- **Per-user binding of the upload queue (vs. clear-on-sign-out).**
-  `tearDownSession` currently *wipes* the upload queue on sign-out
-  (fail-closed, so user A's queued runs can't upload under user B — see
-  `LocalRunStore.clear` and the "Sign-out lifecycle" note above). The
-  cost is that a run recorded offline and not yet synced is dropped on a
-  deliberate sign-out. The more data-preserving design — stamp each
-  `QueuedRun` with the owning `user_id` at save time, have `drainQueue`
-  upload only runs matching the current session, and *keep* (not clear)
-  the queue across sign-out — is deferred. It needs a `userId` field on
-  `QueuedRun` (forward/back-compat via a kotlinx-serialization default)
-  plus a drain-time filter. Until then, clear-on-sign-out is the
-  intended, documented behaviour, not an oversight.
+- **Keeping the whole upload queue across a sign-out.** `tearDownSession`
+  drops the leaving account's queued runs, all but one whose upload it cut
+  off (see "Sign-out lifecycle" above), so a run recorded offline and not
+  yet synced is lost on a deliberate sign-out. Runs now carry their owner
+  and a drain filters by it, so keeping them all is a change to
+  `runsKeptAtSignOut` alone. It is deferred because it leaves the previous
+  account's GPS tracks on the watch until that account signs in again.
+  Until then, the wipe is the intended behaviour, not an oversight.
 - **End-to-end soak test on a real device.** All of the above ships in
   this session as compiles-cleanly code; verifying it actually
   records 60+ minutes without dropping samples requires putting it on a
@@ -852,7 +902,7 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   `/saved_routes` on the Wearable Data Layer whenever the phone's
   `LocalRouteStore` changes. `RunViewModel.observeRoutesBridge()`
   overwrites the watch's DataStore cache + live picker on every
-  push — run-start works without watch connectivity as long as the
+  push for the signed-in account — run-start works without watch connectivity as long as the
   phone has wifi/LTE. The phone fits the push to 80,000 bytes
   (`fitRoutesForWatch`): a line is thinned to at most 512 points, fewer
   when the list is long, both ends kept, so the lines here may be coarser

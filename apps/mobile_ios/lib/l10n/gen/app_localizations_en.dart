@@ -688,6 +688,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs keep maps that are shorter than the ones in the file, because other people can see the runs. To get the whole maps, make the runs visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.',
+      one:
+          '$count run keeps a map that is shorter than the one in the file, because other people can see the run. To get the whole map, make the run visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4244,6 +4257,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runDetailRouteNameLabel => 'Route name';
+
+  @override
+  String get runDetailMapFileMissing => 'The map file for this run is missing';
 
   @override
   String get runDetailNoGpsTrack => 'No GPS track for this run';
@@ -23011,6 +23027,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get workoutEditClearsSteps =>
       'Saving this clears the workout\'s steps, because they no longer match.';
+
+  @override
+  String get workoutEditCutsSteps =>
+      'Saving this gives the workout fewer repeats or a shorter fast part, to fit the new distance. Raising the distance again won\'t bring back what was cut.';
 
   @override
   String gymPercentOfMax(String percent) {

@@ -21,6 +21,7 @@ class _Server extends ApiClient {
   /// Every run the account holds, and whether it has a map.
   final Map<String, bool> hasMap = {};
   final Map<String, Run> given = {};
+  final Map<String, List<Waypoint>?> firstTracks = {};
   bool uploadsFail = false;
   bool tooLarge = false;
 
@@ -68,6 +69,9 @@ class _Server extends ApiClient {
   final Map<String, Map<String, dynamic>> figures = {};
   bool consent = true;
 
+  /// Others can see the run, so a short map stays.
+  bool keptShort = false;
+
   @override
   Future<Map<String, DoubtfulMap>> fetchDoubtfulMaps(String prefix) async =>
       doubtful;
@@ -77,6 +81,7 @@ class _Server extends ApiClient {
     required String runId,
     required Run from,
     Duration? elapsed,
+    List<Waypoint>? firstTrack,
   }) async {
     if (uploadsFail) throw const SocketException('offline');
     if (tooLarge) {
@@ -94,7 +99,9 @@ class _Server extends ApiClient {
     if (!ApiClient.mapFitsRun(row, from, elapsed)) {
       return TrackAttach.unfit;
     }
+    if (keptShort && firstTrack != null) return TrackAttach.shared;
     given[runId] = from;
+    firstTracks[runId] = firstTrack;
     hasMap[from.externalId!] = true;
     return shown ? TrackAttach.storedAndShown : TrackAttach.stored;
   }
@@ -162,7 +169,7 @@ class _Server extends ApiClient {
         for (final id in ids)
           Run(
             id: id,
-            startedAt: DateTime.utc(2024, 3, 1),
+            startedAt: given[id]!.startedAt,
             duration: const Duration(minutes: 30),
             distanceMetres: 5000,
             track: const [],
@@ -183,6 +190,9 @@ FullStravaRow _row(int n,
       file: file,
       metres: metres,
     );
+
+DoubtfulMap _doubt(String id, {required bool missing}) =>
+    (id: id, missing: missing, noHeartRate: !missing, mayBeShort: false);
 
 /// The file of [_row].
 Uint8List _fit(int n) => gpsFit(at: DateTime.utc(2024, 3, n, 6, 30));
@@ -500,7 +510,7 @@ void main() {
       '(decisions § 3657)', () async {
     server.hasMap.addAll({'strava:1': true, 'strava:2': true});
     server.doubtful['strava:1'] =
-        (id: _Server.idOf('strava:1'), missing: true);
+        _doubt(_Server.idOf('strava:1'), missing: true);
     final service = await import([
       _row(1, file: 'activities/1.fit'),
       _row(2, file: 'activities/2.fit'),
@@ -526,7 +536,7 @@ void main() {
         ..consent = consent
         ..uploadsFail = offline
         ..hasMap['strava:1'] = true
-        ..doubtful['strava:1'] = (id: id, missing: false);
+        ..doubtful['strava:1'] = _doubt(id, missing: false);
       final service = await import([
         _row(1, file: 'activities/1.fit', avgHr: avgHr),
       ], {
@@ -570,7 +580,7 @@ void main() {
     server
       ..hasMap['strava:1'] = true
       ..figures['strava:1'] = {'distance_m': 4000}
-      ..doubtful['strava:1'] = (id: id, missing: true);
+      ..doubtful['strava:1'] = _doubt(id, missing: true);
     // Downloaded before the crop, then after it with the file as recorded.
     for (final (row, file) in [
       (_row(1, file: 'activities/1.fit'), _fit(1)),
@@ -593,12 +603,84 @@ void main() {
     expect(server.given.keys, [id]);
   });
 
+  test('a run from an archive whose file\'s tracks are joined is offered the '
+      'whole, and the copy here takes it (decisions § 3764)', () async {
+    String trk(int from, {String name = 'Morning'}) =>
+        '<trk><name>$name</name><trkseg>${[
+          for (var i = from; i < from + 3; i++)
+            '<trkpt lat="${47.37 + i * 0.0005}" lon="8.54">'
+                '<time>2024-03-01T06:${30 + i}:00Z</time></trkpt>',
+        ].join()}</trkseg></trk>';
+    final id = _Server.idOf('strava:1');
+    final row = _row(1, file: 'activities/1.gpx');
+    final joined = '<gpx>${trk(0)}${trk(3)}</gpx>';
+    DoubtfulMap asked({bool mayBeShort = true}) =>
+        (id: id, missing: false, noHeartRate: false, mayBeShort: mayBeShort);
+    server.hasMap['strava:1'] = true;
+    for (final (gpx, doubt) in [
+      ('<gpx>${trk(0)}</gpx>', asked()),
+      ('<gpx>${trk(0)}${trk(3, name: 'Evening')}</gpx>', asked()),
+      (joined, asked(mayBeShort: false)),
+    ]) {
+      server.doubtful['strava:1'] = doubt;
+      await import([row], {'activities/1.gpx': utf8.encode(gpx)});
+      expect(server.given, isEmpty);
+    }
+
+    server.doubtful['strava:1'] = asked();
+    final first = [
+      for (var i = 0; i < 3; i++)
+        Waypoint(
+            lat: 47.37 + i * 0.0005,
+            lng: 8.54,
+            timestamp: DateTime.utc(2024, 3, 1, 6, 30 + i)),
+    ];
+    server.uploadsFail = true;
+    await store.saveFromRemote(held(track: first));
+    final offline = await import([row], {'activities/1.gpx': utf8.encode(joined)});
+    expect(offline.missingMaps.isEmpty, isTrue);
+    expect((await store.runById(id))!.track, hasLength(3));
+
+    server
+      ..uploadsFail = false
+      ..keptShort = true;
+    final shared = await import([row], {'activities/1.gpx': utf8.encode(joined)});
+    expect(shared.sharedMaps.items.map((f) => f.name), ['Run 1']);
+    expect(shared.unfitMaps.isEmpty, isTrue);
+    expect(shared.progress.filledMaps, 0);
+    expect((await store.runById(id))!.track, hasLength(3));
+    StravaImportService.debugUseStateFile(
+        store, File('${dir.path}/strava_import.json'));
+    final reopened = StravaImportService.of(store);
+    await reopened.resume();
+    expect(reopened.sharedMaps.total, 1);
+    await reopened.dismiss();
+    expect(reopened.sharedMaps.isEmpty, isTrue);
+
+    server.keptShort = false;
+    for (final (local, kept, gz) in [(first, 6, true), (whole, 3, false)]) {
+      server.given.clear();
+      await store.delete(id);
+      await store.saveFromRemote(held(track: local));
+      final bytes = utf8.encode(joined);
+      final name = gz ? 'activities/1.gpx.gz' : 'activities/1.gpx';
+      final service = await import(
+          [_row(1, file: name)], {name: gz ? gzip.encode(bytes) : bytes});
+      expect(server.given[id]!.track, hasLength(6));
+      expect(server.firstTracks[id], hasLength(3));
+      expect(service.progress.filledMaps, 1);
+      final here = (await store.runById(id))!;
+      expect(here.track, hasLength(kept));
+      expect(here.metadata!['title'], 'My own title');
+    }
+  });
+
   test('a lost map is never put back from the copy on this phone', () async {
     final id = _Server.idOf('strava:1');
     await store.saveFromRemote(held(track: whole));
     server
       ..hasMap['strava:1'] = true
-      ..doubtful['strava:1'] = (id: id, missing: true);
+      ..doubtful['strava:1'] = _doubt(id, missing: true);
     await import([_row(1, file: 'activities/1.fit')],
         {'activities/1.fit': _fit(1)});
     expect(server.given[id]!.track, hasLength(5));

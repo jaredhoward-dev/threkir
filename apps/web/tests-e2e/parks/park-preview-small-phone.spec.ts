@@ -159,8 +159,8 @@ test.describe('park course preview on a small phone at large text', () => {
 				page,
 			}) => {
 				await page.setViewportSize(screen);
-				await openAtTextSize(page, PARK_PATH, (16 * scale) / 100);
 				const cards = page.getByTestId('park-course-card');
+				await openAtTextSize(page, PARK_PATH, (16 * scale) / 100, cards);
 				await expect(cards).toHaveCount(1, { timeout: 15_000 });
 				await expect(page.getByTestId('park-overview-map')).toBeVisible();
 
@@ -260,9 +260,8 @@ test.describe('park course preview on a small phone at large text', () => {
 
 		test(`${what}: with a course picked, Tab never lands on something the card covers`, async ({ page }) => {
 			await page.setViewportSize({ width, height });
-			await openAtTextSize(page, `${PARK_PATH}?course=10k`, px);
 			const preview = page.getByTestId('park-course-preview');
-			await expect(preview).toBeVisible({ timeout: 15_000 });
+			await openAtTextSize(page, `${PARK_PATH}?course=10k`, px, preview);
 
 			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			const railStops = new Set<string>();
@@ -387,9 +386,8 @@ test.describe('park course preview on a small phone at large text', () => {
 				// The page glides to the map; a machine set to reduce motion would jump.
 				await page.emulateMedia({ reducedMotion: 'no-preference' });
 				await page.setViewportSize(screen);
-				await openAtTextSize(page, `${PARK_PATH}?course=10k`, px);
 				const preview = page.getByTestId('park-course-preview');
-				await expect(preview).toBeVisible({ timeout: 15_000 });
+				await openAtTextSize(page, `${PARK_PATH}?course=10k`, px, preview);
 				await expect(page.getByTestId('park-overview-map')).toBeVisible();
 				// Moved, so Whole course joins the stack: its tallest. On the smallest
 				// phone turned at large text, the lines the map credit takes in the

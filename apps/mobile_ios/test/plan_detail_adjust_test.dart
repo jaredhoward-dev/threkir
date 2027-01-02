@@ -87,6 +87,14 @@ class _FakeTraining extends TrainingService {
   }
 
   @override
+  Future<void> answerMissedWorkouts({
+    required String planId,
+    required List<String> workoutIds,
+    Map<String, double> distances = const {},
+  }) =>
+      applyReplan(planId: planId, distances: distances);
+
+  @override
   Future<void> applyRaceTaper({
     required String planId,
     required Map<String, Map<String, Object?>> patches,

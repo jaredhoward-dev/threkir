@@ -97,6 +97,13 @@ void main() {
         c['expect'],
         reason: c['name'] as String,
       );
+      expect(
+        targetEditCutsExtra(c['structure'],
+            from: side(c['from'] as Map<String, dynamic>),
+            to: side(c['to'] as Map<String, dynamic>)),
+        c['cuts'] ?? false,
+        reason: c['name'] as String,
+      );
     }
     expect(['tempo', 'walk_run', 'race', 'easy', 'rest'].map(kindTakesSteps),
         [true, true, true, false, false]);
@@ -168,6 +175,83 @@ void main() {
       }
     }
     expect(shortened, greaterThan(20));
+  });
+
+  test('resizedEasyRun gives every shared case its answer', () {
+    final cases = _cases('easy_runs');
+    expect(cases.length, greaterThanOrEqualTo(35));
+    for (final c in cases) {
+      final got = resizedEasyRun(
+        c['structure'],
+        fullM: (c['full_m'] as num?)?.toDouble(),
+        newM: (c['new_m'] as num).toDouble(),
+        paceSecPerKm: c['pace_sec_per_km'] as int?,
+      );
+      expect(got?.toJson(), c['expect'], reason: c['name'] as String);
+      final again = resizedEasyRun(
+        c['expect'],
+        fullM: (c['new_m'] as num).toDouble(),
+        newM: (c['new_m'] as num).toDouble(),
+        paceSecPerKm: c['pace_sec_per_km'] as int?,
+      );
+      expect(again?.toJson(), c['expect'],
+          reason: '${c['name']}: a second resize changes nothing');
+    }
+  });
+
+  test(
+      'a resized run adds up to its new distance and is never a harder share than a fifth or its own',
+      () {
+    num metres(Map<String, dynamic>? part, [String key = 'distance_m']) =>
+        (part?[key] as num?) ?? 0;
+    num extra(WorkoutStructure s) =>
+        metres(s.repeats, 'count') *
+            (metres(s.repeats) + metres(s.repeats, 'recovery_distance_m')) +
+        metres(s.steady);
+    double total(WorkoutStructure s) =>
+        ((metres(s.warmup) + extra(s) + metres(s.cooldown)) * 100).round() /
+        100;
+    var kept = 0;
+    for (final warmup in [3000, 6300.5, 16093.44]) {
+      for (final count in [0, 2, 6, 10]) {
+        for (final finish in [0, 1609.34, 5000]) {
+          for (final cooldown in [0, 500, 4000]) {
+            final run = WorkoutStructure(
+              warmup: {'distance_m': warmup, 'pace': 'easy'},
+              repeats: count == 0
+                  ? null
+                  : {
+                      'count': count,
+                      'distance_m': 100,
+                      'recovery_distance_m': 100,
+                      'recovery_pace': 'jog',
+                    },
+              steady: finish == 0
+                  ? null
+                  : {'distance_m': finish, 'pace_sec_per_km': 290},
+              cooldown: cooldown == 0
+                  ? null
+                  : {'distance_m': cooldown, 'pace': 'easy'},
+            );
+            final was = total(run);
+            for (var scale = 30; scale <= 130; scale += 5) {
+              final to = (was * scale).round() / 100;
+              final got = resizedEasyRun(run.toJson(),
+                  fullM: was, newM: to, paceSecPerKm: 330);
+              if (got == null) continue;
+              kept++;
+              expect(workoutStructureError(got.toJson()), isNull);
+              expect(total(got), to);
+              expect(extra(got), lessThanOrEqualTo(extra(run)));
+              final share = extra(run) / was;
+              expect(extra(got) / to,
+                  lessThanOrEqualTo((share > 0.2 ? share : 0.2) + 1e-9));
+            }
+          }
+        }
+      }
+    }
+    expect(kept, greaterThan(1000));
   });
 
   group('expandPlanWorkoutSteps', () {

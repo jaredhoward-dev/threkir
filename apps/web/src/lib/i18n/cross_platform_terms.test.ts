@@ -219,6 +219,16 @@ const SKIPPED_WORKOUT_NOT: { locale: Locale; words: RegExp; use: string }[] = [
 	{ locale: 'pt-BR', words: /\bpul(ar|ad[oa]s?|ou)\b|\bpulo do treino/i, use: 'ignorar' },
 ];
 
+// A planned workout whose day passed. A missed gym set, cutoff or checkpoint
+// takes another word and is left out.
+const MISSED_WORKOUT =
+	/^(coachingAthlete\.?(statusMissed|missedCount)|coaching\.?roster\.?missStreak|metric\.?missStreak\.?label|missedPrompt\.?title|planRecap\.?missed|planDetail\.?(ariaMissedSuffix|missedLong\w+|replanMakeUp|adjustReplanDesc)|planAdjust\.?(coachW|w)hyMissed\w+)$/i;
+const WORKOUT_STATUS =
+	/^(coachingAthlete\.?(status(Done|Missed|Skipped)|(done|missed)Count)|metric\.?missStreak\.?label|missedPrompt\.?title|planDetail\.?(completed|skippedLabel|aria(Completed|Missed|Skipped)Suffix)|workoutDetail\.skipped|workout(Completed|Skipped)|phoneSurfaceWidget(Done|Skipped)|plan(Change|Recap)\.?(skipped|missed))$/i;
+const SEGMENT_EFFORT = /^(segment|runSegEfforts|routeDetail\.?deleteImpact\.?efforts$)/i;
+// "pace" as a German word. A `{pace}` slot is not one.
+const PACE_IN_GERMAN = /(?<!\{)(?<!\p{L})paces?(?!\p{L})|trainingspaces|tempi(?!\p{L})/iu;
+
 // Words a language guide (.claude/agents/i18n/languages/) settled against, in
 // the keys they were settled for.
 const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: string }[] = [
@@ -252,7 +262,26 @@ const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: strin
 	...SKIPPED_WORKOUT_NOT.map((r) => ({ ...r, keys: SKIPPED_WORKOUT })),
 	// A missed workout is not a skipped one: the coach's page showed both words
 	// swapped between web and the phone.
-	{ locale: 'es', keys: /^coachingAthlete\.?(statusMissed|missedCount)$/i, words: /omitid/i, use: 'perdido' },
+	{ locale: 'es', keys: MISSED_WORKOUT, words: /omitid|saltast|no realizad/i, use: 'perdido' },
+	{ locale: 'pt-BR', keys: MISSED_WORKOUT, words: /não realizad|falh/i, use: 'perdido' },
+	{ locale: 'pt-PT', keys: MISSED_WORKOUT, words: /perd(id|eu)|não realizad/i, use: 'falhado' },
+	// A workout's status agrees with « séance ».
+	{ locale: 'fr', keys: WORKOUT_STATUS, words: /(?<!\p{L})(terminé|manqué|ignoré|fait)s?(?!\p{L})/iu, use: 'terminée, manquée, ignorée, faite' },
+	{ locale: 'de', keys: SEGMENT_EFFORT, words: /leistung/i, use: 'Versuch' },
+	{ locale: 'es', keys: SEGMENT_EFFORT, words: /esfuerzo/i, use: 'intento' },
+	{ locale: 'fr', keys: SEGMENT_EFFORT, words: /effort/i, use: 'tentative' },
+	{ locale: 'pt-BR', keys: SEGMENT_EFFORT, words: /esforço/i, use: 'tentativa' },
+	{ locale: 'pt-PT', keys: SEGMENT_EFFORT, words: /esforço/i, use: 'tentativa' },
+	// The consent lines move only with their consent version, and the import
+	// sample is a file whose column names the parser reads.
+	{
+		locale: 'de',
+		keys: /^(?!(coachPage\.c|coachC)onsentBulletPlanEdit$|planEditor\.importPlaceholder$)/,
+		words: PACE_IN_GERMAN,
+		use: 'Tempo',
+	},
+	{ locale: 'ja', keys: /^(?!cookieConsent\.|oauthConsent\.)/, words: /ログイン|ログアウト/, use: 'サインイン' },
+	{ locale: 'ja', keys: /^(?!compare\.footerPrefix$|prefs\.?emailLifecycleDrip$)/i, words: /応援|[クカ]ドス|kudos/i, use: '称賛' },
 	{ locale: 'es', keys: /./, words: /ocurrencias?/i, use: 'fecha' },
 	{ locale: 'de', keys: /./, words: /zielpace/i, use: 'Zieltempo' },
 	{ locale: 'de', keys: /^(run|route|club)Photos/, words: /beschriftung|fototitel/i, use: 'Bildunterschrift' },
@@ -326,4 +355,60 @@ test('es: the help guides and emails call one date of a series a fecha, as the e
 	for (const file of files) {
 		assert.doesNotMatch(readFileSync(file, 'utf8'), /ocurrencias?|sesi(ón|ones) canceladas?/i, file);
 	}
+});
+
+// Words settled for a whole language, in every help guide, and where the
+// watches say them too.
+const GUIDES_SETTLED_AGAINST: { locale: Locale; words: RegExp; use: string }[] = [
+	{ locale: 'de', words: PACE_IN_GERMAN, use: 'Tempo' },
+	{ locale: 'ja', words: /ログイン|ログアウト|応援|[クカ]ドス/, use: 'サインイン, 称賛' },
+];
+
+for (const { locale, words, use } of GUIDES_SETTLED_AGAINST) {
+	test(`${locale}: the help guides say ${use}`, async () => {
+		const dir = resolve(HERE, '../help/translations', locale);
+		const names = readdirSync(dir);
+		assert.ok(names.length > 10);
+		for (const name of names) {
+			const { translation } = await import(`../help/translations/${locale}/${name}`);
+			const { id: _id, sources: _sources, ...text } = translation;
+			assert.doesNotMatch(JSON.stringify(text), words, `${locale}/${name}`);
+		}
+	});
+}
+
+test('the segment times guide calls a segment effort what the app calls it', async () => {
+	for (const { locale, keys, words } of SETTLED_AGAINST.filter((r) => r.keys === SEGMENT_EFFORT)) {
+		assert.ok(keys.test('segmentDetail.noEfforts'));
+		const { translation } = await import(`../help/translations/${locale}/how-segment-times-are-measured.ts`);
+		assert.doesNotMatch(JSON.stringify(translation), words, locale);
+	}
+});
+
+test('de: both watches say Tempo for pace', () => {
+	const wear = readFileSync(
+		resolve(HERE, '../../../../watch_wear/android/app/src/main/res/values-de/strings.xml'),
+		'utf8',
+	);
+	const values = [...wear.matchAll(/<(?:string|item)[^>]*>([^<]*)</g)].map((m) => m[1]);
+	assert.ok(values.length > 100);
+	for (const name of ['Localizable', 'InfoPlist']) {
+		const { strings } = JSON.parse(
+			readFileSync(resolve(HERE, `../../../../watch_ios/WatchApp/${name}.xcstrings`), 'utf8'),
+		);
+		for (const entry of Object.values(strings) as { localizations?: Record<string, unknown> }[]) {
+			values.push(JSON.stringify(entry.localizations?.de ?? ''));
+		}
+	}
+	assert.deepEqual(
+		values.filter((v) => PACE_IN_GERMAN.test(v)),
+		[],
+	);
+});
+
+test('the emails keep the German and Japanese words too', () => {
+	const emails = readFileSync(resolve(HERE, '../../../../job_worker/internal/email_i18n.go'), 'utf8');
+	assert.match(emails, /Distanz, Tempo/);
+	assert.match(emails, /称賛/);
+	assert.doesNotMatch(emails, /\bPaces?\b|ログイン|応援|（kudos）/);
 });

@@ -694,6 +694,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras conservan mapas más cortos que los del archivo, porque otras personas pueden ver las carreras. Para tener los mapas completos, haz que solo tú puedas ver las carreras y elige de nuevo el archivo. Si tienes un entrenador vinculado a tu cuenta, también puede ver tus carreras.',
+      one:
+          '$count carrera conserva un mapa más corto que el del archivo, porque otras personas pueden ver la carrera. Para tener el mapa completo, haz que solo tú puedas ver la carrera y elige de nuevo el archivo. Si tienes un entrenador vinculado a tu cuenta, también puede ver tus carreras.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4296,6 +4309,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runDetailRouteNameLabel => 'Nombre de la ruta';
 
   @override
+  String get runDetailMapFileMissing =>
+      'Falta el archivo del mapa de esta carrera';
+
+  @override
   String get runDetailNoGpsTrack => 'Sin traza GPS para esta carrera';
 
   @override
@@ -5715,8 +5732,8 @@ class AppLocalizationsEs extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Se eliminarán $count esfuerzos de otros corredores en sus segmentos.',
-      one: 'Se eliminará $count esfuerzo de otros corredores en sus segmentos.',
+          'Se eliminarán $count intentos de otros corredores en sus segmentos.',
+      one: 'Se eliminará $count intento de otros corredores en sus segmentos.',
     );
     return '$_temp0';
   }
@@ -23253,6 +23270,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Al guardar se borran los pasos del entrenamiento, porque ya no coinciden.';
 
   @override
+  String get workoutEditCutsSteps =>
+      'Al guardar se quitan repeticiones o se acorta la parte rápida del entrenamiento, para ajustarlo a la nueva distancia. Si vuelves a aumentar la distancia, lo que se quitó no se recupera.';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '$percent % de tu máximo';
   }
@@ -23325,7 +23346,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planDetailAriaSkippedSuffix => ', omitido';
 
   @override
-  String get planDetailAriaMissedSuffix => ', no realizado';
+  String get planDetailAriaMissedSuffix => ', perdido';
 
   @override
   String get planDetailAriaTodaySuffix => ', hoy';
@@ -24302,7 +24323,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String missedPromptTitle(String kind, String day) {
-    return 'Te saltaste: $kind el $day';
+    return 'Perdido: $kind el $day';
   }
 
   @override

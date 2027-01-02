@@ -4979,6 +4979,7 @@ export type Database = {
           completed_run_id: string | null
           id: string
           kind: Database["public"]["Enums"]["workout_kind"]
+          lengthened_from_m: number | null
           manually_completed: boolean
           missed_ack_at: string | null
           notes: string | null
@@ -5008,6 +5009,7 @@ export type Database = {
           completed_run_id?: string | null
           id?: string
           kind: Database["public"]["Enums"]["workout_kind"]
+          lengthened_from_m?: number | null
           manually_completed?: boolean
           missed_ack_at?: string | null
           notes?: string | null
@@ -5037,6 +5039,7 @@ export type Database = {
           completed_run_id?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["workout_kind"]
+          lengthened_from_m?: number | null
           manually_completed?: boolean
           missed_ack_at?: string | null
           notes?: string | null
@@ -12819,6 +12822,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      strava_map_completion: { Args: { p_run_id: string }; Returns: string }
       strava_tracks_owed: {
         Args: { p_limit?: number; p_user_id: string }
         Returns: {

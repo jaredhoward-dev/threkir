@@ -1,12 +1,16 @@
 package com.runapp.watchwear.recording
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.runapp.watchwear.claimedFor
+import com.runapp.watchwear.owedToAnother
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -26,7 +30,7 @@ data class Checkpoint(
     // a user who upgrades the watch app mid-recording (background
     // install, or install just after a crash but before recovery) can
     // still recover the run. Without defaults `runCatching { ... }
-    // .getOrNull()` in `CheckpointStore.current` would silently drop
+    // .getOrNull()` in `CheckpointStore.all` would silently drop
     // the snapshot and the runner would lose the in-flight run.
     val bpmSum: Long = 0L,
     val bpmCount: Long = 0L,
@@ -79,6 +83,10 @@ data class Checkpoint(
     // recovered run keeps its link to the plan workout and reads `partial`.
     // Null on a free run or an older checkpoint.
     val workoutReview: com.runapp.watchwear.workout.WorkoutReview? = null,
+    // The account signed in when the recording started, so a recovered run
+    // uploads to it and no other. Null on a run started signed out or an older
+    // checkpoint: see `runOwner`.
+    val ownerUserId: String? = null,
 )
 
 @Serializable
@@ -93,6 +101,7 @@ internal fun checkpointActiveDurationS(cp: Checkpoint): Int =
 
 private val Context.checkpointDataStore by preferencesDataStore(name = "watch_wear_checkpoint")
 private val KEY_CHECKPOINT: Preferences.Key<String> = stringPreferencesKey("checkpoint_v2")
+private val KEY_PARKED: Preferences.Key<String> = stringPreferencesKey("checkpoints_parked_v1")
 
 /// Periodic snapshot metadata of an in-progress run. The track itself
 /// lives in a streaming file written by `TrackWriter`; the checkpoint
@@ -100,35 +109,84 @@ private val KEY_CHECKPOINT: Preferences.Key<String> = stringPreferencesKey("chec
 /// recovered. DataStore writes stay tiny (< 1KB) regardless of run
 /// length — a 10-hour run checkpoints with the same payload size as a
 /// 10-minute one.
-class CheckpointStore(private val context: Context) {
-    private val json = Json { ignoreUnknownKeys = true }
+///
+/// A crashed run another account owes is never overwritten: the next account's
+/// first save parks it, and it waits beside the live checkpoint until the
+/// watch has queued it for its owner (decisions § 3759).
+class CheckpointStore internal constructor(private val dataStore: DataStore<Preferences>) {
 
-    suspend fun current(): Checkpoint? {
-        val raw = context.checkpointDataStore.data.first()[KEY_CHECKPOINT] ?: return null
-        return runCatching { json.decodeFromString(Checkpoint.serializer(), raw) }.getOrNull()
+    constructor(context: Context) : this(context.checkpointDataStore)
+
+    /// Every checkpoint held, the latest first.
+    suspend fun all(): List<Checkpoint> = read(dataStore.data.first()).all
+
+    suspend fun save(checkpoint: Checkpoint) = edit { it.afterSave(checkpoint) }
+
+    /// Name the account another one is replacing on a checkpoint that names none.
+    suspend fun claimFor(leavingUserId: String) =
+        edit { it.copy(current = it.current?.claimedFor(leavingUserId)) }
+
+    /// Drops [runId]'s checkpoint only, in one edit. The finished-run cleanup
+    /// runs after the queue write, by which time the next run may have written
+    /// its own checkpoint, and that one is its only crash protection.
+    suspend fun clearIfFor(runId: String) = edit { slots ->
+        CheckpointSlots(
+            current = slots.current?.takeUnless { checkpointClearableFor(it, runId) },
+            parked = slots.parked.filterNot { it.runId == runId },
+        )
     }
 
-    suspend fun save(checkpoint: Checkpoint) {
-        context.checkpointDataStore.edit { prefs ->
-            prefs[KEY_CHECKPOINT] = json.encodeToString(Checkpoint.serializer(), checkpoint)
+    /// Drops what a sign-out of [leavingUserId] may, and returns it: another
+    /// account's crashed run is not this one's to erase.
+    suspend fun clearFor(leavingUserId: String?): List<Checkpoint> {
+        var dropped = emptyList<Checkpoint>()
+        edit { slots ->
+            dropped = slots.all.filterNot { it.owedToAnother(leavingUserId) }
+            CheckpointSlots(
+                current = slots.current?.takeIf { it.owedToAnother(leavingUserId) },
+                parked = slots.parked.filter { it.owedToAnother(leavingUserId) },
+            )
         }
+        return dropped
     }
 
-    suspend fun clear() {
-        context.checkpointDataStore.edit { prefs -> prefs.remove(KEY_CHECKPOINT) }
-    }
-
-    /// Clears the checkpoint only if it is [runId]'s, in one edit. The
-    /// finished-run cleanup runs after the queue write, by which time the
-    /// next run may have written its own checkpoint, and that one is its
-    /// only crash protection.
-    suspend fun clearIfFor(runId: String) {
-        context.checkpointDataStore.edit { prefs ->
-            val stored = prefs[KEY_CHECKPOINT]?.let { raw ->
-                runCatching { json.decodeFromString(Checkpoint.serializer(), raw) }.getOrNull()
+    private suspend fun edit(change: (CheckpointSlots) -> CheckpointSlots) {
+        dataStore.edit { prefs ->
+            val next = change(read(prefs))
+            if (next.current == null) {
+                prefs.remove(KEY_CHECKPOINT)
+            } else {
+                prefs[KEY_CHECKPOINT] = checkpointJson.encodeToString(Checkpoint.serializer(), next.current)
             }
-            if (checkpointClearableFor(stored, runId)) prefs.remove(KEY_CHECKPOINT)
+            if (next.parked.isEmpty()) {
+                prefs.remove(KEY_PARKED)
+            } else {
+                prefs[KEY_PARKED] = checkpointJson.encodeToString(parkedSerializer, next.parked)
+            }
         }
+    }
+
+    private fun read(prefs: Preferences) = CheckpointSlots(
+        current = prefs[KEY_CHECKPOINT]?.let {
+            runCatching { checkpointJson.decodeFromString(Checkpoint.serializer(), it) }.getOrNull()
+        },
+        parked = prefs[KEY_PARKED]?.let {
+            runCatching { checkpointJson.decodeFromString(parkedSerializer, it) }.getOrNull()
+        }.orEmpty(),
+    )
+}
+
+private val checkpointJson = Json { ignoreUnknownKeys = true }
+private val parkedSerializer = ListSerializer(Checkpoint.serializer())
+
+/// The checkpoint of the latest recording, and the crashed runs of other
+/// accounts it would have overwritten.
+internal data class CheckpointSlots(val current: Checkpoint?, val parked: List<Checkpoint> = emptyList()) {
+    val all: List<Checkpoint> get() = listOfNotNull(current) + parked
+
+    fun afterSave(next: Checkpoint): CheckpointSlots {
+        val before = current?.takeIf { it.runId != next.runId && it.owedToAnother(next.ownerUserId) }
+        return CheckpointSlots(next, parked.filterNot { it.runId == next.runId } + listOfNotNull(before))
     }
 }
 

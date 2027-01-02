@@ -17,6 +17,7 @@
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { clubRoleLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { CREATE_CLUB_GUIDE_ID, clubSetupHref } from '#lib/social/club_setup.ts';
@@ -285,7 +286,7 @@
 			icon="cloud_off"
 			tone="danger"
 			title={m('socialClubs.loadErrorTitle')}
-			text={m('socialClubs.loadErrorText')}
+			text={m(loadFailedKey(loadError, 'socialClubs.loadErrorText'))}
 			role="alert"
 			data-testid="clubs-load-error"
 		>
@@ -535,5 +536,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
+	}
+	@media (max-width: 17rem) {
+		.card-header {
+			flex-wrap: wrap;
+		}
+		.card-title {
+			flex-basis: calc(100% - 3.5rem);
+		}
+		.card-title h3 {
+			white-space: normal;
+		}
 	}
 </style>

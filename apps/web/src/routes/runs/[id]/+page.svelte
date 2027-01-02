@@ -1631,7 +1631,7 @@
 	}
 
 	let showRecomputeDistance = $derived(
-		!recomputeRequested && canRecomputeDistance(run, auth.user?.id),
+		!recomputeRequested && !run?.map_lost && canRecomputeDistance(run, auth.user?.id),
 	);
 	let originalDistanceM = $derived(recordedDistanceM(run?.metadata));
 	let roadMatchedDistanceM = $derived(mapMatchedDistanceM(run?.metadata));
@@ -2456,6 +2456,8 @@
 				<span class="material-symbols">map</span>
 				{#if run.line_unavailable}
 					<p class="map-empty-title">{m('routeDetail.lineLoadFailed')}</p>
+				{:else if run.map_lost}
+					<p class="map-empty-title">{m('runDetail.mapFileMissing')}</p>
 				{:else}
 					<p class="map-empty-title">{m('runDetail.noGpsTrack')}</p>
 					<p class="map-empty-sub">
@@ -2968,7 +2970,7 @@
 				routeId={run.route_id}
 				refresh={effortsRefresh + parkCourseRefresh}
 				linked={courseLinked}
-				hasTrack={run.track_url != null}
+				hasTrack={run.track_url != null && !run.map_lost}
 				dueFromMs={Math.max(
 					courseRunEndedAtMs(run.started_at, run.duration_s, run.track?.at(-1)?.ts) ?? 0,
 					Date.parse(run.created_at ?? '') || 0,
@@ -3367,7 +3369,9 @@
 				{/if}
 			{:else}
 				<p class="hr-empty">
-					{#if avgBpm != null}
+					{#if run.line_unavailable}
+						{m('routeDetail.lineLoadFailed')}
+					{:else if avgBpm != null}
 						{m('runDetail.hrAvgOnly', { bpm: avgBpm })}
 					{:else if hrCoveragePct === 0}
 						{m('runDetail.hrCoverageNone')}

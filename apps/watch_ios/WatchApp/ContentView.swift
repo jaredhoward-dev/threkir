@@ -81,19 +81,27 @@ struct ContentView: View {
                 Text("Location is off for this app, so this run would record time only. Turn it on in Settings to record route, distance and pace.")
             }
         }
+        // A waiting or continued run that turns up under the countdown, or
+        // under the no-GPS question, takes the start back.
+        .onChange(of: workoutManager.state) { _, state in
+            guard state != .idle else { return }
+            countingDown = false
+            confirmingNoGps = false
+        }
         .onChange(of: connectivity.defaultActivityType) { _, preferred in
             if let preferred { workoutManager.applyDefaultActivityType(preferred) }
         }
         .task {
             workoutManager.liveRaceRelay = connectivity.liveRaceRelay()
-            // Before anything is awaited: a run whose workout session outlived
-            // the app goes straight back to recording, and the recovery prompt
-            // below is then not raised over it.
+            // Before anything is awaited, while Start cannot have been tapped:
+            // a run whose workout session outlived the app goes straight back
+            // to recording, and the recovery prompt is then not raised over it.
+            // One whose session is handed over later is adopted from the prompt.
             SurvivingWorkout.handoff.register { survivor in
                 workoutManager.adoptSurvivingWorkout(survivor)
             }
-            await workoutManager.healthKit.requestAuthorization()
             workoutManager.checkForPendingRecovery()
+            await workoutManager.healthKit.requestAuthorization()
         }
     }
 
@@ -143,7 +151,7 @@ struct ContentView: View {
             // promotes it back off the bag. Only written when the wrist
             // actually reported a finisher time for THIS run — an unrelated
             // run must not inherit the link.
-            if let eventId = connectivity.raceEventId(forRunId: run.id) {
+            if let eventId = connectivity.raceEventId(forRunId: run.id) ?? run.raceEventId {
                 metadata["event_id"] = eventId
             }
             if let bpm = run.averageBPM { metadata["avg_bpm"] = bpm }
@@ -209,6 +217,7 @@ struct ContentView: View {
             // Run again rather than silently dropping the run.
             if connectivity.transferRun(fileURL: fileURL, metadata: metadata) {
                 thisRunSynced = true
+                workoutManager.clearRecovery(ofRun: run.id)
                 if payloadMissing {
                     syncError = String(localized: "GPS track unavailable — synced without it")
                 }
@@ -236,14 +245,18 @@ struct ContentView: View {
                 try await syncRunDirectDebug(
                     run,
                     trackJSONURL: fileURL,
-                    raceEventId: connectivity.raceEventId(forRunId: run.id)
+                    raceEventId: connectivity.raceEventId(forRunId: run.id) ?? run.raceEventId
                 )
                 await MainActor.run {
+                    workoutManager.clearRecovery(ofRun: run.id)
+                    // The runner may be on another run by now.
+                    guard workoutManager.finishedRun?.id == run.id else { return }
                     thisRunSynced = true
                     connectivity.transferState = .completed
                 }
             } catch {
                 await MainActor.run {
+                    guard workoutManager.finishedRun?.id == run.id else { return }
                     syncError = error.localizedDescription
                 }
             }
@@ -260,12 +273,13 @@ struct ContentView: View {
         }
     }
 
+    /// The checkpoint stays until the saved run is handed to the phone or
+    /// discarded, as a stopped run's does.
     private func recoverRun() {
         guard let run = workoutManager.recoverRun() else {
             discardRecovery()
             return
         }
-        workoutManager.clearRecovery()
         workoutManager.finishedRun = run
         workoutManager.distanceMetres = run.distanceMetres
         workoutManager.elapsedSeconds = TimeInterval(run.durationSeconds)

@@ -613,7 +613,7 @@ void main() {
     // passed locale tag — a German runner hears German cues, not English.
     test('pace utterance renders the German wording', () {
       expect(formatPaceUtterance(330, DistanceUnit.km, 'de'),
-          'Pace, 5 Minuten 30 Sekunden pro Kilometer');
+          'Tempo, 5 Minuten 30 Sekunden pro Kilometer');
     });
 
     test('spoken distance renders the German unit word', () {

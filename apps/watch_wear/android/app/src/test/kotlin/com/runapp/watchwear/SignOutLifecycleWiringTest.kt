@@ -21,9 +21,9 @@ class SignOutLifecycleWiringTest {
         File("src/main/kotlin/com/runapp/watchwear/$rel").readText()
 
     @Test
-    fun `LocalRunStore exposes a clear that wipes the queue and its track files`() {
+    fun `LocalRunStore exposes a clear that drops the queue and its track files`() {
         val src = read("LocalRunStore.kt")
-        assertTrue("LocalRunStore must expose clear()", src.contains("suspend fun clear()"))
+        assertTrue("LocalRunStore must expose clear()", src.contains("suspend fun clear("))
         // It must delete the on-disk track files, not just the queue key,
         // so the previous user's GPS traces don't linger in the cache dir.
         assertTrue(
@@ -34,6 +34,105 @@ class SignOutLifecycleWiringTest {
             "clear() must drop the queue key",
             src.contains("prefs.remove(KEY_QUEUE)"),
         )
+        assertTrue(
+            "what stays is decided by the rule LocalRunQueueReducerTest covers",
+            src.contains("runsKeptAtSignOut(queued, leavingUserId, cutOffRunId)"),
+        )
+    }
+
+    /// The next account's sign-in waits for the drain lock, and the run a
+    /// sign-out cuts off is owed to the account that left (decisions § 3759).
+    @Test
+    fun `a sign-out ends the running drain and keeps the run it cut off`() {
+        val src = read("RunViewModel.kt")
+        val body = tearDownBody(src)
+        val end = body.indexOf("val cutOffRunId = endDrains()")
+        assertTrue(
+            "the drain is ended once no new one can start under the old credentials",
+            end > body.indexOf("supabase.clearCredentials()"),
+        )
+        assertTrue("and before the queue is cleared", end in 0 until body.indexOf("store.clear("))
+        assertTrue(
+            "the leaving account is read under the lock a restore holds, before it is cleared",
+            Regex(
+                "val leavingUserId = sessionMutex\\.withLock \\{[^}]*" +
+                    "leavingAccount\\(sessionUserId, storedUserIdOrNull\\(\\)\\)\\s+supabase\\.clearCredentials\\(\\)",
+            ).containsMatchIn(body),
+        )
+        assertTrue(functionBody(src, "private fun endDrains(").contains("drains.end()"))
+        assertTrue(
+            "a drain waiting for the lock is ended with the one holding it",
+            functionBody(src, "private suspend fun drainQueue(").contains("drains.run { drainMutex.withLock {"),
+        )
+        assertTrue(
+            "the phone's sign-out is the next event on the collector the drain would hold",
+            Regex("""launchGuarded \{\s+drainQueue\(\)\s+checkLastRunDeletedElsewhere\(\)""").containsMatchIn(
+                src.substringAfter("is SessionEvent.Updated -> {").substringBefore("SessionEvent.Cleared"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a drain uploads only the runs its account may, and stops when the account changes`() {
+        val src = read("RunViewModel.kt")
+        val drain = functionBody(src, "private suspend fun drainQueueLocked(")
+        assertTrue(drain.contains("val snapshot = runsUploadableBy(uid, queued)"))
+        val push = functionBody(src, "private suspend fun pushRun(")
+        val check = push.indexOf("if (supabase.authedUserId != uid) throw CancellationException(")
+        assertTrue("the account is checked right before the save", check in 0 until push.indexOf("supabase.saveRun("))
+        assertTrue(
+            "nothing may suspend between the check and the save",
+            !push.substring(check, push.indexOf("supabase.saveRun(")).contains("withContext"),
+        )
+        assertEquals(
+            "the recovered run is saved with the account it was recorded under",
+            1,
+            Regex("queueCheckpoint\\(cp, runOwner\\(cp\\.ownerUserId, signedInAtTap\\)\\)").findAll(src).count(),
+        )
+        val finished = functionBody(src, "private suspend fun handleFinishedRun(")
+        assertTrue(finished.contains("val owner = runOwner(m.ownerUserId, sessionUserId)"))
+        assertTrue("and so is the finished one", finished.contains("ownerUserId = owner,"))
+    }
+
+    /// What an account change does to a run is `RunOwnershipTest`; this pins
+    /// that it happens before the next account can upload one.
+    @Test
+    fun `an account that replaces another claims for it before taking over`() {
+        val src = read("RunViewModel.kt")
+        val adopt = functionBody(src, "private suspend fun adoptSession(")
+        assertTrue(
+            adopt.indexOf("claimForReplacedAccount(s.userId)") in
+                adopt.indexOf("sessionMutex.withLock {") until adopt.indexOf("sessionStore.save("),
+        )
+        val claim = functionBody(src, "private suspend fun claimForReplacedAccount(")
+        for (holder in listOf("RecordingRepository", "checkpoints", "store")) {
+            assertTrue("$holder must be claimed", claim.contains("$holder.claimFor(leaving)"))
+        }
+        assertTrue(
+            "a crashed run is settled once the next account is in",
+            adopt.indexOf("checkRecovery()") > adopt.indexOf("applySession("),
+        )
+        assertTrue(
+            "a late settings answer must not give the next account a public default",
+            functionBody(src, "private fun applyUniversalPrefsAsync(")
+                .contains("accountEpoch.answer { supabase.fetchUniversalSettings() } ?: return"),
+        )
+        for (reader in listOf("fun refreshRoutes(", "private suspend fun refreshRace(")) {
+            assertTrue(reader, functionBody(src, reader).contains("accountEpoch.isLate(asked)"))
+        }
+        assertTrue(
+            "no drain runs between a direct sign-in and its adoption",
+            functionBody(src, "private suspend fun drainQueueLocked(")
+                .contains("val uid = sessionUserId?.takeIf { it == supabase.authedUserId } ?: return"),
+        )
+        assertTrue(
+            functionBody(src, "fun start(").contains("ownerUserId = sessionUserId,"),
+        )
+        val service = read("recording/RunRecordingService.kt")
+        assertTrue(
+            "the checkpoint names the recording's account as it is now, a claim included",
+            service.contains("ownerUserId = RecordingRepository.metrics.value.ownerUserId,"),
+        )
     }
 
     @Test
@@ -42,10 +141,10 @@ class SignOutLifecycleWiringTest {
         val body = tearDownBody(src)
         assertTrue("must clear the session store", body.contains("sessionStore.clear()"))
         assertTrue("must clear the route store", body.contains("routeStore.clear()"))
-        assertTrue("must clear the run queue", body.contains("store.clear()"))
+        assertTrue("must clear the run queue", body.contains("store.clear(leavingUserId, cutOffRunId)"))
         assertTrue(
             "must clear the pending race results, or the next account replays them",
-            body.contains("raceResults.clear()"),
+            body.contains("raceResults.clearFor(leavingUserId)"),
         )
         assertTrue(
             "must clear the tile cache",
@@ -68,12 +167,7 @@ class SignOutLifecycleWiringTest {
     fun `tearDownSession disarms the crash checkpoint and its track file`() {
         val src = read("RunViewModel.kt")
         val body = tearDownBody(src)
-        assertTrue("must clear the crash checkpoint", body.contains("checkpoints.clear()"))
-        // Reading it BEFORE the clear is the only way the path is still known.
-        assertTrue(
-            "must read the checkpoint before clearing it, or its track file cannot be found",
-            body.indexOf("checkpoints.current()") in 0 until body.indexOf("checkpoints.clear()"),
-        )
+        assertTrue("must clear the crash checkpoint", body.contains("val stranded = checkpoints.clearFor(leavingUserId)"))
         assertTrue(
             "must delete the checkpoint's own track file",
             Regex("""File\(\w+\.trackFilePath\)\.delete\(\)""").containsMatchIn(body),
@@ -93,7 +187,7 @@ class SignOutLifecycleWiringTest {
         val src = read("RunViewModel.kt")
         assertTrue(
             "expected sweepOrphanTracks to exempt the live checkpoint's track file",
-            Regex("""checkpoints\.current\(\)""").containsMatchIn(src),
+            Regex("""checkpoints\.all\(\)\.forEach \{ add\(it\.trackFilePath\) \}""").containsMatchIn(src),
         )
     }
 

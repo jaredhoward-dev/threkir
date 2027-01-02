@@ -200,3 +200,41 @@ func TestNewStravaClient_BlankCredentialsAreNoClient(t *testing.T) {
 		t.Errorf("got %+v, want the credentials without their padding", got)
 	}
 }
+
+// failingSaves refuses the first `left` saves of a refreshed pair.
+type failingSaves struct {
+	*fakeBackend
+	left, saves int
+}
+
+func (f *failingSaves) SetIntegrationTokensCAS(ctx context.Context, userID, provider, expected, access, refresh string, expiry time.Time) (bool, error) {
+	f.saves++
+	if f.left > 0 {
+		f.left--
+		return false, &HTTPError{StatusCode: 503}
+	}
+	return f.fakeBackend.SetIntegrationTokensCAS(ctx, userID, provider, expected, access, refresh, expiry)
+}
+
+// Strava has replaced the old refresh token by the time the new pair is saved,
+// so a save that failed once must be tried again with the pair in hand.
+func TestTokenRefresh_ANewPairWhoseSaveFailedIsSavedAgain(t *testing.T) {
+	for _, tc := range []struct {
+		failures, saves int
+		stored          string
+	}{{2, 3, "rt-new"}, {9, 4, "rt-old"}} {
+		be := &failingSaves{fakeBackend: newFakeBackend(), left: tc.failures}
+		be.expiring = []IntegrationRow{{UserID: "u1"}}
+		be.tokensByUser = map[string]TokenPair{"u1": {RefreshToken: "rt-old"}}
+		st := &fakeStrava{byToken: map[string]StravaTokenResponse{
+			"rt-old": {AccessToken: "at-new", RefreshToken: "rt-new", ExpiresAt: 1_900_000_000},
+		}}
+		w := newTokenRefreshWorker(be, st)
+		w.TokenSaveWait = time.Millisecond
+		_ = w.handleTokenRefresh(context.Background(), &Job{ID: 1, Kind: "token_refresh"})
+		if got := be.tokensByUser["u1"].RefreshToken; got != tc.stored || be.saves != tc.saves || len(st.calls) != 1 {
+			t.Errorf("%d failures: holds %q after %d saves and %d refreshes, want %q after %d and 1",
+				tc.failures, got, be.saves, len(st.calls), tc.stored, tc.saves)
+		}
+	}
+}

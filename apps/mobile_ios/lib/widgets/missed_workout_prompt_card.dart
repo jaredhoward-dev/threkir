@@ -71,6 +71,7 @@ class MissedWorkoutPromptCard extends StatefulWidget {
                     completed: isWorkoutCompleted(x),
                     skipped: isWorkoutSkipped(x.skippedAt),
                     answered: x.missedAckAt != null,
+                    lengthened: x.lengthenedFromM != null,
                   ),
               ],
             ),

@@ -9,6 +9,8 @@ import 'package:core_models/core_models.dart'
         MealTemplateRow,
         RecipeIngredientRow,
         RecipeRow,
+        Run,
+        RunSource,
         UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -29,6 +31,7 @@ import '../lib/disclosure_state.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_meal_template_store.dart';
 import '../lib/local_recipe_store.dart';
+import '../lib/local_run_store.dart';
 import '../lib/nutrition_totals.dart' show mealSlots;
 import '../lib/preferences.dart';
 import '../lib/screens/nutrition_meal_detail_screen.dart';
@@ -1200,6 +1203,71 @@ void _diaryDayTests() {
     expect(_picker(tester).goals[_iso(0)], 3285);
   }));
 
+  testWidgets('a workout that reaches the account, or leaves it, moves the '
+      'goal without a pull', _diary((tester, store) async {
+    final dir = Directory.systemTemp.createTempSync('nutrition_runs_');
+    final runs = LocalRunStore();
+    await tester.runAsync(() => runs.init(overrideDirectory: dir));
+    LocalRunStore.app = runs;
+    addTearDown(() {
+      LocalRunStore.app = null;
+      dir.deleteSync(recursive: true);
+    });
+    Run run(String id, {String? title}) => Run(
+          id: id,
+          startedAt: _noon(0),
+          duration: const Duration(minutes: 50),
+          distanceMetres: 10000,
+          track: const [],
+          source: RunSource.app,
+          metadata: {'title': ?title},
+        );
+    Future<void> quiet() async {
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    final api = _DiaryApi();
+    await _openToday(tester, api, store);
+    await _refreshPage(tester);
+    final profileReads = api.profileReads;
+    final foodReads = api.foodReads.length;
+    api.workoutReads.clear();
+
+    await tester.runAsync(() => runs.save(run('r1')));
+    await quiet();
+    expect(api.workoutReads, isEmpty, reason: 'the account has no such run');
+
+    // Sent, then pulled back with others, as one sync does.
+    api.runDaysAgo = 0;
+    await tester.runAsync(() async {
+      await runs.markSynced('r1');
+      await runs.saveManyFromRemote([run('r1', title: 'Lunch run')]);
+    });
+    await quiet();
+    await pumpUntil(tester, () => tester.any(find.text('3,285 kcal left')),
+        describe: 'the run to raise the goal');
+    expect(_picker(tester).goals[_iso(0)], 3285);
+    expect(api.workoutReads, [
+      [_iso(0)]
+    ]);
+
+    await tester.runAsync(
+        () => runs.saveFromRemote(run('r1', title: 'Renamed on web')));
+    await quiet();
+    expect(api.workoutReads, hasLength(1), reason: 'a name burns nothing');
+
+    api.runDaysAgo = 300;
+    await tester.runAsync(() => runs.delete('r1'));
+    await quiet();
+    await pumpUntil(tester, () => tester.any(find.text('2,560 kcal left')),
+        describe: 'the deleted run to leave the goal');
+    expect(api.workoutReads, hasLength(2));
+    expect(api.profileReads, profileReads);
+    expect(api.foodReads, hasLength(foodReads));
+  }));
+
   testWidgets("one account's goal and read days do not stand for the next's",
       _diary((tester, store) async {
     final handle = tester.ensureSemantics();
@@ -1931,7 +1999,10 @@ class _SlowFoodApi extends ApiClient {
 class _DiaryApi extends ApiClient {
   _DiaryApi({this.runDaysAgo = 300});
 
-  final int runDaysAgo;
+  int runDaysAgo;
+
+  /// Every span of workouts read.
+  final List<List<String>> workoutReads = [];
 
   /// Reads parked until completed: any that covers the day.
   final Map<String, Completer<void>> heldFood = {};
@@ -2159,6 +2230,7 @@ class _DiaryApi extends ApiClient {
     required DateTime to,
   }) async {
     final days = _days(from, to);
+    workoutReads.add(days);
     if (days.length == 1) {
       dayWorkoutReads.add(days.single);
       await heldDayWorkouts[days.single]?.future;

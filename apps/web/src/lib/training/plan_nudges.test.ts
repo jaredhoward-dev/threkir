@@ -19,9 +19,9 @@ function wo(
 	scheduledDate: string,
 	kind: string,
 	targetDistanceM: number | null,
-	{ completed = false, skipped = false, answered = false } = {},
+	{ completed = false, skipped = false, answered = false, lengthened = false } = {},
 ): NudgeInputWorkout {
-	return { id, scheduledDate, kind, targetDistanceM, completed, skipped, answered };
+	return { id, scheduledDate, kind, targetDistanceM, completed, skipped, answered, lengthened };
 }
 
 /// Plan starting Monday 2026-06-01: weeks 0-2 complete on 2026-06-24, week 3
@@ -41,13 +41,13 @@ function plan(volumes: [number, number, number], extra: Partial<NudgeInputWeek>[
 			weekIndex: 1,
 			phase: 'build',
 			targetVolumeM: volumes[1],
-			workouts: [wo('l1', '2026-06-14', 'long', 20_000, { completed: true }), wo('e1', '2026-06-09', 'easy', 8_000)],
+			workouts: [wo('l1', '2026-06-14', 'long', 20_000), wo('e1', '2026-06-09', 'easy', 8_000)],
 		},
 		{
 			weekIndex: 2,
 			phase: 'build',
 			targetVolumeM: volumes[2],
-			workouts: [wo('l2', '2026-06-21', 'long', 20_000, { completed: true }), wo('e2', '2026-06-16', 'easy', 8_000)],
+			workouts: [wo('l2', '2026-06-21', 'long', 20_000), wo('e2', '2026-06-16', 'easy', 8_000)],
 		},
 		{
 			weekIndex: 3,
@@ -196,6 +196,14 @@ test('planNudge: under plan in 2 of the last 3 weeks with a missed long run prop
 		weeks: 2,
 		ofWeeks: 3,
 	});
+});
+
+test('buildReplanWeeks: a long run already made longer once stays marked', () => {
+	const weeks = plan([40_000, 40_000, 28_000], [
+		{ workouts: [wo('l0', '2026-06-07', 'long', 26_000, { lengthened: true }), wo('e0', '2026-06-02', 'easy', 8_000)] },
+	]);
+	const built = buildReplanWeeks({ startDate: START, today: TODAY, weeks, runs: [] });
+	assert.deepEqual(built[0].workouts.map((x) => x.lengthened), [true, false]);
 });
 
 test('planNudge: a missed long run the runner already answered is not made up again', () => {

@@ -30,6 +30,8 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -43,7 +45,7 @@
 
 	let challenge = $state<ChallengeWithMeta | null>(null);
 	let notFound = $state(false);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let board = $state<ChallengeLeaderboardRow[]>([]);
 	let boardClubNames = $state<Record<string, string>>({});
 	let myClubs = $state<ClubWithMeta[] | null>(null);
@@ -97,7 +99,7 @@
 	// their own challenge was gone whenever the read failed.
 	async function load() {
 		notFound = false;
-		loadFailed = false;
+		loadFailed = null;
 		try {
 			const c = await fetchChallengeById(id);
 			if (!c) {
@@ -131,7 +133,7 @@
 			}
 		} catch (e) {
 			console.error('challenge load failed', e);
-			loadFailed = true;
+			loadFailed = loadFailedKey(e, 'challenges.detailLoadFailed');
 		}
 	}
 	$effect(() => {
@@ -206,7 +208,7 @@
 
 	{#if loadFailed}
 		<p class="muted load-error" role="alert" data-testid="challenge-load-error">
-			{m('challenges.detailLoadFailed')}
+			{m(loadFailed)}
 			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="challenge-load-error"] button', '#main-content h1'])}>
 				{m('challenges.retry')}
 			</button>

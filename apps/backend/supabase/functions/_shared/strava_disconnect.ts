@@ -17,7 +17,8 @@ export type StravaLinkSeen = {
 	tokenExpiry: string | null;
 };
 
-/// Null when the link could not be read, and then nothing can be ended. The
+/// Null when the link or its tokens could not be read, and then nothing can be
+/// ended: ending it would drop tokens the revoke at Strava still needs. The
 /// link is read before its tokens: a connect between the two leaves an
 /// [updatedAt] older than the tokens, which ends nothing. Needs a service-role
 /// client.
@@ -32,10 +33,14 @@ export async function readStravaLinkSeen(supabase: DbClient, userId: string): Pr
 		console.error('strava disconnect: link not read (code):', error.code ?? 'unknown');
 		return null;
 	}
-	const { data: tokenRows } = await supabase.rpc('get_integration_tokens', {
+	const { data: tokenRows, error: tokensError } = await supabase.rpc('get_integration_tokens', {
 		p_user_id: userId,
 		p_provider: 'strava',
 	});
+	if (tokensError) {
+		console.error('strava disconnect: tokens not read (code):', tokensError.code ?? 'unknown');
+		return null;
+	}
 	const tokens = tokenRows?.[0];
 	return {
 		updatedAt: link?.updated_at ?? null,

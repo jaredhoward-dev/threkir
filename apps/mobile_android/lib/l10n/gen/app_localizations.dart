@@ -773,6 +773,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is here without its map, because the track in the file did not match the run\'s time or distance.} other{{count} runs are here without their maps, because the track in the file did not match the run\'s time or distance.}}'**
   String importResultUnfitMaps(int count);
 
+  /// Runs from a Strava archive whose map here is only the first part of the one in the file, and that keep it because other people can see the run: the rest may be something the runner took off on Strava
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run keeps a map that is shorter than the one in the file, because other people can see the run. To get the whole map, make the run visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.} other{{count} runs keep maps that are shorter than the ones in the file, because other people can see the runs. To get the whole maps, make the runs visible only to you and choose the file again. If a coach is linked to your account, they can see your runs too.}}'**
+  String importResultSharedMaps(int count);
+
   /// Runs from a Strava archive that are here but whose map is larger than the account can hold; importing the same file again cannot help
   ///
   /// In en, this message translates to:
@@ -6506,6 +6512,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Route name'**
   String get runDetailRouteNameLabel;
+
+  /// Run detail line where the map would be, for a run that had a map whose file is gone from storage
+  ///
+  /// In en, this message translates to:
+  /// **'The map file for this run is missing'**
+  String get runDetailMapFileMissing;
 
   /// Run detail banner when Share, Export or Save as route finds that the run no longer has a GPS track that can be used
   ///
@@ -35510,6 +35522,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving this clears the workout\'s steps, because they no longer match.'**
   String get workoutEditClearsSteps;
+
+  /// Under the distance field of the workout edit form, when the new distance leaves an easy, long or recovery run with fewer repeats or a shorter faster part
+  ///
+  /// In en, this message translates to:
+  /// **'Saving this gives the workout fewer repeats or a shorter fast part, to fit the new distance. Raising the distance again won\'t bring back what was cut.'**
+  String get workoutEditCutsSteps;
 
   /// A planned set's load as a share of the runner's one-rep max, after the reps: 5 × 75% of your max
   ///

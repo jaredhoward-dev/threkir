@@ -355,10 +355,14 @@ async function invalidatePushTokens(
   let androidTokens: string[] = [];
   let iosCount = 0;
   try {
-    const { data } = await adminClient
+    const { data, error } = await adminClient
       .from('device_tokens')
       .select('token, platform')
       .eq('user_id', userId);
+    if (error) {
+      console.error('delete-account: device_tokens lookup failed (code):', error.code ?? 'unknown');
+      return 'failed';
+    }
     for (const row of (data ?? []) as { token: string; platform: string }[]) {
       if (row.platform === 'android') androidTokens.push(row.token);
       else if (row.platform === 'ios') iosCount++;
@@ -732,22 +736,6 @@ async function eraseAccount(user: { id: string; email?: string }): Promise<Respo
   // These leak personal data past the auth-row cascade, so failure
   // must abort + leave the auth row intact (the user can retry).
 
-  // vault.secrets — Strava access + refresh tokens stored via
-  // 20260603_001. The integrations FK is `on delete set null`,
-  // not cascade, so the cascade orphans the secrets.
-  const vault = await cleanupVaultSecrets(adminClient, user.id);
-  if (!vault.ok) {
-    console.error('delete-account: vault cleanup failed:', vault.reason);
-    await recordAudit(
-      adminClient,
-      user.id,
-      'vault_cleanup_failed',
-      vault.reason.slice(0, 200),
-      thirdPartyOutcomes,
-    );
-    return Response.json({ error: 'vault cleanup failed' }, { status: 500 });
-  }
-
   // reports.target_id (polymorphic, no FK). Stores the user's id
   // when target_kind = 'user'; orphans the UUID indefinitely if
   // we don't delete first.
@@ -872,6 +860,24 @@ async function eraseAccount(user: { id: string; email?: string }): Promise<Respo
       { error: 'storage drain failed' },
       { status: 500, headers: { 'content-type': 'application/json' } },
     );
+  }
+
+  // vault.secrets — Strava access + refresh tokens stored via
+  // 20260603_001. Last of the abortable steps: an abort after it would leave
+  // the retry no token to revoke, and the grant would outlive the account
+  // with `strava_deauth: 'skipped'` on record. The integrations FK is
+  // `on delete set null`, not cascade, so the cascade orphans the secrets.
+  const vault = await cleanupVaultSecrets(adminClient, user.id);
+  if (!vault.ok) {
+    console.error('delete-account: vault cleanup failed:', vault.reason);
+    await recordAudit(
+      adminClient,
+      user.id,
+      'vault_cleanup_failed',
+      vault.reason.slice(0, 200),
+      thirdPartyOutcomes,
+    );
+    return Response.json({ error: 'vault cleanup failed' }, { status: 500 });
   }
 
   // Row data cascades from auth.users via ON DELETE CASCADE on every

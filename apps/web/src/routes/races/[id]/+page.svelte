@@ -2,8 +2,9 @@
 	import { formatDistance, formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { readWithin } from '#lib/util/read_within.ts';
 	import { racePlanPreset } from '#lib/training/race_plan_preset.ts';
@@ -62,7 +63,7 @@
 
 	let race = $state<RaceListingDetail | null>(null);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let runs = $state<RaceListingRun[] | null>(null);
 	let runsFailed = $state(false);
 	let photos = $state<RaceListingPhoto[]>([]);
@@ -84,14 +85,14 @@
 	async function load() {
 		const id = data.id;
 		loading = true;
-		loadFailed = false;
+		loadFailed = null;
 		let next: RaceListingDetail | null = null;
-		let failed = false;
+		let failed: MessageKey | null = null;
 		try {
 			next = await fetchRaceListing(id);
 		} catch (e) {
 			console.error('fetchRaceListing failed', e);
-			failed = true;
+			failed = loadFailedKey(e, 'races.detailLoadFailed');
 		}
 		// Moving to another race (or a retry) while this read was in flight
 		// started a newer load; only the newest may write the page.
@@ -419,7 +420,7 @@
 		<p class="state">{m('races.loading')}</p>
 	{:else if loadFailed}
 		<div class="state load-error" role="alert" data-testid="race-detail-error">
-			<span>{m('races.detailLoadFailed')}</span>
+			<span>{m(loadFailed)}</span>
 			<button
 				type="button"
 				class="btn btn-outline"

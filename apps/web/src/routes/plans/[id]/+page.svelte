@@ -1007,6 +1007,7 @@
 					completed: isWorkoutCompleted(x),
 					skipped: isWorkoutSkipped(x),
 					answered: x.missed_ack_at != null,
+					lengthened: x.lengthened_from_m != null,
 				})),
 			})),
 		});
@@ -1125,10 +1126,11 @@
 	async function applyReplan(): Promise<void> {
 		if (!plan || !replanPreview || bulkBusy) return;
 		bulkBusy = true;
-		const answers = makeUpAnswers;
+		const fromPrompt = makeUpAnswers != null;
+		const answers = makeUpAnswers ?? (plan.status === 'active' ? replanPreview.flatMap((c) => c.makesUp ?? []) : []);
 		try {
 			const changes = replanPreview.map((c) => ({ id: c.workoutId, target_distance_m: c.toMetres }));
-			if (answers) await answerMissedWorkouts(plan.id, answers, changes);
+			if (answers.length > 0) await answerMissedWorkouts(plan.id, answers, changes);
 			else await applyWorkoutAdjustments(plan.id, changes);
 			showToast(m('planDetail.replanApplied', { n: replanPreview.length }));
 			replanPreview = null;
@@ -1137,7 +1139,7 @@
 			await load({ inPlace: true });
 		} catch (e) {
 			showToast(
-				answers
+				fromPrompt
 					? m('missedPrompt.saveFailed', { error: errorCopy(e, m, 'missedPrompt.saveFailed') })
 					: m('planDetail.bulkFailed', { error: errorCopy(e, m, 'planDetail.bulkFailed') }),
 				'error'

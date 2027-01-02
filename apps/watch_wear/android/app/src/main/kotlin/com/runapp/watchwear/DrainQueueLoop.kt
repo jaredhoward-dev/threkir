@@ -1,5 +1,7 @@
 package com.runapp.watchwear
 
+import kotlinx.coroutines.CancellationException
+
 /// Pure orchestration of the offline-runs drain loop. Extracted from
 /// `RunViewModel.drainQueue` so the loop semantics — per-classification
 /// `DrainAction` handling, the one-shot 401 refresh-then-retry, the
@@ -33,6 +35,9 @@ package com.runapp.watchwear
 /// because retrying them would just re-skip — the queue entry is
 /// stuck, and [rejectedIds] is what carries that fact out to a surface
 /// the runner can act on (decisions § 1347).
+///
+/// A cancellation is none of these: it says nothing about the run, so it is
+/// rethrown, reported nowhere, and the run stays queued (decisions § 3759).
 
 data class DrainQueueLoopResult(
     /// Run ids removed from the persistent queue this pass — the runs
@@ -195,6 +200,8 @@ internal suspend fun drainQueueLoop(
             onSuccessfulDrain.invoke(run.id)
             drained += run.id
             lastFault = null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             lastFault = syncFaultFor(e)
             record(run.id, lastFault, e)
@@ -216,6 +223,8 @@ internal suspend fun drainQueueLoop(
                             // the 401's own verdict standing.
                             SyncFault.SignInRequired
                         }
+                    } catch (inner: CancellationException) {
+                        throw inner
                     } catch (inner: Throwable) {
                         // The refresh's OWN error, not the 401 that provoked
                         // it. The 401 proves the server answered moments
@@ -239,6 +248,8 @@ internal suspend fun drainQueueLoop(
                         onSuccessfulDrain.invoke(run.id)
                         drained += run.id
                         lastFault = null
+                    } catch (inner: CancellationException) {
+                        throw inner
                     } catch (inner: Throwable) {
                         // The retry's OWN fault, not the 401 that provoked it:
                         // the refresh worked, so telling the runner to sign in

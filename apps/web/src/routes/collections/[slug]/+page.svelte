@@ -2,6 +2,8 @@
 	import { untrack } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -26,7 +28,7 @@
 	let collection = $state<ParkCollection | null>(null);
 	let units = $state<ChecklistUnit[]>([]);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let ticksFailed = $state(false);
 
 	const progress = $derived(collectionProgress(units));
@@ -37,7 +39,7 @@
 		const seq = ++loadSeq;
 		const slug = data.slug;
 		loading = true;
-		loadFailed = false;
+		loadFailed = null;
 		ticksFailed = false;
 		try {
 			await auth.ready();
@@ -64,7 +66,7 @@
 		} catch (e) {
 			if (seq !== loadSeq) return;
 			console.error('park collection read failed', e);
-			loadFailed = true;
+			loadFailed = loadFailedKey(e, 'collections.detailLoadFailed');
 		} finally {
 			if (seq === loadSeq) loading = false;
 		}
@@ -89,7 +91,7 @@
 		<p class="state-msg">{m('collections.loading')}</p>
 	{:else if loadFailed}
 		<h1 class="visually-hidden">{m('collections.title')}</h1>
-		<EmptyState icon="error" tone="danger" title={m('collections.detailLoadFailed')} role="alert" data-testid="collection-load-error">
+		<EmptyState icon="error" tone="danger" title={m('collections.detailLoadFailed')} text={loadFailed === 'collections.detailLoadFailed' ? undefined : m(loadFailed)} role="alert" data-testid="collection-load-error">
 			{#snippet actions()}
 				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="collection-load-error"] button', '[data-testid="collection-not-found"] .empty-state-title', '#main-content h1'])}>{m('parks.retry')}</button>
 			{/snippet}

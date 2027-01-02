@@ -114,6 +114,33 @@ void main() {
       expect((payload.single as Map)['id'], 'r-starred');
     });
 
+    test('names the account the routes belong to', () async {
+      store.currentUserIdProvider = () => 'uid';
+      await store.save(_makeRoute(id: 'r-1', isStarred: true));
+      WearRoutesBridge().attach(store);
+      await Future<void>.delayed(Duration.zero);
+      expect(channel.pushCalls.single['user_id'], 'uid');
+    });
+
+    test('the same list under another account is pushed again', () async {
+      String? viewer;
+      store.currentUserIdProvider = () => viewer;
+      WearRoutesBridge().attach(store);
+      await Future<void>.delayed(Duration.zero);
+      expect(channel.pushCalls.single.containsKey('user_id'), isFalse);
+
+      viewer = 'uid';
+      await store.save(_makeRoute(id: 'r-plain'));
+      await Future<void>.delayed(Duration.zero);
+      expect(channel.pushCalls, hasLength(2));
+      expect(channel.pushCalls.last['user_id'], 'uid');
+      expect(channel.pushCalls.last['routes_json'], '[]');
+
+      await store.save(_makeRoute(id: 'r-plain-2'));
+      await Future<void>.delayed(Duration.zero);
+      expect(channel.pushCalls, hasLength(2));
+    });
+
     test('pushes on every save() to the store', () async {
       WearRoutesBridge().attach(store);
       await Future<void>.delayed(Duration.zero);

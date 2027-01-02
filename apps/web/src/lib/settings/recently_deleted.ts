@@ -19,6 +19,19 @@ export function parseDeletedItemKind(value: string): DeletedItemKind | null {
 	}
 }
 
+/// Where a restore puts each kind back. Exhaustive, so a new kind has to say,
+/// and a list that starts to show one of these tables is outdated by its
+/// restore without a change here (`LISTS_BY_TABLE`, `core/list_freshness.ts`).
+export const TABLE_BY_KIND = {
+	food: 'food_log',
+	gym_workout: 'gym_workouts',
+	gym_routine: 'gym_routines',
+	session_plan: 'session_plans',
+	run: 'runs',
+	saved_meal: 'meal_templates',
+	recipe: 'recipes',
+} as const satisfies Record<DeletedItemKind, string>;
+
 /// A row as `list_deleted_items` returns it. The generated type leaves out
 /// that an item can have no name.
 export interface DeletedItemRow {

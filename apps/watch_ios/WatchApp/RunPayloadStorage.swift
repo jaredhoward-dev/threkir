@@ -112,15 +112,18 @@ enum RunPayloadStorage {
     /// Which JSON exports may be deleted: not still queued for delivery, and
     /// old enough that no plausible in-flight transfer still needs them. An
     /// export is the file `WCSession` reads from during the transfer, so
-    /// deleting one early aborts a sync that was about to succeed.
+    /// deleting one early aborts a sync that was about to succeed. Compared by
+    /// name: one directory holds them all, and the same file can be listed
+    /// under `/private/var` and queued under `/var`.
     static func exportsToSweep(
         candidates: [(url: URL, modified: Date)],
         pending: Set<URL>,
         now: Date,
         minAge: TimeInterval = staleExportMinAge
     ) -> [URL] {
-        candidates
-            .filter { !pending.contains($0.url) }
+        let pendingNames = Set(pending.map(\.lastPathComponent))
+        return candidates
+            .filter { !pendingNames.contains($0.url.lastPathComponent) }
             .filter { now.timeIntervalSince($0.modified) >= minAge }
             .map(\.url)
     }

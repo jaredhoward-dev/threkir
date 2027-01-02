@@ -202,8 +202,13 @@ test('Watch clients carry no hardcoded SUPABASE_ANON_KEY default', () => {
 	const watchSwift = read('../watch_ios/WatchApp/SupabaseService.swift');
 	assert.match(
 		watchSwift,
-		/private\s+var\s+anonKey\s*=\s*""/,
-		'watchOS SupabaseService.swift must default `anonKey` to "" — see audit pass-2 commit 51046c2.',
+		/private\s+var\s+anonKey\s*=\s*SupabaseService\.seedEnvironment\(\)\.anonKey\b/,
+		'watchOS SupabaseService.swift must take `anonKey` from seedEnvironment() — see audit pass-2 commit 51046c2.',
+	);
+	assert.match(
+		watchSwift,
+		/env\["SUPABASE_ANON_KEY"\]\s*\?\?\s*""\s*\)/,
+		'seedEnvironment() must default the key to "" when the run scheme sets none.',
 	);
 	assert.doesNotMatch(
 		watchSwift,

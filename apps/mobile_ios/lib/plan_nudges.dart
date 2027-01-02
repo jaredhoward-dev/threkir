@@ -137,6 +137,10 @@ class NudgeInputWorkout {
   /// like a skip, so no re-plan stretches a long run for it a second time.
   final bool answered;
 
+  /// A missed long run already made this one longer
+  /// (`plan_workouts.lengthened_from_m`).
+  final bool lengthened;
+
   const NudgeInputWorkout({
     required this.id,
     required this.scheduledDate,
@@ -145,6 +149,7 @@ class NudgeInputWorkout {
     required this.completed,
     required this.skipped,
     required this.answered,
+    required this.lengthened,
   });
 }
 
@@ -214,6 +219,7 @@ List<ReplanWeek> buildReplanWeeks({
                 completed: x.completed,
                 skipped: x.skipped || x.answered,
                 isPast: x.scheduledDate.compareTo(today) < 0,
+                lengthened: x.lengthened,
               ))
           .toList(),
     );

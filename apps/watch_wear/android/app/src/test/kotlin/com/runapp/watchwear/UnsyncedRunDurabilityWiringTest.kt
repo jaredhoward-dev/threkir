@@ -119,7 +119,7 @@ class UnsyncedRunDurabilityWiringTest {
         }
         assertFalse(
             "clear() must read the queue it is dropping from inside the same edit",
-            body(src, "suspend fun clear()").contains("queue.first()"),
+            body(src, "suspend fun clear(").contains("queue.first()"),
         )
     }
 
@@ -203,8 +203,8 @@ class UnsyncedRunDurabilityWiringTest {
         assertTrue(
             "two concurrent refreshes race a rotating refresh token — the second " +
                 "spends one the first already consumed and the watch signs out",
-            Regex("""suspend fun refreshAccessToken\(\): RefreshedSession = refreshFlight\.run \{""")
-                .containsMatchIn(src),
+            Regex("""val flight = refreshFlight\s+return flight\.run \{ refreshAccessTokenOnce\(flight\) \}""")
+                .containsMatchIn(body(src, "suspend fun refreshAccessToken()")),
         )
     }
 }

@@ -294,7 +294,7 @@ The Watch target needs its own HealthKit entitlement (separate from the iOS one)
 
 ### Watch Connectivity
 
-The phone-watch transport is `WCSession.transferFile(_:metadata:)` (decisions.md § 40). The phone-side `WatchIngestBridge.swift` is **live**; it hands every run to the Dart `WatchIngestQueue` (`lib/watch_ingest.dart`), which writes it to disk before answering, so a phone restart at any point after the hand-off — before sign-in, offline, or mid-upload — doesn't lose the run (decisions.md § 1801). No additional setup at deploy time — entitlements travel with the App Group.
+The phone-watch transport is `WCSession.transferFile(_:metadata:)` (decisions.md § 40). The phone-side `WatchIngestBridge.swift` is **live**; it hands every run to the Dart `WatchIngestQueue` (`lib/watch_ingest.dart`), which writes it to disk before answering, and keeps a file of its own until that answer, so a phone restart at any point after the run arrives, whether before the app is up, before sign-in, offline or mid-upload, doesn't lose the run (decisions.md § 1801, § 3771). No additional setup at deploy time — entitlements travel with the App Group.
 
 ### Active-run complication
 

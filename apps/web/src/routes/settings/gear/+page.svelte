@@ -44,8 +44,9 @@
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 
@@ -61,7 +62,7 @@
 	// A failed first read is an error with Retry, never "No shoes yet"; a failed
 	// refresh keeps the rows and says so (decisions § 3436).
 	let gearLoaded = false;
-	let gearFailed = $state(false);
+	let gearFailed = $state<MessageKey | null>(null);
 	let gearReads = 0;
 	let gearDrawn = 0;
 
@@ -74,12 +75,12 @@
 			gearDrawn = read;
 			gear = rows;
 			gearLoaded = true;
-			gearFailed = false;
+			gearFailed = null;
 		} catch (e) {
 			console.error('settings/gear: gear read failed', e);
 			if (read < gearDrawn) return;
 			if (gearLoaded) showToast(t('settingsGear.stale'), 'error');
-			else gearFailed = true;
+			else gearFailed = loadFailedKey(e, 'settingsGear.loadFailed');
 		}
 	}
 	let activeTab = $state<GearKind>('shoe');
@@ -673,7 +674,7 @@
 		<p class="visually-hidden" role="status">{t('settingsGear.loadingGear')}</p>
 	{:else if gearFailed}
 		<div class="rotations-error" role="alert" data-testid="gear-load-error">
-			<p>{t('settingsGear.loadFailed')}</p>
+			<p>{t(gearFailed)}</p>
 			<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(reloadGear, ['[data-testid="gear-load-error"] button', '#main-content h1'])}>
 				{t('settingsGear.rotationsRetry')}
 			</button>

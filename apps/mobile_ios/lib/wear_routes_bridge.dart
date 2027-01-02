@@ -142,6 +142,10 @@ class WearRoutesBridge {
   /// before the detach.
   String? _lastPushedRoutesJson;
 
+  /// The account the last push named. The same list under another account is a
+  /// new push: the watch takes only the list of the account signed in on it.
+  String? _lastPushedOwner;
+
   /// Subscribe to the local route store and push the starred subset on
   /// every change. Idempotent — a second `attach` (e.g. after a hot
   /// restart) replaces the prior subscription rather than leaking it.
@@ -176,6 +180,7 @@ class WearRoutesBridge {
     // whether the watch's view is still in sync after the detach
     // (e.g., a process restart could've happened on either side).
     _lastPushedRoutesJson = null;
+    _lastPushedOwner = null;
     fault.value = null;
   }
 
@@ -214,6 +219,8 @@ class WearRoutesBridge {
       return;
     }
     final routesJson = fitted.json;
+    final viewerId = store.currentUserIdProvider?.call();
+    final owner = viewerId == null || viewerId.isEmpty ? null : viewerId;
 
     // Diff gate: skip when the payload is byte-equivalent to the
     // last one we shipped. `LocalRouteStore.save` notifies on
@@ -223,7 +230,9 @@ class WearRoutesBridge {
     // gate would discard the redundant DataItem anyway, but
     // skipping at source saves the DataLayer hop + a watch CPU
     // wake. See [_lastPushedRoutesJson] for the lifecycle.
-    if (routesJson == _lastPushedRoutesJson) return;
+    if (routesJson == _lastPushedRoutesJson && owner == _lastPushedOwner) {
+      return;
+    }
 
     try {
       await _channel.invokeMethod<void>('push', {
@@ -235,11 +244,13 @@ class WearRoutesBridge {
         // ignore stale pushes that arrive out of order — see
         // `RoutesBridge.events` on the watch side.
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
+        'user_id': ?owner,
       });
       // Only mark sent on success — a swallowed exception means the
       // channel never delivered the payload; the next save attempt
       // should fire again so the watch has a chance to catch up.
       _lastPushedRoutesJson = routesJson;
+      _lastPushedOwner = owner;
       fault.value = null;
     } on PlatformException catch (e) {
       // The phone is unaffected; the watch keeps the list it had. A phone

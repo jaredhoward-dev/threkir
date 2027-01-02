@@ -18,6 +18,9 @@ test.use({ storageState: USER_A.storageStatePath });
 
 const LINES = 24;
 
+/** The conversation once it has been read: its opening suggestions, or its messages. */
+const CONVERSATION = '.primer, .bubble';
+
 /** Px of the screen the conversation is drawn on, and where the composer sits. */
 function seen(page: Page) {
 	return page.evaluate(() => {
@@ -61,7 +64,7 @@ async function answerInLines(page: Page, mockRoute: MockRoute) {
 async function expectConversation(page: Page, width: number, height: number, px: number, share: number) {
 	const at = `${width} × ${height} at ${px} px text`;
 	await page.setViewportSize({ width, height });
-	await openAtTextSize(page, '/messages/coach', px);
+	await openAtTextSize(page, '/messages/coach', px, CONVERSATION);
 	const composer = page.locator('form.composer textarea');
 	await expect(composer).toBeVisible({ timeout: 15_000 });
 	expect(
@@ -174,7 +177,7 @@ test('a laptop window gives the conversation the guided cards\' height', async (
 			[1280, 720],
 		]) {
 			await page.setViewportSize({ width, height });
-			await openAtTextSize(page, '/messages/coach', 16);
+			await openAtTextSize(page, '/messages/coach', 16, CONVERSATION);
 			await ask(page);
 			const at = `${width} × ${height} in ${locale}`;
 			expect((await seen(page)).log, at).toBeGreaterThanOrEqual(height * 0.4);
@@ -207,7 +210,7 @@ test('a chat chosen on a phone closes a long list and shows the chat', async ({ 
 		});
 	});
 	await page.setViewportSize({ width: 390, height: 844 });
-	await openAtTextSize(page, '/messages/coach', 16);
+	await openAtTextSize(page, '/messages/coach', 16, CONVERSATION);
 	const toggle = page.locator('.sidebar-toggle');
 	await expect(toggle.locator('.sidebar-toggle-count')).toHaveText('31', { timeout: 15_000 });
 	await toggle.click();
@@ -229,7 +232,7 @@ test('in a larger window the log scrolls by itself and the page does not', async
 		[1366, 768],
 	]) {
 		await page.setViewportSize({ width, height });
-		await openAtTextSize(page, '/messages/coach', 16);
+		await openAtTextSize(page, '/messages/coach', 16, CONVERSATION);
 		await expect(page.locator('form.composer textarea')).toBeVisible({ timeout: 15_000 });
 		expect(
 			await page.evaluate(() => [

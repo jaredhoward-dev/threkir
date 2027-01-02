@@ -18,6 +18,7 @@
 	import {
 		formShowsSteps,
 		saveClearsSteps,
+		saveCutsSteps,
 		structureForm,
 		structureToSave,
 		type StepSizeField,
@@ -223,6 +224,7 @@
 		};
 	}
 	const clearsSteps = $derived(saveClearsSteps(stepsArgs()));
+	const cutsSteps = $derived(saveCutsSteps(stepsArgs()));
 
 	const kindOptions: WorkoutKind[] = [
 		'easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest',
@@ -717,6 +719,8 @@
 		<div class="live-region" role="status">
 			{#if clearsSteps}
 				<p class="hint" data-testid="workout-clears-steps">{t('workoutEditor.clearsSteps')}</p>
+			{:else if cutsSteps}
+				<p class="hint" data-testid="workout-cuts-steps">{t('workoutEditor.cutsSteps')}</p>
 			{/if}
 		</div>
 

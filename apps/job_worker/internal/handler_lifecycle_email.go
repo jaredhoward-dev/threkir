@@ -94,7 +94,9 @@ func (w *Worker) handleLifecycleEmail(ctx context.Context, job *Job) error {
 		return fmt.Errorf("send: %w", err)
 	}
 	if once {
-		if err := w.Backend.RecordLifecycleEmail(ctx, p.UserID, p.Template); err != nil {
+		if err := recordSent(ctx, func(ctx context.Context) error {
+			return w.Backend.RecordLifecycleEmail(ctx, p.UserID, p.Template)
+		}); err != nil {
 			return fmt.Errorf("record sent: %w", err)
 		}
 	}
@@ -150,7 +152,9 @@ func (w *Worker) handleAccountDeletionReceipt(ctx context.Context, p LifecycleEm
 	if err := w.Email.Send(ctx, email, msg); err != nil {
 		return fmt.Errorf("send: %w", err)
 	}
-	if err := w.Backend.RecordAccountDeletionReceipt(ctx, hash); err != nil {
+	if err := recordSent(ctx, func(ctx context.Context) error {
+		return w.Backend.RecordAccountDeletionReceipt(ctx, hash)
+	}); err != nil {
 		return fmt.Errorf("record receipt: %w", err)
 	}
 	w.Log.Info("lifecycle_email: sent", "template", p.Template)

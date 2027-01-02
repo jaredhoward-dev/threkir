@@ -281,3 +281,37 @@ Deno.test('a caller that names no waits still reads again, within a few seconds'
 		assert(waits.length === 2 && waits.reduce((a, b) => a + b) <= 3000, `waited ${waits}`);
 	});
 });
+
+/// A link whose save fails [failures] times before it lands.
+function savingAfter(failures: number) {
+	const saves: Record<string, unknown>[] = [];
+	const rpc = (_name: string, args: Record<string, unknown>) => {
+		saves.push(args);
+		return Promise.resolve(
+			saves.length <= failures ? { data: null, error: { code: '57014' } } : { data: true, error: null },
+		);
+	};
+	// deno-lint-ignore no-explicit-any
+	return { client: { rpc } as any, saves };
+}
+
+const PAIR = { access_token: 'fresh-access', refresh_token: 'fresh-refresh', expires_at: 1_900_000_000 };
+
+Deno.test('a new pair whose save failed is saved again, and only a stored one is a refresh', async () => {
+	for (const [failures, token, saves] of [[0, 'fresh-access', 1], [2, 'fresh-access', 3], [9, null, 3]] as const) {
+		await withStrava(SET, () => Response.json(PAIR), async (seen) => {
+			const link = savingAfter(failures);
+			let called = 0;
+			const note = () => {
+				called++;
+				return Promise.resolve();
+			};
+			const got = await refreshStravaToken(link.client, 'u', 'rt-stored', note, note, [], [0, 0]);
+			assertEquals([got, link.saves.length, called], [token, saves, 0]);
+			assertEquals(seen.urls.length, 1, 'Strava is asked once');
+			assert(link.saves.every((s) => s.p_expected_refresh_token === 'rt-stored' && s.p_refresh_token === 'fresh-refresh'));
+			assertEquals(seen.errors.length, token ? 0 : 1);
+			assert(!seen.errors.join().includes('fresh-'), 'no token is logged');
+		});
+	}
+});

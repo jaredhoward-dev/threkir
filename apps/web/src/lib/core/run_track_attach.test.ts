@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 
 import {
 	attachTrackWhereNone,
+	isSameTrack,
 	mapFitsRun,
+	mapMayBeCompleted,
 	mapMayBePutBack,
 	repairTrack,
 	RUNS_BUCKET_MAX_BYTES,
@@ -152,7 +154,7 @@ test('a map counts as gone only when nothing says it may still be there (decisio
 
 test('a lost map is put back, and nothing else is written over (decisions § 3657)', async () => {
 	const repair = async (
-		map: 'good' | 'gone' | 'corrupt' | Error,
+		map: 'good' | 'gone' | 'corrupt' | 'short' | Error,
 		over: { unchanged?: boolean; taken?: boolean; named?: boolean } = {},
 	) => {
 		const did: string[] = [];
@@ -174,6 +176,8 @@ test('a lost map is put back, and nothing else is written over (decisions § 365
 	};
 	assert.deepEqual(await repair('gone'), [true, 'added'], 'never told to replace a file');
 	assert.deepEqual(await repair('corrupt'), [true, 'replaced']);
+	assert.deepEqual(await repair('short'), [true, 'replaced']);
+	assert.deepEqual(await repair('short', { unchanged: false }), [false]);
 	assert.deepEqual(await repair('good'), [false]);
 	assert.deepEqual(await repair(new Error('Failed to fetch')), ['Failed to fetch']);
 	assert.deepEqual(await repair('corrupt', { unchanged: false }), [false], 'another client wrote one meanwhile');
@@ -245,4 +249,40 @@ test("another service's file is held to the run's own figures, and a run edited 
 	assert.equal(mapMayBePutBack(strava, track, file), true, 'Strava has figures of its own');
 	assert.equal(mapMayBePutBack(strava, [at(-60), at(1800)], file), false);
 	assert.equal(mapMayBePutBack(strava, track, { ...file, source: 'strava' }), false);
+});
+
+test('a map is the first track of a file only when every point is, at its place and time (decisions § 3764)', () => {
+	const at = (seconds: number, lat: number) => ({ lat, lng: 8.54, ts: new Date(Date.UTC(2019, 2, 10, 1, 15, seconds)).toISOString() });
+	const first = [at(0, 47.37), at(60, 47.371), at(120, 47.372)];
+	assert.equal(isSameTrack(structuredClone(first), first), true);
+	assert.equal(isSameTrack(first.map((p) => ({ ...p, ts: p.ts.replace('.000Z', '+00:00') })), first), true, 'another spelling of the time');
+	assert.equal(isSameTrack(first.map((p) => ({ ...p, lat: p.lat + 5e-8 })), first), true, 'rounded when it was written');
+	for (const [what, stored] of [
+		['cropped at its end', first.slice(0, 2)],
+		['cropped at its start', first.slice(1)],
+		['the whole file', [...first, at(180, 47.373)]],
+		['a point elsewhere', [first[0], at(60, 47.3711), first[2]]],
+		['a point at another time', [first[0], at(61, 47.371), first[2]]],
+		['a point without a time', [first[0], { lat: 47.371, lng: 8.54 }, first[2]]],
+		['nothing', []],
+	] as const) {
+		assert.equal(isSameTrack(stored, first), false, what);
+	}
+	assert.equal(isSameTrack([first[0]], [first[0]]), false, 'one point is no line');
+	assert.equal(isSameTrack([], []), false);
+});
+
+test('a readable map is completed only on a Strava run nothing but an archive brought', () => {
+	const run = { source: 'strava', started_at: '2019-03-10T01:15:00+00:00', duration_s: 1800, distances_m: [5000, null], linked: false };
+	const archive = { startedAt: '2019-03-10T01:15:00.000Z', durationS: 1800, distanceM: 5000, elapsedS: 1800, source: 'strava' } as const;
+	const at = (seconds: number) => ({ lat: 0, lng: 0, ts: new Date(Date.UTC(2019, 2, 10, 1, 15, seconds)).toISOString() });
+	const track = [at(0), at(1800)];
+	assert.equal(mapMayBeCompleted(run, track, archive), true);
+	assert.equal(mapMayBeCompleted({ ...run, linked: true }, track, archive), false, 'a crop may have got half-way');
+	assert.equal(mapMayBeCompleted({ ...run, stravaMap: true }, track, archive), false, 'a sync stored Strava\'s own track');
+	assert.equal(mapMayBePutBack({ ...run, stravaMap: true }, track, archive), false);
+	assert.equal(mapMayBeCompleted({ ...run, duration_s: 1740 }, track, archive), false);
+	assert.equal(mapMayBeCompleted(run, [at(0), at(1900)], archive), false, 'the archive states a crop');
+	assert.equal(mapMayBeCompleted({ ...run, source: 'garmin' }, track, archive), false);
+	assert.equal(mapMayBeCompleted(run, track, { ...archive, source: 'garmin' }), false);
 });

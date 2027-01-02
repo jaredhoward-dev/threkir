@@ -1,7 +1,7 @@
 -- Pins 20280217140000 (issue #1638, decisions § 3018).
 
 begin;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('1e000000-0000-0000-0000-0000000000a1', 'authenticated', 'authenticated', 'owed@strava.local', '', now(), now());
@@ -25,7 +25,9 @@ select is((select strava_id from strava_tracks_owed('1e000000-0000-0000-0000-000
 select ok(settle_strava_track('1e000000-0000-0000-0000-00000000f001',
   '1e000000-0000-0000-0000-0000000000a1/1e000000-0000-0000-0000-00000000f001.json.gz', '{"fastest_5k_s": 1400}'),
   'a stored track settles the run');
-select is((select metadata ? 'strava_track' from runs where id = '1e000000-0000-0000-0000-00000000f001'), false, 'the mark is gone');
+select is((select metadata ->> 'strava_track' from runs where id = '1e000000-0000-0000-0000-00000000f001'), 'stored',
+  'a run no server import brought says its track is Strava''s own (decisions § 3764)');
+select is((select count(*)::int from strava_tracks_owed('1e000000-0000-0000-0000-0000000000a1') where marked), 0, 'and is no longer owed one');
 select is((select fastest_5k_s from runs where id = '1e000000-0000-0000-0000-00000000f001'), 1400, 'the best inside it is stored');
 select is((select best_time_s from personal_records where user_id = '1e000000-0000-0000-0000-0000000000a1' and distance = '5k'), 1400,
   'and reaches the personal best');

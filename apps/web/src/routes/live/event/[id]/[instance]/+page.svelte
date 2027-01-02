@@ -1176,9 +1176,11 @@
 										{/if}
 									</span>
 								</span>
-								<span class="dist">{formatDistance(p.distance_m ?? 0)}</span>
-								<span class="pace">{fmtPace(paceSecPerKm(p))}</span>
-								<span class="elapsed">{formatDuration(sinceStart ? (p.since_start_line_s ?? 0) : (p.elapsed_s ?? 0))}</span>
+								<span class="stats">
+									<span class="dist">{formatDistance(p.distance_m ?? 0)}</span>
+									<span class="pace">{fmtPace(paceSecPerKm(p))}</span>
+									<span class="elapsed">{formatDuration(sinceStart ? (p.since_start_line_s ?? 0) : (p.elapsed_s ?? 0))}</span>
+								</span>
 							</li>
 	{/snippet}
 
@@ -1382,11 +1384,13 @@
 										{/if}
 										{#if chipNote(r)}<span class="freshness">{chipNote(r)}</span>{/if}
 									</span>
-									<span class="dist">{formatDistance(r.distance_m)}</span>
-									<span class="elapsed">{formatDuration(r.duration_s)}</span>
-									{#if !r.organiser_approved}
-										<span class="pending-tag">{m('liveEvent.pending')}</span>
-									{/if}
+									<span class="stats">
+										<span class="dist">{formatDistance(r.distance_m)}</span>
+										<span class="elapsed">{formatDuration(r.duration_s)}</span>
+										{#if !r.organiser_approved}
+											<span class="pending-tag">{m('liveEvent.pending')}</span>
+										{/if}
+									</span>
 								</li>
 							{/each}
 						</ol>
@@ -1423,7 +1427,7 @@
 									{initialsFor(keyOf(r))}
 								</span>
 								<span class="name">{nameFor(keyOf(r))}</span>
-								<span class="dnf">{statusLabel(r.finisher_status)}</span>
+								<span class="stats"><span class="dnf">{statusLabel(r.finisher_status)}</span></span>
 							</li>
 						{/each}
 					</ol>
@@ -1480,10 +1484,12 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-sm);
+		flex-wrap: wrap;
+		max-width: 100%;
 		padding: var(--space-xs) var(--space-md);
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
-		border-radius: 999px;
+		border-radius: 1.5rem;
 	}
 	.status-dot {
 		display: inline-block;
@@ -1755,6 +1761,10 @@
 	.approx-tag .material-symbols {
 		font-size: 0.85rem;
 	}
+	/* Cells of the row's own grid until the row stacks. */
+	.stats {
+		display: contents;
+	}
 	.dist,
 	.pace,
 	.elapsed {
@@ -1801,7 +1811,7 @@
 
 	@media (max-width: 48rem) {
 		.runner {
-			grid-template-columns: 1.8rem 1.8rem 1fr;
+			grid-template-columns: 1.8rem 1.8rem minmax(0, 1fr);
 			grid-template-areas:
 				'pos avatar name'
 				'. . stats';
@@ -1810,12 +1820,13 @@
 		.runner .pos { grid-area: pos; }
 		.runner .avatar { grid-area: avatar; }
 		.runner .name { grid-area: name; }
-		.runner .dist,
-		.runner .pace,
-		.runner .elapsed {
+		.runner .stats {
 			grid-area: stats;
-			display: inline;
-			margin-inline-end: var(--space-sm);
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0 var(--space-md);
+			min-width: 0;
 		}
 	}
 
@@ -1826,7 +1837,7 @@
 	 * stacked grid as the mobile rule. */
 	@container leaderboard (max-width: 380px) {
 		.runner {
-			grid-template-columns: 1.8rem 1.8rem 1fr;
+			grid-template-columns: 1.8rem 1.8rem minmax(0, 1fr);
 			grid-template-areas:
 				'pos avatar name'
 				'. . stats';
@@ -1835,12 +1846,22 @@
 		.runner .pos { grid-area: pos; }
 		.runner .avatar { grid-area: avatar; }
 		.runner .name { grid-area: name; }
-		.runner .dist,
-		.runner .pace,
-		.runner .elapsed {
+		.runner .stats {
 			grid-area: stats;
-			display: inline;
-			margin-inline-end: var(--space-sm);
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0 var(--space-md);
+			min-width: 0;
+		}
+	}
+	/* Large text on a phone: the room left beside the avatar is narrower than
+	 * one pace, so the numbers take the row's whole width. */
+	@container leaderboard (max-width: 14rem) {
+		.runner {
+			grid-template-areas:
+				'pos avatar name'
+				'stats stats stats';
 		}
 	}
 	.error-banner {

@@ -214,6 +214,11 @@ class StravaImportService extends ChangeNotifier {
   ImportFailureLog _unfitMaps = newImportFailureLog();
   ImportFailureLog get unfitMaps => _unfitMaps;
 
+  /// Runs that keep a map shorter than the file's, because other people can see
+  /// them (decisions § 3764).
+  ImportFailureLog _sharedMaps = newImportFailureLog();
+  ImportFailureLog get sharedMaps => _sharedMaps;
+
   /// Runs on the account whose map it can never hold.
   ImportFailureLog _tooLargeMaps = newImportFailureLog();
 
@@ -329,6 +334,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
     _unfitMaps = newImportFailureLog();
+    _sharedMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
     _photosHeld = [];
     _extras = [];
@@ -351,6 +357,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = saved.unreadableMaps;
     _missingMaps = saved.missingMaps;
     _unfitMaps = saved.unfitMaps;
+    _sharedMaps = saved.sharedMaps;
     _tooLargeMaps = saved.tooLargeMaps;
     _photosHeld = saved.photosHeld;
     _extras = saved.extras;
@@ -390,6 +397,7 @@ class StravaImportService extends ChangeNotifier {
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
     _unfitMaps = newImportFailureLog();
+    _sharedMaps = newImportFailureLog();
     _tooLargeMaps = newImportFailureLog();
     _photosHeld = [];
     _extras = [];
@@ -525,7 +533,10 @@ class StravaImportService extends ChangeNotifier {
         doubtful = {
           for (final e in (await api!.fetchDoubtfulMaps('strava:')).entries)
             // Without consent no run has heart rate, so its lack says nothing.
-            if (e.value.missing || consented == true) e.key: e.value,
+            if (e.value.missing ||
+                e.value.mayBeShort ||
+                consented == true)
+              e.key: e.value,
         };
       } catch (e) {
         debugPrint('Strava import: stored maps not looked for: $e');
@@ -543,7 +554,12 @@ class StravaImportService extends ChangeNotifier {
       },
       unsureMap: {
         for (final e in doubtful.entries)
-          if (!e.value.missing) e.key,
+          if (!e.value.missing && e.value.noHeartRate && consented == true)
+            e.key,
+      },
+      shortMap: {
+        for (final e in doubtful.entries)
+          if (!e.value.missing && e.value.mayBeShort) e.key,
       },
       efforts: here,
       stravaEfforts: fromStrava,
@@ -589,7 +605,9 @@ class StravaImportService extends ChangeNotifier {
             _unreadableMaps.truncated++;
           }
         }
-        final filled = await _fillMaps(api, batch.mapsFound, withoutMap, doubtful);
+        final filled = await _fillMaps(
+            api, batch.mapsFound, withoutMap, doubtful,
+            consented: consented);
         _set(_progress.after(batch,
             saved: saved,
             heartRateDropped: dropped,
@@ -604,19 +622,23 @@ class StravaImportService extends ChangeNotifier {
   }
 
   /// Give runs already on the server without a map, or whose stored map is
-  /// lost, the one the archive has. A run without a map whose copy on this
-  /// phone holds a track is left alone: sync is what sends that, unless the
+  /// lost or only the first track of its file, the one the archive has. A run
+  /// without a map whose copy on this phone holds a track is left alone: sync is what sends that, unless the
   /// track is held back, which nothing sends. The phone's own track is never
   /// sent from here: it may be from before a crop on Strava, under the figures
-  /// of after (decisions § 3657). Returns how many it gave, and how many of
+  /// of after (decisions § 3657). When it was that same first track, it takes
+  /// the whole one too. Returns how many it gave, and how many of
   /// those runs other people can see.
   Future<({int maps, int shown})> _fillMaps(
       ApiClient? api,
-      List<({Run run, Duration? elapsed})> found,
-      Map<String, String> withoutMap, Map<String, DoubtfulMap> doubtful) async {
+      List<StravaMapFound> found,
+      Map<String, String> withoutMap, Map<String, DoubtfulMap> doubtful,
+      {required bool? consented}) async {
     final filled = <String>[];
+    final whole = <String, StravaMapFound>{};
     var shown = 0;
-    for (final (:run, :elapsed) in found) {
+    for (final map in found) {
+      final (:run, :elapsed, :firstTrack) = map;
       if (api == null || _abandoned) break;
       final named = doubtful[run.externalId];
       final id = withoutMap[run.externalId] ?? named?.id;
@@ -625,14 +647,22 @@ class StravaImportService extends ChangeNotifier {
         final here = named == null ? await _store.runById(id) : null;
         if (here != null && runLeavingPhone(here).track.isNotEmpty) continue;
         switch (await api.attachImportedTrack(
-            runId: id, from: run, elapsed: elapsed)) {
+            runId: id,
+            from: run,
+            elapsed: elapsed,
+            firstTrack: firstTrack)) {
           case TrackAttach.stored:
             filled.add(id);
+            if (firstTrack != null) whole[id] = map;
           case TrackAttach.storedAndShown:
             filled.add(id);
+            if (firstTrack != null) whole[id] = map;
             shown++;
           case TrackAttach.unfit:
             _recordMap(_unfitMaps, run, 'the map does not fit the run');
+          case TrackAttach.shared:
+            _recordMap(_sharedMaps, run,
+                'others can see the run, so its short map was kept');
           case TrackAttach.alreadyThere || TrackAttach.noRun:
             break;
         }
@@ -647,13 +677,37 @@ class StravaImportService extends ChangeNotifier {
     }
     if (filled.isNotEmpty) {
       try {
-        await _store.saveManyFromRemote(await api!.getRunsByIds(filled));
+        final pulled = await api!.getRunsByIds(filled);
+        await _store.saveManyFromRemote([
+          for (final run in pulled)
+            if (whole[run.id] case (run: final from, :final firstTrack?, elapsed: _)
+                when isSameTrack(
+                    (await _store.runById(run.id))?.track ?? const [],
+                    firstTrack))
+              _withTrack(run,
+                  (consented == false ? runWithoutHeartRate(from) : from).track)
+            else
+              run,
+        ]);
       } catch (e) {
         debugPrint('Strava import: filled runs not read back: $e');
       }
     }
     return (maps: filled.length, shown: shown);
   }
+
+  static Run _withTrack(Run run, List<Waypoint> track) => Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
 
   static void _recordMap(ImportFailureLog log, Run run, Object error) =>
       recordImportFailure(
@@ -930,6 +984,8 @@ class StravaImportService extends ChangeNotifier {
         'missing_maps_truncated': _missingMaps.truncated,
         'unfit_maps': _failuresJson(_unfitMaps),
         'unfit_maps_truncated': _unfitMaps.truncated,
+        'shared_maps': _failuresJson(_sharedMaps),
+        'shared_maps_truncated': _sharedMaps.truncated,
         'too_large_maps': _failuresJson(_tooLargeMaps),
         'too_large_maps_truncated': _tooLargeMaps.truncated,
         'photos_held': _photosHeld,
@@ -983,6 +1039,7 @@ class StravaImportService extends ChangeNotifier {
         ImportFailureLog unreadableMaps,
         ImportFailureLog missingMaps,
         ImportFailureLog unfitMaps,
+        ImportFailureLog sharedMaps,
         ImportFailureLog tooLargeMaps,
         List<String> photosHeld,
         List<StravaRunExtras> extras,
@@ -1013,6 +1070,8 @@ class StravaImportService extends ChangeNotifier {
             _failuresFromJson(j['missing_maps'], j['missing_maps_truncated']),
         unfitMaps:
             _failuresFromJson(j['unfit_maps'], j['unfit_maps_truncated']),
+        sharedMaps:
+            _failuresFromJson(j['shared_maps'], j['shared_maps_truncated']),
         tooLargeMaps: _failuresFromJson(
             j['too_large_maps'], j['too_large_maps_truncated']),
         photosHeld: [...(j['photos_held'] as List? ?? const []).cast<String>()],

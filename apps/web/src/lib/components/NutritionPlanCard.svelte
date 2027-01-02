@@ -80,4 +80,12 @@
 	.following-badge .material-symbols {
 		font-size: 1rem;
 	}
+	@media (max-width: 17rem) {
+		.plan-row {
+			flex-wrap: wrap;
+		}
+		.plan-main {
+			flex-basis: 100%;
+		}
+	}
 </style>

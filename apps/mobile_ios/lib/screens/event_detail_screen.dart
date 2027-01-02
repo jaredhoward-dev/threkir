@@ -428,6 +428,11 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     },
   );
 
+  /// Asks now and then whether the event itself is still there, for any kind
+  /// of event: realtime does not carry its deletion (decisions § 3770).
+  late final RaceResultsPoll _eventCheck =
+      RaceResultsPoll(ask: _askEvent, onNote: () {});
+
   /// The server clock minus this device's, sampled when the screen loads a
   /// scheduled or self-timed race (#1306 m3).
   Duration _serverOffset = Duration.zero;
@@ -491,6 +496,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     if (covered == _covered) return;
     _covered = covered;
     _resultsPoll.covered = covered;
+    _eventCheck.covered = covered;
     _pageReads.covered = covered;
     _placesReads.covered = covered;
     _raceReads.covered = covered;
@@ -1059,6 +1065,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     if (!mounted) return;
     final seq = ++_readSeq;
     final turn = _resultsTurns.begin();
+    _eventCheck.askedElsewhere();
     setState(() {
       _loading = _event == null;
       _loadError = null;
@@ -1398,6 +1405,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   Future<bool?> _look() async {
     final e = _event;
     if (!mounted || e == null) return null;
+    _eventCheck.askedElsewhere();
     final landed = _eventLandedSeq;
     bool? there;
     try {
@@ -1410,6 +1418,12 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     if (!mounted || landed != _eventLandedSeq) return null;
     if (there == false) _markGone();
     return there;
+  }
+
+  /// False when this was not answered, by itself or by a page load since.
+  Future<bool> _askEvent() async {
+    final landed = _eventLandedSeq;
+    return await _look() != null || !mounted || landed != _eventLandedSeq;
   }
 
   /// Asked on the way back to the page and after a refused write.
@@ -2048,6 +2062,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     WidgetsBinding.instance.removeObserver(this);
     _raceClock?.cancel();
     _resultsPoll.dispose();
+    _eventCheck.dispose();
     _pageReads.dispose();
     _placesReads.dispose();
     _raceReads.dispose();
@@ -2833,6 +2848,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       finished: _raceStatus == 'finished',
       startWindow: startWindow,
     );
+    _eventCheck.follow(_gone ? null : _event?.row.id, finished: false);
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     if (_loading) {

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { untrack } from 'svelte';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
@@ -32,7 +34,7 @@
 
 	let segment = $state<GlobalSegment | null>(null);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let board = $state<GlobalSegmentLeaderboardEntry[] | null>(null);
 	let boardFailed = $state(false);
 	let genderFilter = $state<SegmentGenderFilter | null>(null);
@@ -112,7 +114,7 @@
 		const seq = ++loadSeq;
 		const id = data.id;
 		loading = true;
-		loadFailed = false;
+		loadFailed = null;
 		segment = null;
 		parkCourse = null;
 		showHeadToHead = false;
@@ -132,7 +134,7 @@
 		} catch (e) {
 			if (seq !== loadSeq) return;
 			console.error('fetchGlobalSegment failed', e);
-			loadFailed = true;
+			loadFailed = loadFailedKey(e, 'segmentDetail.loadFailedBody');
 		} finally {
 			if (seq === loadSeq) loading = false;
 		}
@@ -170,7 +172,7 @@
 		</a>
 		<div class="not-found" role="alert" data-testid="segment-load-error">
 			<h1>{m('segmentDetail.loadFailedTitle')}</h1>
-			<p>{m('segmentDetail.loadFailedBody')}</p>
+			<p>{m(loadFailed)}</p>
 			<button type="button" class="btn btn-outline" onclick={handsFocus(loadSegment, ['[data-testid="segment-load-error"] button', '#main-content h1'])}>
 				{m('segmentDetail.retry')}
 			</button>

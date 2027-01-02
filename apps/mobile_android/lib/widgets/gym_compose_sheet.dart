@@ -450,7 +450,7 @@ class _GymComposeSheetState extends State<GymComposeSheet>
   }
 
   void _discardRecoverable() {
-    unawaited(_drafts.clear());
+    unawaited(_drafts.discard(_draftOwner));
     setState(() => _recoverable = null);
   }
 

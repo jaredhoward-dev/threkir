@@ -9,6 +9,7 @@
 		fetchPublicPlanLibrary,
 		type PublicPlanLibraryEntry,
 	} from '#lib/core/data.ts';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
@@ -79,7 +80,7 @@
 		<p class="state">{m('planLibrary.loading')}</p>
 	{:else if loadError}
 		<div class="state error" data-testid="plan-library-error">
-			<p>{m('planLibrary.loadError')}</p>
+			<p>{m(loadFailedKey(loadError, 'planLibrary.loadError'))}</p>
 			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="plan-library-error"] button', '[data-testid="plan-library-list"]', '#main-content h1'])}>
 				{m('planLibrary.retry')}
 			</button>

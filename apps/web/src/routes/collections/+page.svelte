@@ -8,6 +8,8 @@
 	import type { PlaceSearchResult } from '#lib/routes/geocoding_math.ts';
 	import { PLACE_LOOKUP_MIN_CHARS, placeLabel } from '#lib/parks/course_place_search.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
+	import { loadFailedKey } from '#lib/i18n/error_copy.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -48,7 +50,7 @@
 	let units = $state<ParkCollectionUnit[]>([]);
 	let ticks = $state<ParkCollectionTick[]>([]);
 	let loading = $state(true);
-	let loadFailed = $state(false);
+	let loadFailed = $state<MessageKey | null>(null);
 	let ticksFailed = $state(false);
 
 	let parks = $state<Park[]>([]);
@@ -97,13 +99,13 @@
 
 	async function load() {
 		loading = true;
-		loadFailed = false;
+		loadFailed = null;
 		ticksFailed = false;
 		try {
 			[collections, units] = await Promise.all([fetchParkCollections(), fetchParkCollectionUnits()]);
 		} catch (e) {
 			console.error('park collections read failed', e);
-			loadFailed = true;
+			loadFailed = loadFailedKey(e, 'collections.loadFailed');
 		} finally {
 			loading = false;
 		}
@@ -323,7 +325,7 @@
 	{#if loading}
 		<p class="state-msg">{m('collections.loading')}</p>
 	{:else if loadFailed}
-		<EmptyState icon="error" tone="danger" title={m('collections.loadFailed')} role="alert" data-testid="collections-load-error">
+		<EmptyState icon="error" tone="danger" title={m('collections.loadFailed')} text={loadFailed === 'collections.loadFailed' ? undefined : m(loadFailed)} role="alert" data-testid="collections-load-error">
 			{#snippet actions()}
 				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="collections-load-error"] button', '#main-content h1'])}>{m('parks.retry')}</button>
 			{/snippet}

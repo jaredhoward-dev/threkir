@@ -1,7 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
+import { setStorageOnLoad } from '../fixtures/helpers';
 import { itemsWiderThanScreen, openAtTextSize } from '../fixtures/large-text';
+import { STATIC_ROUTES } from '../fixtures/reflow';
 import { deleteRun, insertLivePings, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
@@ -19,9 +21,6 @@ test.use({ viewport: { width: 320, height: 640 } });
 /** Follow a link inside the app, so the sign-in's own reads are already done. */
 async function followLink(page: Page, href: string) {
 	await page.evaluate((to) => {
-		for (const key of Object.keys(localStorage)) {
-			if (key.startsWith('settings_cache_universal_')) localStorage.removeItem(key);
-		}
 		const a = document.createElement('a');
 		a.href = to;
 		document.body.append(a);
@@ -47,7 +46,7 @@ test.describe('signed out', () => {
 
 	test('a live run that could not be read', async ({ page, mockRoute }) => {
 		await mockRoute(page, '**/rest/v1/public_runs*', (route) => route.fulfill(down));
-		await openAtTextSize(page, '/live/7f3d2b10-5c1e-4a86-9b0d-3e2f1a4c5d6e', 32);
+		await openAtTextSize(page, '/live/7f3d2b10-5c1e-4a86-9b0d-3e2f1a4c5d6e', 32, page.getByTestId('live-run-error'));
 		await expectFits(page, page.getByTestId('live-run-error'));
 	});
 });
@@ -71,7 +70,7 @@ test.describe('signed in', () => {
 				points: [{ lat: -37.816, lng: 144.97, distance_m: 900, elapsed_s: 300, at: new Date().toISOString() }]
 			});
 			await mockRoute(page, '**/rest/v1/runs?*select=metadata*', (route) => route.fulfill(down));
-			await openAtTextSize(page, '/runs', 32);
+			await openAtTextSize(page, '/runs', 32, STATIC_ROUTES['/runs']);
 			await followLink(page, `/live/${runId}`);
 			await expectFits(page, page.getByTestId('expected-return-unread'));
 		} finally {
@@ -80,6 +79,9 @@ test.describe('signed in', () => {
 	});
 
 	test('an age grade whose inputs could not be read', async ({ page, mockRoute }) => {
+		// Deleting the saved settings later is too late: a settings read already
+		// under way holds the copy it found when it began.
+		await setStorageOnLoad(page, { removeLocalPrefixes: ['settings_cache_universal_'] });
 		const runId = await insertRun({ user_id: USER_A.id, distance_m: 5_000, duration_s: 1_500 });
 		await mockRoute(page, '**/rest/v1/user_settings*', (route) =>
 			route.request().method() === 'GET' ? route.fulfill(down) : route.fallback()
@@ -91,7 +93,7 @@ test.describe('signed in', () => {
 			await route.fulfill({ response, json: body });
 		});
 		try {
-			await openAtTextSize(page, '/runs', 32);
+			await openAtTextSize(page, '/runs', 32, STATIC_ROUTES['/runs']);
 			await followLink(page, `/runs/${runId}`);
 			await expectFits(page, page.getByTestId('run-age-grade-error'));
 		} finally {
@@ -104,7 +106,7 @@ test.describe('signed in', () => {
 		await mockRoute(page, '**/rest/v1/rpc/get_my_profile*', (route) =>
 			fail ? route.fulfill(down) : route.fallback()
 		);
-		await openAtTextSize(page, '/messages', 32);
+		await openAtTextSize(page, '/messages', 32, page.getByTestId('inbox-coach-row'));
 		fail = true;
 		await followLink(page, '/messages/coach');
 		await expectFits(page, page.getByTestId('coach-consent-unread'));
@@ -112,7 +114,8 @@ test.describe('signed in', () => {
 
 	test('a Coach allowance that could not be read', async ({ page, mockRoute }) => {
 		await mockRoute(page, '**/rest/v1/rpc/get_coach_usage*', (route) => route.fulfill(down));
-		await openAtTextSize(page, '/messages/coach', 32);
-		await expectFits(page, page.getByText(/send a message to confirm your allowance/));
+		const message = page.getByText(/send a message to confirm your allowance/);
+		await openAtTextSize(page, '/messages/coach', 32, message);
+		await expectFits(page, message);
 	});
 });

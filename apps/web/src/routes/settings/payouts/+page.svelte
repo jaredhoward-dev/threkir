@@ -12,8 +12,9 @@
 		startConnectOnboarding,
 		type PayoutAccountStatus
 	} from '#lib/core/data.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { errorCopy, loadFailedKey } from '#lib/i18n/error_copy.ts';
 	import { formatPrice } from '#lib/format/format_price.ts';
 	import { fromMinorUnits } from '#lib/format/minor_units.ts';
 	import {
@@ -25,7 +26,7 @@
 
 	let account = $state<PayoutAccountStatus | null>(null);
 	let loaded = $state(false);
-	let accountFailed = $state(false);
+	let accountFailed = $state<MessageKey | null>(null);
 	let redirecting = $state(false);
 	let earnings = $state<HostEarningsMonth[]>([]);
 	let earningsState = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
@@ -52,12 +53,12 @@
 	// host who is already paid through Stripe back to the start.
 	async function loadAccount() {
 		loaded = false;
-		accountFailed = false;
+		accountFailed = null;
 		try {
 			if (auth.user) account = await fetchPayoutAccount();
 		} catch (e) {
 			console.warn('payout account read failed', e);
-			accountFailed = true;
+			accountFailed = loadFailedKey(e, 'payouts.accountLoadFailed');
 		}
 		loaded = true;
 		if (account) void loadEarnings();
@@ -140,7 +141,7 @@
 			<p class="muted">{m('payouts.redirecting')}</p>
 		{:else if accountFailed}
 			<div class="earnings-failed" role="alert" data-testid="payout-account-error">
-				<span>{m('payouts.accountLoadFailed')}</span>
+				<span>{m(accountFailed)}</span>
 				<button class="btn btn-outline btn-sm" onclick={handsFocus(loadAccount, ['[data-testid="payout-account-error"] button', '.card button', '#main-content h1'])}>
 					{m('payouts.earningsRetry')}
 				</button>

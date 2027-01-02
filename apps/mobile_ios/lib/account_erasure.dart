@@ -19,6 +19,7 @@ import 'screens/roadbook_screen.dart' show forgetRoadbookPlans;
 import 'settings_sync.dart';
 import 'strava_import_service.dart';
 import 'today_widget.dart';
+import 'watch_ingest.dart';
 import 'watch_ingest_queue.dart';
 import 'watch_park_courses.dart';
 import 'watch_sent_routes.dart';
@@ -247,6 +248,8 @@ class AccountErasure {
         'watch runs',
         () => watchQueue.eraseOwner(userId,
             confirmedAt: markers.confirmedAt(userId)));
+    await step('watch inbox',
+        () => WatchIngest.eraseInbox(watchQueue, signedIn: api?.userId));
     await step('preferences', () => eraseAccountPrefs(userId));
     if (!complete) return false;
     try {

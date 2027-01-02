@@ -290,6 +290,15 @@ channel-agnostic scan rather than forking it.
   stamps the opt-in when a phone is on file (forced null otherwise, so the anon
   token page can always show the box); `set_safety_sms_opt_in(p_id, p_opt_in)`
   toggles it later.
+- **Retries** (migration `20280906110000`, decisions § 3767). A `safety_email`
+  or `safety_sms` that could not be sent is tried every 30 seconds for the first
+  two and a half minutes and then every two minutes: thirty tries over about
+  fifty minutes. A retry of an overdue or off-route alert first checks that the
+  run is still being recorded; if it was saved or deleted the job is closed as
+  `cancelled` with the reason, and if that cannot be read the alert is sent. A
+  late one carries the start and last-seen times, so it says when it happened. A
+  text Twilio never answered for is sent again, so a contact can get it twice:
+  accepted, because the alternative is that they get none. A job whose worker died more than a day ago is not sent.
 - **Additive, never suppressive.** The scan enqueues a `safety_sms` job **only**
   for a confirmed contact with `sms_opt_in_at` set. Email stays unconditional —
   a disabled/failed SMS leg can't stop the email.

@@ -147,6 +147,9 @@ export type Run = Omit<RunRow, 'source' | 'metadata' | 'activity_type'> & {
 	/// Client-only, never a column: the run has a GPS track, but the download
 	/// failed, so `track` is null without the run being one that has none.
 	line_unavailable?: boolean;
+	/// Client-only, never a column: the run names a map whose file is gone from
+	/// Storage, so loading again will not bring it.
+	map_lost?: boolean;
 };
 
 // `shadow_hidden` is omitted, not narrowed: it is server-/trigger-owned
@@ -169,9 +172,6 @@ export type Route = Omit<RouteRow, 'waypoints' | 'surface' | 'shadow_hidden'> & 
 	/// line could not be fetched. `waypoints` is then `[]` because the read
 	/// failed closed, not because the route has no line.
 	line_unavailable?: boolean;
-	/// Client-only, never a column: the viewer's sign-in could not be refreshed,
-	/// so this is the visitor's copy whoever they are, their own route included.
-	viewer_unread?: boolean;
 };
 
 export type Integration = Omit<IntegrationRow, 'provider'> & {

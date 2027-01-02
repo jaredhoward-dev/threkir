@@ -91,13 +91,11 @@ test.describe('a route and a run at large text on a phone', () => {
 		for (const px of [24, 32]) {
 			test(`words, buttons and the map icon are whole at ${px / 0.16} % text, ${locale}`, async ({ page }) => {
 				await setStorageOnLoad(page, { local: { locale } });
-				await openAtTextSize(page, `/routes/${RUNNER_PUBLIC_ROUTE_ID}`, px);
-				await expect(page.locator('.conditions-header .btn')).toBeVisible({ timeout: 15_000 });
+				await openAtTextSize(page, `/routes/${RUNNER_PUBLIC_ROUTE_ID}`, px, '.conditions-header .btn');
 				await expect(page.locator('.map-icon-control')).toBeAttached({ timeout: 15_000 });
 				expect.soft(await faults(page), 'the route page').toEqual([]);
 
-				await openAtTextSize(page, `/runs/${runId}`, px);
-				await expect(page.locator('.splits-table th').first()).toBeVisible({ timeout: 15_000 });
+				await openAtTextSize(page, `/runs/${runId}`, px, '.splits-table th');
 				await expect(page.locator('.map-icon-control')).toBeAttached({ timeout: 15_000 });
 				expect.soft(await faults(page), 'the run page').toEqual([]);
 			});
@@ -115,9 +113,8 @@ test.describe('a route and a run at large text on a phone', () => {
 		await setStorageOnLoad(page, { local: { locale: 'de' } });
 		const eventId = await insertEvent({ club_id: SEED_CLUB_ID, author_id: USER_A.id, title: 'River half' });
 		try {
-			await openAtTextSize(page, `/clubs/richmond-run-club/events/${eventId}`, 32);
 			const actions = page.getByTestId('event-actions-trigger');
-			await expect(actions).toBeVisible({ timeout: 15_000 });
+			await openAtTextSize(page, `/clubs/richmond-run-club/events/${eventId}`, 32, actions);
 			const card = (await page.locator('.hero').boundingBox())!;
 			const button = (await actions.boundingBox())!;
 			expect(button.x).toBeGreaterThanOrEqual(card.x);
@@ -155,9 +152,8 @@ test.describe('a route and a run at large text on a phone', () => {
 			.single();
 		if (gear.error) throw gear.error;
 		try {
-			await openAtTextSize(page, '/settings/gear', 32);
 			const row = page.locator('.gear-row', { hasText: 'Pegasus 40' }).first();
-			await expect(row).toBeVisible({ timeout: 15_000 });
+			await openAtTextSize(page, '/settings/gear', 32, row);
 			const [main, actions, card] = await Promise.all(
 				[row.locator('.gear-main'), row.locator('.gear-actions'), row].map((l) => l.boundingBox())
 			);
@@ -171,9 +167,8 @@ test.describe('a route and a run at large text on a phone', () => {
 	});
 
 	test("the dashboard's nutrition heading stays clear of what is left to eat", async ({ page }) => {
-		await openAtTextSize(page, '/dashboard', 32);
 		const left = page.getByTestId('dash-nutrition-budget');
-		await expect(left).toBeVisible({ timeout: 15_000 });
+		await openAtTextSize(page, '/dashboard', 32, left);
 		const chip = (await left.boundingBox())!;
 		const words = await page.locator('.nutrition-rings-ident .today-label').evaluate((el) => {
 			const range = document.createRange();
@@ -199,8 +194,7 @@ test.describe('a route and a run at large text on a phone', () => {
 		});
 		if (park.error) throw park.error;
 		try {
-			await openAtTextSize(page, `/parks/us-va/${slug}`, 32);
-			await expect(page.getByTestId('park-website')).toBeVisible({ timeout: 15_000 });
+			await openAtTextSize(page, `/parks/us-va/${slug}`, 32, page.getByTestId('park-website'));
 			const broken = await page.locator('h1').evaluate((h1) => {
 				const range = document.createRange();
 				const text = h1.firstChild!;

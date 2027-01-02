@@ -23,6 +23,7 @@ MissedPromptWorkout _wo(
       completed: completed,
       skipped: skipped,
       answered: answered,
+      lengthened: false,
     );
 
 MissedPromptWeek _week(
@@ -238,6 +239,38 @@ void main() {
     expect(p?.workoutId, 'wr-9');
     expect(p?.advice.recommendation, MakeUpRecommendation.skip);
     expect(p?.advice.reason, MissedWorkoutReason.repeatWeek);
+    expect(p?.makeUp, isNull);
+    expect(p?.makeUpAnswers, isEmpty);
+  });
+
+  test('a missed long run from before the last one done is neither made up nor answered', () {
+    final weeks = [
+      _week(0, 'build', 40000, [_wo('old', '2026-02-22', 'long', 22000)]),
+      _week(1, 'build', 41000, [_wo('done', '2026-03-01', 'long', 17000, completed: true)]),
+      _week(2, 'build', 42000, [_wo('new', '2026-03-08', 'long', 19000)]),
+      _week(3, 'build', 44000, [_wo('next', '2026-03-15', 'long', 18000)]),
+    ];
+    final p = missedWorkoutPrompt(weeks: weeks, today: _today);
+    expect(p?.makeUp?.toMetres, 19000);
+    expect(p?.makeUpAnswers, ['new']);
+  });
+
+  test('a next long run already made longer once asks with no make-up', () {
+    List<MissedPromptWeek> weeks(bool lengthened) => [
+          _week(0, 'build', 42000, [_wo('new', '2026-03-08', 'long', 19000)]),
+          _week(1, 'build', 44000, [
+            MissedPromptWorkout(
+              id: 'next',
+              scheduledDate: '2026-03-15',
+              kind: 'long',
+              targetDistanceM: 18000,
+              lengthened: lengthened,
+            ),
+          ]),
+        ];
+    expect(missedWorkoutPrompt(weeks: weeks(false), today: _today)?.makeUp, isNotNull);
+    final p = missedWorkoutPrompt(weeks: weeks(true), today: _today);
+    expect(p?.workoutId, 'new');
     expect(p?.makeUp, isNull);
     expect(p?.makeUpAnswers, isEmpty);
   });

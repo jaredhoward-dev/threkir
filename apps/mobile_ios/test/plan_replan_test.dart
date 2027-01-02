@@ -557,4 +557,123 @@ void main() {
     expect(makeUps.length, 1);
     expect(makeUps.first.workoutId, 'first');
   });
+
+  test('a long run already done today, or skipped, is never stretched', () {
+    for (final (completed, skipped) in [(true, false), (false, true)]) {
+      final weeks = [
+        ReplanWeek(
+          weekIndex: 0,
+          phase: 'build',
+          plannedMetres: 40000,
+          actualMetres: 20000,
+          isComplete: true,
+          workouts: [_wo('missed', '2026-06-01', 'long', 28000, isPast: true)],
+        ),
+        ReplanWeek(
+          weekIndex: 1,
+          phase: 'build',
+          plannedMetres: 42000,
+          actualMetres: 0,
+          isComplete: false,
+          workouts: [
+            _wo('next', '2026-06-08', 'long', 22000,
+                completed: completed, skipped: skipped),
+            _wo('after', '2026-06-14', 'long', 20000),
+          ],
+        ),
+      ];
+      final r = replanRemaining(weeks: weeks, today: '2026-06-08');
+      expect(r.changes.map((c) => (c.workoutId, c.toMetres)), [if (skipped) ('after', 23000)]);
+    }
+  });
+
+  test('easeOffNextWeek: a workout already done or skipped keeps its distance', () {
+    final week = ReplanWeek(
+      weekIndex: 1,
+      phase: 'build',
+      plannedMetres: 30000,
+      actualMetres: 0,
+      isComplete: false,
+      workouts: [
+        _wo('done', '2026-06-08', 'easy', 8000, completed: true),
+        _wo('skipped', '2026-06-09', 'tempo', 8000, skipped: true),
+        _wo('ahead', '2026-06-10', 'easy', 10000),
+      ],
+    );
+    expect(easeOffNextWeek([week], 0).map((c) => (c.workoutId, c.toMetres)), [('ahead', 8500)]);
+  });
+
+  /// Two missed long runs, then a third that was run or not, then one ahead.
+  List<ReplanWeek> missedLongs({bool completed = false, bool isPast = false}) {
+    ReplanWeek week(int i, ReplanWorkout wo) => ReplanWeek(
+          weekIndex: i,
+          phase: 'build',
+          plannedMetres: 40000,
+          actualMetres: 0,
+          isComplete: false,
+          workouts: [wo],
+        );
+    return [
+      week(0, _wo('m0', '2026-06-07', 'long', 24000, isPast: true)),
+      week(1, _wo('m1', '2026-06-14', 'long', 30000, isPast: true)),
+      week(2, _wo('later', '2026-06-21', 'long', 18000, completed: completed, isPast: isPast)),
+      week(3, _wo('next', '2026-06-28', 'long', 20000)),
+    ];
+  }
+
+  test('a missed long run is let go once a later one is done', () {
+    expect(replanRemaining(weeks: missedLongs(completed: true, isPast: true), today: '2026-06-22').onTrack, isTrue);
+    expect(replanRemaining(weeks: missedLongs(completed: true), today: '2026-06-21').onTrack, isTrue);
+    final r = replanRemaining(weeks: missedLongs(isPast: true), today: '2026-06-22');
+    expect(r.changes.map((c) => (c.workoutId, c.toMetres)), [('next', 23000)]);
+  });
+
+  test('a make-up names every miss it answers, and applied with them is not offered again', () {
+    final weeks = missedLongs(isPast: true);
+    final first = replanRemaining(weeks: weeks, today: '2026-06-22').changes.single;
+    expect(first.makesUp, ['m0', 'm1', 'later']);
+    final answered = [
+      for (final w in weeks)
+        ReplanWeek(
+          weekIndex: w.weekIndex,
+          phase: w.phase,
+          plannedMetres: w.plannedMetres,
+          actualMetres: w.actualMetres,
+          isComplete: w.isComplete,
+          workouts: [
+            for (final x in w.workouts)
+              _wo(x.id, x.scheduledDate, x.kind, x.id == first.workoutId ? first.toMetres : x.targetDistanceM,
+                  skipped: first.makesUp.contains(x.id), isPast: x.isPast),
+          ],
+        ),
+    ];
+    expect(replanRemaining(weeks: answered, today: '2026-06-22').onTrack, isTrue);
+  });
+
+  test('a long run already made longer once is left alone', () {
+    List<ReplanWeek> weeks(bool lengthened) => [
+          ...missedLongs(isPast: true).take(3),
+          ReplanWeek(
+            weekIndex: 3,
+            phase: 'build',
+            plannedMetres: 40000,
+            actualMetres: 0,
+            isComplete: false,
+            workouts: [
+              ReplanWorkout(
+                id: 'next',
+                scheduledDate: '2026-06-28',
+                kind: 'long',
+                targetDistanceM: 20000,
+                completed: false,
+                skipped: false,
+                isPast: false,
+                lengthened: lengthened,
+              ),
+            ],
+          ),
+        ];
+    expect(replanRemaining(weeks: weeks(true), today: '2026-06-22').onTrack, isTrue);
+    expect(replanRemaining(weeks: weeks(false), today: '2026-06-22').changes, hasLength(1));
+  });
 }

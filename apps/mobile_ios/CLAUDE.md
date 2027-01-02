@@ -54,11 +54,11 @@ Flutter iOS app. **`lib/`, `test/` and `integration_test/` are byte-for-byte ide
 - `CalendarBridge.swift` — **live**: presents `EKEventEditViewController` pre-filled from a club event, handed over the `run_app/calendar` method channel by `lib/calendar_intent.dart`. Asks for write-only calendar access on iOS 17+ (`requestWriteOnlyAccessToEvents`, falling back to `requestAccess` below it) and never reads the calendar. Parses the RRULE value the Dart side sends into an `EKRecurrenceRule` — only the subset `buildRrule` emits, anything else yields no rule rather than a different one (decisions § 692). Registered in `AppDelegate.didInitializeImplicitFlutterEngine`.
 - `DocumentOpenHandoff.swift` — **live**: document "Open with" for route files. A scene life-cycle delegate registered *before* `GeneratedPluginRegistrant` (the plugin claims every cold-launch URL), it moves the `file://` Inbox copy into the share extension's App Group `SharedRoutes/`, writes the same payload, and hands `receive_sharing_intent` the redirect URL, so Dart receives it as a share (decisions § 1761). Compiles `ShareExtension/SharedRouteHandoff.swift` too.
 - `HomeWidgetBridge.swift` — the Today widget's native end of `run_app/home_widget`: `update` stores Dart's `snapshot_json` under `today_snapshot_json` in the `group.com.threkir.app.widget` App Group and reloads `TodayWorkoutWidget`, `clear` removes it on sign-out. The widget itself lives in the Live Activity's extension (`ios/RunActivity/TodayWorkoutWidget.swift`, a second widget in the same `WidgetBundle` so there is one extension to sign), and the decoder plus the which-day rule are `ios/RunActivity/TodayWidgetSnapshot.swift`, compiled into both targets. Every word on the widget is the snapshot's; the extension still carries no String Catalog. The extension now has `RunActivity/RunActivity.entitlements` for the group, so its App Store profile must carry it too.
-- `WatchIngestBridge.swift` — **live**: `WCSessionDelegate` that receives `WCSessionFile` transfers from the watch, reads the gzipped-JSON track contents, and forwards to Dart via the `run_app/watch_ingest` method channel. Runs arriving before Dart has installed its handler are held in an in-memory pen and flushed when Dart signals `ready` on that engine; Dart writes each one to `WatchIngestQueue` before answering `true`, so the pen is never where a run is kept safe ([decisions § 1801](../../docs/architecture/decisions.md)).
+- `WatchIngestBridge.swift` — **live**: `WCSessionDelegate` that receives `WCSessionFile` transfers from the watch, reads the gzipped-JSON track contents, and forwards to Dart via the `run_app/watch_ingest` method channel. Every run and finisher time is written to an on-disk inbox as it arrives, handed over once Dart signals `ready` on that engine, and deleted when Dart answers `true`, which it does once `WatchIngestQueue` has the run ([decisions § 1801, § 3771](../../docs/architecture/decisions.md)).
 
 ## Native tests
 
-`ios/RunnerTests/` carries 115 XCTest cases (counted 2026-10-18) over the live bridges, the share extension handoff, `DocumentOpenHandoff` and the Today widget's snapshot decoder. It
+`ios/RunnerTests/` carries 151 XCTest cases (counted 2027-01-02) over the live bridges, the share extension handoff, `DocumentOpenHandoff` and the Today widget's snapshot decoder. It
 replaced the stock `RunnerTests.swift` template stub (`testExample`, empty
 body), which had been the entirety of iOS native coverage while the Android
 twin shipped three Kotlin bridge suites.
@@ -73,23 +73,34 @@ of the delegate methods: `CalendarBridge.recurrenceRule(from:)`,
 `WatchIngestBridge.ingestPayload(metadata:track:)`. Keep them internal (not
 `private`) and keep them pure, or the coverage goes with them.
 
-`WatchIngestBridge`'s mutable state — the holding pen, the ingest channel and
-the Dart-ready flag — lives behind one private serial queue. Two rules follow
-and both are pinned by tests: `flushPending` snapshots and clears **under** the
-lock but dispatches **outside** it (`dispatch` re-enters the queue, so a `sync`
-from inside a held block deadlocks), and internal writes go through `buffer(_:)`
-rather than appending through the computed `pending` property, which would be a
-non-atomic read-modify-write.
+**What the watch sends is on disk before the delegate returns** (`WatchInbox` in
+`WatchIngestBridge.swift`, decisions § 3771). WCSession then tells the watch the
+transfer succeeded and the watch deletes its copy, so a run held only in memory
+died with the process. Each run or finisher time is one atomically written
+property list in Application Support (`watch_inbox`), named by the run's id or
+the race, readable while the phone is locked after its first unlock, and out of
+backups. Race pings are still never kept. An entry that cannot be read moves to
+`watch_inbox/set_aside` (newest 20, 30 days) and holds up no other. So does a
+file that is no entry, such as what a kill leaves of a write, once it is a day
+old. `tidyInbox` does that and the sweep at launch and on each return to the
+foreground. A confirmed
+account deletion clears both folders of that account's files, and of set-aside
+ones nobody can be named for (`WatchIngest.eraseInbox`): Dart asks for `inbox`
+and answers with `eraseInbox`. Runs are
+never dropped for room; finisher times keep the newest 20.
 
-**The ingest reply is a hand-off, and only a literal `true` releases a run**
-(`isHandOff(_:)`, [decisions § 1801](../../docs/architecture/decisions.md)).
-Dart's `WatchIngest.handle` writes every run to the on-disk `WatchIngestQueue`
-before it answers, so `true` means "on disk" in every auth and network state and
-the queue owns every retry. Anything else — `false` (the disk write failed and a
-direct save could not rescue it), not-implemented, an error — sends the run back
-to the pen with no retry ceiling, because a refusal is no longer a verdict on the
-payload. Don't re-add a refusal budget here, and don't dispatch before Dart's
-`ready`: a new engine starts with `_dartReady = false`.
+Entries go to Dart when it says `ready`, which a new engine always has to say
+again, separately on the ingest and the race channel, and on each watch contact
+after that. **Only a literal `true` deletes one** (`isHandOff(_:)`,
+[decisions § 1801](../../docs/architecture/decisions.md)): `WatchIngest.handle`
+writes every run to the on-disk `WatchIngestQueue` before it answers, so the
+queue owns every upload retry. `"unreadable"` sets a finisher time aside. Any
+other reply keeps the entry, with no retry ceiling: don't add one.
+
+The bridge's state, and the inbox's writes and deletes, go through one private
+serial queue, and dispatches happen **outside** it (`flushPending` re-enters it,
+so a `sync` from inside deadlocks). A run sent again while Dart has the first is
+not deleted by the first one's answer.
 
 ## Internationalization (i18n)
 

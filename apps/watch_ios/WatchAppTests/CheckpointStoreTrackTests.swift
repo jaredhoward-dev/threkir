@@ -253,7 +253,7 @@ final class CheckpointStoreTrackTests: XCTestCase {
     }
 
     func testClearStaticLeavesTheTrackFileInPlace() {
-        // What `stop()` now does: drop the recovery prompt, keep the payload.
+        // What a sync does: drop the recovery prompt, keep the payload.
         store.appendTrackPoints([point(1, 1)])
         store.closeAppendHandle()
         store.write(checkpoint: RunCheckpoint(

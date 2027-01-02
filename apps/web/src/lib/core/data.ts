@@ -31,7 +31,9 @@ import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
 import {
 	attachTrackWhereNone,
+	isSameTrack,
 	mapFitsRun,
+	mapMayBeCompleted,
 	mapMayBePutBack,
 	repairTrack,
 	sendTrack,
@@ -1118,10 +1120,28 @@ export async function fetchRunById(
 			track = await fetchOwnerTrack(data.track_url, data.user_id, data.id, data.metadata);
 		} catch (e) {
 			console.warn('Failed to fetch track', e);
+			if (await ownTrackIsGone(e, userId, id, data.track_url)) {
+				return { run: { ...asRun(data, null), map_lost: true }, error: null };
+			}
 			return { run: { ...asRun(data, null), line_unavailable: true }, error: null, trackUnread: true };
 		}
 	}
 	return { run: asRun(data, track), error: null };
+}
+
+/// Whether the map run [id] names at [url] is gone from Storage, by the answer
+/// [error] to its download. Not being able to tell is no.
+async function ownTrackIsGone(error: unknown, userId: string, id: string, url: string): Promise<boolean> {
+	try {
+		return await storedTrackIsGone(error, {
+			own: url === `${userId}/${id}.json.gz`,
+			listed: async () => (await listedTrack(userId, id)) !== null,
+			named: async () => (await fetchRunTrackFigures(id))?.track_url === url,
+		});
+	} catch (e) {
+		console.warn('whether the map is gone was not read', e);
+		return false;
+	}
 }
 
 /// What says whether the track a page holds of this run is still the run's
@@ -2239,7 +2259,7 @@ async function readStoredMap(
 	runId: string,
 	url: string,
 	named: () => Promise<boolean>,
-): Promise<{ points: { bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
+): Promise<{ points: { lat: number; lng: number; ts?: string; bpm?: number | null }[] } | { lost: 'gone' | 'corrupt'; at: string | null }> {
 	const own = url === `${userId}/${runId}.json.gz`;
 	const { data: stored, error } = await supabase.storage.from(BUCKETS.runs).download(url, {}, STORED_NOW);
 	if (error || !stored) {
@@ -2295,7 +2315,11 @@ export async function fetchStoredMapIds(): Promise<ReadonlySet<string> | null> {
 /// Give a run that was saved without its map the track an import found for it
 /// later, and the bests read from it where it has none. With `recorded`, the
 /// figures the track goes with, a run whose stored map is gone or corrupt is
-/// given it too. A run from Strava is given only a track that fits it
+/// given it too, and with `firstTrack` so is one whose map is only that track
+/// of a file that holds several (`mapMayBeCompleted`, `strava_map_completion`,
+/// decisions § 3764); 'shared' when it keeps that one because others can see
+/// the run. A run
+/// from Strava is given only a track that fits it
 /// (`mapFitsRun`, decisions § 3657). Heart rate is kept only
 /// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone, 'unfit' when it has none and this track was
@@ -2308,8 +2332,10 @@ export async function attachRunTrack(
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 		recorded?: RecordedFigures;
+		/// The first of the tracks `track` was joined from.
+		firstTrack?: Array<{ lat: number; lng: number; ts?: string }>;
 	},
-): Promise<boolean | 'shown' | 'unfit'> {
+): Promise<boolean | 'shown' | 'unfit' | 'shared'> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
@@ -2319,6 +2345,8 @@ export async function attachRunTrack(
 	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
 	const bucket = supabase.storage.from(BUCKETS.runs);
 	const bests = { ...input.embedded_bests };
+	const quicker = { ...input.embedded_bests };
+	let mayBeShort = false;
 	let shown = false;
 	let unfit = false;
 	let lostMap = null as 'repair' | 'refuse' | null;
@@ -2341,7 +2369,7 @@ export async function attachRunTrack(
 			const { data, error } = await supabase
 				.from(TABLES.runs)
 				.select(
-					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
+					'track_url, source, started_at, duration_s, distance_m, distance_recorded_m:metadata->distance_recorded_m, import_provenance:metadata->>import_provenance, strava_track:metadata->>strava_track, is_public, followers_only, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s',
 				)
 				.eq('id', runId)
 				.eq('user_id', userId)
@@ -2350,14 +2378,21 @@ export async function attachRunTrack(
 			if (!data) return 'gone';
 			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
 				if (data[best] !== null) delete bests[best];
+				if (data[best] !== null && data[best] <= quicker[best]!) delete quicker[best];
 			}
 			// A recompute here keeps the distance the run came with.
 			const { distance_recorded_m: before } = data;
-			const run = { ...data, distances_m: [data.distance_m, typeof before === 'number' ? before : null] };
+			const run = {
+				...data,
+				distances_m: [data.distance_m, typeof before === 'number' ? before : null],
+				linked: data.import_provenance !== null,
+				stravaMap: data.strava_track === 'stored',
+			};
 			unfit = data.track_url === null && !mapFitsRun(run, track, input.recorded);
 			if (data.track_url === null) return unfit ? 'mapped' : 'no_map';
 			if (data.track_url === path && input.recorded) {
 				lostMap = mapMayBePutBack(run, track, input.recorded) ? 'repair' : 'refuse';
+				mayBeShort = input.firstTrack !== undefined && mapMayBeCompleted(run, track, input.recorded);
 			}
 			shown = data.is_public === true || data.followers_only === true;
 			return 'mapped';
@@ -2397,9 +2432,24 @@ export async function attachRunTrack(
 		return data?.track_url === path;
 	};
 	let readAt: string | null = null;
+	let short = false;
+	let shared = false;
+	const mayComplete = async () => {
+		const { data, error } = await supabase.rpc('strava_map_completion', { p_run_id: runId }, { get: true });
+		if (error) throw dbError(error);
+		shared = data === 'shared';
+		return data === 'allowed';
+	};
 	const map = async () => {
+		const before = mayBeShort ? await listedTrack(userId, runId) : null;
 		const stored = await readStoredMap(userId, runId, path, named);
-		if ('points' in stored) return 'good';
+		if ('points' in stored) {
+			if (!before?.at || !isSameTrack(stored.points, input.firstTrack!)) return 'good';
+			if (!(await mayComplete())) return 'good';
+			readAt = before.at;
+			short = true;
+			return 'short';
+		}
 		readAt = stored.at;
 		return stored.lost;
 	};
@@ -2407,14 +2457,23 @@ export async function attachRunTrack(
 	const repaired = await repairTrack({
 		map,
 		unchanged: async () => (await listedTrack(userId, runId))?.at === readAt,
-		upload,
+		// The bests go first: once the map is whole no import looks at the run
+		// again. The whole run holds every stretch the first track had, and may
+		// have a quicker one.
+		upload: async (replace) => {
+			const found = short ? quicker : bests;
+			if (Object.keys(found).length > 0) {
+				const { error } = await supabase.from(TABLES.runs).update(found).eq('id', runId).eq('user_id', userId);
+				if (error) throw dbError(error);
+			}
+			// Asked again as late as possible: the run may have been shared since.
+			if (short && !(await mayComplete())) return 'taken';
+			return upload(replace);
+		},
 		named,
 		remove,
 	});
-	if (repaired && Object.keys(bests).length > 0) {
-		const { error } = await supabase.from(TABLES.runs).update(bests).eq('id', runId).eq('user_id', userId);
-		if (error) console.warn('the bests of a map put back were not saved', error.message);
-	}
+	if (shared) return 'shared';
 	return repaired && shown ? 'shown' : repaired;
 }
 
@@ -3116,10 +3175,9 @@ async function currentViewerId(): Promise<string | null> {
 /// route was deleted" apart from "we could not reach the server" and
 /// offer a retry instead of a headstone. A sign-in that could not be refreshed
 /// is such a failure unless the route is public, which then opens as it does
-/// for a visitor, marked `viewer_unread`.
+/// for a visitor.
 export async function fetchRouteById(id: string): Promise<Route | null> {
 	const { id: viewerId, error: viewerError } = await readViewer();
-	const unread = viewerError ? { viewer_unread: true } : {};
 	const ownerRead = await supabase
 		.from('routes')
 		.select('*, is_official')
@@ -3127,6 +3185,10 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 		.maybeSingle();
 	if (ownerRead.error) throw dbError(ownerRead.error);
 	if (ownerRead.data) {
+		// Only a signed-in runner is given a base row, so the sign-in came back
+		// since it was looked at. This may be the owner, and the clipped line
+		// must not reach their own page as theirs to save.
+		if (viewerError) throw dbError(viewerError);
 		const owned = asRoute(ownerRead.data);
 		if (owned.user_id !== viewerId) {
 			// RLS surfaced this base row to a non-owner (active club member).
@@ -3140,7 +3202,6 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 				start_point: null,
 				waypoints: clipped ?? [],
 				line_unavailable: clipped === null,
-				...unread,
 			};
 		}
 		return owned;
@@ -3179,7 +3240,6 @@ export async function fetchRouteById(id: string): Promise<Route | null> {
 		waypoints: assembled.clipped ?? [],
 		line_unavailable: assembled.clipped === null,
 		is_starred: false,
-		...unread,
 	} as Route;
 }
 
@@ -9070,8 +9130,8 @@ export interface ProfileSummary extends PublicProfile {
 /// User profile lookup. The counts and the viewer's own follow / request
 /// state come from `profile_follow_summary`, because on a private profile the
 /// follow rows behind the counts are closed to a viewer who is not an
-/// approved follower. Returns null when the user doesn't exist, is hidden, or
-/// a block stands between the two.
+/// approved follower. Returns null when the user doesn't exist or is hidden. A
+/// block does not hide the page: the blocker unblocks from it (decisions § 3761).
 export async function fetchPublicProfile(
 	userId: string
 ): Promise<{ profile: ProfileSummary | null; error: Error | null }> {

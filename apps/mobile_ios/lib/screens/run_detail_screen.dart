@@ -221,6 +221,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       !_trackEmpty &&
       widget.apiClient != null &&
       run.metadata?[MetadataKeys.trackUrl] is String;
+
+  /// The run names a map whose file is gone from Storage.
+  bool _mapLost = false;
+
   /// Indoor/treadmill HR sidecar samples (bpm + timestamp, no coordinates),
   /// fetched lazily when the GPS track has no per-point bpm but the run has an
   /// `hr_series_url`. Feeds the HR-zone breakdown so trackless runs still show
@@ -359,6 +363,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     _loadLinkedRoute();
     _loadRouteAttempts();
     _maybeFetchTrack();
+    _maybeReplaceOutdatedTrack();
     _maybeMergeLocalSidecar();
     _maybeFetchHrSeries();
     _maybeFetchMatchedTrack();
@@ -791,7 +796,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   }
 
   bool get _canRecomputeDistance {
-    if (_recomputeRequested) return false;
+    if (_recomputeRequested || _mapLost) return false;
     final viewerId = widget.apiClient?.userId;
     // Every run this screen shows comes from the viewer's own LocalRunStore,
     // so the viewer is the owner; the RPC re-checks that server-side.
@@ -964,6 +969,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           // A file that is gone will not come back for a Retry.
           if (isMissingStorageObject(e)) {
             _trackEmpty = true;
+            _mapLost = true;
           } else {
             _trackFetchFailed = true;
           }
@@ -971,6 +977,32 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       }
     } finally {
       if (mounted) setState(() => _loadingTrack = false);
+    }
+  }
+
+  /// The account may hold a longer map than this phone draws (decisions
+  /// § 3764). Read once; until it is here, or when it cannot be had, the line
+  /// on the page stays.
+  Future<void> _maybeReplaceOutdatedTrack() async {
+    final api = widget.apiClient;
+    final seen = run;
+    final url = seen.metadata?[MetadataKeys.trackUrl];
+    if (api == null ||
+        url is! String ||
+        seen.track.isEmpty ||
+        !trackIsOutdated(seen)) {
+      return;
+    }
+    try {
+      final track =
+          await api.fetchTrackByPath(url).timeout(kBackendLoadTimeout);
+      final now = await widget.runStore.takeAccountTrack(seen, track);
+      if (!mounted || now == null) return;
+      _showRunNow(now);
+      unawaited(_maybeMergeLocalSidecar());
+      unawaited(_loadRouteAttempts());
+    } catch (e) {
+      debugPrint('track of run ${seen.id} not read again: $e');
     }
   }
 
@@ -1025,6 +1057,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       run = _asOnPage(now, now.track);
       _statsCacheRunId = null;
       _trackEmpty = false;
+      _mapLost = false;
       _trackFetchFailed = false;
       _selectedSegment = null;
       _matchInfo = null;
@@ -1965,6 +1998,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final milestone = _milestone;
     return [
       _buildHero(l10n),
+      if (_mapLost)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter, 16, AppInsets.gutter, 0),
+          child: Text(
+            l10n.runDetailMapFileMissing,
+            key: const Key('run-detail-map-missing'),
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
       // Never beside a blocked sync or a DNF: Grisnir stays out of every
       // failure state.
       if (milestone != null &&
@@ -2220,7 +2264,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           refresh: _courseLinkChecks + _parkCourseClaims + _parkCourseRefresh,
           routeLinks: _routeLinks,
           hasTrack: runLeavingPhone(run).track.isNotEmpty ||
-              run.metadata?[MetadataKeys.trackUrl] != null,
+              run.metadata?[MetadataKeys.trackUrl] != null && !_mapLost,
           dueFrom: _segmentsDueFrom,
         ),
       ],

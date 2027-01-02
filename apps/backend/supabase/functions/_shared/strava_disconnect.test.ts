@@ -116,6 +116,11 @@ Deno.test('the link is read before its tokens, and a failed read ends nothing', 
 	assertEquals(order, ['integrations', 'get_integration_tokens']);
 	assertEquals((await readStravaLinkSeen(makeMock().supabase, 'u1'))?.updatedAt, null, 'no link');
 	assertEquals(await readStravaLinkSeen(makeMock({ readError: true }).supabase, 'u1'), null);
+	assertEquals(
+		await readStravaLinkSeen(makeMock({ link: { updated_at: 't1' }, rpcError: true }).supabase, 'u1'),
+		null,
+		'tokens that could not be read',
+	);
 });
 
 Deno.test('our own refresh moves the link along, and a connect meanwhile does not', async () => {

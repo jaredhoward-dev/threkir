@@ -75,10 +75,23 @@ class _FakeServer extends http.BaseClient {
   List<Map<String, dynamic>> trackless = [];
   http.BaseRequest? tracklessRead;
 
+  /// What `strava_map_completion` answers; null for a server without it.
+  String? completion = 'allowed';
+  bool writesFail = false;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     await during?.call(request);
+    if (path.endsWith('/rpc/strava_map_completion')) {
+      return completion == null
+          ? _json(const {'code': 'PGRST202', 'message': 'no such function'},
+              404, request)
+          : _json(completion!, 200, request);
+    }
+    if (writesFail && request.method == 'PATCH') {
+      return _json(const {'message': 'down'}, 403, request);
+    }
     if (path.endsWith('/rpc/save_imported_runs')) {
       return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
     }
@@ -690,13 +703,172 @@ void main() {
       expect(fake.uploadBodies, isEmpty);
     });
 
+    test('replaces a map that is only the first track of its file, and no '
+        'other (decisions § 3764)', () async {
+      Waypoint at(int minute) => Waypoint(
+          lat: 1 + minute / 1000,
+          lng: 2,
+          timestamp: DateTime.utc(2026, 4, 9, 7, minute));
+      final firstTrack = [at(0), at(5), at(10)];
+      Run file({int seconds = 1800, double metres = 5000}) => Run(
+            id: from.id,
+            startedAt: from.startedAt,
+            duration: Duration(seconds: seconds),
+            distanceMetres: metres,
+            track: [...firstTrack, at(12), at(30)],
+            source: RunSource.strava,
+            externalId: from.externalId,
+            metadata: const {'fastest_5k_s': 1500, 'fastest_10k_s': 3600},
+          );
+      void hold(List<Waypoint> points, [Map<String, dynamic> over = const {}]) {
+        final blob = ApiClient.encodeTrackBlob(points);
+        fake
+          ..uploadBodies.clear()
+          ..runWrites.clear()
+          ..namedMap = 'user-1/web-2.json.gz'
+          ..files = ['web-2.json.gz']
+          ..trackStoredAt = '2026-04-09T08:00:00Z'
+          ..mapBytes = blob
+          ..listedSize = blob.length
+          ..trackRow = lost({'fastest_10k_s': null, ...over});
+      }
+
+      Future<TrackAttach> give([Run? run]) => api.attachImportedTrack(
+          runId: 'web-2', from: run ?? file(), firstTrack: firstTrack);
+
+      hold(firstTrack, {'fastest_5k_s': 1600, 'fastest_10k_s': 3500});
+      fake.writesFail = true;
+      await expectLater(give(), throwsA(anything));
+      expect(fake.uploadBodies, isEmpty,
+          reason: 'the map stays short, so the next import tries again');
+      fake
+        ..writesFail = false
+        ..runWrites.clear();
+      expect(await give(), TrackAttach.stored);
+      expect(fake.uploadBodies, hasLength(1));
+      expect(jsonDecode(fake.runWrites.single.body), {'fastest_5k_s': 1500},
+          reason: 'the quicker of the two');
+
+      for (final (what, points, over, run) in [
+        ('the whole map', file().track, <String, dynamic>{}, file()),
+        (
+          'cropped inside the first track',
+          firstTrack.sublist(0, 2),
+          <String, dynamic>{},
+          file(),
+        ),
+        (
+          'cropped inside the second',
+          file().track.sublist(0, 4),
+          <String, dynamic>{},
+          file(),
+        ),
+        (
+          'brought over the Strava link',
+          firstTrack,
+          {'import_provenance': 'recorded'},
+          file(),
+        ),
+        (
+          'given Strava\'s own track by a sync',
+          firstTrack,
+          {'strava_track': 'stored'},
+          file(),
+        ),
+        ('cropped, its figures with it', firstTrack, {'duration_s': 600}, file()),
+        (
+          'an archive that states the crop',
+          firstTrack,
+          {'duration_s': 600, 'distance_m': 1100},
+          file(seconds: 600, metres: 1100),
+        ),
+      ]) {
+        hold(points, over);
+        expect(await give(run), TrackAttach.alreadyThere, reason: what);
+        expect(fake.uploadBodies, isEmpty, reason: what);
+        expect(fake.runWrites, isEmpty, reason: what);
+      }
+
+      for (final (answer, found) in [
+        ('shared', TrackAttach.shared),
+        ('unclear', TrackAttach.alreadyThere),
+      ]) {
+        hold(firstTrack, {'fastest_5k_s': 1600});
+        fake.completion = answer;
+        expect(await give(), found);
+        expect(fake.uploadBodies, isEmpty, reason: answer);
+        expect(fake.runWrites, isEmpty, reason: answer);
+      }
+      for (final (later, found) in [
+        ('shared', TrackAttach.shared),
+        ('unclear', TrackAttach.alreadyThere),
+      ]) {
+        hold(firstTrack, {'fastest_5k_s': 1600});
+        fake.completion = 'allowed';
+        var asked = 0;
+        fake.during = (request) async {
+          if (request.url.path.endsWith('/rpc/strava_map_completion') &&
+              ++asked == 2) {
+            fake.completion = later;
+          }
+        };
+        expect(await give(), found,
+            reason: '$later by the time the map would go up');
+        expect(asked, 2);
+        expect(fake.uploadBodies, isEmpty, reason: later);
+      }
+      fake.during = null;
+      fake.completion = null;
+      await expectLater(give(), throwsA(isA<PostgrestException>()),
+          reason: 'a server that cannot say');
+      expect(fake.uploadBodies, isEmpty);
+      fake.completion = 'allowed';
+
+      hold(firstTrack, {'strava_track': 'stored'});
+      fake
+        ..mapBytes = null
+        ..files = []
+        ..mapAnswer = (
+          status: 400,
+          body: {
+            'statusCode': '404',
+            'error': 'not_found',
+            'message': 'Object not found',
+          },
+        );
+      expect(await give(), TrackAttach.unfit,
+          reason: 'a lost map that was Strava\'s own is not put back');
+      expect(fake.uploadBodies, isEmpty);
+      fake.mapAnswer = null;
+
+      hold(firstTrack);
+      var lists = 0;
+      fake.during = (request) async {
+        if (request.url.path.contains('/object/list/') && ++lists == 2) {
+          fake.trackStoredAt = '2026-04-09T09:00:00Z';
+        }
+      };
+      expect(await give(), TrackAttach.alreadyThere,
+          reason: 'another client wrote one meanwhile');
+      expect(fake.uploadBodies, isEmpty);
+    });
+
     test('lists the runs whose map may be lost', () async {
-      Map<String, dynamic> row(String id, {int? bpm, String? series}) => {
+      Map<String, dynamic> row(String id,
+              {int? bpm,
+              String? series,
+              String source = 'strava',
+              String? provenance = 'recorded',
+              String? stravaTrack}) =>
+          {
             'id': id,
             'started_at': '2026-04-09T07:00:00Z',
             'external_id': 'strava:$id',
             'hr_series_url': series,
             'avg_bpm': bpm,
+            'source': source,
+            'import_provenance': provenance,
+            'strava_track': stravaTrack,
           };
       fake
         ..mapped = [
@@ -704,16 +876,40 @@ void main() {
           row('here', bpm: 150),
           row('silent'),
           row('indoor', series: 'x'),
+          row('archive', bpm: 150, provenance: null),
+          row('synced', bpm: 150, provenance: null, stravaTrack: 'stored'),
+          row('app', bpm: 150, source: 'app', provenance: null),
         ]
-        ..files = ['here.json.gz', 'silent.json.gz', 'indoor.json.gz']
+        ..files = [
+          for (final id in [
+            'here', 'silent', 'indoor', 'archive', 'synced', 'app', //
+          ])
+            '$id.json.gz',
+        ]
         ..listedSize = 400;
       expect(await api.fetchDoubtfulMaps('strava:'), {
-        'strava:gone': (id: 'gone', missing: true),
-        'strava:silent': (id: 'silent', missing: false),
+        'strava:gone': (
+          id: 'gone',
+          missing: true,
+          noHeartRate: false,
+          mayBeShort: false,
+        ),
+        'strava:silent': (
+          id: 'silent',
+          missing: false,
+          noHeartRate: true,
+          mayBeShort: false,
+        ),
+        'strava:archive': (
+          id: 'archive',
+          missing: false,
+          noHeartRate: false,
+          mayBeShort: true,
+        ),
       });
       fake.listedSize = 20;
-      expect((await api.fetchDoubtfulMaps('strava:'))['strava:here'],
-          (id: 'here', missing: true),
+      expect((await api.fetchDoubtfulMaps('strava:'))['strava:here']!.missing,
+          isTrue,
           reason: 'too small to be a track');
     });
 

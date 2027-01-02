@@ -15,13 +15,19 @@ import { createClient } from '@supabase/supabase-js';
 const before = [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2 }, { lat: 1.2, lng: 2 }];
 const cropped = before.slice(1);
 const asked: { path: string; cache: RequestCache | undefined }[] = [];
-let storage: 'up' | 'down' = 'up';
+let storage: 'up' | 'down' | 'gone' | 'refused' = 'up';
+let listed = false;
 
 /// A browser holding the track from before a crop, within its max-age.
 async function browser(input: string | URL | Request, init?: RequestInit): Promise<Response> {
 	const url = new URL(input instanceof Request ? input.url : String(input));
 	if (url.pathname.includes('/storage/')) {
 		asked.push({ path: url.pathname, cache: init?.cache });
+		if (url.pathname.includes('/object/list/')) return Response.json(listed ? [{ name: 'a.json.gz' }] : []);
+		if (storage === 'gone') {
+			return Response.json({ statusCode: '404', error: 'not_found', message: 'Object not found' }, { status: 400 });
+		}
+		if (storage === 'refused') return Response.json({ statusCode: '403', message: 'no' }, { status: 400 });
 		if (storage === 'down') return Response.json({ message: 'down' }, { status: 503 });
 		const points = init?.cache === 'no-store' ? cropped : before;
 		return new Response(gzipSync(JSON.stringify(points)) as BodyInit);
@@ -72,6 +78,23 @@ test('a track that did not load is told apart from a run without one', async () 
 	storage = 'down';
 	const { run, error, trackUnread } = await fetchRunById('a');
 	assert.deepEqual([run?.track, error, trackUnread], [null, null, true]);
+});
+
+test('a map whose file is gone is not one to load again (decisions § 3764)', async () => {
+	for (const [answer, inList, lost] of [
+		['gone', false, true],
+		['gone', true, false],
+		['refused', false, false],
+		['down', false, false],
+	] as const) {
+		[storage, listed] = [answer, inList];
+		const { run, trackUnread } = await fetchRunById('a');
+		assert.deepEqual(
+			[run?.track, run?.map_lost ?? false, run?.line_unavailable ?? false, trackUnread ?? false],
+			[null, lost, !lost, !lost],
+			`${answer}, ${inList}`,
+		);
+	}
 });
 
 test('a backup takes the stored track too', () => {

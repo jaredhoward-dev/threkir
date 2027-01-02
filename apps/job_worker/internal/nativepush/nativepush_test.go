@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -236,5 +237,44 @@ func TestSender_UntaggedMessageOmitsCollapseKeys(t *testing.T) {
 	}
 	if strings.Contains(gotBody, "apns-collapse-id") || strings.Contains(gotBody, `"android"`) {
 		t.Errorf("an untagged message should carry no collapse keys: %s", gotBody)
+	}
+}
+
+func TestSender_TellsOurCredentialsFromTheDevice(t *testing.T) {
+	fcmError := func(code string) string {
+		return `{"error":{"details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"` + code + `"}]}}`
+	}
+	for _, tc := range []struct {
+		name    string
+		status  int
+		body    string
+		refused bool
+	}{
+		{"expired access token", 401, `{"error":{"status":"UNAUTHENTICATED"}}`, true},
+		{"APNs key refused by Apple", 401, fcmError("THIRD_PARTY_AUTH_ERROR"), true},
+		{"service account without the role", 403, `{"error":{"status":"PERMISSION_DENIED"}}`, true},
+		{"token from another project", 403, fcmError("SENDER_ID_MISMATCH"), false},
+		{"uninstalled app", 404, fcmError("UNREGISTERED"), false},
+		{"bad payload", 400, fcmError("INVALID_ARGUMENT"), false},
+	} {
+		minted := 0
+		s := newTestFCMSender(t, func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/token") {
+				minted++
+				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "t", "expires_in": 3600})
+				return
+			}
+			w.WriteHeader(tc.status)
+			_, _ = io.WriteString(w, tc.body)
+		})
+		for range 2 {
+			status, err := s.Send(context.Background(), "tok", Message{Title: "x"})
+			if status != tc.status || errors.Is(err, ErrCredentialsRefused) != tc.refused {
+				t.Errorf("%s: got %d, %v", tc.name, status, err)
+			}
+		}
+		if want := map[bool]int{true: 2, false: 1}[tc.refused]; minted != want {
+			t.Errorf("%s: %d access tokens minted for two sends, want %d", tc.name, minted, want)
+		}
 	}
 }

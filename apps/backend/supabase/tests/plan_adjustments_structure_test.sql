@@ -1,5 +1,6 @@
 -- Pins `structure_from` of apply_plan_adjustment (migrations 20280731100200
--- and 20280806100000, issue #1753; 20280816100000 for the eased week): a day that takes over a missed key
+-- and 20280806100000, issue #1753; 20280816100000 for the eased week,
+-- 20280902100000 for an easy or long run's own steps): a day that takes over a missed key
 -- session gets that session's own targets, read from the stored row and never
 -- from the call; a shorter day gets fewer of its repeats or less of its
 -- steady distance, and stays easy when too little fits; the record
@@ -8,7 +9,7 @@
 -- take one without becoming a key session (22023).
 
 begin;
-select plan(79);
+select plan(93);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -500,7 +501,7 @@ select is(
   (select (pa.changes->0->'after'->>'target_distance_m')::numeric from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
   7200::numeric, 'and the record of the eased day holds that distance');
 select is(pg_temp.keep(), 1, 'Keep the original week puts the eased session back');
-select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:150-165:6-7', 'at its own distance and time');
+select is(pg_temp.shape('05'), '2:interval:10000.00:3300:I:270:5:150-165:6-7', 'to the distance and time it had');
 select is(pg_temp.steps('05'), (select reps::jsonb from padj_steps), 'with all five repeats');
 
 select pg_temp.session('interval', 10000, reps) from padj_steps;
@@ -511,7 +512,7 @@ select is(pg_temp.shape('05') || ' ' || coalesce(pg_temp.steps('05')::text, 'no 
 select is(
   (select pa.changes->0->'after'->>'kind' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
   'easy', 'and the record says so');
-select is(pg_temp.keep(), 1, 'it can be put back');
+select is(pg_temp.keep(), 1, 'the easy run can be put back');
 select is(pg_temp.shape('05') || ' ' || (pg_temp.steps('05')->'repeats'->>'count'),
   '2:interval:10000.00:3300:I:270:5:150-165:6-7 5', 'as the whole session it was');
 
@@ -557,6 +558,56 @@ select pg_temp.session('interval', 10000, reps) from padj_steps;
 select pg_temp.ease('interval', 10000, 'interval', 5000);
 select pg_temp.edit('target_rpe_min = 2, target_rpe_max = 3');
 select is(pg_temp.keep(), 0, 'nor an effort');
+
+-- ── An easy, long or recovery run keeps steps of its own ───────────────────
+create temp table padj_own on commit drop as select
+  '{"warmup":{"distance_m":15000,"pace":"easy"},"steady":{"distance_m":5000,"pace_sec_per_km":240}}'::text as finish,
+  '{"warmup":{"distance_m":6800,"pace":"easy"},"repeats":{"count":6,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"}}'::text as strides;
+grant select on padj_own to authenticated;
+
+select pg_temp.session('long', 20000, finish) from padj_own;
+select pg_temp.ease('long', 20000, 'long', 17000);
+select is(pg_temp.shape('05') || ' ' || pg_temp.steps('05')::text,
+  '2:long:17000.00:-:I:270:5:150-165:6-7 ' ||
+  '{"steady": {"distance_m": 4200, "pace_sec_per_km": 240}, "warmup": {"pace": "easy", "distance_m": 12800}}',
+  'an eased long run keeps its faster finish, no larger a share than it was');
+select is(
+  (select pa.changes->0->'steps' from plan_adjustments pa where pa.occurrence_key = 'w0-eased'),
+  pg_temp.steps('05'), 'and the record holds the steps it wrote');
+select is(pg_temp.keep(), 1, 'it can be put back');
+select is(pg_temp.shape('05'), '2:long:20000.00:3300:I:270:5:150-165:6-7', 'at its own distance and time');
+select is(pg_temp.steps('05'), (select finish::jsonb from padj_own), 'with the steps it had');
+
+select pg_temp.session('recovery', 8000, strides) from padj_own;
+select pg_temp.ease('recovery', 8000, 'recovery', 4000);
+select is(pg_temp.steps('05'),
+  '{"warmup":{"distance_m":3200,"pace":"easy"},"repeats":{"count":4,"distance_m":100,"recovery_distance_m":100,"recovery_pace":"jog"}}'::jsonb,
+  'a halved recovery run keeps as many strides as fill a fifth of it');
+select pg_temp.edit('structure = jsonb_set(structure, ''{repeats,count}'', ''3'')');
+select is(pg_temp.keep(), 0, 'strides changed since are the runner''s and are not replaced');
+
+select pg_temp.session('easy', 8000, '{"warmup":{"duration_s":600,"pace":"easy"},"repeats":{"count":6,"distance_m":100}}');
+select pg_temp.ease('easy', 8000, 'easy', 6800);
+select is(pg_temp.steps('05'), null::jsonb, 'steps that can''t be resized are cleared');
+select is(pg_temp.keep(), 1, 'and come back');
+select is(pg_temp.steps('05'),
+  '{"warmup":{"duration_s":600,"pace":"easy"},"repeats":{"count":6,"distance_m":100}}'::jsonb, 'as they were');
+
+select pg_temp.session('long', 20000, finish) from padj_own;
+reset role;
+update plan_workouts set kind = 'easy', target_distance_m = 8000, target_duration_seconds = null,
+  pace_zone = null, target_pace_sec_per_km = 360, structure = (select strides::jsonb from padj_own)
+ where id = 'd3add3ad-0000-0000-0000-000000000004';
+set local role authenticated;
+select apply_plan_adjustment('b3adb3ad-0000-0000-0000-000000000001', 'missed_long_run', 0, 'w0-longer',
+  jsonb_build_array(pg_temp.ch('05', 2, 'long', 20000, 'long', 21000), pg_temp.ch('04', 1, 'easy', 8000, 'easy', 7000)));
+select is(pg_temp.steps('05'), (select jsonb_set(finish::jsonb, '{warmup,distance_m}', '16000') from padj_own),
+  'a longer long run adds easy distance and leaves its finish alone');
+select is(pg_temp.steps('04'), (select jsonb_set(strides::jsonb, '{warmup,distance_m}', '5800') from padj_own),
+  'and the easy run that pays for it keeps its strides');
+select is(revert_plan_adjustment((select id from plan_adjustments where occurrence_key = 'w0-longer')), 2, 'both go back');
+select is(jsonb_build_array(pg_temp.steps('05'), pg_temp.steps('04')),
+  (select jsonb_build_array(finish::jsonb, strides::jsonb) from padj_own), 'with the steps they had');
 
 -- Heart-rate prescription switched off between the ease and the put back.
 reset role;

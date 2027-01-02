@@ -45,6 +45,7 @@ void main() {
     List<Map<String, Object?>> missing = const [],
     List<Map<String, Object?>> tooLarge = const [],
     List<Map<String, Object?>> unfit = const [],
+    List<Map<String, Object?>> shared = const [],
     List<String> inTrash = const [],
   }) async {
     final service = (await tester.runAsync(() async {
@@ -76,6 +77,7 @@ void main() {
           'missing_maps': missing,
           'too_large_maps': tooLarge,
           'unfit_maps': unfit,
+          'shared_maps': shared,
           'extras': <Object>[],
         }));
       store = LocalRunStore();
@@ -268,6 +270,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Canal run'), findsOneWidget);
     expect(l10n.importResultUnfitMaps(2), startsWith('2 runs are here without their maps'));
+  });
+
+  testWidgets('runs that keep a short map because others see them are counted',
+      (tester) async {
+    const said = Key('strava-import-shared-maps');
+    await pumpResult(tester);
+    expect(find.byKey(said), findsNothing);
+
+    await pumpResult(tester,
+        shared: [_unreadable('Canal run', '2024-03-17T06:30:00Z')]);
+    expect(tester.widget<Text>(find.byKey(said)).data,
+        l10n.importResultSharedMaps(1));
+    await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
+    await tester.pumpAndSettle();
+    expect(find.text('Canal run'), findsOneWidget);
   });
 
   testWidgets('closing the result puts the unreadable maps away',

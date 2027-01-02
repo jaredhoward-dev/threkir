@@ -25,6 +25,7 @@
       "paces": {"easy": 330, "jog": 390, "interval": 240},
       "payload": {
         "v": 1,
+        "user_id": "runner-1",
         "plan_workout_id": "pw-intervals",
         "scheduled_date": "2026-10-16",
         "workout_kind": "interval",
@@ -61,6 +62,7 @@
       "paces": {"easy": 420},
       "payload": {
         "v": 1,
+        "user_id": "runner-1",
         "plan_workout_id": "pw-walk-run",
         "scheduled_date": "2026-10-17",
         "workout_kind": "walk_run",
@@ -88,6 +90,7 @@
       "paces": {},
       "payload": {
         "v": 1,
+        "user_id": "runner-1",
         "plan_workout_id": "pw-easy",
         "scheduled_date": "2026-10-18",
         "workout_kind": "easy",
@@ -110,6 +113,7 @@
       "paces": {"easy": 360},
       "payload": {
         "v": 1,
+        "user_id": "runner-1",
         "plan_workout_id": "pw-duration",
         "scheduled_date": "2026-10-19",
         "workout_kind": "easy",
@@ -132,6 +136,7 @@
       "paces": {"easy": 360},
       "payload": {
         "v": 1,
+        "user_id": "runner-1",
         "plan_workout_id": "pw-open",
         "scheduled_date": "2026-10-20",
         "workout_kind": "easy",

@@ -531,6 +531,11 @@ column for the expiry: `user_profiles` records only the tier, so the
 "Pro until <date>" a cancelled subscriber sees comes from the store /
 RevenueCat customer info on the client, not from the row.
 
+**An event whose profile row cannot be read changes nothing.** The current tier
+is what keeps a `lifetime` holder from being moved to `pro` or `free` by a
+parallel subscription's events, so a failed read answers 500, the dedupe row is
+given back, and RevenueCat sends the event again (`apply.ts`).
+
 Webhook URL (configure in RevenueCat → Integrations → Webhooks):
 ```
 https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook

@@ -169,6 +169,7 @@ class GymComposeDraftStore {
 
   static const subdir = 'gym_compose_draft';
   static const _filename = 'draft.json';
+  static const _waitingSuffix = '_waiting.json';
 
   /// Who is signed in, wired by `main` like the run store's.
   String? Function()? currentUserIdProvider;
@@ -185,6 +186,26 @@ class GymComposeDraftStore {
   Future<void>? _initOnce;
 
   File get _file => File('${_dir!.path}/$_filename');
+
+  /// The files the last [read] found and did not offer, because one could not
+  /// be read, belongs to an account that is not signed in, or waits behind the
+  /// draft that was offered. The form that is open knows nothing of them, so
+  /// neither its [write] nor its [discard] may take them.
+  final Set<String> _unoffered = {};
+
+  /// `draft.json`, then drafts [write] moved out of its way, newest first.
+  List<File> _stored() {
+    final d = _dir!;
+    return [
+      if (_file.existsSync()) _file,
+      ...d
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith(_waitingSuffix))
+          .toList()
+        ..sort((a, b) => b.path.compareTo(a.path)),
+    ];
+  }
 
   /// Resolve the draft directory. Idempotent and safe to call concurrently —
   /// every entry point awaits the same future.
@@ -217,42 +238,78 @@ class GymComposeDraftStore {
 
   /// The stored draft, or null when there is none or it cannot be read.
   ///
-  /// A record that cannot be parsed answers null AND is cleared: it can never
+  /// A record that cannot be parsed answers null AND is deleted: it can never
   /// be restored, so leaving it makes every later open pay the same failed
-  /// read and keeps offering a card that does nothing.
+  /// read and keeps offering a card that does nothing. One whose file could
+  /// not be read is kept for a later form, whatever this one does.
   ///
-  /// Another account's draft is one too. With nobody signed in it is only
+  /// Another account's draft is deleted too. With nobody signed in it is only
   /// held back: a client that failed to start reads the same as a sign-out.
+  ///
+  /// In turn with the writes, so a form closed at once still discards only
+  /// what this has looked at.
   Future<GymComposeDraft?> read() async {
     await init();
-    if (_dir == null) return null;
+    final d = _dir;
+    if (d == null) return null;
+    return serialiseStoreWrite(d.path, () async {
+      _unoffered.clear();
+      GymComposeDraft? offer;
+      try {
+        for (final file in _stored()) {
+          if (offer != null) {
+            _unoffered.add(file.path);
+            continue;
+          }
+          offer = await _readOne(file);
+        }
+      } catch (e) {
+        debugPrint('gym_compose_draft: drafts not listed: $e');
+      }
+      return offer;
+    });
+  }
+
+  Future<GymComposeDraft?> _readOne(File file) async {
+    final List<int> bytes;
     try {
-      final f = _file;
-      if (!f.existsSync()) return null;
-      final json = jsonDecode(await f.readAsString());
-      if (json is! Map) {
-        await clear();
-        return null;
-      }
-      final draft = GymComposeDraft.fromJson(Map<String, dynamic>.from(json));
-      if (draft == null) {
-        await clear();
-        return null;
-      }
-      if (!accepts(draft.ownerId)) {
-        if (currentUserId != null) await clear();
-        return null;
-      }
-      return draft;
+      bytes = await file.readAsBytes();
     } catch (e) {
       debugPrint('gym_compose_draft: read failed: $e');
-      await clear();
+      _unoffered.add(file.path);
       return null;
+    }
+    GymComposeDraft? draft;
+    try {
+      final json = jsonDecode(utf8.decode(bytes));
+      if (json is Map) {
+        draft = GymComposeDraft.fromJson(Map<String, dynamic>.from(json));
+      }
+    } catch (e) {
+      debugPrint('gym_compose_draft: not a draft: $e');
+    }
+    if (draft != null) {
+      if (accepts(draft.ownerId)) return draft;
+      if (currentUserId == null) {
+        _unoffered.add(file.path);
+        return null;
+      }
+    }
+    await _delete(file);
+    return null;
+  }
+
+  Future<void> _delete(File file) async {
+    try {
+      if (file.existsSync()) await file.delete();
+    } catch (e) {
+      debugPrint('gym_compose_draft: not deleted: $e');
     }
   }
 
   /// Replace the stored draft. Serialised on the directory so the periodic
-  /// save and a [clear] at teardown cannot interleave over one file.
+  /// save and a [clear] at teardown cannot interleave over one file. A draft
+  /// this form was never offered is moved aside, not replaced.
   Future<void> write(GymComposeDraft draft) async {
     await init();
     final d = _dir;
@@ -260,10 +317,21 @@ class GymComposeDraftStore {
     await serialiseStoreWrite(d.path, () async {
       if (!accepts(draft.ownerId) || await _heldFor(draft.ownerId)) return;
       try {
+        if (_unoffered.contains(_file.path) && _file.existsSync()) {
+          final waiting = '${d.path}/'
+              '${DateTime.now().microsecondsSinceEpoch}$_waitingSuffix';
+          _file.renameSync(waiting);
+          _unoffered
+            ..remove(_file.path)
+            ..add(waiting);
+        }
         await writeStringAtomic(_file, jsonEncode(draft.toJson()));
       } catch (e) {
         debugPrint('gym_compose_draft: write failed: $e');
+        return;
       }
+      // One that was offered from a waiting file is replaced by this.
+      await _deleteAll(d, except: {..._unoffered, _file.path});
     });
   }
 
@@ -282,14 +350,15 @@ class GymComposeDraftStore {
     }
   }
 
-  /// [clear], for a form opened under [ownerId] that is done with its draft.
+  /// For a form opened under [ownerId] that is done with its draft. Leaves
+  /// what that form was never offered.
   Future<void> discard(String? ownerId) async {
     await init();
     final d = _dir;
     if (d == null) return;
     await serialiseStoreWrite(d.path, () async {
       if (!accepts(ownerId) || await _heldFor(ownerId)) return;
-      await clear();
+      await _deleteAll(d, except: _unoffered);
     });
   }
 
@@ -299,13 +368,18 @@ class GymComposeDraftStore {
     final d = _dir;
     if (d == null) return;
     await serialiseStoreWrite(d.path, () async {
-      try {
-        for (final f in d.listSync().whereType<File>()) {
-          await f.delete();
-        }
-      } catch (e) {
-        debugPrint('gym_compose_draft: clear failed: $e');
-      }
+      _unoffered.clear();
+      await _deleteAll(d);
     });
+  }
+
+  Future<void> _deleteAll(Directory d, {Set<String> except = const {}}) async {
+    try {
+      for (final f in d.listSync().whereType<File>()) {
+        if (!except.contains(f.path)) await _delete(f);
+      }
+    } catch (e) {
+      debugPrint('gym_compose_draft: clear failed: $e');
+    }
   }
 }

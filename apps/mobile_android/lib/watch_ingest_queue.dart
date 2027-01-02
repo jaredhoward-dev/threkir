@@ -20,10 +20,12 @@ import 'watch_sent_routes.dart';
 /// (startup, foreground, connectivity), so an entry left by a failed upload is
 /// retried on the next of those rather than on the next sign-in only.
 ///
-/// Watch-run durability lives here, deliberately, and not in
-/// `WatchIngestBridge.swift`: the bridge's buffer is in memory, and it only
-/// ever saw a bare refusal where this side knows the auth state and why an
-/// upload failed (decisions § 1801).
+/// The Apple Watch bridge (`WatchIngestBridge.swift`) keeps a run on disk of
+/// its own only until [enqueue] answers `true`, so a run that arrives before
+/// Dart is up survives (decisions § 3771). Every retry after that is this
+/// side's, which knows the auth state and why an upload failed (§ 1801).
+/// The bridge can hand the same run over twice: two files here, and one run on
+/// the server, as [send] upserts on the run's id.
 ///
 /// **Shared-device owner-tag (added 2026-05).** Each queued file carries
 /// the user_id of the account the phone had when the run STARTED, and
@@ -219,19 +221,26 @@ class WatchIngestQueue {
   /// was recorded for an account that has since been deleted.
   ({String? owner, bool erased}) _ownerOf(
       Map<String, dynamic> payload, String? signedIn) {
-    _pullBackToNow();
-    final fallback = signedIn ?? _lastKnownOwner;
-    final DateTime startedAt;
     try {
-      startedAt = cm.parseIsoStrictRequired(payload['started_at'], 'started_at');
+      return ownerAt(
+          cm.parseIsoStrictRequired(payload['started_at'], 'started_at'),
+          signedIn);
     } catch (_) {
       // It can never be uploaded. Kept for a look at what is wrong with it,
       // unless it may be a deleted account's.
+      final fallback = signedIn ?? _lastKnownOwner;
       return (
         owner: fallback,
         erased: fallback == null && _history.any((span) => span.erased),
       );
     }
+  }
+
+  /// Whose run one started at [startedAt] is. Also asked about the finisher
+  /// times the watch sends, which can wait for the app past a sign-out.
+  ({String? owner, bool erased}) ownerAt(DateTime startedAt, String? signedIn) {
+    _pullBackToNow();
+    final fallback = signedIn ?? _lastKnownOwner;
     final span = _spanAt(startedAt);
     if (span == null) return (owner: fallback, erased: false);
     if (span.erased) return (owner: null, erased: true);
@@ -353,14 +362,21 @@ class WatchIngestQueue {
 
     for (final file in files) {
       if (api.userId != currentUserId) return;
-      // Two failure classes, and they need opposite handling. A read/decode
+      // Two failure classes, and they need opposite handling. A decode
       // failure is PERMANENT — the bytes will not improve, so retrying it on
       // every sign-in is a forever-loop that also reports a phantom queued run
-      // — while an upload failure is TRANSIENT and must keep retrying.
+      // — while a failed read or upload is TRANSIENT and must keep retrying.
+      final List<int> bytes;
+      try {
+        bytes = await file.readAsBytes();
+      } catch (e) {
+        debugPrint('WatchIngestQueue.drain read failed for ${file.path}: $e');
+        continue;
+      }
       final cm.Run run;
       final bool? isPublic;
       try {
-        final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        final raw = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
         // Envelope-or-bare format detection. New format has a `payload`
         // key whose value is a Map; bare format is the payload itself
         // (which carries `id`/`started_at`/...). Legacy files from

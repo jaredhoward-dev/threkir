@@ -1,8 +1,8 @@
 // While a stored sign-in cannot be refreshed, supabase-js sends every request
-// with the anon key. Row-level security then answers zero rows, or changes
-// none, without an error, so a runner's own page reads as empty and an edit as
-// saved. This refuses the request instead, and every reader gets an error it
-// already handles (decisions § 3527). Pure, so it runs under `tsx --test`;
+// with the anon key. Row-level security then answers zero rows without an
+// error, so a runner's own page reads as empty, and an edit is refused as a
+// visitor's (decisions § 3760). This refuses the request instead, and every
+// reader gets an error it already handles (decisions § 3527). Pure, so it runs under `tsx --test`;
 // `supabase.ts` binds it to the app's client.
 
 import type { SessionRead } from './session_read';
@@ -13,8 +13,8 @@ import { SIGN_IN_UNREAD } from './supabase_error';
 const SERVICES = /^\/(rest|storage|functions)\/v1\//;
 const TABLE = /^\/rest\/v1\/(?!rpc\/)/;
 
-/// Held on every page: row-level security drops an update or a delete without
-/// saying so, and no table takes a write from a visitor. With nobody signed in
+/// Held on every page: no table takes a write from a visitor, and Storage drops
+/// a delete without saying so. With nobody signed in
 /// it is refused outright: the server can end the sign-in during the request
 /// itself (decisions § 3535). An RPC and a Storage POST can be a read (signing
 /// a photo's address), so those are not.

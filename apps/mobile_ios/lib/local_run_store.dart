@@ -13,6 +13,7 @@ import 'legacy_route_id.dart';
 import 'row_file.dart';
 import 'run_delete_log.dart';
 import 'run_notice_log.dart';
+import 'run_stats.dart' show haversineMetres;
 import 'run_upload_signal.dart';
 
 /// The account a recording's checkpoint says it was started under, null for
@@ -271,11 +272,15 @@ class LocalRunStore extends ChangeNotifier {
   /// the file as a phantom partial for a run that has already been saved.
   Future<void>? _inFlightSave;
 
-  /// The in-flight [clearInProgress], or null. Exists only so
-  /// [debugInProgressSettled] can see it: the discard path calls
+  /// The in-flight [clearInProgress], or null. The discard path calls
   /// `clearInProgress()` as a bare statement from a `void` method, so the
-  /// future is dropped at the call site and nothing else could observe it.
+  /// future is dropped at the call site: [setInProgressAside] waits for it
+  /// here, and [debugInProgressSettled] sees it.
   Future<void>? _inFlightClear;
+
+  /// Nothing has been checkpointed since the last [clearInProgress], so a file
+  /// still there is one that could not be deleted, not a run that waits.
+  bool _checkpointDropped = false;
 
   /// Test-only: completes once the in-progress recording path is quiet.
   ///
@@ -709,16 +714,21 @@ class LocalRunStore extends ChangeNotifier {
   /// left as it is. Asked in turn, so a Stop still saving comes first.
   Future<Run?> saveRecording(Run run,
       {required String? owner, bool unlessHeld = false}) {
-    if (owner == null || owner.isEmpty) return save(run);
+    if (owner == null || owner.isEmpty) {
+      if (!unlessHeld) return save(run);
+      return _serialised(
+          () async => holdsAllOf(run) ? run : await save(run));
+    }
     return _serialised(() async {
       if (isErased(owner)) return null;
-      if (unlessHeld &&
-          _summaries.any((s) => s.id == run.id && s.duration >= run.duration)) {
-        return run;
-      }
+      if (unlessHeld && holdsAllOf(run)) return run;
       return _save(run, owner: owner);
     });
   }
+
+  /// Whether a copy no shorter than [checkpoint] is already saved.
+  bool holdsAllOf(Run checkpoint) => _summaries.any(
+      (s) => s.id == checkpoint.id && s.duration >= checkpoint.duration);
 
   final Set<String> _erasedOwners = {};
 
@@ -1245,6 +1255,7 @@ class LocalRunStore extends ChangeNotifier {
     final moved = local != null &&
         _trackWasReplaced(local, run, pending?.fields ?? const {});
     if (local != null) local = _underPulled(local, run, moved: moved);
+    final outdated = local != null && _trackMayBeOutdated(local, run);
     final now = DateTime.now();
     if (pending != null && local != null) {
       _pendingEdits[run.id] = PendingRunEdit(
@@ -1253,21 +1264,25 @@ class LocalRunStore extends ChangeNotifier {
       );
       return (
         merged: _withLastModified(
-            _heldBackAs(
-                local,
-                applyRunEditFields(
-                    local: local, server: run, fields: pending.fields)),
+            _outdatedIf(
+                outdated,
+                _heldBackAs(
+                    local,
+                    applyRunEditFields(
+                        local: local, server: run, fields: pending.fields))),
             now),
         windowedOut: windowedOut,
       );
     }
     if (local != null &&
         !moved &&
+        !outdated &&
         pulledChangesOnlyClimb(local: local, pulled: run)) {
       return null;
     }
     final merged = (run.track.isEmpty && local != null && local.track.isNotEmpty)
-        ? _heldBackAs(local, _withTrack(run, local.track))
+        ? _outdatedIf(
+            outdated, _heldBackAs(local, _withTrack(run, local.track)))
         : run;
     return (merged: _withLastModified(merged, now), windowedOut: windowedOut);
   }
@@ -1311,6 +1326,67 @@ class LocalRunStore extends ChangeNotifier {
         ? _withTrack(local, const [])
         : _withMetadata(local, {MetadataKeys.trackHeldBack: true});
   }
+
+  /// Whether the account may hold a longer track of [local] than this phone
+  /// does. Another client completes a short map at the same address, and the
+  /// pulled row says so only by its `updated_at`, which the server stamps once
+  /// the new file is stored (decisions § 3764). That moves for other reasons
+  /// too, so only a run whose track falls short of its figures
+  /// ([trackFallsShort]) is marked, [MetadataKeys.trackOutdated], and the mark
+  /// stays until the account's track has been read ([takeAccountTrack]).
+  static bool _trackMayBeOutdated(Run local, Run pulled) {
+    if (pulled.track.isNotEmpty ||
+        pulled.source != RunSource.strava ||
+        _isHeldBack(local)) {
+      return false;
+    }
+    final map = pulled.metadata?[MetadataKeys.trackUrl];
+    if (map is! String || map.isEmpty) return false;
+    return trackIsOutdated(local) ||
+        serverUpdatedAtOf(local) != serverUpdatedAtOf(pulled) &&
+            trackFallsShort(local);
+  }
+
+  static Run _outdatedIf(bool outdated, Run run) =>
+      outdated && run.track.isNotEmpty
+          ? _withMetadata(run, {MetadataKeys.trackOutdated: true})
+          : run;
+
+  /// Put [track], the account's, in place of the one held for [seen], a run
+  /// marked as maybe outdated, and answer the run as it now is. Null, with
+  /// nothing changed, when that run is gone, has a track of its own to send or
+  /// is no longer marked. A row pulled since [seen] keeps the mark: the file
+  /// may have been read before that change.
+  Future<Run?> takeAccountTrack(Run seen, List<Waypoint> track) =>
+      _serialised(() async {
+        final local = await _runByIdRaw(seen.id);
+        if (track.length < 2 ||
+            local == null ||
+            !_syncedIds.contains(seen.id) ||
+            _isHeldBack(local) ||
+            !trackIsOutdated(local)) {
+          return null;
+        }
+        final read = serverUpdatedAtOf(local) == serverUpdatedAtOf(seen);
+        final taken = _withLastModified(
+            _withMetadata(_withTrack(local, track), const {},
+                without: read ? MetadataKeys.trackOutdated : null),
+            DateTime.now());
+        await _writeRunFiles(
+            [taken],
+            () => writeJsonAtomic(_files.of(taken.id), {
+                  kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+                  'run': taken.toJson(),
+                  'synced': true,
+                  _ownerKey: ?_indexOwners[taken.id],
+                }));
+        final idx = _runs.indexWhere((r) => r.id == taken.id);
+        if (idx >= 0) _runs[idx] = taken;
+        _upsertSummary(taken, synced: true);
+        await _persistIndex();
+        notifyListeners();
+        return taken;
+      });
 
   static bool _isHeldBack(Run run) =>
       run.metadata?[MetadataKeys.trackHeldBack] == true;
@@ -1763,6 +1839,7 @@ class LocalRunStore extends ChangeNotifier {
     local = _underPulled(local, server,
         moved: _trackWasReplaced(
             local, server, {...?current?.fields, ...?landed?.fields}));
+    final outdated = _trackMayBeOutdated(local, server);
     final pending = _pendingEdits[id];
     final Run adopted;
     if (pending != null) {
@@ -1779,7 +1856,8 @@ class LocalRunStore extends ChangeNotifier {
           ? _heldBackAs(local, _withTrack(server, local.track))
           : server;
     }
-    final merged = _withLastModified(adopted, DateTime.now());
+    final merged =
+        _withLastModified(_outdatedIf(outdated, adopted), DateTime.now());
     await _writeRunFiles(
         [merged],
         () => writeJsonAtomic(_files.of(id), {
@@ -2020,11 +2098,28 @@ class LocalRunStore extends ChangeNotifier {
   /// False when it could not be read or removed.
   Future<bool> eraseCheckpointOf(String userId,
       {bool orNobodys = false}) async {
+    var complete = true;
+    try {
+      for (final aside in setAsideRecordings) {
+        try {
+          final startedBy = checkpointOwner(aside);
+          if (startedBy == null ? orNobodys : startedBy == userId) {
+            aside.deleteSync();
+          }
+        } catch (e) {
+          debugPrint('Account erasure: run set aside not removed: $e');
+          complete = false;
+        }
+      }
+    } catch (e) {
+      debugPrint('Account erasure: runs set aside not listed: $e');
+      complete = false;
+    }
     try {
       // An append past its guard still writes the owner.
       await _inFlightSave;
       final file = _inProgressFile;
-      if (!file.existsSync()) return true;
+      if (!file.existsSync()) return complete;
       // Not [loadInProgress]: it moves the cursor a live recording appends by.
       final data = await compute(_readInProgress, file.path);
       final header = data?['header'];
@@ -2032,10 +2127,10 @@ class LocalRunStore extends ChangeNotifier {
       final owner =
           metadata is Map ? metadata[MetadataKeys.createdByUserId] : null;
       final nobodys = owner == null || owner == '';
-      if (nobodys ? !orNobodys : owner != userId) return true;
+      if (nobodys ? !orNobodys : owner != userId) return complete;
       await clearInProgress();
       if (!nobodys) _noteErasedRecording();
-      return !file.existsSync();
+      return complete && !file.existsSync();
     } catch (e) {
       debugPrint('Account erasure: checkpoint not removed: $e');
       return false;
@@ -2245,6 +2340,7 @@ class LocalRunStore extends ChangeNotifier {
         _noteErasedRecording();
         return;
       }
+      _checkpointDropped = false;
       final path = _inProgressFile.path;
       // Reset the cursor if the active run id changed OR the file is
       // gone (post-clearInProgress). A fresh write starts with the
@@ -2326,8 +2422,10 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run?> loadInProgress() async {
     final file = _inProgressFile;
     if (!file.existsSync()) return null;
+    var read = false;
     try {
       final data = await compute(_readInProgress, file.path);
+      read = true;
       if (data == null) {
         // File existed but had no parseable record (truly corrupt
         // or empty). Delete so the next session doesn't keep
@@ -2349,6 +2447,8 @@ class LocalRunStore extends ChangeNotifier {
       }));
     } catch (e) {
       debugPrint('Failed to load in-progress run: $e');
+      // A read that failed may work next time; the run is still in the file.
+      if (!read) return null;
       try {
         await file.delete();
       } catch (e2) {
@@ -2361,6 +2461,7 @@ class LocalRunStore extends ChangeNotifier {
   /// Remove the in-progress save file. Called on successful [stop] and on
   /// successful recovery (after promoting the partial run into the list).
   Future<void> clearInProgress() {
+    _checkpointDropped = true;
     final done = _clearInProgress();
     _inFlightClear = done;
     return done.whenComplete(() {
@@ -2386,6 +2487,13 @@ class LocalRunStore extends ChangeNotifier {
         await file.delete();
       } catch (e) {
         debugPrint('Failed to delete in-progress run: $e');
+        // Left whole, a run the runner discarded would be offered or saved
+        // again. An empty file holds no run.
+        try {
+          await file.writeAsBytes(const []);
+        } catch (e) {
+          debugPrint('Failed to empty in-progress run: $e');
+        }
       }
     }
     final route = _inProgressRouteFile;
@@ -2404,6 +2512,44 @@ class LocalRunStore extends ChangeNotifier {
         debugPrint('Failed to delete the erased recording note: $e');
       }
     }
+  }
+
+  /// Move the checkpoint of an earlier recording out of the way of one about
+  /// to start, which would otherwise write over it or clear it. A rename, so it
+  /// is done before the new recording's first write and needs no free space.
+  /// `keepSetAsideRecordings` then saves it as a finished run.
+  ///
+  /// Waits for a clear still under way first: what the runner has discarded
+  /// must not be moved out of its reach and come back as a run.
+  Future<void> setInProgressAside() async {
+    while (_inFlightClear != null) {
+      await _inFlightClear;
+    }
+    if (_dirOrNull == null || !_inProgressFile.existsSync()) return;
+    if (_checkpointDropped) return clearInProgress();
+    try {
+      _inProgressFile.renameSync('${_dir.path}/'
+          '${DateTime.now().microsecondsSinceEpoch}$kSetAsideSuffix');
+      _inProgressRunId = null;
+      _inProgressWaypointsWritten = 0;
+    } catch (e) {
+      debugPrint('Unfinished run not set aside: $e');
+    }
+  }
+
+  /// What [setInProgressAside] moved and nothing has saved yet, oldest first.
+  List<File> get setAsideRecordings =>
+      _dirOrNull == null ? const [] : setAsideIn(_dir);
+
+  /// The run in one of [setAsideRecordings], or null when no line of it is
+  /// readable. Throws when the file could not be read.
+  Future<Run?> readSetAside(File file) async {
+    final data = await compute(_readInProgress, file.path);
+    if (data == null) return null;
+    return _withCanonicalRoute(Run.fromJson({
+      ...?(data['header'] as Map<String, dynamic>?),
+      'track': data['waypoints'],
+    }));
   }
 
   /// Save runs a bulk import read, without holding them in memory: each goes
@@ -4165,15 +4311,44 @@ Future<void> _appendInProgressLine(Map<String, dynamic> args) async {
   final path = args['path'] as String;
   final data = args['data'] as Map<String, dynamic>;
   final f = File(path);
+  final cutShort = await _endsMidLine(f);
   // FileMode.writeOnlyAppend creates the file if missing.
   final sink = f.openWrite(mode: FileMode.writeOnlyAppend);
   try {
+    // Joined to half a line, this record would be as unreadable as that one.
+    if (cutShort) sink.writeln();
     sink.writeln(jsonEncode(data));
     await sink.flush();
   } finally {
     await sink.close();
   }
 }
+
+Future<bool> _endsMidLine(File file) async {
+  if (!file.existsSync()) return false;
+  final reader = await file.open();
+  try {
+    final length = await reader.length();
+    if (length == 0) return false;
+    await reader.setPosition(length - 1);
+    return await reader.readByte() != 0x0A;
+  } finally {
+    await reader.close();
+  }
+}
+
+/// Ends like the checkpoint's own name, which the walk over the run files
+/// leaves out.
+const String kSetAsideSuffix = '_in_progress.json';
+
+List<File> setAsideIn(Directory runs) => !runs.existsSync()
+    ? const []
+    : (runs
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith(kSetAsideSuffix))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path)));
 
 /// Who the checkpoint in [file] was started under, or null when it names
 /// nobody. Reads the file alone, for the sweep that runs before any store has
@@ -4206,7 +4381,7 @@ String? checkpointOwner(File file) {
 Future<Map<String, dynamic>?> _readInProgress(String path) async {
   final file = File(path);
   if (!file.existsSync()) return null;
-  final raw = await file.readAsString();
+  final raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
   if (raw.isEmpty) return null;
   Map<String, dynamic>? header;
   final waypoints = <dynamic>[];
@@ -4255,6 +4430,30 @@ Future<Map<String, dynamic>?> _readInProgress(String path) async {
     'header': header,
     'waypoints': waypoints,
   };
+}
+
+/// Whether the phone should read [run]'s track from the account again.
+bool trackIsOutdated(Run run) =>
+    run.metadata?[MetadataKeys.trackOutdated] == true;
+
+/// Whether [run]'s track covers less than the run did: it ends before the
+/// moving time alone would, or is over 3% shorter than the distance.
+bool trackFallsShort(Run run) {
+  final track = run.track;
+  if (track.length < 2) return false;
+  final end = track.last.timestamp;
+  if (end != null &&
+      end.isBefore(run.startedAt
+          .add(run.duration)
+          .subtract(const Duration(seconds: 5)))) {
+    return true;
+  }
+  var metres = 0.0;
+  for (var i = 1; i < track.length; i++) {
+    metres += haversineMetres(track[i - 1].lat, track[i - 1].lng,
+        track[i].lat, track[i].lng);
+  }
+  return metres < run.distanceMetres * 0.97;
 }
 
 /// Whether [pulled] differs from the synced [local] copy only in what the

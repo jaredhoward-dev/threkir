@@ -18,7 +18,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import { stripComments, stripSvelteComments } from './strip_comments';
-import { LISTS_BY_TABLE, SNAPSHOT_LISTS } from './list_freshness';
+import { LISTS_BY_TABLE, listsShowing, SNAPSHOT_LISTS } from './list_freshness';
+import { TABLE_BY_KIND } from '../settings/recently_deleted';
 
 type Table = keyof typeof LISTS_BY_TABLE;
 
@@ -142,7 +143,6 @@ test('writes that go through an RPC or an Edge Function mark the lists they chan
 		{ file: 'src/lib/core/data.ts', fn: 'importRaceResult', call: /invoke\('race-results-import'/, lists: LISTS_BY_TABLE.runs },
 		{ file: 'src/lib/integrations/strava.ts', fn: 'completeStravaOAuth', call: /invoke\('strava-import'/, lists: LISTS_BY_TABLE.runs },
 		{ file: 'src/lib/integrations/strava.ts', fn: 'syncStrava', call: /invoke\('strava-import'/, lists: LISTS_BY_TABLE.runs },
-		{ file: 'src/lib/settings/recently_deleted_api.ts', fn: 'restoreDeletedItem', call: /rpc\('restore_deleted_item'/, lists: LISTS_BY_TABLE.runs },
 	];
 	for (const c of cases) {
 		const body = exportedFunctions(stripComments(read(c.file))).get(c.fn);
@@ -151,6 +151,30 @@ test('writes that go through an RPC or an Edge Function mark the lists they chan
 		assert.ok(at >= 0, `${c.fn} no longer makes the call this case pins`);
 		const marked = markedBefore(body, at);
 		for (const list of c.lists) assert.ok(marked.has(list), `${c.fn} must mark '${list}' before the call`);
+	}
+});
+
+test('a restore outdates every list its kind shows on, before the call', () => {
+	const body = exportedFunctions(stripComments(read('src/lib/settings/recently_deleted_api.ts'))).get('restoreDeletedItem');
+	assert.ok(body, 'restoreDeletedItem not found: rename?');
+	const marked = body.indexOf('markListsStale(...listsShowing(TABLE_BY_KIND[item.kind]));');
+	assert.ok(marked >= 0 && marked < body.indexOf("rpc('restore_deleted_item'"));
+
+	assert.deepEqual(
+		Object.fromEntries(Object.entries(TABLE_BY_KIND).map(([kind, table]) => [kind, [...listsShowing(table)]])),
+		{
+			food: ['history'],
+			gym_workout: ['history'],
+			gym_routine: [],
+			session_plan: [],
+			run: ['runs', 'history', 'routes'],
+			saved_meal: [],
+			recipe: [],
+		},
+	);
+	// A table name nobody writes to would read as "shown nowhere".
+	for (const [kind, table] of Object.entries(TABLE_BY_KIND)) {
+		assert.match(dataSource, new RegExp(`\\.from\\((?:TABLES\\.${table}|'${table}')\\)`), kind);
 	}
 });
 

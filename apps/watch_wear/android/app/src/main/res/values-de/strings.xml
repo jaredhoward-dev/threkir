@@ -127,7 +127,7 @@
     <string name="race_undo_resume">Nicht im Ziel? Fortsetzen</string>
     <string name="battery_consider_charging">Akku %1$d%% · laden empfohlen</string>
     <string name="route">Route</string>
-    <string name="pace">Pace</string>
+    <string name="pace">Tempo</string>
     <string name="pace_off">Aus</string>
     <string name="activity">Aktivität</string>
     <string name="activity_run">Laufen</string>
@@ -143,8 +143,8 @@
     <string name="cd_activity_type">Aktivitätstyp, aktuell %1$s, zum Ändern tippen</string>
     <string name="cd_choose_route">Route wählen, keine ausgewählt</string>
     <string name="cd_sign_in">Anmelden, um Läufe zu synchronisieren</string>
-    <string name="cd_target_pace_off">Ziel-Pace, aus, zum Einstellen tippen</string>
-    <string name="cd_target_pace">Ziel-Pace, aktuell %1$s pro Kilometer, zum Ändern tippen</string>
+    <string name="cd_target_pace_off">Zieltempo, aus, zum Einstellen tippen</string>
+    <string name="cd_target_pace">Zieltempo, aktuell %1$s pro Kilometer, zum Ändern tippen</string>
 
     <string name="recover_unsaved_run">Nicht gespeicherten Lauf wiederherstellen?</string>
     <string name="save_it">Speichern</string>
@@ -167,8 +167,8 @@
     <string name="perm_title_blocked">Standort erforderlich</string>
     <string name="perm_title_precise">Genauer Standort aus</string>
     <string name="perm_title_degraded">Einige Funktionen aus</string>
-    <string name="perm_cost_location">Ohne Standort zeichnet dieser Lauf nur die Zeit auf — keine Route, Distanz oder Pace.</string>
-    <string name="perm_cost_precise_location">Der ungefähre Standort ist zu grob für Route, Distanz oder Pace. Wähle „Genau“ oder aktiviere „Genauen Standort verwenden“.</string>
+    <string name="perm_cost_location">Ohne Standort zeichnet dieser Lauf nur die Zeit auf — keine Route, keine Distanz und kein Tempo.</string>
+    <string name="perm_cost_precise_location">Der ungefähre Standort ist zu grob für Route, Distanz oder Tempo. Wähle „Genau“ oder aktiviere „Genauen Standort verwenden“.</string>
     <string name="perm_cost_heart_rate">Herzfrequenz wird nicht aufgezeichnet.</string>
     <string name="perm_cost_steps">Schritte werden nicht aufgezeichnet.</string>
     <string name="perm_cost_notification">Kein Lauf-Chip auf dem Zifferblatt während der Aufzeichnung.</string>
@@ -230,8 +230,8 @@
         <item quantity="one">%1$d Meile</item>
         <item quantity="other">%1$d Meilen</item>
     </plurals>
-    <string name="tts_pace_tail_km">Pace %1$d Minuten %2$d Sekunden pro Kilometer</string>
-    <string name="tts_pace_tail_mi">Pace %1$d Minuten %2$d Sekunden pro Meile</string>
+    <string name="tts_pace_tail_km">Tempo %1$d Minuten %2$d Sekunden pro Kilometer</string>
+    <string name="tts_pace_tail_mi">Tempo %1$d Minuten %2$d Sekunden pro Meile</string>
     <string name="tts_split_phrase">%1$s. %2$s</string>
     <string name="tts_run_complete_km">Lauf beendet. %1$s Kilometer in %2$d Minuten.</string>
     <string name="tts_run_complete_mi">Lauf beendet. %1$s Meilen in %2$d Minuten.</string>

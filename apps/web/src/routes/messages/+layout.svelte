@@ -210,7 +210,7 @@
 	// press sets threadsLoading, and handsFocus lands that one.
 	let threadsHadFailed = false;
 	$effect.pre(() => {
-		const failed = messagesInbox.threadsError;
+		const failed = messagesInbox.threadsError !== null;
 		const recovered = threadsHadFailed && !failed && !messagesInbox.threadsLoading;
 		threadsHadFailed = failed;
 		if (!recovered) return;
@@ -349,7 +349,7 @@
 				{:else}
 				{#if messagesInbox.threadsError}
 					<p class="muted empty" role="alert" data-testid="inbox-threads-error">
-						{m('messages.threadsLoadFailed')}
+						{m(messagesInbox.threadsError)}
 						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => messagesInbox.loadThreads(), THREADS_FOCUS)}>
 							{m('messages.retry')}
 						</button>
@@ -845,6 +845,11 @@
 		}
 		.conversation:not(.has-active) {
 			display: none;
+		}
+	}
+	@media (max-width: 17rem) {
+		.pane-head:has(.new-group) {
+			flex-wrap: wrap;
 		}
 	}
 </style>

@@ -2,11 +2,14 @@ package internal
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync/atomic"
 )
 
 // SmsSender is the transport the safety_sms handler sends through. It is a
@@ -22,6 +25,17 @@ import (
 type SmsSender interface {
 	Send(ctx context.Context, to, body string) error
 }
+
+// unansweredTextError is a text handed to a provider that never answered, so it
+// may have gone out. Twilio has no key to make a repeat harmless, so it is not
+// sent again unless the caller sets repeat.
+type unansweredTextError struct {
+	err    error
+	repeat bool
+}
+
+func (e *unansweredTextError) Error() string { return "no answer after the text: " + e.err.Error() }
+func (e *unansweredTextError) Unwrap() error { return e.err }
 
 // TwilioSender posts to the Twilio Messages API. Auth is HTTP Basic
 // (AccountSID:AuthToken). BaseURL defaults to the live Twilio host; tests
@@ -57,16 +71,28 @@ func (s *TwilioSender) Send(ctx context.Context, to, body string) error {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.SetBasicAuth(s.AccountSID, s.AuthToken)
 
+	// Without a connection nothing was sent, and any text may be tried again.
+	var connected atomic.Bool
+	req = req.WithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	}))
 	resp, err := s.HTTP.Do(req)
 	if err != nil {
-		// Surface as transient-classifiable (network markers) so the queue
-		// defers + retries rather than burning the alert.
+		if connected.Load() {
+			err = &unansweredTextError{err: err}
+		}
 		return fmt.Errorf("twilio send: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
+	// The status travels typed so a 429 or a 5xx is retried. The body names the
+	// contact's phone number, so only Twilio's own error code is kept from it.
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-	return fmt.Errorf("twilio send: status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	var refusal struct {
+		Code int `json:"code"`
+	}
+	_ = json.Unmarshal(b, &refusal)
+	return fmt.Errorf("twilio send (code %d): %w", refusal.Code, &HTTPError{StatusCode: resp.StatusCode})
 }

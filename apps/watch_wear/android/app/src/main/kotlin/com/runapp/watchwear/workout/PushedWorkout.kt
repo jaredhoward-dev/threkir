@@ -1,5 +1,6 @@
 package com.runapp.watchwear.workout
 
+import com.runapp.watchwear.ownedBy
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.json.Json
@@ -59,6 +60,8 @@ data class PushedWorkout(
     /// How many steps the whole session has on the phone, when [steps] is only
     /// the first of them; null when the watch holds them all.
     val totalSteps: Int? = null,
+    /// The account whose plan this is, null from a phone that predates it.
+    val ownerUserId: String? = null,
 ) {
     /// Whether this is today's workout on the watch's own calendar. A push
     /// from yesterday is never offered, so a phone left unopened past
@@ -155,6 +158,7 @@ fun parseWorkoutPush(raw: String?): WorkoutPush {
             unpaced = unpaced,
             steps = steps,
             totalSteps = totalSteps,
+            ownerUserId = obj.string("user_id")?.takeIf { it.isNotEmpty() },
         ),
     )
 }
@@ -203,6 +207,7 @@ private fun JsonObject.int(key: String): Int? {
 }
 
 /// The workout the pre-run screen offers from [push], or null: only a
-/// workout scheduled for [today] on the watch's own calendar.
-fun offeredWorkout(push: WorkoutPush?, today: LocalDate): PushedWorkout? =
-    (push as? WorkoutPush.Workout)?.workout?.takeIf { it.isFor(today) }
+/// workout scheduled for [today] on the watch's own calendar, from the plan of
+/// [account], who is signed in on the watch (decisions § 3759).
+fun offeredWorkout(push: WorkoutPush?, today: LocalDate, account: String?): PushedWorkout? =
+    (push as? WorkoutPush.Workout)?.workout?.takeIf { it.isFor(today) && ownedBy(it.ownerUserId, account) }

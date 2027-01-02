@@ -310,7 +310,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importAccountChanged =>
-      'インポート中にログインしているアカウントが変わったため、インポートを中止しました。ここまでに保存したランは最初のアカウントに残ります。残りを追加するには、そのアカウントでログインしてもう一度インポートしてください。';
+      'インポート中にサインインしているアカウントが変わったため、インポートを中止しました。ここまでに保存したランは最初のアカウントに残ります。残りを追加するには、そのアカウントでサインインしてもう一度インポートしてください。';
 
   @override
   String get importRefusedNotStravaExport =>
@@ -600,6 +600,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultSharedMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは、ほかの人も見られるため、ファイルより短い地図のままです。地図全体を取り込むには、ランを自分だけが見られるようにしてから、ファイルをもう一度選んでください。アカウントにコーチが登録されている場合、コーチもランを見られます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultTooLargeMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -650,7 +661,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importStravaHowToSteps =>
-      '1. ブラウザでstrava.comにログインし、設定 → マイアカウントを開く\n2. 「アカウントのダウンロードまたは削除」で「始める」を選ぶ\n3. 「アーカイブをリクエスト」を選ぶ\n4. 通常は数時間以内に、Stravaからリンク付きのメールが届きます\n5. .zipをこのスマートフォンにダウンロードし、下のボタンをタップ。サイズの制限はなく、解凍も不要です';
+      '1. ブラウザでstrava.comにサインインし、設定 → マイアカウントを開く\n2. 「アカウントのダウンロードまたは削除」で「始める」を選ぶ\n3. 「アーカイブをリクエスト」を選ぶ\n4. 通常は数時間以内に、Stravaからリンク付きのメールが届きます\n5. .zipをこのスマートフォンにダウンロードし、下のボタンをタップ。サイズの制限はなく、解凍も不要です';
 
   @override
   String get importStravaButton => 'Strava ZIPをインポート';
@@ -4012,6 +4023,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailRouteNameLabel => 'ルート名';
 
   @override
+  String get runDetailMapFileMissing => 'このランの地図ファイルが見つかりません';
+
+  @override
   String get runDetailNoGpsTrack => 'このランにGPSトラックがありません';
 
   @override
@@ -5726,7 +5740,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String feedKudosUpdateFailed(String error) {
-    return 'Kudosを更新できませんでした：$error';
+    return '称賛を更新できませんでした：$error';
   }
 
   @override
@@ -5819,7 +5833,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileBlockConfirmBody =>
-      '相手はあなたをフォローしたり、あなたのランにKudosを付けたり、コメントしたりできなくなります。双方向の既存のフォロー関係はすべて解除されます。このページからいつでもブロックを解除できます。';
+      '相手はあなたをフォローしたり、あなたのランを称賛したり、コメントしたりできなくなります。双方向の既存のフォロー関係はすべて解除されます。このページからいつでもブロックを解除できます。';
 
   @override
   String get profileBlockConfirmAction => 'ブロック';
@@ -5902,7 +5916,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileNotifKudos(String name, String dist) {
-    return '$nameがあなたの$distにKudosを付けました';
+    return '$nameがあなたの$distを称賛しました';
   }
 
   @override
@@ -8980,10 +8994,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachArchiveConfirm => '新しいチャット';
 
   @override
-  String get coachSignInFirst => '先にログインしてください。';
+  String get coachSignInFirst => '先にサインインしてください。';
 
   @override
-  String get coachSessionExpired => 'セッションの有効期限が切れました。再度ログインしてください。';
+  String get coachSessionExpired => 'セッションの有効期限が切れました。再度サインインしてください。';
 
   @override
   String coachDailyLimitError(int limit) {
@@ -21555,6 +21569,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'ステップが合わなくなったため、保存するとこのワークアウトのステップは消去されます。';
 
   @override
+  String get workoutEditCutsSteps =>
+      '保存すると、新しい距離に合わせて、レペティションの回数が減るか、速く走る部分が短くなります。あとで距離を増やしても、減った分は元に戻りません。';
+
+  @override
   String gymPercentOfMax(String percent) {
     return '最大挙上重量の$percent%';
   }
@@ -26540,7 +26558,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get groupRunImGoing => '参加する';
 
   @override
-  String get groupRunSignInToGo => '参加を伝えるにはログイン';
+  String get groupRunSignInToGo => '参加を伝えるにはサインイン';
 
   @override
   String get groupRunEdit => 'ランを編集';

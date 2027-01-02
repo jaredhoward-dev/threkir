@@ -99,7 +99,7 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | one-off (an event that does not repeat) | **Una vez** as a frequency (the editor, Discover's filter); **Evento único** as the event's badge | settled 2027-01-01, both surfaces; never "Puntual", which also means on time |
 | caption (of a photo) | **pie de foto**, on screen and for a screen reader | settled 2027-01-01; never "título de la foto" |
 | update (a post to the club feed) | **novedad** — "Publicar una novedad", "Publicar novedad" | settled 2026-12-31 (decisions § 3655), both surfaces; never "actualización", which reads as a software update |
-| segment effort | **intento** ("No hay intentos de segmento") | web `segments.*` / `segmentEfforts.*`; phone aligned 2026-11-10 |
+| segment effort | **intento** ("No hay intentos de segmento") | web `segments.*` / `segmentEfforts.*`; phone aligned 2026-11-10, the route delete warning and the segment times guide 2027-01-01; never "esfuerzo", which is how hard a run felt |
 | nutrition | Nutrición | |
 | log (verb) | Registrar | `navLog` |
 | saved meal (a meal kept to log again) | **comida guardada** — « Comidas guardadas », « Nombre de la comida », « Comida guardada. » | settled 2026-12-26 (decisions § 3374), both surfaces; never « plantilla (de comida) » (`cross_platform_terms.test.ts`) |
@@ -115,7 +115,7 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | kudos | kudos ("dar kudos", "quitar/retirar kudos") | |
 | workout / session | Entrenamiento / sesión | |
 | skip a workout / skipped | **Omitir** / **omitido** (entrenamiento), **omitida** (sesión, carrera) — un-skip **Deshacer omisión** | settled 2027-01-01, both surfaces and help; never "saltado" for the status. *Saltarse* stays in prose for a session *missed* ("cuando te saltas una sesión clave") and in coaching advice ("en vez de saltártelo"). Skipping a step, a set or setup is **Saltar** |
-| missed (a planned workout whose day passed) | **Perdido** / **perdidos** ("Perdidos seguidos"), **perdida** (sesión); the plan grid's screen-reader suffix says "no realizado" | settled 2027-01-01, both surfaces; never "omitido", which is the one the runner skipped on purpose |
+| missed (a planned workout whose day passed) | **Perdido** / **perdidos** ("Perdidos seguidos"), **perdida** (sesión); the plan grid's screen-reader suffix says "perdido" and the missed-workout card "Perdido: {kind} el {day}" | settled 2027-01-01 (decisions § 3765), both surfaces; never "no realizado" or "Te saltaste" as a label, nor "omitido", which is the one the runner skipped on purpose |
 | warm-up / cool-down / recovery | Calentamiento / Enfriamiento / Recuperación | |
 | taper (the plan phase and the act) | **Puesta a punto** — phase label `planPhaseTaper` / `planPhase.taper` "Puesta a punto", "Puesta a punto en torno a carreras B/C", "estás en la puesta a punto", "Bien para una puesta a punto o una semana de recuperación", "En puesta a punto: una sesión dura no te hará daño" | settled 2026-11-13; never "afinamiento" / "afinando", "tapering", or "descarga", which is a *deload* / step-back week ("semana de descarga") |
 | challenge | Desafío | web also "reto" (0 / 7) |

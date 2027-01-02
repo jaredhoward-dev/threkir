@@ -1,15 +1,18 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { pageSettled } from './settled';
 
 /**
- * Open a route with the browser's own text size set, once its reads have
- * landed. The size is set where a reader sets it, in the browser: a font size
- * put on <html> scales the rems but not the media query the shell answers with.
+ * Open a route with the browser's own text size set, once `shows` is drawn and
+ * the page has settled (`pageSettled` says what to pass). The size is set where
+ * a reader sets it, in the browser: a font size put on <html> scales the rems
+ * but not the media query the shell answers with.
  */
-export async function openAtTextSize(page: Page, route: string, px: number) {
+export async function openAtTextSize(page: Page, route: string, px: number, shows: string | Locator) {
 	const client = await page.context().newCDPSession(page);
 	await client.send('Page.setFontSizes', { fontSizes: { standard: px } });
 	await page.goto(route);
-	await page.waitForLoadState('networkidle');
+	await pageSettled(page, shows, `${route} at ${px} px text`);
 	const root = await page.evaluate(() =>
 		parseFloat(getComputedStyle(document.documentElement).fontSize)
 	);
@@ -94,6 +97,69 @@ export function itemsWiderThanScreen(page: Page): Promise<WideItems> {
 				);
 		return { wide: lines(found.wide), cut: lines(found.cut) };
 	});
+}
+
+/**
+ * Visible number, date and time fields that do not show their whole value. A
+ * date or time is drawn inside the browser's own control, which page script
+ * cannot see into, so its parts are measured through the debugger.
+ */
+export async function cutFieldValues(page: Page): Promise<string[]> {
+	const cut = await page.evaluate(() =>
+		[...document.querySelectorAll<HTMLInputElement>('input[type="number"]')]
+			.filter((el) => el.value && el.checkVisibility({ visibilityProperty: true }))
+			.filter((el) => el.scrollWidth > el.clientWidth + 1)
+			.map((el) => `number "${el.value}" shows ${el.clientWidth} of ${el.scrollWidth} px`)
+	);
+	const fields = page.locator('input:is([type="date"], [type="time"], [type="datetime-local"]):visible');
+	const shown = await fields.count();
+	if (shown === 0) return cut;
+
+	const client = await page.context().newCDPSession(page);
+	const { root } = await client.send('DOM.getDocument', { depth: -1, pierce: true });
+	const insides: number[] = [];
+	const walk = (node: typeof root) => {
+		for (const inside of node.shadowRoots ?? []) {
+			if (node.nodeName === 'INPUT') insides.push(inside.backendNodeId);
+			walk(inside);
+		}
+		for (const child of node.children ?? []) walk(child);
+	};
+	walk(root);
+
+	let measured = 0;
+	for (const backendNodeId of insides) {
+		const { object } = await client.send('DOM.resolveNode', { backendNodeId });
+		const { result, exceptionDetails } = await client.send('Runtime.callFunctionOn', {
+			objectId: object.objectId,
+			returnByValue: true,
+			functionDeclaration: `function () {
+				const field = this.host;
+				const edit = this.querySelector('[pseudo="-webkit-datetime-edit"]');
+				if (!edit || !field.checkVisibility({ visibilityProperty: true })) return null;
+				const out = [];
+				if (edit.scrollWidth > edit.clientWidth + 1) out.push('shows ' + edit.clientWidth + ' of ' + edit.scrollWidth + ' px');
+				if (edit.scrollHeight > edit.clientHeight + 1) out.push('shows ' + edit.clientHeight + ' of ' + edit.scrollHeight + ' px in height');
+				const box = field.getBoundingClientRect();
+				const e = edit.getBoundingClientRect();
+				if (e.left < box.left - 1 || e.right > box.right + 1 || e.top < box.top - 1 || e.bottom > box.bottom + 1) out.push('reaches outside its field');
+				const button = this.querySelector('[pseudo="-webkit-calendar-picker-indicator"]');
+				const b = button && button.getBoundingClientRect();
+				if (b && b.width > 0) {
+					if (b.left < e.right - 1 && e.left < b.right - 1 && b.top < e.bottom - 1 && e.top < b.bottom - 1) out.push('lies under the picker button');
+					if (b.left < box.left - 1 || b.right > box.right + 1 || b.bottom > box.bottom + 1) out.push('has its picker button outside');
+				}
+				return out.map((what) => field.type + ' "' + field.value + '" ' + what);
+			}`
+		});
+		if (exceptionDetails) throw new Error(`a date field could not be measured: ${exceptionDetails.text}`);
+		if (!result.value) continue;
+		measured++;
+		cut.push(...(result.value as string[]));
+	}
+	await client.detach();
+	expect(measured, 'date and time fields measured').toBeGreaterThanOrEqual(shown);
+	return cut;
 }
 
 /**

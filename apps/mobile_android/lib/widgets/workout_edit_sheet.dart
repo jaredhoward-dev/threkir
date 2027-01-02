@@ -152,20 +152,25 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
       ].join('\u0000');
 
   /// What the steps become with the kind, distance and pace typed so far.
-  /// The form doesn't show them, so [build] says when a save would clear them.
+  /// The form doesn't show them, so [build] says when a save would clear
+  /// them or cut the run's extra.
   WorkoutStructure? _stepsAfter(double? distanceM, int? paceSecPerKm) =>
       structureAfterTargetEdit(
         widget.workout.structure,
-        from: (
-          kind: widget.workout.kind,
-          distanceM: widget.workout.targetDistanceM,
-          paceSecPerKm: widget.workout.targetPaceSecPerKm,
-        ),
-        to: (
-          kind: workoutKindDbValue(_kind),
-          distanceM: distanceM,
-          paceSecPerKm: paceSecPerKm,
-        ),
+        from: _storedTargets,
+        to: _targets(distanceM, paceSecPerKm),
+      );
+
+  TargetEdit get _storedTargets => (
+        kind: widget.workout.kind,
+        distanceM: widget.workout.targetDistanceM,
+        paceSecPerKm: widget.workout.targetPaceSecPerKm,
+      );
+
+  TargetEdit _targets(double? distanceM, int? paceSecPerKm) => (
+        kind: workoutKindDbValue(_kind),
+        distanceM: distanceM,
+        paceSecPerKm: paceSecPerKm,
       );
 
   /// The pace as typed, or the stored one while the field is untouched or
@@ -190,6 +195,12 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
   bool get _clearsSteps =>
       readWorkoutStructure(widget.workout.structure) != null &&
       _stepsAfter(_typedDistanceM(), _typedPaceSecPerKm()) == null;
+
+  bool get _cutsSteps => targetEditCutsExtra(
+        widget.workout.structure,
+        from: _storedTargets,
+        to: _targets(_typedDistanceM(), _typedPaceSecPerKm()),
+      );
 
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
@@ -254,6 +265,15 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 child: Text(
                   l10n.workoutEditClearsSteps,
                   key: const Key('workoutEditClearsSteps'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              )
+            else if (_cutsSteps)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  l10n.workoutEditCutsSteps,
+                  key: const Key('workoutEditCutsSteps'),
                   style: theme.textTheme.bodySmall,
                 ),
               ),

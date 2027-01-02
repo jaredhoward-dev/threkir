@@ -1525,8 +1525,8 @@ func TestStravaRetryable_AnAnswerCutShort(t *testing.T) {
 			if err == nil || errors.As(err, &urlErr) || !stravaRetryable(err) {
 				t.Errorf("http2=%t %s: %v is not retried as a cut answer", http2, name, err)
 			}
-			if http2 && isTransient(err) {
-				t.Errorf("%s: %v already reads as transient, so this case proves nothing", name, err)
+			if !isTransient(err) {
+				t.Errorf("http2=%t %s: %v is final to the shared classifier", http2, name, err)
 			}
 		}
 		srv.Close()

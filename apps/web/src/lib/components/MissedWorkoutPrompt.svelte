@@ -36,7 +36,8 @@
 						targetDistanceM: x.target_distance_m,
 						completed: isWorkoutCompleted(x),
 						skipped: isWorkoutSkipped(x),
-						answered: x.missed_ack_at != null || answeredHere.has(x.id)
+						answered: x.missed_ack_at != null || answeredHere.has(x.id),
+						lengthened: x.lengthened_from_m != null
 					}))
 				};
 			})

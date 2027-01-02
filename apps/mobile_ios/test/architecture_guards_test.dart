@@ -4962,7 +4962,10 @@ void main() {
       expect(src, contains('_lastPushedRoutesJson'),
           reason: 'diff cache field must exist; without it every '
               'LocalRouteStore.save fires a redundant DataLayer push');
-      expect(src, contains('if (routesJson == _lastPushedRoutesJson) return'),
+      expect(
+          src,
+          contains(RegExp(
+              r'if \(routesJson == _lastPushedRoutesJson && owner == _lastPushedOwner\) \{\s*return;')),
           reason: 'diff gate must short-circuit BEFORE the channel '
               'invocation — otherwise the gate is a no-op');
       expect(
