@@ -324,7 +324,9 @@ If the local save throws (disk full, isolate crash, plugin failure), `_stop` del
 
 ### A new start never costs a waiting run (decisions § 3766)
 
-A checkpoint can still be there when the runner taps Start: its save failed, or the Resume question was closed with the system back gesture. The recorder has one checkpoint file, so before the countdown `setInProgressAside` renames the waiting one, at once and without needing free space, and `keepSetAsideRecordings` saves it as a finished run of whoever started it. If that save fails the file stays, and the next launch or sign-out tries again before it looks for an unfinished run. A fuller copy already saved is never written over, and deleting an account removes its set-aside files with its checkpoint.
+A checkpoint can still be there when the runner taps Start: its save failed, or the Resume question was closed with the system back gesture. The recorder has one checkpoint file, so before the countdown `setInProgressAside` renames the waiting one, at once and without needing free space, and `keepSetAsideRecordings` saves it as a finished run of whoever started it. If that save fails the file stays, and the next launch or sign-out tries again before it looks for an unfinished run. A fuller copy already saved is never written over, and deleting an account removes its set-aside files with its checkpoint, one file's failure never stopping the rest.
+
+A run the runner discarded does not wait. Discard clears the checkpoint without waiting for it, so `setInProgressAside` finishes that clear first, and a checkpoint that could not be deleted is emptied instead, since an empty file holds no run. Until the next recording's first checkpoint, a file still there is deleted again rather than set aside.
 
 ### Whose run it is (decisions § 3476)
 

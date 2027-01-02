@@ -3329,7 +3329,11 @@ class _RunScreenState extends State<RunScreen>
     }
     // Before anything of this recording can write over or clear it: a run
     // whose save failed, or one left at the Resume question.
-    widget.runStore.setInProgressAside();
+    await widget.runStore.setInProgressAside();
+    if (!mounted) {
+      _startRequested = false;
+      return;
+    }
     unawaited(keepSetAsideRecordings(widget.runStore));
     setState(() {
       _setScreenState(_ScreenState.countdown);

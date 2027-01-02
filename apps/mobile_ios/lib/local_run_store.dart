@@ -271,11 +271,15 @@ class LocalRunStore extends ChangeNotifier {
   /// the file as a phantom partial for a run that has already been saved.
   Future<void>? _inFlightSave;
 
-  /// The in-flight [clearInProgress], or null. Exists only so
-  /// [debugInProgressSettled] can see it: the discard path calls
+  /// The in-flight [clearInProgress], or null. The discard path calls
   /// `clearInProgress()` as a bare statement from a `void` method, so the
-  /// future is dropped at the call site and nothing else could observe it.
+  /// future is dropped at the call site: [setInProgressAside] waits for it
+  /// here, and [debugInProgressSettled] sees it.
   Future<void>? _inFlightClear;
+
+  /// Nothing has been checkpointed since the last [clearInProgress], so a file
+  /// still there is one that could not be deleted, not a run that waits.
+  bool _checkpointDropped = false;
 
   /// Test-only: completes once the in-progress recording path is quiet.
   ///
@@ -712,7 +716,7 @@ class LocalRunStore extends ChangeNotifier {
     if (owner == null || owner.isEmpty) {
       if (!unlessHeld) return save(run);
       return _serialised(
-          () async => holdsAllOf(run) ? run : await _save(run));
+          () async => holdsAllOf(run) ? run : await save(run));
     }
     return _serialised(() async {
       if (isErased(owner)) return null;
@@ -2256,6 +2260,7 @@ class LocalRunStore extends ChangeNotifier {
         _noteErasedRecording();
         return;
       }
+      _checkpointDropped = false;
       final path = _inProgressFile.path;
       // Reset the cursor if the active run id changed OR the file is
       // gone (post-clearInProgress). A fresh write starts with the
@@ -2376,6 +2381,7 @@ class LocalRunStore extends ChangeNotifier {
   /// Remove the in-progress save file. Called on successful [stop] and on
   /// successful recovery (after promoting the partial run into the list).
   Future<void> clearInProgress() {
+    _checkpointDropped = true;
     final done = _clearInProgress();
     _inFlightClear = done;
     return done.whenComplete(() {
@@ -2401,6 +2407,13 @@ class LocalRunStore extends ChangeNotifier {
         await file.delete();
       } catch (e) {
         debugPrint('Failed to delete in-progress run: $e');
+        // Left whole, a run the runner discarded would be offered or saved
+        // again. An empty file holds no run.
+        try {
+          await file.writeAsBytes(const []);
+        } catch (e) {
+          debugPrint('Failed to empty in-progress run: $e');
+        }
       }
     }
     final route = _inProgressRouteFile;
@@ -2425,8 +2438,15 @@ class LocalRunStore extends ChangeNotifier {
   /// to start, which would otherwise write over it or clear it. A rename, so it
   /// is done before the new recording's first write and needs no free space.
   /// `keepSetAsideRecordings` then saves it as a finished run.
-  void setInProgressAside() {
+  ///
+  /// Waits for a clear still under way first: what the runner has discarded
+  /// must not be moved out of its reach and come back as a run.
+  Future<void> setInProgressAside() async {
+    while (_inFlightClear != null) {
+      await _inFlightClear;
+    }
     if (_dirOrNull == null || !_inProgressFile.existsSync()) return;
+    if (_checkpointDropped) return clearInProgress();
     try {
       _inProgressFile.renameSync('${_dir.path}/'
           '${DateTime.now().microsecondsSinceEpoch}$kSetAsideSuffix');

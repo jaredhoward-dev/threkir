@@ -1012,7 +1012,7 @@ void main() {
       () async {
     for (final owner in [_other, null]) {
       await runs.saveInProgress(_run('live', owner: owner));
-      runs.setInProgressAside();
+      await runs.setInProgressAside();
     }
     markers.sweepDeviceWide(DateTime.now().add(const Duration(minutes: 1)));
     expect(runs.setAsideRecordings.map(checkpointOwner), [_other]);
