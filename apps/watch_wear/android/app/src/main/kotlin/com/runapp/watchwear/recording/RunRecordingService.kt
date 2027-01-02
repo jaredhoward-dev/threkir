@@ -246,6 +246,7 @@ class RunRecordingService : Service() {
                 activity = intent.getStringExtra(EXTRA_ACTIVITY_TYPE) ?: "run",
                 routeWaypointsJson = intent.getStringExtra(EXTRA_ROUTE_WAYPOINTS_JSON),
                 routeId = intent.getStringExtra(EXTRA_ROUTE_ID),
+                ownerUserId = intent.getStringExtra(EXTRA_OWNER_USER_ID),
                 targetPaceSecPerKm = intent
                     .getIntExtra(EXTRA_TARGET_PACE_SEC_PER_KM, 0)
                     .takeIf { it > 0 },
@@ -296,6 +297,7 @@ class RunRecordingService : Service() {
         activity: String,
         routeWaypointsJson: String?,
         routeId: String?,
+        ownerUserId: String?,
         targetPaceSecPerKm: Int?,
         unit: DistanceUnit,
         privacyDefault: String?,
@@ -374,6 +376,7 @@ class RunRecordingService : Service() {
                 trackFilePath = file.absolutePath,
                 routeWaypoints = routeWaypoints,
                 routeId = this.routeId,
+                ownerUserId = ownerUserId,
                 preferredUnit = preferredUnit,
                 workoutView = runner?.view(),
                 hrAvailability = if (BuildConfig.ENABLE_HR) {
@@ -1024,6 +1027,7 @@ class RunRecordingService : Service() {
                 steps = RecordingRepository.metrics.value.steps,
                 privacyDefault = privacyDefault,
                 routeId = routeId,
+                ownerUserId = RecordingRepository.metrics.value.ownerUserId,
                 pausedAccumulatedMs = pausedAccumulatedMs + currentPauseMs,
                 distanceEstimator = GpsDistanceEstimator.SPEC_ID,
                 distanceStepFilledM = stepFilledM,
@@ -1310,6 +1314,7 @@ class RunRecordingService : Service() {
         /// Today's workout as the phone pushed it (`WorkoutBridge`), JSON
         /// text. Absent means a free run.
         const val EXTRA_WORKOUT_JSON = "workout_json"
+        const val EXTRA_OWNER_USER_ID = "owner_user_id"
 
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "run_recording"
@@ -1364,6 +1369,7 @@ class RunRecordingService : Service() {
             activityType: String,
             routeWaypointsJson: String? = null,
             routeId: String? = null,
+            ownerUserId: String? = null,
             targetPaceSecPerKm: Int? = null,
             preferredUnit: DistanceUnit = DistanceUnit.KM,
             privacyDefault: String? = null,
@@ -1382,6 +1388,7 @@ class RunRecordingService : Service() {
                 putExtra(EXTRA_VOICE_VERBOSITY, voiceFeedbackVerbosity.token)
                 putExtra(EXTRA_WORKOUT_STEP_CUES, workoutStepCuesEnabled)
                 putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)
+                if (!ownerUserId.isNullOrEmpty()) putExtra(EXTRA_OWNER_USER_ID, ownerUserId)
                 if (!privacyDefault.isNullOrEmpty()) {
                     putExtra(EXTRA_PRIVACY_DEFAULT, privacyDefault)
                 }

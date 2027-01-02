@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -22,7 +23,21 @@ import java.util.concurrent.atomic.AtomicInteger
 /// for an account that has left (decisions § 3649).
 class RefreshAfterSignOutTest {
 
-    private val body = """{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"""
+    private var renewedAccess = "new-access"
+    private val body get() = """{"access_token":"$renewedAccess","refresh_token":"new-refresh","expires_in":3600}"""
+
+    private fun tokenIssuedAt(iat: Long): String {
+        val payload = """{"iat":$iat,"exp":${iat + 3600}}"""
+        return "h." + Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray()) + ".s"
+    }
+
+    private fun SupabaseClient.pushed(access: String) = applyCredentials(
+        accessToken = access,
+        refreshToken = "pushed-refresh",
+        userId = "user-a",
+        baseUrl = "http://localhost",
+        anonKey = "anon",
+    )
 
     /// A client signed in as `user-a` whose refresh is answered after [meanwhile].
     private fun signedInClient(meanwhile: (SupabaseClient) -> Unit): SupabaseClient {
@@ -83,6 +98,35 @@ class RefreshAfterSignOutTest {
         }
         assertTrue(runCatching { client.refreshAccessToken() }.isFailure)
         assertEquals("access-user-a", client.currentAccessToken)
+    }
+
+    @Test
+    fun `newer tokens the phone pushed meanwhile are kept`() = runBlocking {
+        renewedAccess = tokenIssuedAt(1_000)
+        val pushed = tokenIssuedAt(2_000)
+        val client = signedInClient { it.pushed(pushed) }
+        val session = client.refreshAccessToken()
+        assertEquals(pushed, client.currentAccessToken)
+        assertEquals("the caller saves the pair the client holds", pushed, session.accessToken)
+        assertEquals("pushed-refresh", session.refreshToken)
+        assertEquals(5_600_000L, session.expiresAtMs)
+    }
+
+    /// The renewal spent what an older push carries, so the push is the dead one.
+    @Test
+    fun `a stale push does not keep a renewal out`() = runBlocking {
+        renewedAccess = tokenIssuedAt(2_000)
+        val client = signedInClient { it.pushed(tokenIssuedAt(1_000)) }
+        assertEquals("new-refresh", client.refreshAccessToken().refreshToken)
+        assertEquals(renewedAccess, client.currentAccessToken)
+    }
+
+    @Test
+    fun `a push whose age cannot be read gives way to the renewal`() = runBlocking {
+        renewedAccess = tokenIssuedAt(2_000)
+        val client = signedInClient { it.pushed("not-a-jwt") }
+        client.refreshAccessToken()
+        assertEquals(renewedAccess, client.currentAccessToken)
     }
 
     @Test

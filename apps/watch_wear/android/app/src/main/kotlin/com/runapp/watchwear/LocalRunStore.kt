@@ -77,9 +77,10 @@ data class QueuedRun(
     /// `runs.route_id`: the saved route the run followed. Null on a free run,
     /// a park course, or a run queued before the watch linked its runs.
     val routeId: String? = null,
-    /// The account signed in when the run was saved. Only that account uploads
-    /// it. Null on a run saved signed out or queued before the field existed:
-    /// whoever is signed in uploads it.
+    /// The account the run was recorded under ([runOwner]). Only that account
+    /// uploads it. Null on a run saved signed out or queued before the field
+    /// existed: whoever is signed in uploads it, and an account that is replaced
+    /// by another keeps it ([queueAfterClaim]).
     val ownerUserId: String? = null,
 )
 
@@ -153,6 +154,13 @@ class LocalRunStore(private val context: Context) {
 
     suspend fun contains(id: String): Boolean =
         queue.first().any { it.id == id }
+
+    /// Name the account another one is replacing on every run that names none.
+    suspend fun claimFor(leavingUserId: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_QUEUE]?.let { prefs[KEY_QUEUE] = queueAfterClaim(it, leavingUserId) }
+        }
+    }
 
     /// Move any queued run whose track still sits in the pre-migration cache
     /// directory into [durableDir], rewriting the queue entry in the same
