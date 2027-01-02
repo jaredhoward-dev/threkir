@@ -1582,7 +1582,7 @@ function tempoWorkout(
 	totalKm: number,
 	paces: TrainingPaces
 ): GeneratedWorkout {
-	const steady = Math.max(2, totalKm - 3);
+	const easyKm = Math.min(1.5, (totalKm - 2) / 2);
 	return {
 		scheduled_date: date,
 		kind: 'tempo',
@@ -1591,9 +1591,9 @@ function tempoWorkout(
 		target_pace_sec_per_km: paces.tempo,
 		target_pace_tolerance_sec: 8,
 		structure: {
-			warmup: { distance_m: 1500, pace: 'easy' },
-			steady: { distance_m: steady * 1000, pace_sec_per_km: paces.tempo },
-			cooldown: { distance_m: 1500, pace: 'easy' }
+			warmup: { distance_m: easyKm * 1000, pace: 'easy' },
+			steady: { distance_m: (totalKm - 2 * easyKm) * 1000, pace_sec_per_km: paces.tempo },
+			cooldown: { distance_m: easyKm * 1000, pace: 'easy' }
 		},
 		notes: null
 	};

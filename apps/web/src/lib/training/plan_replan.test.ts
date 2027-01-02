@@ -550,3 +550,44 @@ test('replanRemaining: the same-date tie holds on a plan past the small-array so
 	assert.equal(makeUps.length, 1);
 	assert.equal(makeUps[0].workoutId, 'first');
 });
+
+test('replanRemaining: a long run already done today, or skipped, is never stretched', () => {
+	const weeks = (next: { completed?: boolean; skipped?: boolean }): ReplanWeek[] => [
+		{
+			weekIndex: 0,
+			phase: 'build',
+			plannedMetres: 40_000,
+			actualMetres: 20_000,
+			isComplete: true,
+			workouts: [wo('missed', '2026-06-01', 'long', 28_000, { isPast: true })],
+		},
+		{
+			weekIndex: 1,
+			phase: 'build',
+			plannedMetres: 42_000,
+			actualMetres: 0,
+			isComplete: false,
+			workouts: [wo('next', '2026-06-08', 'long', 22_000, next), wo('after', '2026-06-14', 'long', 20_000)],
+		},
+	];
+	for (const next of [{ completed: true }, { skipped: true }]) {
+		const r = replanRemaining({ weeks: weeks(next), today: '2026-06-08' });
+		assert.deepEqual(r.changes.map((c) => [c.workoutId, c.toMetres]), [['after', 23_000]]);
+	}
+});
+
+test('easeOffNextWeek: a workout already done or skipped keeps its distance', () => {
+	const week: ReplanWeek = {
+		weekIndex: 1,
+		phase: 'build',
+		plannedMetres: 30_000,
+		actualMetres: 0,
+		isComplete: false,
+		workouts: [
+			wo('done', '2026-06-08', 'easy', 8_000, { completed: true }),
+			wo('skipped', '2026-06-09', 'tempo', 8_000, { skipped: true }),
+			wo('ahead', '2026-06-10', 'easy', 10_000),
+		],
+	};
+	assert.deepEqual(easeOffNextWeek([week], 0).map((c) => [c.workoutId, c.toMetres]), [['ahead', 8_500]]);
+});

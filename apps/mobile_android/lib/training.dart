@@ -1487,7 +1487,7 @@ GeneratedWorkout _easy(DateTime date, double km, TrainingPaces p) => GeneratedWo
     );
 
 GeneratedWorkout _tempo(DateTime date, int totalKm, TrainingPaces p) {
-  final steady = max(2, totalKm - 3);
+  final easyM = min(1500, (totalKm - 2) * 500);
   return GeneratedWorkout(
     scheduledDate: date,
     kind: WorkoutKind.tempo,
@@ -1495,9 +1495,9 @@ GeneratedWorkout _tempo(DateTime date, int totalKm, TrainingPaces p) {
     targetPaceSecPerKm: p.tempo,
     targetPaceToleranceSec: 8,
     structure: WorkoutStructure(
-      warmup: {'distance_m': 1500, 'pace': 'easy'},
-      steady: {'distance_m': steady * 1000, 'pace_sec_per_km': p.tempo},
-      cooldown: {'distance_m': 1500, 'pace': 'easy'},
+      warmup: {'distance_m': easyM, 'pace': 'easy'},
+      steady: {'distance_m': totalKm * 1000 - 2 * easyM, 'pace_sec_per_km': p.tempo},
+      cooldown: {'distance_m': easyM, 'pace': 'easy'},
     ),
   );
 }

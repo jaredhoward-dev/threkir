@@ -22,8 +22,8 @@ The engine checks the triggers in this order and stops at the first one that cha
 |---|---|---|---|
 | `pause_return` | `pause` covers 7 days or more (`BREAK_MIN_DAYS`) | The seven days back are eased | `ramp_after_pause` |
 | `missed_days` | 3 to 6 days in a row, up to yesterday, with no plan workout done and at least 2 sessions missed in them | The first key session back swaps with an easy day, or is run easy; the long run is held | `move_key_session`, `drop_key_session`, `reduce_after_gap` |
-| `missed_long_run` | A long run missed in this plan week or the one before, outside a run of missed days, with no long run done since | The next long run is stretched, paid for from the same week's easy running | `make_up_long` |
-| `missed_session` | A key session (tempo, interval, marathon pace) missed in this plan week, outside a run of missed days | A later easy day of the week takes the session | `move_key_session` |
+| `missed_long_run` | A long run missed in this plan week or the one before, outside a run of missed days, with no long run done and no [gap](#a-gap-after-a-miss) since | The next long run is stretched, paid for from the same week's easy running | `make_up_long` |
+| `missed_session` | A key session (tempo, interval, marathon pace) missed in this plan week, outside a run of missed days, with no [gap](#a-gap-after-a-miss) since | A later easy day of the week takes the session | `move_key_session` |
 
 A workout is **missed** when its day is before today and it is not done, not skipped, not a rest day, not a race, not inside `pause`, and not in `answeredIds`. A miss the runner answered through the prompt is theirs: after "Make it up" the free re-plan has already stretched the next long run, and the engine must not stretch it again. A skipped workout is the runner's own choice and never starts anything. Missed easy running starts nothing: it is let go, never made up.
 
@@ -71,7 +71,7 @@ Not covered: a break of 28 days that was never answered, on a plan that is then 
 
 Three to six days without a done workout is too short to re-run weeks and too long to carry on as if nothing happened. The rule is the one the whole engine holds: **never add load after a gap.** In the current plan week:
 
-- **Ease back in before intensity.** If the first session back is a key session, it swaps days with the earliest later easy or recovery day of the same week that would not put it beside another hard day (reason `move_key_session`, both workouts in the result). The session keeps its structure and paces. When no such day is left, the session is run easy at its own distance instead (`drop_key_session`). Quality sessions are the cheap ones to drop, as `missedWorkoutAdvice` (`plan_adherence`) already says.
+- **Ease back in before intensity.** If the first session back is a key session, and today's workout is not already done, it swaps days with the earliest later easy or recovery day of the same week that would not put it beside another hard day (reason `move_key_session`, both workouts in the result). The session keeps its structure and paces. When no such day is left, the session is run easy at its own distance instead (`drop_key_session`). Quality sessions are the cheap ones to drop, as `missedWorkoutAdvice` (`plan_adherence`) already says.
 - **Hold the long run.** If the week's long run is longer than the last long run the runner finished, it is held at that distance (`reduce_after_gap`). Long-run progression continues from what was run, the same idea `plan_volume_anchor` applies to weekly volume.
 
 **Missed days own their week.** While the run is on (3 to 6 days up to yesterday, 2 or more sessions missed), this is the only rule that can answer: if it has nothing to change, or its key is already handled, the engine returns null and does not go on to make up a long run or move a key session. A session missed inside a run of missed days is never made up one at a time later either, after the runner has run again: the run of days it sat in (from the day after the last workout done before it to the next one done) is checked the same way.
@@ -84,7 +84,7 @@ Three to six days without a done workout is too short to re-run weeks and too lo
 
 The automatic version adds one rule the suggestion does not have, because the server refuses a result that adds distance: **the stretch is paid for.** The easy and recovery runs still ahead in the long run's own week give up the same distance, in plan order, each down to the 3 km floor. If they cannot pay for all of it the stretch is smaller; if they cannot pay for any of it, nothing is proposed. The long run is the session worth protecting; easy distance is the distance a plan can lose.
 
-A miss is made up once. Its key names the plan week the long run was **missed** in, not the week that receives the stretch, so the same miss has the same key next week. Once any later long run has been done the miss is dropped, with or without the key. `weekIndex` on the result is still the week that changed.
+A miss is made up once. Its key names the plan week the long run was **missed** in, not the week that receives the stretch, so the same miss has the same key next week. Once any later long run has been done, today's included, the miss is dropped, with or without the key. `weekIndex` on the result is still the week that changed.
 
 Distances are worked in hundredths of a metre, the precision the `numeric(10,2)` column stores, so a plan in miles (3 mi is 4828.03 m) gets values with at most two decimals and a total after that equals the total before exactly.
 
@@ -116,6 +116,10 @@ The missed session is read and never written. The day's own targets go into the 
 
 After missed days the first session back swaps days with an easy day instead ([Missed days](#missed-days-missed_days)); nothing is copied there, since each workout keeps its own row and only the dates trade.
 
+### A gap after a miss
+
+A miss is let go once the runner has had missed days since, or a pause of 3 days or more (`MISSED_DAYS_MIN`), even when they ran in between (decisions § 3769). Before this, a long run held or eased after the gap was stretched again the next day for a long run missed before it. Nothing needs the adjustments already made: the engine reads the gap from the plan and the pause, so every device gives the same answer.
+
 ## What it never does
 
 Guarantees of the engine: every result `autoAdjustPlan` returns keeps all of these. Where `apply_plan_adjustment` also refuses a call that breaks the rule, the line says so; that is the only server behaviour claimed here.
@@ -132,7 +136,7 @@ Guarantees of the engine: every result `autoAdjustPlan` returns keeps all of the
 - **An eased key session is never harder than it was.** It keeps its own paces and repeats and loses some of them, or is run easy. `apply_plan_adjustment` works it out from the stored row.
 - **An easy, long or recovery run never gets a larger share of fast running than it had, or than a fifth.** `apply_plan_adjustment` works it out from the stored row.
 - **A day that takes a session takes that session's targets, never the client's.** The engine names the missed session and sends no pace or step. `apply_plan_adjustment` reads them from the stored row, answers `stale` when the row is not a missed session of the same week and kind or too little of it fits the day, and shortens the session by the same rule the engine used.
-- **Nothing is added after missed days.** While a run of missed days is on, and for the sessions missed inside it afterwards, no long run is stretched and no key session is moved onto another day. Engine guarantee.
+- **Nothing is added after missed days.** While a run of missed days is on, and afterwards for the sessions missed inside it or before it, no long run is stretched and no key session is moved onto another day. Engine guarantee.
 - **A miss the runner answered starts nothing.** Engine guarantee, given `answeredIds`.
 - **One adjustment per call**, of at most 20 changes. Engine; `apply_plan_adjustment` refuses more than 20.
 - **One adjustment per key.** Engine, given `handledKeys`; `apply_plan_adjustment` also answers a repeated key with the first row's id and writes nothing.

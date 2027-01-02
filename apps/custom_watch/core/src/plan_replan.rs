@@ -163,7 +163,7 @@ pub fn replan_remaining<'a>(input: &ReplanInput<'a>) -> ReplanResult<'a> {
             continue;
         }
         for wo in w.workouts {
-            if wo.is_past || wo.kind != "long" {
+            if wo.is_past || wo.completed || wo.skipped || wo.kind != "long" {
                 continue;
             }
             match next_long {
@@ -242,7 +242,7 @@ pub fn ease_off_next_week<'a>(
         return changes;
     };
     for wo in next_week.workouts {
-        if wo.is_past || wo.kind == "rest" || wo.kind == "long" {
+        if wo.is_past || wo.completed || wo.skipped || wo.kind == "rest" || wo.kind == "long" {
             continue;
         }
         let td = match wo.target_distance_m {
@@ -911,6 +911,89 @@ mod tests {
         });
         let make_up = find(&r, "next").unwrap();
         assert_eq!(make_up.to_metres, 23_000.0);
+    }
+
+    #[test]
+    fn a_long_run_already_done_today_or_skipped_is_never_stretched() {
+        for (completed, skipped) in [(true, false), (false, true)] {
+            let w0 = [wo(
+                "missed",
+                "2026-06-01",
+                "long",
+                Some(28_000.0),
+                false,
+                false,
+                true,
+            )];
+            let w1 = [
+                wo(
+                    "next",
+                    "2026-06-08",
+                    "long",
+                    Some(22_000.0),
+                    completed,
+                    skipped,
+                    false,
+                ),
+                wo(
+                    "after",
+                    "2026-06-14",
+                    "long",
+                    Some(20_000.0),
+                    false,
+                    false,
+                    false,
+                ),
+            ];
+            let weeks = [
+                week(0, "build", 40_000.0, 20_000.0, true, &w0),
+                week(1, "build", 42_000.0, 0.0, false, &w1),
+            ];
+            let r = replan_remaining(&ReplanInput {
+                weeks: &weeks,
+                today: "2026-06-08",
+            });
+            assert!(find(&r, "next").is_none());
+            assert_eq!(find(&r, "after").unwrap().to_metres, 23_000.0);
+        }
+    }
+
+    #[test]
+    fn easing_off_leaves_a_done_or_skipped_workout_alone() {
+        let w1 = [
+            wo(
+                "done",
+                "2026-06-08",
+                "easy",
+                Some(8_000.0),
+                true,
+                false,
+                false,
+            ),
+            wo(
+                "skipped",
+                "2026-06-09",
+                "tempo",
+                Some(8_000.0),
+                false,
+                true,
+                false,
+            ),
+            wo(
+                "ahead",
+                "2026-06-10",
+                "easy",
+                Some(10_000.0),
+                false,
+                false,
+                false,
+            ),
+        ];
+        let weeks = [week(1, "build", 30_000.0, 0.0, false, &w1)];
+        let changes = ease_off_next_week(&weeks, 0, &[]);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].workout_id, "ahead");
+        assert_eq!(changes[0].to_metres, 8_500.0);
     }
 
     #[test]

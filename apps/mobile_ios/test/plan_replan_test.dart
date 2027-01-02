@@ -557,4 +557,49 @@ void main() {
     expect(makeUps.length, 1);
     expect(makeUps.first.workoutId, 'first');
   });
+
+  test('a long run already done today, or skipped, is never stretched', () {
+    for (final (completed, skipped) in [(true, false), (false, true)]) {
+      final weeks = [
+        ReplanWeek(
+          weekIndex: 0,
+          phase: 'build',
+          plannedMetres: 40000,
+          actualMetres: 20000,
+          isComplete: true,
+          workouts: [_wo('missed', '2026-06-01', 'long', 28000, isPast: true)],
+        ),
+        ReplanWeek(
+          weekIndex: 1,
+          phase: 'build',
+          plannedMetres: 42000,
+          actualMetres: 0,
+          isComplete: false,
+          workouts: [
+            _wo('next', '2026-06-08', 'long', 22000,
+                completed: completed, skipped: skipped),
+            _wo('after', '2026-06-14', 'long', 20000),
+          ],
+        ),
+      ];
+      final r = replanRemaining(weeks: weeks, today: '2026-06-08');
+      expect(r.changes.map((c) => (c.workoutId, c.toMetres)), [('after', 23000)]);
+    }
+  });
+
+  test('easeOffNextWeek: a workout already done or skipped keeps its distance', () {
+    final week = ReplanWeek(
+      weekIndex: 1,
+      phase: 'build',
+      plannedMetres: 30000,
+      actualMetres: 0,
+      isComplete: false,
+      workouts: [
+        _wo('done', '2026-06-08', 'easy', 8000, completed: true),
+        _wo('skipped', '2026-06-09', 'tempo', 8000, skipped: true),
+        _wo('ahead', '2026-06-10', 'easy', 10000),
+      ],
+    );
+    expect(easeOffNextWeek([week], 0).map((c) => (c.workoutId, c.toMetres)), [('ahead', 8500)]);
+  });
 }

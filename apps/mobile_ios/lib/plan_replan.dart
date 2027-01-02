@@ -6,7 +6,8 @@
 /// Deliberately conservative — this rewrites someone's training, so the rules
 /// are the safe, defensible ones a coach would actually use:
 ///
-///  - The past is frozen. Nothing dated before today is touched.
+///  - The past is frozen. Nothing dated before today is touched, nor a
+///    workout already done or skipped.
 ///  - The taper is sacred. Weeks in the `taper` / `race` phase are never
 ///    modified — freshness for race day beats any make-up.
 ///  - Missed *easy* volume is let go. Only the long run is worth a make-up.
@@ -134,7 +135,7 @@ List<ReplanChange> easeOffNextWeek(
   if (nextWeek == null) return const [];
   final changes = <ReplanChange>[];
   for (final wo in nextWeek.workouts) {
-    if (wo.isPast || wo.kind == 'rest' || wo.kind == 'long') continue;
+    if (wo.isPast || wo.completed || wo.skipped || wo.kind == 'rest' || wo.kind == 'long') continue;
     final td = wo.targetDistanceM;
     if (td == null || td <= 0) continue;
     if (skipWorkoutIds.contains(wo.id)) continue;
@@ -181,7 +182,7 @@ ReplanResult replanRemaining({
   for (final week in sorted) {
     if (_isTaper(week.phase)) continue;
     for (final wo in week.workouts) {
-      if (wo.isPast || wo.kind != 'long') continue;
+      if (wo.isPast || wo.completed || wo.skipped || wo.kind != 'long') continue;
       if (nextLong == null ||
           wo.scheduledDate.compareTo(nextLong.scheduledDate) < 0) {
         nextLong = wo;

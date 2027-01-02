@@ -83,6 +83,8 @@ function plan(opts: {
 	/// False leaves the applied results' keys out of `handledKeys`.
 	handled?: boolean;
 	answered?: string[];
+	/// Sessions dated today that are already run.
+	doneToday?: string[];
 	/// Sessions with no distance (timed ones).
 	untimed?: string[];
 	/// Rows the week does not have.
@@ -111,7 +113,9 @@ function plan(opts: {
 			}
 			const isPast = now.scheduledDate < opts.today;
 			const skipped = (opts.skipped ?? []).includes(id);
-			const completed = isPast && now.kind !== 'rest' && !skipped && !(opts.missed ?? []).includes(id);
+			const completed =
+				(isPast && now.kind !== 'rest' && !skipped && !(opts.missed ?? []).includes(id)) ||
+				(opts.doneToday ?? []).includes(id);
 			return [{ id, ...now, completed, skipped, isPast }];
 		});
 		weeks.push({
@@ -797,4 +801,66 @@ test('autoAdjustPlan: a return that must not be eased leaves the other rules the
 		autoAdjustPlan({ ...input, easeReturn: false }),
 		autoAdjustPlan({ ...input, handledKeys: [key] }),
 	);
+});
+
+const MAKE_UP_LONGS = [16000, 20000, 15000, 17000, 12000];
+
+test('autoAdjustPlan: a missed long run is dropped the day a later one is run', () => {
+	const sunday = { today: '2031-03-23', missed: ['w1d6'], longs: MAKE_UP_LONGS };
+	assert.equal(autoAdjustPlan(plan({ ...sunday, doneToday: ['w2d6'] })), null);
+	assert.equal(autoAdjustPlan(plan({ ...sunday, skipped: ['w2d6'] }))?.trigger, 'missed_long_run');
+});
+
+test('autoAdjustPlan: a long run missed before missed days or a pause is not made up after them', () => {
+	const sunday = { today: '2031-03-23', skipped: ['w2d6'], longs: MAKE_UP_LONGS };
+	assert.equal(autoAdjustPlan(plan({ ...sunday, missed: ['w1d6'] }))?.trigger, 'missed_long_run');
+	assert.equal(autoAdjustPlan(plan({ ...sunday, missed: ['w1d6', 'w2d1', 'w2d2', 'w2d3'] })), null);
+
+	const saturday = { today: '2031-03-22', missed: ['w1d6'], longs: MAKE_UP_LONGS };
+	assert.equal(autoAdjustPlan(plan(saturday))?.trigger, 'missed_long_run');
+	assert.equal(
+		autoAdjustPlan(plan({ ...saturday, pause: { fromIso: '2031-03-19', untilIso: '2031-03-21' } }))?.trigger,
+		'missed_long_run',
+	);
+	for (const fromIso of ['2031-03-18', '2031-03-14']) {
+		const back = plan({ ...saturday, pause: { fromIso, untilIso: '2031-03-21' } });
+		assert.equal(autoAdjustPlan({ ...back, easeReturn: false }), null);
+	}
+});
+
+test('autoAdjustPlan: a key session is not moved once today was the first session back', () => {
+	const back = { today: '2031-03-17', missed: ['w1d3', 'w1d5', 'w1d6'] };
+	const held = ['w2d6 reduce_after_gap 2031-03-23 long 20000 -> 2031-03-23 long 16000'];
+	assert.deepEqual(summary(autoAdjustPlan(plan(back))), held);
+	assert.deepEqual(summary(autoAdjustPlan(plan({ ...back, doneToday: ['w2d0'] }))), held);
+});
+
+test('autoAdjustPlan: no mix of missed days in a fortnight breaks a rule', () => {
+	const sessions = ['w1d1', 'w1d2', 'w1d3', 'w1d5', 'w1d6', 'w2d0', 'w2d1', 'w2d2', 'w2d3'];
+	const dayOf = (id: string) => shiftIsoDate(START, Number(id[1]) * 7 + Number(id[3]));
+	const counts: Record<string, number> = {};
+	for (let n = 9; n <= 19; n++) {
+		const today = shiftIsoDate(START, n);
+		const past = sessions.filter((id) => dayOf(id) < today);
+		for (let mask = 0; mask < 1 << past.length; mask++) {
+			const missed = past.filter((_, i) => mask & (1 << i));
+			const opts = { today, missed, longs: MAKE_UP_LONGS };
+			const input = plan(opts);
+			const result = autoAdjustPlan(input);
+			const name = result?.trigger ?? 'none';
+			counts[name] = (counts[name] ?? 0) + 1;
+			if (!result) continue;
+			assertServerRules(input, result);
+			const after = plan({ ...opts, applied: [result] });
+			const hard = after.weeks
+				.flatMap((w) => w.workouts)
+				.filter((wo) => !['easy', 'rest'].includes(wo.kind) && (wo.completed || !wo.isPast))
+				.map((wo) => wo.scheduledDate);
+			for (const d of hard) assert.ok(!hard.includes(shiftIsoDate(d, 1)), `${today} ${missed}: ${d}`);
+			const second = autoAdjustPlan(after);
+			assert.notEqual(second?.occurrenceKey, result.occurrenceKey);
+			if (result.trigger === 'missed_days') assert.equal(second, null);
+		}
+	}
+	assert.deepEqual(counts, { none: 1165, missed_session: 107, missed_days: 14, missed_long_run: 256 });
 });
