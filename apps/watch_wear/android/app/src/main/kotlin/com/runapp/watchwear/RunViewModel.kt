@@ -701,6 +701,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         val offered = com.runapp.watchwear.workout.offeredWorkout(
             workoutDelivery?.push,
             java.time.LocalDate.now(),
+            sessionUserId,
         )?.takeIf { it.planWorkoutId != startedWorkoutId }
         _state.value = _state.value.copy(todaysWorkout = offered)
     }
@@ -730,6 +731,30 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// arrival whether to apply or drop.
     private var lastAppliedRoutesPushMs: Long = 0L
 
+    /// The newest push not yet taken: one can arrive before the session of the
+    /// account it names.
+    private var routesDelivery: RoutesPush? = null
+
+    private suspend fun applyRoutesPush(push: RoutesPush) {
+        // Stale or out-of-order delivery: keep the current state.
+        if (!shouldApplyRoutesPush(lastAppliedRoutesPushMs, push.updatedAtMs)) return
+        lastAppliedRoutesPushMs = push.updatedAtMs
+        routesDelivery = push
+        takePushedRoutes()
+    }
+
+    /// Save and show the pushed routes if the signed-in account is theirs.
+    /// Taken once, so a token renewal cannot put an old push over a newer
+    /// fetch. Under the session lock, so a sign-out or a switch clears after
+    /// this has written and never before.
+    private suspend fun takePushedRoutes() = sessionMutex.withLock {
+        val push = routesDelivery?.takeIf { ownedBy(it.ownerUserId, sessionUserId) } ?: return@withLock
+        routeStore.save(push.routes)
+        val recents = routeStore.recentIds.first()
+        _state.value = _state.value.copy(routes = sortByRecency(push.routes, recents))
+        if (routesDelivery === push) routesDelivery = null
+    }
+
     /// Listen for starred-route pushes from the paired phone. Phone-side
     /// `WearRoutesBridge` forwards the user's starred subset on every
     /// `LocalRouteStore` change; the watch overwrites its DataStore cache
@@ -741,16 +766,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         launchGuarded {
             try {
                 routesBridge.current()?.let { push ->
-                    if (push.routes.isNotEmpty() &&
-                        shouldApplyRoutesPush(lastAppliedRoutesPushMs, push.updatedAtMs)
-                    ) {
-                        routeStore.save(push.routes)
-                        val recents = routeStore.recentIds.first()
-                        _state.value = _state.value.copy(
-                            routes = sortByRecency(push.routes, recents),
-                        )
-                        lastAppliedRoutesPushMs = push.updatedAtMs
-                    }
+                    if (push.routes.isNotEmpty()) applyRoutesPush(push)
                 }
             } catch (_: Throwable) { /* best-effort cold-start hydrate */ }
         }
@@ -759,17 +775,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 .catch { e -> Log.w(TAG, "routes bridge stream failed", e) }
                 .collect { push ->
                     try {
-                        if (!shouldApplyRoutesPush(lastAppliedRoutesPushMs, push.updatedAtMs)) {
-                            // Stale or out-of-order delivery — keep the
-                            // current state, don't roll back.
-                            return@collect
-                        }
-                        routeStore.save(push.routes)
-                        val recents = routeStore.recentIds.first()
-                        _state.value = _state.value.copy(
-                            routes = sortByRecency(push.routes, recents),
-                        )
-                        lastAppliedRoutesPushMs = push.updatedAtMs
+                        applyRoutesPush(push)
                     } catch (e: Throwable) {
                         Log.w(TAG, "routes bridge event failed", e)
                     }
@@ -804,15 +810,26 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyParkCourses(push: ParkCoursesPush) {
         if (!shouldApplyParkCoursesPush(lastAppliedCoursesPushMs, push.updatedAtMs)) return
         lastAppliedCoursesPushMs = push.updatedAtMs
+        coursesDelivery = push
+        refreshParkCourses()
+    }
+
+    private var coursesDelivery: ParkCoursesPush? = null
+
+    /// Show the last push's courses and voice switches to the account it names,
+    /// and to nobody else.
+    private fun refreshParkCourses() {
+        val push = coursesDelivery?.takeIf { ownedBy(it.ownerUserId, sessionUserId) }
+        val courses = push?.courses.orEmpty()
         val selected = _state.value.selectedRoute
         // A course the phone took off the watch is no longer offered; a
         // recording already timing it keeps its own timer.
-        val stillOffered = selected?.courseId == null || push.courses.any { it.id == selected.courseId }
+        val stillOffered = selected?.courseId == null || courses.any { it.id == selected.courseId }
         _state.value = _state.value.copy(
-            courses = push.courses,
+            courses = courses,
             selectedRoute = if (stillOffered) selected else null,
-            phoneParkCourseVoice = push.parkCourseVoice,
-            phoneVoiceFeedbackEnabled = push.voiceFeedbackEnabled,
+            phoneParkCourseVoice = push?.parkCourseVoice,
+            phoneVoiceFeedbackEnabled = push?.voiceFeedbackEnabled,
         )
     }
 
@@ -1431,6 +1448,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun raceRunOwner(): String? =
+        runOwner(RecordingRepository.metrics.value.ownerUserId, sessionUserId)
+
     /// Keep the finish just taken back with its race, recording and start.
     private fun keepUndoneFinish(entry: UndoneRaceFinish?) {
         raceUndone = entry ?: return
@@ -1469,7 +1489,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             Log.w(TAG, "undone race finish unreadable; left for the next poll", e)
             return
         } ?: return
-        if (undoneFinishOutlivesPoll(kept, active)) return
+        if (undoneFinishOutlivesPoll(kept, active, sessionUserId)) return
         raceUndone = null
         dropKeptUndone()
     }
@@ -1598,7 +1618,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         val undoneAtMs = raceStopDecision?.finishEpochMs
         if (undoneAtMs != null) raceUndoneAtMs = undoneAtMs
         raceTimer.voidAutoFinish()
-        keepUndoneFinish(undoneRaceFinishEntry(race, boundRunId, undoneAtMs, raceTimer.start))
+        keepUndoneFinish(undoneRaceFinishEntry(race, boundRunId, undoneAtMs, raceTimer.start, raceRunOwner()))
         raceStopDecision = null
         raceStoppedAtMs = null
         _state.value = _state.value.copy(raceRun = _state.value.raceRun?.copy(undoOpen = false))
@@ -1836,7 +1856,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         serverClock = ServerClockOffset()
         serverClockRttMs = null
         clockRestoreTried = false
-        raceUndone = null
+        raceUndone = raceUndone?.takeIf { staysThroughSignOut(it.userId, leavingUserId) }
         raceCacheEntry = null
         raceCacheWritten = false
         raceCourseFromCacheKey = null
@@ -2124,7 +2144,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             val replaced = claimForReplacedAccount(s.userId)
             if (replaced) forgetReplacedAccount()
             sessionStore.save(s)
+            val arrived = sessionUserId != s.userId
             applySession(s, replaced)
+            if (arrived) requestGlanceUpdates()
         }
         // A crashed run is this account's to recover, or is queued for the one
         // that recorded it.
@@ -2210,6 +2232,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             queuedCount = runsUploadableBy(s.userId, lastReadQueue).size,
         )
         authReady.value = true
+        // A push can land before the session of the account it names.
+        refreshTodaysWorkout()
+        refreshParkCourses()
+        launchGuarded { takePushedRoutes() }
         // Pull the universal prefs bag once per session restore so the
         // pre-run activity picker opens on the user's phone-side
         // default (run / walk / hike / cycle) instead of the hardcoded
@@ -2671,7 +2697,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     ownerUserId = owner,
                 )
             )
-            rememberLastRun(m, runId, durationS)
+            rememberLastRun(m, runId, durationS, owner)
             // Only now is the run recorded somewhere the checkpoint is no
             // longer needed for, so only now may the checkpoint go. The
             // service used to clear it as it tore itself down, in parallel
@@ -2705,7 +2731,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         m: RecordingRepository.Metrics,
         runId: String,
         durationS: Int,
+        owner: String?,
     ) {
+        // Another account's run, finished after it left, is not this one's to
+        // show on the face.
+        if (staysThroughSignOut(owner, sessionUserId)) return
         try {
             lastRunStore.save(
                 com.runapp.watchwear.complications.LastRun(
@@ -2720,6 +2750,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Throwable) {
             Log.w(TAG, "last run not kept for the complication", e)
         }
+        requestGlanceUpdates()
+    }
+
+    /// Have the watch face and the tile read again what they may show.
+    private fun requestGlanceUpdates() {
         com.runapp.watchwear.complications.ActiveRunComplicationService.requestUpdate(getApplication())
         com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
     }
@@ -2730,8 +2765,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Throwable) {
             Log.w(TAG, "last run not cleared from the complication", e)
         }
-        com.runapp.watchwear.complications.ActiveRunComplicationService.requestUpdate(getApplication())
-        com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
+        requestGlanceUpdates()
     }
 
     /// Take the last run off the face, the tile and the summary screen once
@@ -2757,8 +2791,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!forgotten) return
         asked?.let { _state.value = _state.value.withoutDeletedRun(it) }
-        com.runapp.watchwear.complications.ActiveRunComplicationService.requestUpdate(getApplication())
-        com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
+        requestGlanceUpdates()
     }
 
     /// Asks in a job of its own, after the drain at a session restore and at

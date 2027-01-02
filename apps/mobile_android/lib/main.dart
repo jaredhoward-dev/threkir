@@ -661,6 +661,10 @@ void main() async {
         // session invalidates any prior auth-rejection backoff that
         // would otherwise stall the drain for up to 30 min.
         gymStore.onSignIn(apiNonNull);
+        // What the phone last put on the Wear OS watch names the account it
+        // belongs to, and the watch shows it to no other.
+        WearRoutesBridge().attach(routeStore);
+        unawaited(WatchParkCourses().attach());
         syncService.triggerSync('signin').catchError((Object e) {
           debugPrint('Sync on signedIn failed: $e');
         });
@@ -795,6 +799,7 @@ void main() async {
     AppleWatchRouteBridge().attach(routeStore);
     // The park courses the runner navigated, restated to the Wear OS watch,
     // with the phone's park course voice switch (re-sent when it changes).
+    WatchParkCourses().currentUserIdProvider = () => api?.userId;
     unawaited(WatchParkCourses().attach(preferences: prefs));
     // Native-push device-token registration. No-ops when Firebase isn't
     // configured on the device (FirebasePushMessaging.isAvailable == false).

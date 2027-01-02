@@ -2,6 +2,7 @@ package com.runapp.watchwear.tiles
 
 import android.content.Context
 import android.util.Log
+import com.runapp.watchwear.SessionStore
 import com.runapp.watchwear.WorkoutBridge
 import com.runapp.watchwear.complications.LastRunStore
 import java.time.ZoneId
@@ -33,5 +34,11 @@ internal suspend fun loadTodayGlance(context: Context, nowEpochMs: Long): TodayG
         Log.w(TAG, "last run unreadable; offering today's workout without it", e)
         null
     }
-    return todayGlance(push, lastRun, localDate(nowEpochMs, zone), zone)
+    val account = try {
+        SessionStore(context).current()?.userId
+    } catch (e: Throwable) {
+        Log.w(TAG, "signed-in account unreadable; showing the idle glance", e)
+        return null
+    }
+    return todayGlance(push, lastRun, account, localDate(nowEpochMs, zone), zone)
 }

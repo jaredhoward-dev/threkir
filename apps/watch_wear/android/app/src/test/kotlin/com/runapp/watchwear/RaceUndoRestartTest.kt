@@ -104,7 +104,7 @@ class RaceUndoRestartTest {
         assertEquals(RaceFinish.FinishDetection.GATE, fin.detection)
         assertEquals(at(1006), fin.epochMs)
         assertTrue(t.voidAutoFinish())
-        val entry = undoneRaceFinishEntry(race(), "run-1", fin.epochMs, t.start)!!
+        val entry = undoneRaceFinishEntry(race(), "run-1", fin.epochMs, t.start, "u1")!!
         return Undone(entry, fin)
     }
 
@@ -182,10 +182,18 @@ class RaceUndoRestartTest {
     @Test
     fun `a poll with no recording bound forgets an undo whose race it no longer finds`() {
         val u = raceAndUndo().entry
-        assertTrue(undoneFinishOutlivesPoll(u, race()))
-        assertFalse(undoneFinishOutlivesPoll(u, race().copy(eventId = "e2")))
-        assertFalse(undoneFinishOutlivesPoll(u, null))
-        assertFalse(undoneFinishOutlivesPoll(null, race()))
+        assertTrue(undoneFinishOutlivesPoll(u, race(), "u1"))
+        assertFalse(undoneFinishOutlivesPoll(u, race().copy(eventId = "e2"), "u1"))
+        assertFalse(undoneFinishOutlivesPoll(u, null, "u1"))
+        assertFalse(undoneFinishOutlivesPoll(null, race(), "u1"))
+    }
+
+    @Test
+    fun `another account's poll leaves the undo standing`() {
+        val u = raceAndUndo().entry
+        assertTrue(undoneFinishOutlivesPoll(u, null, "u2"))
+        assertTrue(undoneFinishOutlivesPoll(u, race().copy(eventId = "e2"), "u2"))
+        assertFalse("one that names no account goes", undoneFinishOutlivesPoll(u.copy(userId = null), null, "u2"))
     }
 
     @Test
@@ -316,6 +324,12 @@ class RaceUndoRestartTest {
             open().keepUndoneFinish(entry)
             open().clearFor("u1")
             assertNull(open().undoneFinish())
+            open().keepUndoneFinish(entry)
+            open().clearFor("u2")
+            assertEquals("another account's sign-out leaves it", entry, open().undoneFinish())
+            open().keepUndoneFinish(entry.copy(userId = null))
+            open().clearFor("u2")
+            assertNull("one that names no account goes with any sign-out", open().undoneFinish())
         } finally {
             job?.cancelAndJoin()
             dir.deleteRecursively()
@@ -363,7 +377,7 @@ class RaceUndoRestartTest {
         assertTrue(body(vm, "private suspend fun refreshRace(").contains("forgetUndoneUnlessPolled(newState)"))
         val polled = body(vm, "private suspend fun forgetUndoneUnlessPolled(")
         assertTrue("never while a recording is bound", polled.contains("if (boundRace != null) return"))
-        assertTrue(polled.contains("undoneFinishOutlivesPoll(kept, active)"))
+        assertTrue(polled.contains("undoneFinishOutlivesPoll(kept, active, sessionUserId)"))
         for (sig in listOf(
             "private fun onRaceAutoFinish(",
             "private fun onRaceEndedByHost(",
@@ -373,6 +387,7 @@ class RaceUndoRestartTest {
         }
         val teardown = body(vm, "private suspend fun tearDownSession(")
         assertTrue(teardown.contains("raceResults.clearFor(leavingUserId)"))
-        assertTrue(teardown.contains("raceUndone = null"))
+        assertTrue(teardown.contains("raceUndone = raceUndone?.takeIf { staysThroughSignOut(it.userId, leavingUserId) }"))
+        assertTrue("an undo names the run's account", undo.contains("raceRunOwner()"))
     }
 }

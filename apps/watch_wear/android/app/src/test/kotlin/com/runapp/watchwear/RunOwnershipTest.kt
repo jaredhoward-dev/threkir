@@ -2,11 +2,18 @@ package com.runapp.watchwear
 
 import com.runapp.watchwear.recording.Checkpoint
 import com.runapp.watchwear.recording.RecordingRepository
+import com.runapp.watchwear.workout.PushedWorkout
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -26,6 +33,12 @@ class RunOwnershipTest {
         trackFilePath = "/data/tracks/$id.json",
         ownerUserId = owner,
     )
+
+    private val courses: List<ParkCourse> by lazy {
+        val root = Json.parseToJsonElement(File("../../../../fixtures/wear_park_courses_payload.json").readText())
+        val raw = root.jsonObject["cases"]!!.jsonArray.first().jsonObject["courses_json"].toString()
+        ParkCourseBridge.parseParkCoursesPush(1, raw, 1L)!!.courses
+    }
 
     private val lenient = Json { ignoreUnknownKeys = true }
 
@@ -116,8 +129,49 @@ class RunOwnershipTest {
             routesLoading = true,
             voiceFeedbackEnabled = false,
             batteryPercent = 50,
+            todaysWorkout = PushedWorkout(
+                "pw", LocalDate.of(2027, 1, 2), "easy", unpaced = false, steps = emptyList(), ownerUserId = "user-a",
+            ),
+            followWorkout = false,
+            courses = courses,
+            phoneParkCourseVoice = false,
+            phoneVoiceFeedbackEnabled = false,
+            targetPaceSecPerKm = 300,
+            activityType = "walk",
+            preferredUnit = com.runapp.watchwear.recording.DistanceUnit.MI,
         )
         assertEquals(UiState(batteryPercent = 50), shown.forNextAccount())
+    }
+
+    @Test fun `a value is shown only to the account it names`() {
+        assertTrue(ownedBy("user-a", "user-a"))
+        assertFalse(ownedBy("user-a", "user-b"))
+        assertFalse(ownedBy("user-a", null))
+        assertFalse(ownedBy(null, "user-a"))
+        assertFalse("no account is not the signed-out one", ownedBy(null, null))
+    }
+
+    @Test fun `only another account's value outlives a sign-out`() {
+        assertTrue(staysThroughSignOut("user-a", "user-b"))
+        assertFalse(staysThroughSignOut("user-a", "user-a"))
+        assertFalse(staysThroughSignOut(null, "user-b"))
+    }
+
+    @Test fun `every phone push is held to the account it names`() {
+        val vm = File("src/main/kotlin/com/runapp/watchwear/RunViewModel.kt").readText()
+        fun body(sig: String) = vm.substringAfter(sig, "").also { assertTrue(sig, it.isNotEmpty()) }.substringBefore("\n    }\n")
+        assertTrue(Regex("""offeredWorkout\([\s\S]*?sessionUserId,\s*\)""").containsMatchIn(body("private fun refreshTodaysWorkout()")))
+        for (sig in listOf("private fun refreshParkCourses()", "private suspend fun takePushedRoutes()")) {
+            assertTrue(sig, body(sig).contains("ownedBy(it.ownerUserId, sessionUserId)"))
+        }
+        assertTrue("a switch cannot clear between the check and the write", body("private suspend fun takePushedRoutes()").contains("sessionMutex.withLock"))
+        val arrive = body("private fun applySession(")
+        for (call in listOf("refreshTodaysWorkout()", "refreshParkCourses()", "takePushedRoutes()")) {
+            assertTrue("$call at sign-in", arrive.indexOf(call) > arrive.indexOf("sessionUserId = s.userId"))
+        }
+        assertTrue(body("private suspend fun adoptSession(").contains("if (arrived) requestGlanceUpdates()"))
+        val last = body("private suspend fun rememberLastRun(")
+        assertTrue(last.indexOf("staysThroughSignOut(owner, sessionUserId)") in 0 until last.indexOf("lastRunStore.save("))
     }
 
     @Test fun `a recording goes on through an account change`() {

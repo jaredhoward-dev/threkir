@@ -119,8 +119,10 @@ class ComplicationWiringTest {
         assertTrue("the read is auxiliary: it must catch", ask.contains("catch (e: Throwable)"))
         assertTrue("and must report what it caught", ask.contains("Log.w("))
         assertTrue("a queued run must be left to the drain", ask.contains("store.queue.first()"))
-        assertTrue("it re-reads the face only through the guarded push", ask.contains("ActiveRunComplicationService.requestUpdate("))
-        assertTrue("and the tile", ask.contains("ActiveRunTileService.requestUpdate("))
+        assertTrue("it re-reads the face only through the guarded push", ask.contains("requestGlanceUpdates()"))
+        val refresh = Regex("""private fun requestGlanceUpdates\(\)\s*\{[\s\S]*?\n    \}""").find(viewModel)!!.value
+        assertTrue(refresh.contains("ActiveRunComplicationService.requestUpdate("))
+        assertTrue("and the tile", refresh.contains("ActiveRunTileService.requestUpdate("))
 
         assertTrue(
             "a sign-out ending the check is not a failed read",

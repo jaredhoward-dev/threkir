@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.channels.awaitClose
@@ -29,6 +30,8 @@ import kotlinx.serialization.json.jsonPrimitive
 data class RoutesPush(
     val routes: List<SavedRoute>,
     val updatedAtMs: Long,
+    /// The account whose routes these are, null from a phone that predates it.
+    val ownerUserId: String? = null,
 )
 
 /// Sibling of [SessionBridge] — listens at `/saved_routes` for the
@@ -46,7 +49,8 @@ data class RoutesPush(
 /// `[{id, name, distance_m, waypoints:[{lat,lng}]}]` array the
 /// phone's `LocalRouteStore` exposes filtered to `isStarred==true`)
 /// plus `updated_at_ms` (epoch millis when the phone serialised the
-/// push). The phone caps a push at `LocalRouteStore.MAX_ROUTES`, which
+/// push) and `user_id`, the account they belong to; the watch takes them only
+/// while that account is signed in on it (decisions § 3759). The phone caps a push at `LocalRouteStore.MAX_ROUTES`, which
 /// is also what `save` persists and is well under the ~100 KB Wearable
 /// Data Layer limit; the parser here just accepts whatever lands.
 class RoutesBridge(context: Context) {
@@ -60,9 +64,7 @@ class RoutesBridge(context: Context) {
                 if (event.type != DataEvent.TYPE_CHANGED) continue
                 val dm = DataMapItem.fromDataItem(event.dataItem).dataMap
                 val raw = dm.getString("routes_json") ?: continue
-                val parsed = parseRoutesJson(json, raw)
-                val updatedAtMs = dm.getLong("updated_at_ms")
-                trySend(RoutesPush(routes = parsed, updatedAtMs = updatedAtMs))
+                trySend(routesPush(dm, raw))
             }
         }
         dataClient.addListener(listener)
@@ -76,14 +78,18 @@ class RoutesBridge(context: Context) {
             buffer.firstOrNull()?.let { item ->
                 val dm = DataMapItem.fromDataItem(item).dataMap
                 val raw = dm.getString("routes_json") ?: return@let null
-                val parsed = parseRoutesJson(json, raw)
-                val updatedAtMs = dm.getLong("updated_at_ms")
-                RoutesPush(routes = parsed, updatedAtMs = updatedAtMs)
+                routesPush(dm, raw)
             }
         } finally {
             buffer.release()
         }
     }
+
+    private fun routesPush(dm: DataMap, raw: String) = RoutesPush(
+        routes = parseRoutesJson(json, raw),
+        updatedAtMs = dm.getLong("updated_at_ms"),
+        ownerUserId = dm.getString("user_id")?.takeIf { it.isNotEmpty() },
+    )
 
     companion object {
         const val PATH = "/saved_routes"

@@ -26,6 +26,10 @@ const int kWatchWorkoutPayloadVersion = 1;
 /// so one fixture (`fixtures/watch_workout_payload.json`) holds all three
 /// rails to it.
 ///
+/// `user_id` is the plan's own account, so a watch another account has since
+/// signed in on neither shows nor starts it. Wear OS offers a workout only to
+/// the account it names (decisions § 3759).
+///
 /// The steps travel pre-expanded, the custom watch's §354 model: the plan's
 /// structure and its pace bag live on the phone, so the watch receives the
 /// flat list [expandPlanWorkoutSteps] produces and runs it as given. A watch
@@ -74,7 +78,12 @@ Map<String, Object> buildWatchWorkoutPayload(
     debugPrint('watch workout push: ${workout.id} not offered: $e');
     return none;
   }
-  return watchWorkoutPayloadFor(workout, steps, totalSteps: all.length);
+  return watchWorkoutPayloadFor(
+    workout,
+    steps,
+    userId: overview.plan.userId,
+    totalSteps: all.length,
+  );
 }
 
 /// The steps of [steps] a watch can hold: the first 64, ending on work rather
@@ -122,10 +131,12 @@ List<WorkoutStep> stepsForWatch(List<WorkoutStep> steps) {
 Map<String, Object> watchWorkoutPayloadFor(
   PlanWorkoutRow workout,
   List<WorkoutStep> steps, {
+  required String userId,
   int? totalSteps,
 }) {
   return <String, Object>{
     'v': kWatchWorkoutPayloadVersion,
+    'user_id': userId,
     'plan_workout_id': workout.id,
     'scheduled_date': toIsoDate(workout.scheduledDate),
     'workout_kind': workout.kind,

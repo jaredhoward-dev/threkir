@@ -96,4 +96,11 @@ class WearParkCoursesBridgeArgsTest {
             )!!.voiceFeedbackEnabled,
         )
     }
+
+    @Test
+    fun `the account is kept only as real text`() {
+        fun owner(v: Any?) = parseWearParkCoursesPushArgs(mapOf("courses_json" to "[]", "user_id" to v), 1L)!!.userId
+        assertEquals("user-a", owner("user-a"))
+        for (bad in listOf(null, "", "  ", 7)) assertNull("$bad", owner(bad))
+    }
 }

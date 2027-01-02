@@ -52,6 +52,9 @@ class WearParkCoursesBridge(context: Context, messenger: BinaryMessenger) :
                     // `voice_feedback_enabled` (decisions § 2656), on the
                     // same terms.
                     parsed.voiceFeedbackEnabled?.let { dataMap.putBoolean("voice_feedback_enabled", it) }
+                    // The account that navigated these courses; the watch
+                    // lists them for no other, and for nobody when absent.
+                    parsed.userId?.let { dataMap.putString("user_id", it) }
                 }
                 dataClient.putDataItem(req.asPutDataRequest().setUrgent())
                     .addOnSuccessListener { result.success(null) }
@@ -75,6 +78,7 @@ data class WearParkCoursesPushArgs(
     val updatedAtMs: Long,
     val parkCourseVoice: Boolean? = null,
     val voiceFeedbackEnabled: Boolean? = null,
+    val userId: String? = null,
 )
 
 /// Pure arg parser for `run_app/wear_park_courses` `push`.
@@ -99,5 +103,6 @@ internal fun parseWearParkCoursesPushArgs(
         updatedAtMs,
         args["park_course_voice"] as? Boolean,
         args["voice_feedback_enabled"] as? Boolean,
+        (args["user_id"] as? String)?.takeIf { it.isNotBlank() },
     )
 }

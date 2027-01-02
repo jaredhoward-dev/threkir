@@ -285,6 +285,25 @@ void main() {
       expect(wearCalls, hasLength(1));
     });
 
+    test('the list names its account, and is sent again for another',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final bridge = WatchParkCourses();
+      String? viewer;
+      bridge.currentUserIdProvider = () => viewer;
+      await bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'a'));
+      expect((wearCalls.single.arguments as Map).containsKey('user_id'),
+          isFalse);
+
+      viewer = 'u1';
+      await bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'a'));
+      expect(wearCalls, hasLength(2));
+      expect((wearCalls.last.arguments as Map)['user_id'], 'u1');
+
+      await bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'a'));
+      expect(wearCalls, hasLength(2));
+    });
+
     test('sign-out empties the list on the watch and on the phone', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       await WatchParkCourses()

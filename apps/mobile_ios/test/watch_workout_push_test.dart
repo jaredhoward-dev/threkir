@@ -82,7 +82,7 @@ void main() {
             .map((k, v) => MapEntry(k, (v as num).toInt()));
         final steps = expandPlanWorkoutSteps(workout, paces: paces);
         expect(
-          _wire(watchWorkoutPayloadFor(workout, steps)),
+          _wire(watchWorkoutPayloadFor(workout, steps, userId: 'runner-1')),
           c['payload'],
         );
       });
@@ -108,6 +108,12 @@ void main() {
       expect(payload['steps'], [
         {'kind': 'steady', 'distance_m': 8000, 'pace_s_per_km': 345, 'tolerance_s_per_km': 10},
       ]);
+    });
+
+    test('the payload names the account whose plan it is', () {
+      final payload = buildWatchWorkoutPayload(
+          _overview([_workout(date: now)], now), now);
+      expect(payload['user_id'], 'u1');
     });
 
     test('a workout already done, skipped, or a rest day is not offered', () {

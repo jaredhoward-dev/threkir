@@ -179,11 +179,24 @@ class WorkoutPushFixtureTest {
         val payload = fixture["cases"]!!.jsonArray.first().jsonObject["payload"]!!.jsonObject
         val push = decode(payload)
         val day = (push as WorkoutPush.Workout).workout.scheduledDate
-        assertEquals(push.workout, offeredWorkout(push, day))
-        assertEquals(null, offeredWorkout(push, day.plusDays(1)))
-        assertEquals(null, offeredWorkout(WorkoutPush.None, day))
-        assertEquals(null, offeredWorkout(WorkoutPush.Rejected, day))
-        assertEquals(null, offeredWorkout(null, day))
+        assertEquals(push.workout, offeredWorkout(push, day, "runner-1"))
+        assertEquals(null, offeredWorkout(push, day.plusDays(1), "runner-1"))
+        assertEquals(null, offeredWorkout(WorkoutPush.None, day, "runner-1"))
+        assertEquals(null, offeredWorkout(WorkoutPush.Rejected, day, "runner-1"))
+        assertEquals(null, offeredWorkout(null, day, "runner-1"))
+    }
+
+    @Test
+    fun `a workout is offered only to the account whose plan it is`() {
+        val payload = fixture["cases"]!!.jsonArray.first().jsonObject["payload"]!!.jsonObject
+        val push = decode(payload) as WorkoutPush.Workout
+        val day = push.workout.scheduledDate
+        assertEquals("runner-1", push.workout.ownerUserId)
+        assertEquals(null, offeredWorkout(push, day, "runner-2"))
+        assertEquals("nobody is signed in", null, offeredWorkout(push, day, null))
+        val unnamed = decode(JsonObject(payload - "user_id")) as WorkoutPush.Workout
+        assertEquals("one that names no account is nobody's", null, offeredWorkout(unnamed, day, "runner-1"))
+        assertEquals(null, offeredWorkout(unnamed, day, null))
     }
 
     @Test

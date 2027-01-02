@@ -31,6 +31,11 @@ import org.junit.Test
 /// offered, how it is summarised, and when it stops being today's.
 class TodayWorkoutGlanceTest {
 
+    private companion object {
+        /// The account the fixture's payloads name.
+        const val RUNNER = "runner-1"
+    }
+
     private val utc: ZoneId = ZoneId.of("UTC")
 
     private fun step(
@@ -58,6 +63,7 @@ class TodayWorkoutGlanceTest {
         workoutKind = kind,
         unpaced = false,
         steps = steps,
+        ownerUserId = RUNNER,
     )
 
     private fun lastRun(unit: String = "km", planWorkoutId: String? = null) = LastRun(
@@ -133,7 +139,7 @@ class TodayWorkoutGlanceTest {
     fun `today's push is offered with its kind, shape and step count`() {
         val push = fixturePushes.getValue("intervals")
         val today = (push as WorkoutPush.Workout).workout.scheduledDate
-        val glance = todayGlance(push, lastRun = null, today = today, zone = utc, locale = Locale.US)
+        val glance = todayGlance(push, lastRun = null, account = RUNNER, today = today, zone = utc, locale = Locale.US)
         assertNotNull(glance)
         glance!!
         assertEquals("pw-intervals", glance.planWorkoutId)
@@ -149,33 +155,42 @@ class TodayWorkoutGlanceTest {
     @Test
     fun `a push for another day is not today's`() {
         val push = WorkoutPush.Workout(workout(listOf(step(StepKind.Steady, distanceM = 5_000))))
-        assertNull(todayGlance(push, null, LocalDate.of(2026, 10, 17), utc))
-        assertNull(todayGlance(push, null, LocalDate.of(2026, 10, 15), utc))
+        assertNull(todayGlance(push, null, RUNNER, LocalDate.of(2026, 10, 17), utc))
+        assertNull(todayGlance(push, null, RUNNER, LocalDate.of(2026, 10, 15), utc))
     }
 
     @Test
     fun `nothing today, a refused payload, or no push at all offers nothing`() {
         val today = LocalDate.of(2026, 10, 16)
-        assertNull(todayGlance(WorkoutPush.None, null, today, utc))
-        assertNull(todayGlance(WorkoutPush.Rejected, null, today, utc))
-        assertNull(todayGlance(null, null, today, utc))
+        assertNull(todayGlance(WorkoutPush.None, null, RUNNER, today, utc))
+        assertNull(todayGlance(WorkoutPush.Rejected, null, RUNNER, today, utc))
+        assertNull(todayGlance(null, null, RUNNER, today, utc))
+    }
+
+    @Test
+    fun `the tile and the face show a workout to its own account only`() {
+        val push = fixturePushes.getValue("intervals")
+        val today = LocalDate.of(2026, 10, 16)
+        assertNotNull(todayGlance(push, null, RUNNER, today, utc))
+        assertNull(todayGlance(push, null, "runner-2", today, utc))
+        assertNull("nobody is signed in", todayGlance(push, null, null, today, utc))
     }
 
     @Test
     fun `a workout this watch already ran is not offered again`() {
         val push = WorkoutPush.Workout(workout(listOf(step(StepKind.Steady, distanceM = 5_000)), id = "pw-done"))
         val today = LocalDate.of(2026, 10, 16)
-        assertNull(todayGlance(push, lastRun(planWorkoutId = "pw-done"), today, utc))
-        assertNotNull(todayGlance(push, lastRun(planWorkoutId = "pw-other"), today, utc))
-        assertNotNull(todayGlance(push, lastRun(planWorkoutId = null), today, utc))
+        assertNull(todayGlance(push, lastRun(planWorkoutId = "pw-done"), RUNNER, today, utc))
+        assertNotNull(todayGlance(push, lastRun(planWorkoutId = "pw-other"), RUNNER, today, utc))
+        assertNotNull(todayGlance(push, lastRun(planWorkoutId = null), RUNNER, today, utc))
     }
 
     @Test
     fun `the distance unit is the last run's, km before any run`() {
         val push = WorkoutPush.Workout(workout(listOf(step(StepKind.Steady, distanceM = 8_000)), kind = "easy"))
         val today = LocalDate.of(2026, 10, 16)
-        assertEquals("8.00 km", todayGlance(push, null, today, utc, Locale.US)!!.headline)
-        assertEquals("4.97 mi", todayGlance(push, lastRun(unit = "mi"), today, utc, Locale.US)!!.headline)
+        assertEquals("8.00 km", todayGlance(push, null, RUNNER, today, utc, Locale.US)!!.headline)
+        assertEquals("4.97 mi", todayGlance(push, lastRun(unit = "mi"), RUNNER, today, utc, Locale.US)!!.headline)
     }
 
     @Test

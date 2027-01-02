@@ -193,6 +193,16 @@ class RaceActiveCacheTest {
     }
 
     @Test
+    fun `another account's sign-out leaves the race and its course`() = withStore { open ->
+        val store = open()
+        store.keep(scheduled)
+        val kept = store.cachedActiveRace()
+        store.clearFor("u2")
+        assertEquals(kept, store.cachedActiveRace())
+        assertNotNull(store.cachedCourse("u1", scheduled.eventId, scheduled.instanceStart))
+    }
+
+    @Test
     fun `a poll reads the course again when the race's status moves, and keeps it otherwise`() {
         fun polled(status: String, instanceStart: String = scheduled.instanceStart) = RaceSessionClient.ActiveRace(
             eventId = scheduled.eventId,

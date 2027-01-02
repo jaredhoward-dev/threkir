@@ -56,6 +56,8 @@ data class ParkCoursesPush(
     val updatedAtMs: Long,
     val parkCourseVoice: Boolean? = null,
     val voiceFeedbackEnabled: Boolean? = null,
+    /// The account that navigated these, null from a phone that predates it.
+    val ownerUserId: String? = null,
 )
 
 /// Whether a live park course speaks: the phone's own switch as the last
@@ -92,7 +94,8 @@ const val PARK_COURSE_MAX_HALF_WIDTH_M = 100.0
 /// `courses_json` (a JSON array, see [parseParkCoursesJson] and
 /// `fixtures/wear_park_courses_payload.json`), `updated_at_ms` and, from
 /// phones that send them, `park_course_voice` and `voice_feedback_enabled`
-/// (bools). An empty
+/// (bools), and `user_id`, the account that navigated them: the watch lists
+/// them only while that account is signed in on it (decisions § 3759). An empty
 /// array is the phone saying "none": it clears the watch's course rows.
 ///
 /// The DataItem persists on the watch, so [current] serves a cold launch with
@@ -131,6 +134,7 @@ class ParkCourseBridge(context: Context) {
         const val KEY_UPDATED_AT = "updated_at_ms"
         const val KEY_VOICE = "park_course_voice"
         const val KEY_MASTER_VOICE = "voice_feedback_enabled"
+        const val KEY_USER = "user_id"
 
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -143,6 +147,7 @@ class ParkCourseBridge(context: Context) {
             updatedAtMs = dm.getLong(KEY_UPDATED_AT),
             parkCourseVoice = if (dm.containsKey(KEY_VOICE)) dm.getBoolean(KEY_VOICE) else null,
             voiceFeedbackEnabled = if (dm.containsKey(KEY_MASTER_VOICE)) dm.getBoolean(KEY_MASTER_VOICE) else null,
+            ownerUserId = dm.getString(KEY_USER),
         )
 
         internal fun parseParkCoursesPush(
@@ -151,10 +156,17 @@ class ParkCourseBridge(context: Context) {
             updatedAtMs: Long,
             parkCourseVoice: Boolean? = null,
             voiceFeedbackEnabled: Boolean? = null,
+            ownerUserId: String? = null,
         ): ParkCoursesPush? {
             if (version != PARK_COURSES_PAYLOAD_VERSION) return null
             val courses = parseParkCoursesJson(json, coursesJson ?: return null) ?: return null
-            return ParkCoursesPush(courses, updatedAtMs, parkCourseVoice, voiceFeedbackEnabled)
+            return ParkCoursesPush(
+                courses,
+                updatedAtMs,
+                parkCourseVoice,
+                voiceFeedbackEnabled,
+                ownerUserId?.takeIf { it.isNotEmpty() },
+            )
         }
     }
 }

@@ -42,6 +42,9 @@ class WearRoutesBridge(context: Context, messenger: BinaryMessenger) :
                 val req = PutDataMapRequest.create(PATH).apply {
                     dataMap.putString("routes_json", parsed.routesJson)
                     dataMap.putLong("updated_at_ms", parsed.updatedAtMs)
+                    // The account the routes belong to; the watch takes them
+                    // for no other, and for nobody when it is absent.
+                    parsed.userId?.let { dataMap.putString("user_id", it) }
                 }
                 dataClient.putDataItem(req.asPutDataRequest().setUrgent())
                     .addOnSuccessListener { result.success(null) }
@@ -66,6 +69,7 @@ class WearRoutesBridge(context: Context, messenger: BinaryMessenger) :
 data class WearRoutesPushArgs(
     val routesJson: String,
     val updatedAtMs: Long,
+    val userId: String? = null,
 )
 
 /// Pure arg parser for the `run_app/wear_routes` push method. Extracted
@@ -79,6 +83,9 @@ data class WearRoutesPushArgs(
 /// * `routes_json` defaults to `"[]"` when missing or non-string.
 /// * `updated_at_ms` defaults to [nowMs] when missing or non-numeric.
 ///
+/// * `user_id` is left out when missing, blank or non-string: the phone is
+///   signed out.
+///
 /// The fallbacks exist so an older Dart writer (pre-stamp-aware) that
 /// only sends `routes_json` still produces a valid DataItem; the
 /// watch's stale-push gate then accepts the [nowMs] stamp as a
@@ -91,7 +98,8 @@ internal fun parseWearRoutesPushArgs(
     if (args == null) return null
     val routesJson = (args["routes_json"] as? String) ?: "[]"
     val updatedAtMs = (args["updated_at_ms"] as? Number)?.toLong() ?: nowMs
-    return WearRoutesPushArgs(routesJson, updatedAtMs)
+    val userId = (args["user_id"] as? String)?.takeIf { it.isNotBlank() }
+    return WearRoutesPushArgs(routesJson, updatedAtMs, userId)
 }
 
 /// Whether [routesJson] is longer than one `/saved_routes` item may carry.
